@@ -59,19 +59,19 @@ jobs:
           python-version: '3.12'
       - name: Install test dependencies
         run: python -m pip install -r requirements-postgres-preview.txt pytest
-      - name: Standalone PostgreSQL order and concurrency qualification
+      - name: Standalone PostgreSQL migration, order and concurrency qualification
         env:
           LEAFREEF_PG_TEST_ENGINE: native
           LEAFREEF_NATIVE_PG_TEST_URL: postgresql://leafreef_qa:ephemeral-test-only@127.0.0.1:5432/leafreef_test_ci?sslmode=disable
           LEAFREEF_ALLOW_CHECKOUT: '0'
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
-        run: python -m pytest tests/test_postgres_orders.py -q -rs --junitxml=native-results.xml
+        run: python -m pytest tests/test_postgres_orders.py tests/test_native_postgres_migration.py -q -rs --junitxml=native-results.xml
       - name: Reject empty or skipped qualification
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
           cases = ET.parse('native-results.xml').findall('.//testcase')
-          assert len(cases) == 25, 'Expected all 25 native cases'
+          assert len(cases) == 26, 'Expected all 26 native cases'
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
-          print('PASS: all 25 native PostgreSQL cases ran without skips')
+          print('PASS: all 26 native PostgreSQL cases ran without skips')
           PY
