@@ -4,8 +4,8 @@
   "scope": "runtime source, settings, tests and project instructions; excludes data, secrets, media and documentation",
   "previous_checkpoint_verified": true,
   "python": {
-    "passed": 157,
-    "skipped": 6,
+    "passed": 162,
+    "skipped": 8,
     "failed": 0
   },
   "javascript": {
@@ -15,7 +15,7 @@
   },
   "native_postgres_import": "PASS: full comparison via test_native_postgres_migration.py; legacy pgserver path NOT_RUN",
   "native_concurrency": "PASS",
-  "postgres_restore_and_network_failure": "PARTIAL: synthetic restore PASS; network failure NOT_RUN",
+  "postgres_restore_and_network_failure": "PASS within documented synthetic CI scope; production recovery remains unqualified",
   "production_qualified": false,
   "files": {
     ".env.example": "6c94f70a7e5c7a308ad9273c939801bf44eb963c51e2a7e4f45a1125ea0ec9b9",
@@ -65,17 +65,18 @@
     "tests/test_product_admin_v4.py": "81aad2d60b51ca7805cb76e0d6b62507a85b349bf82fc1a2ff3d81434ad2507a",
     "tests/test_product_options.py": "8997a171e9db04acefb47b9ebdaf075cce9211ade9e24fb3e127784f9493a436",
     "tests/test_native_postgres_migration.py": "1d29a4864807569d0da8d99d3fba29e1f5323f0965829adb21a63ac310759944",
-    ".github/workflows/qualification.yml": "4375918fa62b1745e862fe9589ceb5f68bb2bcafc35b23a8b3ecb13548b2430b",
-    "tests/test_native_postgres_restore.py": "27283f7b27839bd07e230df4893f060b0d523fa0f28b5b3f23b2e0f320dd33b6"
+    ".github/workflows/qualification.yml": "b632e03e73df51e9694df24e04603510255cd30db56e82818f2466c5caa178de",
+    "tests/test_native_postgres_restore.py": "27283f7b27839bd07e230df4893f060b0d523fa0f28b5b3f23b2e0f320dd33b6",
+    "tests/test_native_postgres_disconnect.py": "37890e9d5e3c435cf259470c039e61ae425409151e4e24376563a260f56f8b8c"
   },
   "native_qualification": {
-    "passed": 28,
+    "passed": 30,
     "skipped": 0,
     "failed": 0,
-    "source_commit": "356056eae3380fb4732d7638351c339bb8706f6a",
-    "run_url": "https://github.com/n923760-rgb/leafreef/actions/runs/41669354194/job/126033594615?pr=1",
+    "source_commit": "909619c8ce621a1377450e12a509e468f58bd306",
+    "run_url": "https://github.com/n923760-rgb/leafreef/actions/runs/41673821038/job/126049275835",
     "server": "PostgreSQL 17 GitHub Actions disposable service"
   },
   "postgres_restore": "PASS: synthetic custom-format dump, fresh database restore, row/sequence/constraint/admin checks and truncated archive rejection",
-  "network_failure": "NOT_RUN"
+  "network_failure": "PASS: synthetic loopback TCP cuts before COMMIT and after committed response suppression; broader faults NOT_RUN"
 }
