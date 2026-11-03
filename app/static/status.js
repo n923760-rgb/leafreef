@@ -1,0 +1,26 @@
+'use strict';
+const el=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search),ref=params.get('ref'),token=params.get('token');
+const paymentStates={paid:'تم التحقق من الدفع',test_paid:'دفعة اختبار فقط — لم يُحصّل مبلغ حقيقي',refunded:'تم استرداد المبلغ',expired:'انتهت مهلة الفاتورة',canceled:'ألغيت الفاتورة',awaiting_payment:'بانتظار إتمام الدفع',awaiting_transfer:'بانتظار التحقق من التحويل',awaiting_confirmation:'بانتظار تأكيد المتجر',payment_setup_failed:'تعذر تجهيز الدفع؛ تواصل مع المتجر'};
+const fulfilmentStates={new:'استلمنا طلبك — بانتظار قبول المتجر',accepted:'قُبل طلبك',preparing:'طلبك قيد التجهيز',delivering:'طلبك خرج للتوصيل',delivered:'تم تسليم طلبك',canceled:'أُلغي طلبك'};
+async function refreshStatus(){
+ const button=el('refreshStatus');if(button.disabled)return;button.disabled=true;el('statusError').hidden=true;
+ if(!ref||!token){el('status').textContent='رابط الطلب غير مكتمل';el('fulfilment').textContent='لا توجد معلومات طلب';return;}
+ try{
+  const response=await fetch('/api/orders/'+encodeURIComponent(ref)+'?token='+encodeURIComponent(token),{cache:'no-store'});
+  if(!response.ok)throw Error();const o=await response.json();
+  el('number').textContent='#'+o.id;el('status').textContent=paymentStates[o.status]||'الحالة قيد المراجعة';el('fulfilment').textContent=fulfilmentStates[o.fulfilment]||'حالة التجهيز غير متاحة';
+  el('orderDetails').textContent='الإجمالي: '+new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2}).format(o.total/100)+' ر.س';
+  el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;
+  if(o.payment_url&&/^https:\/\//.test(o.payment_url)){el('payLink').href=o.payment_url;el('payLink').hidden=false;}
+  if(o.method==='bank'&&o.status==='awaiting_transfer'&&o.fulfilment!=='canceled'){
+   const a=o.transfer_account;el('bankDetails').hidden=false;el('bankDetails').textContent=a?.reference?'بيانات التحويل لهذا الطلب:\n'+a.name+'\n'+a.owner+'\n'+a.reference:'تواصل مع المتجر لتأكيد حساب التحويل.';
+  }
+  try{const wa=sessionStorage.getItem('leafreef_whatsapp_'+o.id);if(wa&&wa.startsWith('https://wa.me/')){el('waLink').href=wa;el('waLink').hidden=false;}}catch{}
+  el('updatedAt').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA');
+ }catch{
+  el('statusError').hidden=false;el('statusError').textContent='تعذر تحديث الحالة. حاول مرة أخرى.';
+  el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;
+ }finally{button.disabled=false;}
+}
+el('refreshStatus').onclick=refreshStatus;refreshStatus();
