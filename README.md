@@ -19,7 +19,7 @@ Keep `LEAFREEF_ALLOW_CHECKOUT=0`, `LEAFREEF_ALLOW_LIVE_PAYMENTS=0` and `MOYASAR_
 
 ## Verification
 
-The latest local Python checkpoint passed **150 tests with 4 skips**. The existing JavaScript checkpoint passed **61 tests**. [Standalone PostgreSQL 17 qualification](https://github.com/n923760-rgb/leafreef/actions/runs/41620358061?pr=1) passed **26 cases with zero skips**, including full migration comparison and concurrency. The legacy pgserver test path remains unexecuted. Backup restoration and network-interruption qualification are pending; production is not approved.
+The latest local Python checkpoint passed **157 tests with 6 skips**. The existing JavaScript checkpoint passed **61 tests**. [Standalone PostgreSQL 17 qualification](https://github.com/n923760-rgb/leafreef/actions/runs/41669354194/job/126033594615?pr=1) passed **28 cases with zero skips**, including full migration comparison, concurrency, backup restoration and truncated archive rejection. The legacy pgserver path remains unexecuted. Network-interruption and production recovery qualification remain pending; production is not approved. See [POSTGRES_RECOVERY_AR.md](POSTGRES_RECOVERY_AR.md).
 
 ```bash
 python -m pytest -q -rs
