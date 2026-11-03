@@ -5,7 +5,7 @@
   "previous_checkpoint_verified": true,
   "python": {
     "passed": 150,
-    "skipped": 3,
+    "skipped": 4,
     "failed": 0
   },
   "javascript": {
@@ -13,8 +13,8 @@
     "skipped": 0,
     "failed": 0
   },
-  "native_postgres_import": "NOT_RUN",
-  "native_concurrency": "NOT_RUN",
+  "native_postgres_import": "PASS: full comparison via test_native_postgres_migration.py; legacy pgserver path NOT_RUN",
+  "native_concurrency": "PASS",
   "postgres_restore_and_network_failure": "NOT_RUN",
   "production_qualified": false,
   "files": {
@@ -63,6 +63,16 @@
     "tests/test_postgres_orders.py": "c90d67e78a095f847ec77e87f97c38e1d5c6c534b31069efc374d424551b51e9",
     "tests/test_preview_wiring.py": "7c8e92d11d442d4ee4cfb3ac6c82ea8b51e7a24cf97a71a756194c130b7a5f29",
     "tests/test_product_admin_v4.py": "81aad2d60b51ca7805cb76e0d6b62507a85b349bf82fc1a2ff3d81434ad2507a",
-    "tests/test_product_options.py": "8997a171e9db04acefb47b9ebdaf075cce9211ade9e24fb3e127784f9493a436"
+    "tests/test_product_options.py": "8997a171e9db04acefb47b9ebdaf075cce9211ade9e24fb3e127784f9493a436",
+    "tests/test_native_postgres_migration.py": "1d29a4864807569d0da8d99d3fba29e1f5323f0965829adb21a63ac310759944",
+    ".github/workflows/qualification.yml": "0d61282c9ac74754ae938f12c4400dfa392c5b87abebca584e30f746bf2aa6a9"
+  },
+  "native_qualification": {
+    "passed": 26,
+    "skipped": 0,
+    "failed": 0,
+    "source_commit": "2e7fb4c9898bb2b392c16139b9a52aff78b6abb8",
+    "run_url": "https://github.com/n923760-rgb/leafreef/actions/runs/41620358061?pr=1",
+    "server": "PostgreSQL 17 GitHub Actions disposable service"
   }
 }
