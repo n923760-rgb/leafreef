@@ -1,0 +1,146 @@
+"""Database lifecycle and an explicitly experimental PostgreSQL preview adapter."""
+from contextlib import contextmanager
+import re
+import sqlite3
+
+
+@contextmanager
+def sqlite_database(path):
+    if (path.parent / 'RESTORE_INCOMPLETE').exists():
+        raise RuntimeError('Data restore is incomplete; refusing to open database')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=15)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA busy_timeout=15000')
+        conn.execute('PRAGMA foreign_keys=ON')
+        yield conn
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def parameter_sql(query, parameter_count):
+    """Convert this app's simple qmark SQL; values always remain bound parameters.
+
+    Reject unsupported SQL rather than guess about comments, dollar quotes or
+    multiple statements. This is not a general SQLite-to-PostgreSQL translator.
+    """
+    output=[]; quote=None; count=0; index=0
+    while index < len(query):
+        char=query[index]
+        if quote:
+            output.append('%%' if char=='%' else char)
+            if char==quote:
+                if index+1<len(query) and query[index+1]==quote:
+                    output.append(quote);index+=1
+                else:quote=None
+        elif char in ("'",'"'):
+            quote=char;output.append(char)
+        elif char=='?':
+            count+=1;output.append('%s')
+        elif char in (';','$','\\') or query[index:index+2] in ('--','/*'):
+            raise ValueError('Unsupported SQL template')
+        else:output.append('%%' if char=='%' else char)
+        index+=1
+    if quote or count!=parameter_count:
+        raise ValueError('SQL parameter mismatch or unfinished literal')
+    return ''.join(output)
+
+
+class Row(dict):
+    def __getitem__(self, key):
+        return tuple(self.values())[key] if isinstance(key,int) else super().__getitem__(key)
+
+
+class Cursor:
+    def __init__(self, cursor):self.cursor=cursor
+    @property
+    def rowcount(self):return self.cursor.rowcount
+    def fetchone(self):
+        row=self.cursor.fetchone()
+        return None if row is None else Row(row)
+    def fetchall(self):return [Row(row) for row in self.cursor.fetchall()]
+    def __iter__(self):
+        for row in self.cursor:yield Row(row)
+
+
+class PostgresConnection:
+    def __init__(self, connection):self.connection=connection
+    def execute(self, query, parameters=None):
+        if parameters is None:
+            return Cursor(self.connection.execute(query))
+        return Cursor(self.connection.execute(parameter_sql(query,len(parameters)),parameters))
+
+
+def validate_preview(backend, url, schema, checkout, live_payments, payment_key):
+    if backend not in ('sqlite','postgres-preview'):
+        raise RuntimeError('Unsupported LEAFREEF_DB_BACKEND')
+    if backend=='sqlite':
+        if url:raise RuntimeError('PostgreSQL URL requires explicit postgres-preview backend')
+        return
+    if not url.startswith(('postgresql://','postgres://')):
+        raise RuntimeError('Set a PostgreSQL connection URL for the preview')
+    if not re.fullmatch(r'leafreef_[a-z][a-z0-9_]{0,53}',schema):
+        raise RuntimeError('Use a dedicated lowercase leafreef_ preview schema')
+    if checkout or live_payments or payment_key:
+        raise RuntimeError('PostgreSQL preview requires checkout and payments disabled')
+
+
+def connect_postgres(url):
+    import psycopg
+    from psycopg.rows import dict_row
+    try:
+        return psycopg.connect(url,row_factory=dict_row,connect_timeout=5)
+    except psycopg.Error:
+        # Never expose a DSN, host, credentials or provider diagnostics.
+        raise RuntimeError('PostgreSQL preview connection unavailable') from None
+
+
+@contextmanager
+def postgres_database(url, schema):
+    import psycopg
+    connection=connect_postgres(url)
+    try:
+        connection.execute("SET LOCAL lock_timeout='5s'")
+        connection.execute("SET LOCAL statement_timeout='15s'")
+        connection.execute("SET LOCAL idle_in_transaction_session_timeout='30s'")
+        # Preview only: serialize every transaction, including admin reads/writes.
+        # This deliberately preserves the current coarse SQLite write model.
+        connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_database() || %s,0))",('.'+schema,))
+        connection.execute("SELECT set_config('search_path',%s,true)",('"'+schema+'",pg_catalog',))
+        yield PostgresConnection(connection)
+        connection.commit()
+    except BaseException as error:
+        try:connection.rollback()
+        except psycopg.Error:
+            raise RuntimeError('PostgreSQL preview rollback failed; connection closed') from None
+        if isinstance(error,psycopg.Error):
+            raise RuntimeError('PostgreSQL preview operation failed; transaction rolled back') from None
+        raise
+    finally:
+        connection.close()
+
+
+def begin_write(conn):
+    if not isinstance(conn,PostgresConnection):conn.execute('BEGIN IMMEDIATE')
+
+
+def account_order(conn):
+    return 'legacy_rowid' if isinstance(conn,PostgresConnection) else 'rowid'
+
+
+def verify_preview_schema(conn):
+    # Imported schema only: no automatic creation, migration or sample reseeding.
+    for table in ('categories','products','zones','config','orders','order_events','audit_log',
+                  'stock_reservations','transfer_accounts','product_create_requests','checkout_requests'):
+        conn.execute('SELECT * FROM '+table+' LIMIT 0')
+    identity=conn.execute("SELECT is_identity FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='transfer_accounts' AND column_name='legacy_rowid'").fetchone()
+    if not identity or identity['is_identity']!='YES':
+        raise RuntimeError('Re-export with the current migration tool before PostgreSQL preview')
+    active=conn.execute("SELECT value FROM config WHERE key='shop_active'").fetchone()
+    if not active or active['value']!='0':
+        raise RuntimeError('PostgreSQL preview requires a closed imported store')

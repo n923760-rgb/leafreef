@@ -1,0 +1,865 @@
+"""Leaf reef store MVP. Server decides every price, total and payment state."""
+import hmac
+import hashlib
+import json
+from io import BytesIO
+import os
+import re
+import secrets
+import time
+import uuid
+from PIL import Image, UnidentifiedImageError
+from contextlib import contextmanager, asynccontextmanager
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Literal
+from urllib.parse import quote
+
+import httpx
+from . import options as product_options
+from . import transfer_accounts
+from . import database
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from pydantic import BaseModel, Field, field_validator
+
+ROOT = Path(__file__).resolve().parent
+DB_PATH = Path(os.getenv('LEAFREEF_DB', str(ROOT.parent / 'data' / 'leafreef.db')))
+DB_BACKEND = os.getenv('LEAFREEF_DB_BACKEND', 'sqlite')
+DATABASE_URL = os.getenv('LEAFREEF_DATABASE_URL', '')
+PG_SCHEMA = os.getenv('LEAFREEF_PG_SCHEMA', 'leafreef_import')
+MEDIA_PATH = Path(os.getenv('LEAFREEF_MEDIA', str(DB_PATH.parent / 'media')))
+MAX_UPLOAD_BYTES = 3 * 1024 * 1024
+Image.MAX_IMAGE_PIXELS = 8_000_000
+PUBLIC_URL = os.getenv('PUBLIC_URL', '').rstrip('/')
+PAYMENT_KEY = os.getenv('MOYASAR_SECRET_KEY', '')
+ALLOW_LIVE_PAYMENTS = os.getenv('LEAFREEF_ALLOW_LIVE_PAYMENTS', '0') == '1'
+# Second release gate: even an admin cannot open checkout in a staging deployment.
+ALLOW_CHECKOUT = os.getenv('LEAFREEF_ALLOW_CHECKOUT', '0') == '1'
+ADMIN_USER = os.getenv('ADMIN_USER', 'leafreef-admin')
+ADMIN_PASS = os.getenv('ADMIN_PASSWORD', '')
+PAYMENTS_API = 'https://api.moyasar.com/v1'
+
+@asynccontextmanager
+async def lifespan(application):
+    if len(ADMIN_PASS) < 16 or ADMIN_PASS == 'CHANGE_THIS_TO_A_RANDOM_32_CHAR_STRING':
+        raise RuntimeError('Set a unique strong ADMIN_PASSWORD (at least 16 characters) in .env')
+    if PAYMENT_KEY.startswith('sk_live_') and not ALLOW_LIVE_PAYMENTS:
+        raise RuntimeError('Live payments are disabled: explicit LEAFREEF_ALLOW_LIVE_PAYMENTS=1 required')
+    if PUBLIC_URL and not PUBLIC_URL.startswith('https://') and not PUBLIC_URL.startswith('http://localhost'):
+        raise RuntimeError('PUBLIC_URL must be HTTPS outside localhost')
+    start_db()
+    yield
+
+
+app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+basic = HTTPBasic()
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+@contextmanager
+def db():
+    database.validate_preview(DB_BACKEND,DATABASE_URL,PG_SCHEMA,ALLOW_CHECKOUT,ALLOW_LIVE_PAYMENTS,PAYMENT_KEY)
+    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA) if DB_BACKEND=='postgres-preview' else database.sqlite_database(DB_PATH)
+    with connection as conn:
+        yield conn
+
+
+def start_db():
+    if DB_BACKEND=='postgres-preview':
+        with db() as conn:database.verify_preview_schema(conn)
+        return
+    with db() as conn:
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.executescript('''
+        CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, emoji TEXT NOT NULL, description TEXT NOT NULL, sort INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS products (id TEXT PRIMARY KEY, cat TEXT NOT NULL REFERENCES categories(id), name TEXT NOT NULL, weight INTEGER NOT NULL, unit TEXT NOT NULL, price_halalas INTEGER, image TEXT, emoji TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS zones (id TEXT PRIMARY KEY, city TEXT NOT NULL, district TEXT NOT NULL, fee_halalas INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, created TEXT NOT NULL, customer TEXT NOT NULL, phone TEXT NOT NULL, zone_id TEXT NOT NULL, district TEXT NOT NULL, address TEXT NOT NULL, notes TEXT NOT NULL, items_json TEXT NOT NULL, subtotal INTEGER NOT NULL, shipping INTEGER NOT NULL, total INTEGER NOT NULL, method TEXT NOT NULL, payment_status TEXT NOT NULL, fulfilment_status TEXT NOT NULL DEFAULT 'new', invoice_id TEXT, invoice_url TEXT, invoice_token TEXT UNIQUE);
+        CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created DESC);
+        CREATE TABLE IF NOT EXISTS order_events (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          order_id TEXT NOT NULL REFERENCES orders(id),
+          created TEXT NOT NULL,
+          event_type TEXT NOT NULL,
+          previous TEXT NOT NULL,
+          current TEXT NOT NULL,
+          note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_order_events_order ON order_events(order_id,id);
+        CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, before_json TEXT, after_json TEXT);
+        ''')
+        category_cols = {row['name'] for row in conn.execute('PRAGMA table_info(categories)')}
+        if 'enabled' not in category_cols:
+            conn.execute('ALTER TABLE categories ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1')
+        # Non-destructive additive migration for databases created by V3.
+        existing_cols = {row['name'] for row in conn.execute('PRAGMA table_info(products)')}
+        for col, decl in (('description', "TEXT NOT NULL DEFAULT ''"), ('archived', 'INTEGER NOT NULL DEFAULT 0'), ('price_approved', 'INTEGER NOT NULL DEFAULT 0'), ('updated_at', "TEXT NOT NULL DEFAULT ''")):
+            if col not in existing_cols:
+                conn.execute(f'ALTER TABLE products ADD COLUMN {col} {decl}')
+        order_cols = {row['name'] for row in conn.execute('PRAGMA table_info(orders)')}
+        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT')):
+            if col not in order_cols:
+                conn.execute(f'ALTER TABLE orders ADD COLUMN {col} {decl}')
+        product_options.init_schema(conn)
+        transfer_accounts.init_schema(conn)
+        conn.execute('CREATE TABLE IF NOT EXISTS product_create_requests (request_key TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id))')
+        conn.execute('CREATE TABLE IF NOT EXISTS checkout_requests (request_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, order_id TEXT NOT NULL REFERENCES orders(id))')
+        # Legacy V3 sample prices must be approved again before products can be sold.
+        conn.execute('UPDATE products SET enabled=0 WHERE price_approved=0 AND enabled!=0')
+        count = conn.execute('SELECT COUNT(*) FROM products').fetchone()[0]
+        if not count:
+            seed = json.loads((ROOT / 'seed.json').read_text())
+            for ix, c in enumerate(seed['categories']):
+                conn.execute('INSERT INTO categories (id,name,emoji,description,sort) VALUES (?,?,?,?,?)', (c['id'], c['name'], c['emoji'], c['description'], ix))
+            for ix, p in enumerate(seed['products']):
+                # Prices are samples from V2, but NO product and NO shop is enabled at first boot.
+                conn.execute('''INSERT INTO products (id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved)
+                              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                             (p['id'], p['cat'], p['name'], p['weight'], p['unit'], None, p['image'], p['emoji'], 0, ix, '', 0, utc_now(), 0))
+        defaults = {'shop_active':'0', 'whatsapp':'', 'bank_name':'', 'bank_iban':'', 'bank_owner':'', 'bank_active':'0', 'whatsapp_active':'1', 'moyasar_active':'0', 'shipping_note':'رسوم التوصيل حسب الحي', 'minimum_halalas':'0','pending_review_minutes':'0'}
+        for key, val in defaults.items():
+            conn.execute('INSERT INTO config (key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING', (key, val))
+        transfer_accounts.migrate_legacy(conn)
+
+
+
+def config(conn):
+    return {r['key']:r['value'] for r in conn.execute('SELECT key,value FROM config')}
+
+
+def auth(credentials: HTTPBasicCredentials = Depends(basic)):
+    if not (hmac.compare_digest(credentials.username.encode(), ADMIN_USER.encode()) and hmac.compare_digest(credentials.password.encode(), ADMIN_PASS.encode())):
+        raise HTTPException(401, 'غير مصرح', headers={'WWW-Authenticate':'Basic realm="Leafreef Administration"'})
+    return True
+
+
+@app.middleware('http')
+async def security_headers(req: Request, call_next):
+    if req.url.path.startswith('/api/admin/') and req.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+        origin = req.headers.get('origin')
+        if origin:
+            from urllib.parse import urlsplit
+            parsed = urlsplit(origin)
+            if (parsed.scheme, parsed.netloc) != (req.url.scheme, req.headers.get('host')):
+                public_origin = urlsplit(PUBLIC_URL) if PUBLIC_URL else None
+                if not public_origin or (parsed.scheme, parsed.netloc) != (public_origin.scheme, public_origin.netloc):
+                    return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
+    resp = await call_next(req)
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Referrer-Policy'] = 'no-referrer' if req.url.path == '/status' else 'strict-origin-when-cross-origin'
+    resp.headers['X-Frame-Options'] = 'DENY'
+    resp.headers['Cache-Control'] = 'no-store' if req.url.path == '/status' or req.url.path.startswith('/api/') or req.url.path.startswith('/admin') else 'public, max-age=300'
+    return resp
+
+
+@app.get('/')
+def home():
+    return FileResponse(ROOT/'static/index.html')
+
+
+@app.get('/admin')
+def admin_page(_: bool = Depends(auth)):
+    return FileResponse(ROOT/'static/admin.html')
+
+
+@app.get('/status')
+def status_page():
+    return FileResponse(ROOT/'static/status.html')
+
+
+@app.get('/static/{file_path:path}')
+def static(file_path: str):
+    # Explicitly confine public files to static directory (path traversal protection).
+    resolved = (ROOT/'static'/file_path).resolve()
+    if not resolved.is_relative_to((ROOT/'static').resolve()) or not resolved.is_file():
+        raise HTTPException(404)
+    return FileResponse(resolved)
+
+
+@app.get('/media/{filename}')
+def media(filename: str):
+    if not re.fullmatch(r'[a-f0-9]{32}\.webp', filename):
+        raise HTTPException(404)
+    path = MEDIA_PATH / filename
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type='image/webp')
+
+
+@app.get('/api/catalog')
+def catalog():
+    with db() as conn:
+        cfg = config(conn)
+        categories = [dict(r) for r in conn.execute('SELECT * FROM categories WHERE enabled=1 ORDER BY sort,id')]
+        products = [dict(r) for r in conn.execute('SELECT * FROM products WHERE archived=0 ORDER BY sort')]
+        zones = [dict(r) for r in conn.execute('SELECT * FROM zones WHERE enabled=1 ORDER BY city,district')]
+        accounts=transfer_accounts.available(conn,cfg)
+    for p in products:
+        cfg_options = product_options.read_options(p)
+        cfg_options['variants'] = [v for v in cfg_options['variants'] if v['enabled']]
+        cfg_options['modifiers'] = [m for m in cfg_options['modifiers'] if m['enabled']]
+        p['options'] = cfg_options
+        p.pop('options_json', None)
+    visible_cats = {c['id'] for c in categories}
+    products = [p for p in products if p['cat'] in visible_cats]
+    active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
+    if active:
+        products = [p for p in products if p['enabled'] and p['price_approved'] and p['price_halalas'] and not p['archived']]
+    if active:
+        populated_cats = {p['cat'] for p in products}
+        categories = [c for c in categories if c['id'] in populated_cats]
+    # Keep unconfirmed items visible for browsing demo but never purchasable.
+    return {'shop_active':active, 'categories':categories, 'products':products,
+            'zones':zones, 'minimum_halalas':int(cfg['minimum_halalas']),
+            'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
+            'bank_active':cfg['bank_active']=='1' and bool(accounts),
+            'transfer_accounts':accounts if active and cfg['bank_active']=='1' else [],
+            'moyasar_active':cfg['moyasar_active']=='1' and bool(PAYMENT_KEY) and bool(PUBLIC_URL) and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS),
+            'moyasar_test_mode':PAYMENT_KEY.startswith('sk_test_'),
+            'bank_details':{'name':accounts[0]['name'],'iban':accounts[0]['reference'],'owner':accounts[0]['owner']} if active and cfg['bank_active']=='1' and accounts and accounts[0]['kind']=='bank' else None,
+            'shipping_note':cfg['shipping_note']}
+
+
+class Line(BaseModel):
+    id: str = Field(min_length=3, max_length=40)
+    quantity: int = Field(ge=1, le=30)
+    variant_id: str = Field(default='default', pattern=r'^[A-Za-z0-9_-]{1,40}$')
+    modifier_ids: list[str] = Field(default_factory=list, max_length=1)
+    expected_unit_halalas: int | None = Field(default=None, ge=0, le=11000000)
+
+
+class Checkout(BaseModel):
+    customer: str = Field(min_length=2, max_length=80)
+    phone: str = Field(min_length=10, max_length=16)
+    zone_id: str = Field(max_length=80)
+    address: str = Field(min_length=5, max_length=240)
+    notes: str = Field(default='', max_length=400)
+    method: Literal['whatsapp','bank','moyasar']
+    transfer_account_id: str | None = Field(default=None,max_length=40)
+    request_key: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
+    items: list[Line] = Field(min_length=1, max_length=35)
+
+    @field_validator('customer', 'address')
+    @classmethod
+    def meaningful_text(cls, value, info):
+        clean = value.strip()
+        minimum = 2 if info.field_name == 'customer' else 5
+        if len(clean) < minimum:
+            raise ValueError('أكمل اسم المستلم والعنوان بصورة صحيحة')
+        return clean
+
+    @field_validator('phone')
+    @classmethod
+    def phone_format(cls, v):
+        clean = re.sub(r'[ +\-]', '', v)
+        if not re.fullmatch(r'(05\d{8}|9665\d{8})', clean):
+            raise ValueError('أدخل رقم جوال سعودي صحيح')
+        return clean
+
+
+# Lightweight local rate limit for single-worker deployment; add reverse-proxy limits before public launch.
+_attempts = {}
+
+
+def throttle(request: Request):
+    now = time.monotonic()
+    ip = request.client.host if request.client else '?'
+    recent = [t for t in _attempts.get(ip, []) if now-t<60]
+    if len(recent) >= 120:
+        raise HTTPException(429, 'عدد محاولات كبير؛ حاول لاحقًا')
+    _attempts[ip] = (recent+[now])
+
+
+def order_event(conn, oid, event_type, previous, current, note=''):
+    # Events contain no customer name, phone, address or payment provider secret.
+    conn.execute('''INSERT INTO order_events (order_id,created,event_type,previous,current,note)
+                    VALUES (?,?,?,?,?,?)''', (oid, utc_now(), event_type, previous, current, note[:250]))
+
+
+def order_payload(row):
+    return {'id':row['id'], 'created':row['created'], 'status':row['payment_status'],
+            'fulfilment':row['fulfilment_status'], 'total':row['total'], 'shipping':row['shipping'],
+            'subtotal':row['subtotal'], 'method':row['method'], 'transfer_account':json.loads(row['transfer_account_json']), 'items':json.loads(row['items_json'])}
+
+
+async def moyasar_call(method, path, data=None):
+    if not PAYMENT_KEY:
+        raise HTTPException(503, 'بوابة الدفع غير مهيأة')
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            res = await client.request(method, PAYMENTS_API+path, auth=(PAYMENT_KEY,''), json=data)
+        res.raise_for_status()
+        return res.json()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, 'تعذر الاتصال بمزود الدفع؛ لم يتم تأكيد الدفع')
+
+
+@app.post('/api/checkout')
+async def checkout(request: Request, order: Checkout):
+    throttle(request)
+    if len({(x.id,x.variant_id,tuple(x.modifier_ids)) for x in order.items}) != len(order.items):
+        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+    with db() as conn:
+        database.begin_write(conn)
+        cfg = config(conn)
+        if not ALLOW_CHECKOUT or cfg['shop_active']!='1': raise HTTPException(409, 'الطلبات لم تُفعّل بعد')
+        fingerprint=hashlib.sha256(json.dumps(order.model_dump(exclude={'request_key'}),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        if order.request_key:
+            previous=conn.execute('SELECT * FROM checkout_requests WHERE request_key=?',(order.request_key,)).fetchone()
+            if previous:
+                if not hmac.compare_digest(previous['fingerprint'],fingerprint):raise HTTPException(409,'محاولة الطلب مرتبطة ببيانات مختلفة؛ راجع الطلب')
+                saved=conn.execute('SELECT * FROM orders WHERE id=?',(previous['order_id'],)).fetchone()
+                if saved['method']=='moyasar' and not saved['invoice_url']:
+                    raise HTTPException(409,'الطلب مسجّل ونتيجة تجهيز الدفع تحتاج مراجعة؛ لا تنشئ طلبًا جديدًا، تواصل مع المتجر')
+                return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
+                        'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' else None,
+                        'message':'تم استرجاع الطلب المسجّل','whatsapp':cfg['whatsapp'] if saved['method']=='whatsapp' else None}
+        z = conn.execute('SELECT * FROM zones WHERE id=? AND enabled=1', (order.zone_id,)).fetchone()
+        if not z: raise HTTPException(400, 'اختر منطقة توصيل متاحة')
+        if order.method=='bank' and not (cfg['bank_active']=='1' and transfer_accounts.available(conn,cfg)): raise HTTPException(409,'التحويل غير مفعّل')
+        if order.method=='whatsapp' and not (cfg['whatsapp_active']=='1' and cfg['whatsapp']): raise HTTPException(409,'واتساب غير مفعّل')
+        if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
+        destination=transfer_accounts.select(conn,cfg,order.transfer_account_id) if order.method=='bank' else {}
+        lines=[]
+        for line in order.items:
+            p=conn.execute('SELECT p.* FROM products p JOIN categories c ON c.id=p.cat WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1', (line.id,)).fetchone()
+            if not p or p['price_halalas'] is None or p['price_halalas'] <= 0 or not p['price_approved']:
+                raise HTTPException(409, 'هناك منتج غير متاح أو لم يحدد سعره')
+            lines.append(product_options.reserve(conn, p, line))
+        subtotal = sum(x['line_halalas'] for x in lines)
+        if subtotal < int(cfg['minimum_halalas']): raise HTTPException(409,'الطلب أقل من الحد الأدنى')
+        total = subtotal + z['fee_halalas']
+        oid=uuid.uuid4().hex[:12].upper()
+        token=secrets.token_urlsafe(25)
+        invtoken=secrets.token_urlsafe(26) if order.method=='moyasar' else None
+        status='awaiting_payment' if order.method=='moyasar' else ('awaiting_transfer' if order.method=='bank' else 'awaiting_confirmation')
+        conn.execute('''INSERT INTO orders (id,token,created,customer,phone,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                     (oid,token,utc_now(),order.customer.strip(),order.phone,z['id'],z['district'],order.address.strip(),order.notes.strip(),json.dumps(lines,ensure_ascii=False),subtotal,z['fee_halalas'],total,order.method,status,invtoken))
+        review_minutes=int(cfg.get('pending_review_minutes','0'))
+        if review_minutes:
+            due=(datetime.now(timezone.utc)+timedelta(minutes=review_minutes)).isoformat()
+            conn.execute('UPDATE orders SET review_due_at=? WHERE id=?',(due,oid))
+        conn.execute('UPDATE orders SET transfer_account_json=? WHERE id=?',(json.dumps(destination,ensure_ascii=False),oid))
+        if order.request_key:conn.execute('INSERT INTO checkout_requests(request_key,fingerprint,order_id) VALUES (?,?,?)',(order.request_key,fingerprint,oid))
+        product_options.save_reservations(conn, oid, lines)
+        order_event(conn, oid, 'order_created', '', 'new', f'طريقة الطلب: {order.method}')
+    payment_url=None
+    if order.method=='moyasar':
+        # Hosted invoice: credentials remain server-side; never accept amount from client.
+        try:
+            invoice=await moyasar_call('POST','/invoices',{'amount':total,'currency':'SAR',
+                    'description':f'Leaf reef order {oid}',
+                    'success_url':f'{PUBLIC_URL}/status?ref={quote(oid)}&token={quote(token)}',
+                    'back_url':f'{PUBLIC_URL}/status?ref={quote(oid)}&token={quote(token)}',
+                    'callback_url':f'{PUBLIC_URL}/api/moyasar/invoice-callback/{quote(invtoken)}'})
+        except HTTPException:
+            with db() as conn:
+                database.begin_write(conn)
+                conn.execute('UPDATE orders SET payment_status=? WHERE id=?',('payment_setup_failed',oid))
+                order_event(conn, oid, 'payment_setup_failed', status, 'payment_setup_failed')
+            raise
+        invoice_id=invoice.get('id'); payment_url=invoice.get('url')
+        if not invoice_id or not isinstance(payment_url,str) or not payment_url.startswith('https://'):
+            # Fail safely rather than redirect to an untrusted URL.
+            with db() as conn:
+                database.begin_write(conn)
+                conn.execute('UPDATE orders SET payment_status=? WHERE id=?',('payment_setup_failed',oid))
+                order_event(conn, oid, 'payment_setup_failed', status, 'payment_setup_failed')
+            raise HTTPException(502,'تعذر تجهيز الفاتورة الإلكترونية، حاول لاحقًا')
+        with db() as conn:
+            conn.execute('UPDATE orders SET invoice_id=?, invoice_url=? WHERE id=?',(invoice_id,payment_url,oid))
+            order_event(conn, oid, 'invoice_created', '', str(invoice_id)[:90])
+    return {'id':oid,'token':token,'total':total,'payment_status':status,'payment_url':payment_url,
+            'message':'تم إنشاء الطلب، ولم يتم تأكيد الدفع بعد',
+            'whatsapp':cfg['whatsapp'] if order.method=='whatsapp' else None}
+
+
+async def reconcile_invoice(row):
+    if not row['invoice_id']: return row['payment_status']
+    invoice = await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
+    # Never trust browser return URLs or callback bodies as payment evidence.
+    if not (invoice.get('id') == row['invoice_id'] and invoice.get('currency') == 'SAR'
+            and type(invoice.get('amount')) is int and invoice['amount'] == row['total']):
+        return row['payment_status']
+    remote = invoice.get('status')
+    if remote == 'paid':
+        new_state = 'test_paid' if PAYMENT_KEY.startswith('sk_test_') else 'paid'
+    elif remote in ('refunded', 'expired', 'canceled'):
+        new_state = remote
+    else:
+        return row['payment_status']
+    with db() as conn:
+        database.begin_write(conn)
+        live = conn.execute('SELECT payment_status FROM orders WHERE id=?', (row['id'],)).fetchone()
+        if not live: return row['payment_status']
+        old = live['payment_status']
+        # Never regress a confirmed payment on a stale provider response.
+        allowed = {
+            'awaiting_payment': {'paid', 'test_paid', 'refunded', 'expired', 'canceled'},
+            'paid': {'refunded'}, 'test_paid': {'refunded'},
+        }
+        if new_state == old or new_state not in allowed.get(old, set()):
+            return old
+        conn.execute('UPDATE orders SET payment_status=? WHERE id=?', (new_state, row['id']))
+        order_event(conn, row['id'], 'provider_payment', old, new_state)
+        return new_state
+
+
+@app.post('/api/moyasar/invoice-callback/{callback_token}')
+async def invoice_callback(callback_token: str):
+    with db() as conn:
+        row=conn.execute('SELECT * FROM orders WHERE invoice_token=? AND method=?',(callback_token,'moyasar')).fetchone()
+    if not row: raise HTTPException(404)
+    # Do not trust webhook body or status. Pull confirmed invoice from Moyasar server using secret key.
+    await reconcile_invoice(row)
+    return {'received':True}
+
+
+@app.get('/api/orders/{oid}')
+async def public_order(oid: str, token: str):
+    with db() as conn:
+        row=conn.execute('SELECT * FROM orders WHERE id=? AND token=?',(oid,token)).fetchone()
+    if not row: raise HTTPException(404)
+    # Payment status is NOT taken from the user redirect URL.
+    status = await reconcile_invoice(row) if row['method']=='moyasar' else row['payment_status']
+    result=order_payload(row); result['status']=status
+    if row['method']=='moyasar' and status not in ('paid','test_paid','refunded','expired','canceled') and row['invoice_url'] and row['invoice_url'].startswith('https://'):
+        result['payment_url']=row['invoice_url']
+    return result
+
+
+@app.post('/api/admin/orders/{oid}/check-payment')
+async def check_order_payment(oid:str,_:bool=Depends(auth)):
+    with db() as conn:
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+    if not row:raise HTTPException(404)
+    if row['method']!='moyasar':raise HTTPException(400,'التحويل اليدوي يحتاج مراجعة حساب المنشأة')
+    if not row['invoice_id']:raise HTTPException(409,'لا توجد فاتورة مرتبطة يمكن فحصها؛ راجع مزود الدفع قبل الإلغاء')
+    status=await reconcile_invoice(row)
+    return {'payment_status':status,'message':'فُحصت الفاتورة؛ لم يُلغ الطلب أو يُحرر الحجز تلقائيًا'}
+
+
+@app.get('/api/admin/data')
+def admin_data(_: bool=Depends(auth)):
+    with db() as conn:
+        return {'config':config(conn), 'launch_gate_open':ALLOW_CHECKOUT,
+                'transfer_accounts':transfer_accounts.list_accounts(conn),
+                'categories':[dict(r) for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],
+                'products':[{**dict(r), 'options':product_options.read_options(r)} for r in conn.execute('SELECT * FROM products ORDER BY sort')],
+                'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
+                'zones':[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')],
+                'orders':[dict(r) for r in conn.execute('''SELECT o.*, z.city AS city
+                           FROM orders o LEFT JOIN zones z ON z.id=o.zone_id
+                           ORDER BY o.created DESC LIMIT 250''')]}
+
+
+class AdminConfig(BaseModel):
+    shop_active: bool
+    whatsapp: str = Field(default='',max_length=20)
+    whatsapp_active: bool
+    bank_active: bool
+    bank_name: str = Field(default='',max_length=90)
+    bank_iban: str = Field(default='',max_length=40)
+    bank_owner: str = Field(default='',max_length=90)
+    moyasar_active: bool
+    minimum_halalas: int = Field(ge=0,le=1000000)
+    pending_review_minutes: int = Field(default=0,ge=0,le=10080)
+
+
+@app.put('/api/admin/config')
+def save_config(payload: AdminConfig, _: bool=Depends(auth)):
+    phone=re.sub(r'\D','',payload.whatsapp)
+    if phone and not re.fullmatch(r'9665\d{8}',phone): raise HTTPException(400,'رقم واتساب يجب أن يبدأ بـ 9665')
+    if payload.shop_active and not ALLOW_CHECKOUT:
+        raise HTTPException(409, 'فتح استقبال الطلبات مقفل من إعدادات الخادم LEAFREEF_ALLOW_CHECKOUT')
+    if payload.shop_active and not phone and payload.whatsapp_active: raise HTTPException(400,'أدخل رقم واتساب أو عطّل خيار واتساب')
+    if payload.bank_iban and not re.fullmatch(r'SA\d{22}',payload.bank_iban.replace(' ','')): raise HTTPException(400,'أدخل IBAN سعودي صحيح الصيغة')
+    if payload.bank_active and not payload.bank_iban:
+        with db() as conn:
+            if not conn.execute('SELECT 1 FROM transfer_accounts WHERE enabled=1').fetchone():raise HTTPException(400,'أضف حساب تحويل مفعّلًا أولًا')
+    if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم')
+    values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':payload.bank_iban.replace(' ','')}
+    if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
+    with db() as conn:
+        for k,v in values.items(): conn.execute('INSERT INTO config(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(k,'1' if v is True else '0' if v is False else str(v)))
+        transfer_accounts.migrate_legacy(conn)
+    return {'ok':True}
+
+
+@app.post('/api/admin/transfer-accounts')
+def create_transfer_account(value: transfer_accounts.Account, _:bool=Depends(auth)):
+    aid=uuid.uuid4().hex
+    with db() as conn:
+        database.begin_write(conn)
+        if conn.execute('SELECT COUNT(*) FROM transfer_accounts').fetchone()[0]>=20:raise HTTPException(400,'الحد الأقصى 20 حسابًا')
+        conn.execute('INSERT INTO transfer_accounts(id,kind,name,owner,reference,enabled) VALUES (?,?,?,?,?,?)',(aid,value.kind,value.name,value.owner,value.reference,int(value.enabled)))
+        audit(conn,'transfer_account_created',aid,None,{'name':value.name,'enabled':value.enabled})
+    return {'id':aid}
+
+
+@app.put('/api/admin/transfer-accounts/{aid}')
+def update_transfer_account(aid:str,value:transfer_accounts.Account,_:bool=Depends(auth)):
+    with db() as conn:
+        if not conn.execute('SELECT 1 FROM transfer_accounts WHERE id=?',(aid,)).fetchone():raise HTTPException(404)
+        conn.execute('UPDATE transfer_accounts SET kind=?,name=?,owner=?,reference=?,enabled=? WHERE id=?',(value.kind,value.name,value.owner,value.reference,int(value.enabled),aid))
+        audit(conn,'transfer_account_updated',aid,None,{'name':value.name,'enabled':value.enabled})
+    return {'ok':True}
+
+
+class ProductCreate(BaseModel):
+    create_key: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
+    name: str = Field(min_length=2,max_length=100)
+    cat: str = Field(min_length=2,max_length=25)
+    weight: int = Field(ge=1,le=50000)
+    unit: Literal['جم','بوكس'] = 'جم'
+    price_halalas: int | None = Field(default=None,ge=0,le=10000000)
+    description: str = Field(default='', max_length=500)
+    emoji: str = Field(default='🥬',max_length=8)
+    enabled: bool = False
+
+    @field_validator('name')
+    @classmethod
+    def clean_product_name(cls, value):
+        if len(value.strip()) < 2: raise ValueError('أدخل اسم منتج واضحًا')
+        return value.strip()
+
+
+@app.post('/api/admin/products')
+def create_product(product:ProductCreate, _:bool=Depends(auth)):
+    if product.enabled and not product.price_halalas:raise HTTPException(400,'حدد السعر قبل تفعيل المنتج')
+    with db() as conn:
+        database.begin_write(conn)
+        if product.create_key:
+            previous=conn.execute('SELECT product_id FROM product_create_requests WHERE request_key=?',(product.create_key,)).fetchone()
+            if previous:return {'id':previous['product_id']}
+        if not conn.execute('SELECT 1 FROM categories WHERE id=?',(product.cat,)).fetchone():
+            raise HTTPException(400,'تصنيف المنتج غير موجود')
+        pid='NEW-'+uuid.uuid4().hex[:10].upper()
+        sort=(conn.execute('SELECT COALESCE(MAX(sort),0)+1 FROM products').fetchone()[0])
+        conn.execute('''INSERT INTO products (id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                     (pid,product.cat,product.name.strip(),product.weight,product.unit,product.price_halalas,None,product.emoji,int(product.enabled),sort,product.description.strip(),0,utc_now(),int(bool(product.enabled))))
+        if product.create_key:conn.execute('INSERT INTO product_create_requests VALUES (?,?)',(product.create_key,pid))
+        audit(conn, 'product_created', pid, None, {'name':product.name, 'weight':product.weight, 'price_halalas':product.price_halalas, 'enabled':product.enabled})
+    return {'id':pid}
+
+
+def audit(conn, action: str, target: str, before, after):
+    conn.execute('INSERT INTO audit_log (created,action,target,before_json,after_json) VALUES (?,?,?,?,?)',
+                 (utc_now(), action, target, json.dumps(before, ensure_ascii=False) if before is not None else None,
+                  json.dumps(after, ensure_ascii=False) if after is not None else None))
+
+
+class CategoryUpdate(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    sort: int = Field(ge=0, le=100000)
+    enabled: bool
+
+    @field_validator('name')
+    @classmethod
+    def clean_name(cls, value):
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError('أدخل اسم قسم واضحًا')
+        return value
+
+
+@app.post('/api/admin/categories')
+def create_category(value: CategoryUpdate, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        if conn.execute('SELECT 1 FROM categories WHERE name=?', (value.name,)).fetchone():
+            raise HTTPException(409, 'اسم القسم مستخدم بالفعل')
+        cid = 'CAT-' + uuid.uuid4().hex[:12]
+        conn.execute('INSERT INTO categories(id,name,emoji,description,sort,enabled) VALUES (?,?,?,?,?,?)',
+                     (cid,value.name,'🌿','',value.sort,int(value.enabled)))
+        audit(conn,'category_created',cid,None,value.model_dump())
+    return {'id':cid}
+
+
+@app.post('/api/admin/products/{product_id}/duplicate')
+def duplicate_product(product_id: str, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
+        if not old: raise HTTPException(404,'المنتج غير موجود')
+        pid='NEW-'+uuid.uuid4().hex[:10].upper()
+        conn.execute('INSERT INTO products(id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          (pid,old['cat'],old['name'][:94]+' (نسخة)',old['weight'],old['unit'],old['price_halalas'],old['image'],old['emoji'],0,old['sort']+1,old['description'],0,utc_now(),0))
+        audit(conn,'product_created',pid,None,{'copied_from':product_id,'enabled':False})
+    return {'id':pid}
+
+
+@app.put('/api/admin/categories/{category_id}')
+def update_category(category_id: str, value: CategoryUpdate, _: bool=Depends(auth)):
+    with db() as conn:
+        old = conn.execute('SELECT * FROM categories WHERE id=?', (category_id,)).fetchone()
+        if not old:
+            raise HTTPException(404, 'القسم غير موجود')
+        if conn.execute('SELECT id FROM categories WHERE name=? AND id!=?', (value.name, category_id)).fetchone():
+            raise HTTPException(409, 'اسم القسم مستخدم بالفعل')
+        conn.execute('UPDATE categories SET name=?,sort=?,enabled=? WHERE id=?',
+                     (value.name, value.sort, int(value.enabled), category_id))
+        new = dict(conn.execute('SELECT * FROM categories WHERE id=?', (category_id,)).fetchone())
+        audit(conn, 'category_updated', category_id, dict(old), new)
+    return {'ok': True}
+
+
+class BulkProducts(BaseModel):
+    ids: list[str] = Field(min_length=1,max_length=50)
+    action: Literal['disable','move']
+    category_id: str | None = Field(default=None,max_length=25)
+
+
+@app.put('/api/admin/products/bulk')
+def bulk_products(value:BulkProducts,_:bool=Depends(auth)):
+    if len(set(value.ids))!=len(value.ids):raise HTTPException(400,'قائمة المنتجات مكررة')
+    with db() as conn:
+        database.begin_write(conn)
+        if value.action=='move' and not conn.execute('SELECT 1 FROM categories WHERE id=?',(value.category_id,)).fetchone():raise HTTPException(400,'اختر القسم المطلوب')
+        rows=[]
+        for pid in value.ids:
+            row=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(pid,)).fetchone()
+            if not row:raise HTTPException(409,'أحد المنتجات لم يعد متاحًا؛ حدّث القائمة وأعد التحديد')
+            rows.append(row)
+        for row in rows:
+            changes={'enabled':0} if value.action=='disable' else {'cat':value.category_id}
+            key=next(iter(changes))
+            conn.execute(f'UPDATE products SET {key}=?,updated_at=? WHERE id=?',(changes[key],utc_now(),row['id']))
+            audit(conn,'product_updated',row['id'],dict(row),{**dict(row),**changes})
+    return {'updated':len(rows)}
+
+
+class ProductUpdate(BaseModel):
+    options: product_options.Options | None = None
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    cat: str | None = Field(default=None, min_length=2, max_length=25)
+    description: str | None = Field(default=None, max_length=500)
+    weight: int | None = Field(default=None, ge=1, le=50000)
+    unit: Literal['جم','بوكس'] | None = None
+    price_halalas: int | None = Field(default=None, ge=0, le=10000000)
+    emoji: str | None = Field(default=None, max_length=8)
+    enabled: bool | None = None
+    sort: int | None = Field(default=None, ge=0, le=100000)
+
+
+@app.put('/api/admin/products/{product_id}')
+def update_product(product_id:str, value:ProductUpdate, _:bool=Depends(auth)):
+    # PATCH-like partial update; explicit null price means unpriced/unavailable.
+    changes=value.model_dump(exclude_unset=True)
+    options_value=changes.pop('options', None)
+    if 'options' in value.model_fields_set and options_value is None:
+        raise HTTPException(400, 'لا يمكن إفراغ الخيارات')
+    if not changes and options_value is None: raise HTTPException(400, 'لم تُرسل أي تغييرات')
+    with db() as conn:
+        database.begin_write(conn)
+        old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
+        if not old: raise HTTPException(404)
+        if 'cat' in changes and not conn.execute('SELECT 1 FROM categories WHERE id=?',(changes['cat'],)).fetchone():
+            raise HTTPException(400,'التصنيف غير موجود')
+        for key in ('name','description'):
+            if key in changes and changes[key] is not None:changes[key]=changes[key].strip()
+        for key in ('cat','weight','unit','name','emoji','sort'):
+            if key in changes and changes[key] is None:raise HTTPException(400, 'لا يمكن إفراغ حقل مطلوب')
+        if 'name' in changes and len(changes['name']) < 2: raise HTTPException(400,'أدخل اسم منتج واضحًا')
+        effective = {**dict(old), **changes}
+        if 'price_halalas' in changes:
+            # Saving a price is the explicit admin approval; old V3 sample prices stay unapproved.
+            changes['price_approved']=int(bool(changes['price_halalas']))
+        if effective['enabled'] and (not effective['price_halalas'] or not (changes.get('price_approved', old['price_approved']))):
+            raise HTTPException(400,'اعتمد السعر صراحةً قبل تفعيل المنتج')
+        if options_value is not None:
+            product_options.configure(conn, product_id, old, value.options)
+        changes['updated_at']=utc_now()
+        assignments=','.join(f'{k}=?' for k in changes)
+        conn.execute(f'UPDATE products SET {assignments} WHERE id=?', (*[int(v) if isinstance(v,bool) else v for v in changes.values()], product_id))
+        current=dict(conn.execute('SELECT * FROM products WHERE id=?',(product_id,)).fetchone())
+        audit(conn, 'product_updated', product_id, dict(old), current)
+    return {'ok':True}
+
+
+@app.post('/api/admin/products/{product_id}/archive')
+def archive_product(product_id:str, _:bool=Depends(auth)):
+    with db() as conn:
+        old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
+        if not old:raise HTTPException(404)
+        conn.execute('UPDATE products SET archived=1,enabled=0,updated_at=? WHERE id=?',(utc_now(), product_id))
+        audit(conn, 'product_archived', product_id, dict(old), {'archived':1,'enabled':0})
+    return {'ok':True}
+
+
+@app.post('/api/admin/products/{product_id}/restore')
+def restore_product(product_id:str, _:bool=Depends(auth)):
+    with db() as conn:
+        old=conn.execute('SELECT * FROM products WHERE id=? AND archived=1',(product_id,)).fetchone()
+        if not old:raise HTTPException(404)
+        conn.execute('UPDATE products SET archived=0,enabled=0,updated_at=? WHERE id=?',(utc_now(), product_id))
+        audit(conn, 'product_restored', product_id, dict(old), {'archived':0,'enabled':0})
+    return {'ok':True}
+
+
+@app.post('/api/admin/products/{product_id}/image')
+async def upload_product_image(product_id:str, image:UploadFile=File(...), _:bool=Depends(auth)):
+    with db() as conn:
+        old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
+    if not old:raise HTTPException(404)
+    if image.content_type not in ('image/jpeg','image/png','image/webp'):
+        raise HTTPException(415,'اختر صورة JPG أو PNG أو WEBP')
+    raw=await image.read(MAX_UPLOAD_BYTES+1)
+    await image.close()
+    if not raw or len(raw)>MAX_UPLOAD_BYTES:raise HTTPException(413,'حجم الصورة الأقصى 3 ميجابايت')
+    try:
+        with Image.open(BytesIO(raw)) as im:
+            im.verify()
+        with Image.open(BytesIO(raw)) as im:
+            if im.width*im.height>8_000_000:raise HTTPException(413,'أبعاد الصورة كبيرة جدًا')
+            im.thumbnail((1200,1200))
+            cleaned=im.convert('RGB')
+            filename=uuid.uuid4().hex+'.webp'
+            MEDIA_PATH.mkdir(parents=True,exist_ok=True)
+            file_path=MEDIA_PATH/filename
+            cleaned.save(file_path,format='WEBP',quality=85,method=4)
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(415,'ملف الصورة غير صالح')
+    with db() as conn:
+        # Update only if still active; remove unused file if product archived concurrently.
+        cur=conn.execute('UPDATE products SET image=?, updated_at=? WHERE id=? AND archived=0',('/media/'+filename,utc_now(),product_id))
+        if cur.rowcount != 1:
+            file_path.unlink(missing_ok=True)
+            raise HTTPException(409,'المنتج لم يعد متاحًا للتعديل')
+        audit(conn, 'product_image_updated', product_id, {'image':old['image']}, {'image':'/media/'+filename})
+    return {'ok':True,'image':'/media/'+filename}
+
+
+class ZoneInput(BaseModel):
+    city: Literal['أبها','خميس مشيط','أحد رفيدة']
+    district: str = Field(min_length=2,max_length=90)
+    fee_halalas: int = Field(ge=0,le=1000000)
+    enabled: bool = True
+
+
+def normalized_district(district: str):
+    return ' '.join(district.strip().split())
+
+
+def reject_duplicate_zone(conn, city: str, district: str, exclude: str = ''):
+    # Strict app-level guard for legacy databases that may contain duplicate zones.
+    found = conn.execute('SELECT id,district FROM zones WHERE city=? AND id!=?', (city,exclude))
+    if any(normalized_district(r['district']).casefold() == district.casefold() for r in found):
+        raise HTTPException(409,'الحي مسجل بالفعل في المدينة؛ عدّل سعره بدل إضافته مرتين')
+
+
+@app.post('/api/admin/zones')
+def save_zone(zone:ZoneInput, _:bool=Depends(auth)):
+    district=normalized_district(zone.district)
+    if len(district)<2: raise HTTPException(400,'أدخل اسم حي صحيح')
+    zid=uuid.uuid4().hex[:12]
+    with db() as conn:
+        reject_duplicate_zone(conn,zone.city,district)
+        conn.execute('INSERT INTO zones VALUES(?,?,?,?,?)',(zid,zone.city,district,zone.fee_halalas,int(zone.enabled)))
+        audit(conn, 'zone_created', zid, None, {'city':zone.city,'district':district,'fee_halalas':zone.fee_halalas,'enabled':zone.enabled})
+    return {'id':zid}
+
+
+@app.put('/api/admin/zones/{zid}')
+def update_zone(zid:str, zone:ZoneInput, _:bool=Depends(auth)):
+    district=normalized_district(zone.district)
+    if len(district)<2: raise HTTPException(400,'أدخل اسم حي صحيح')
+    with db() as conn:
+        old=conn.execute('SELECT * FROM zones WHERE id=?',(zid,)).fetchone()
+        if not old: raise HTTPException(404)
+        reject_duplicate_zone(conn,zone.city,district,zid)
+        conn.execute('UPDATE zones SET city=?,district=?,fee_halalas=?,enabled=? WHERE id=?',
+                     (zone.city,district,zone.fee_halalas,int(zone.enabled),zid))
+        audit(conn,'zone_updated',zid,dict(old),dict(conn.execute('SELECT * FROM zones WHERE id=?',(zid,)).fetchone()))
+    return {'ok':True}
+
+
+class OrderUpdate(BaseModel):
+    fulfilment: Literal['new','accepted','preparing','delivering','delivered','canceled']
+    verify_bank_transfer: bool = False
+    confirm_collection: bool = False
+    note: str = Field(default='', max_length=250)
+
+
+ALLOWED_PROGRESS = {
+    'new': {'accepted','canceled'},
+    'accepted': {'preparing','canceled'},
+    'preparing': {'delivering','canceled'},
+    'delivering': {'delivered','canceled'},
+    'delivered': set(),
+    'canceled': set(),
+}
+
+
+@app.put('/api/admin/orders/{oid}')
+def manage_order(oid:str, payload:OrderUpdate, _:bool=Depends(auth)):
+    note=payload.note.strip()
+    with db() as conn:
+        database.begin_write(conn)
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        if not row:raise HTTPException(404)
+        old_fulfilment=row['fulfilment_status']
+        if payload.fulfilment!=old_fulfilment and payload.fulfilment not in ALLOWED_PROGRESS.get(old_fulfilment, set()):
+            raise HTTPException(409,'تغيير حالة الطلب غير مسموح. اتبع خطوات تجهيز الطلب بالترتيب')
+        if payload.verify_bank_transfer and payload.confirm_collection:
+            raise HTTPException(400,'لا تؤكد نوعين من المدفوعات في نفس العملية')
+        if (payload.verify_bank_transfer or payload.confirm_collection) and payload.fulfilment=='canceled':
+            raise HTTPException(409,'لا يمكن تأكيد التحصيل وإلغاء الطلب معًا')
+        if payload.verify_bank_transfer:
+            if row['method']!='bank' or row['payment_status']!='awaiting_transfer':
+                raise HTTPException(409,'تأكيد الحوالة متاح فقط للطلب البنكي المعلق')
+        if payload.confirm_collection:
+            if row['method']!='whatsapp' or row['payment_status']!='awaiting_confirmation':
+                raise HTTPException(409,'التحصيل اليدوي متاح فقط لطلب واتساب غير المدفوع')
+            if len(note)<5:
+                raise HTTPException(400,'اكتب ملاحظة توضح وسيلة التحصيل الفعلية قبل التأكيد')
+        paid = (payload.verify_bank_transfer or payload.confirm_collection or row['payment_status']=='paid')
+        if payload.fulfilment=='delivered' and not paid:
+            raise HTTPException(409,'التسليم يتطلب دفعًا حقيقيًا مؤكدًا؛ دفعات الاختبار لا تُقبل')
+        if payload.fulfilment=='canceled' and row['method']=='moyasar' and row['payment_status'] not in ('expired','canceled','refunded'):
+            raise HTTPException(409, 'تحقق من إلغاء الفاتورة أو انتهائها لدى مزود الدفع قبل إلغاء الطلب')
+        if payload.fulfilment=='canceled' and row['payment_status'] in ('paid','test_paid'):
+            raise HTTPException(409,'الطلب المدفوع يحتاج مراجعة الاسترداد قبل الإلغاء')
+        if old_fulfilment in ('delivered','canceled') and (payload.verify_bank_transfer or payload.confirm_collection):
+            raise HTTPException(409,'لا يمكن تحصيل مبالغ على طلب مغلق')
+        new_pay='paid' if (payload.verify_bank_transfer or payload.confirm_collection) else row['payment_status']
+        if new_pay!=row['payment_status']:
+            conn.execute('UPDATE orders SET payment_status=? WHERE id=?',(new_pay,oid))
+            kind='bank_transfer_verified' if payload.verify_bank_transfer else 'manual_collection_verified'
+            order_event(conn,oid,kind,row['payment_status'],new_pay,note or 'تم التحقق يدويًا من وصول المبلغ')
+        if payload.fulfilment=='canceled':
+            product_options.finish_reservations(conn, oid, restore=old_fulfilment in ('new','accepted') and row['payment_status']!='refunded')
+        elif payload.fulfilment=='delivered':
+            product_options.finish_reservations(conn, oid)
+        changed=(payload.fulfilment!=old_fulfilment)
+        if changed:
+            conn.execute("UPDATE orders SET fulfilment_status=?,delivered_at=CASE WHEN ?='delivered' THEN ? ELSE delivered_at END WHERE id=?",
+                         (payload.fulfilment,payload.fulfilment,utc_now(),oid))
+            order_event(conn,oid,'fulfilment_changed',old_fulfilment,payload.fulfilment,note)
+        elif note and new_pay==row['payment_status']:
+            order_event(conn,oid,'admin_note',old_fulfilment,old_fulfilment,note)
+        if note:
+            conn.execute('UPDATE orders SET admin_note=? WHERE id=?',(note,oid))
+    return {'ok':True,'payment_status':new_pay,'fulfilment':payload.fulfilment}
+
+
+@app.get('/api/admin/orders/{oid}/history')
+def order_history(oid:str, _:bool=Depends(auth)):
+    with db() as conn:
+        row=conn.execute('SELECT id,created,method,payment_status,fulfilment_status,admin_note,delivered_at FROM orders WHERE id=?',(oid,)).fetchone()
+        if not row: raise HTTPException(404)
+        events=[dict(r) for r in conn.execute("SELECT created,event_type,previous,current,note FROM order_events WHERE order_id=? ORDER BY id DESC", (oid,))]
+    return {'order':dict(row),'events':events}
+
+
+@app.get('/api/health')
+def health():
+    return {'ok':True,'service':'leafreef'}

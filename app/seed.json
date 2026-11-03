@@ -1,0 +1,394 @@
+{
+  "categories": [
+    {
+      "id": "basics",
+      "name": "أساسيات الطبخ",
+      "emoji": "🧄",
+      "description": "عبوات صغيرة للمكونات المستخدمة يوميًا"
+    },
+    {
+      "id": "cut",
+      "name": "خضار مقطعة ومجهزة",
+      "emoji": "🥕",
+      "description": "أصناف منفردة جاهزة للطبخ"
+    },
+    {
+      "id": "mix",
+      "name": "خلطات ومكسات الخضار",
+      "emoji": "🍲",
+      "description": "خلطات مشكلة أو مخصصة للوصفات"
+    },
+    {
+      "id": "mahshi",
+      "name": "خضار المحاشي",
+      "emoji": "🥒",
+      "description": "خضار محفورة وجاهزة للحشو"
+    },
+    {
+      "id": "leaves",
+      "name": "الورقيات والأعشاب",
+      "emoji": "🥬",
+      "description": "مغسولة ومجهزة حسب المنتج"
+    },
+    {
+      "id": "fruit",
+      "name": "فواكه جاهزة للأكل",
+      "emoji": "🍉",
+      "description": "فواكه مقطعة أو مجهزة للتناول"
+    },
+    {
+      "id": "dates",
+      "name": "التمور والمكسرات",
+      "emoji": "🌴",
+      "description": "عبوات التمر والسناك"
+    },
+    {
+      "id": "boxes",
+      "name": "البوكسات والعروض",
+      "emoji": "🧺",
+      "description": "مجموعات مختارة من منتجاتنا"
+    }
+  ],
+  "products": [
+    {
+      "id": "BAS-ONI-150",
+      "cat": "basics",
+      "name": "بصل أحمر مقطع",
+      "weight": 150,
+      "unit": "جم",
+      "image": "/static/assets/onion.webp",
+      "emoji": "🧅",
+      "demo_price_halalas": 500
+    },
+    {
+      "id": "BAS-TOM-150",
+      "cat": "basics",
+      "name": "طماطم مقطعة",
+      "weight": 150,
+      "unit": "جم",
+      "image": "/static/assets/tomato.webp",
+      "emoji": "🍅",
+      "demo_price_halalas": 500
+    },
+    {
+      "id": "BAS-GAR-050",
+      "cat": "basics",
+      "name": "ثوم مفروم",
+      "weight": 50,
+      "unit": "جم",
+      "image": "/static/assets/garlic.webp",
+      "emoji": "🧄",
+      "demo_price_halalas": 400
+    },
+    {
+      "id": "BAS-CHI-050",
+      "cat": "basics",
+      "name": "فلفل حار مقطع",
+      "weight": 50,
+      "unit": "جم",
+      "image": "/static/assets/chili.webp",
+      "emoji": "🌶️",
+      "demo_price_halalas": 300
+    },
+    {
+      "id": "BAS-GIN-100",
+      "cat": "basics",
+      "name": "زنجبيل شرائح",
+      "weight": 100,
+      "unit": "جم",
+      "image": "/static/assets/ginger.webp",
+      "emoji": "🫚",
+      "demo_price_halalas": 400
+    },
+    {
+      "id": "BAS-SCO-100",
+      "cat": "basics",
+      "name": "بصل أخضر مقطع",
+      "weight": 100,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🌱",
+      "demo_price_halalas": 400
+    },
+    {
+      "id": "CUT-CAR-500",
+      "cat": "cut",
+      "name": "جزر مقطع",
+      "weight": 500,
+      "unit": "جم",
+      "image": "/static/assets/carrot.webp",
+      "emoji": "🥕",
+      "demo_price_halalas": 900
+    },
+    {
+      "id": "CUT-PEP-500",
+      "cat": "cut",
+      "name": "فلفل رومي مقطع",
+      "weight": 500,
+      "unit": "جم",
+      "image": "/static/assets/pepper.webp",
+      "emoji": "🫑",
+      "demo_price_halalas": 1300
+    },
+    {
+      "id": "CUT-ZUC-500",
+      "cat": "cut",
+      "name": "كوسا مقطعة",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥒",
+      "demo_price_halalas": 1000
+    },
+    {
+      "id": "CUT-POT-500",
+      "cat": "cut",
+      "name": "بطاطس مقطعة",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥔",
+      "demo_price_halalas": 800
+    },
+    {
+      "id": "CUT-BEA-500",
+      "cat": "cut",
+      "name": "فاصوليا خضراء مقطعة",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🫛",
+      "demo_price_halalas": 1200
+    },
+    {
+      "id": "MIX-VEG-500",
+      "cat": "mix",
+      "name": "مكعبات خضار مشكلة",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥕",
+      "demo_price_halalas": 1400
+    },
+    {
+      "id": "MIX-KAB-500",
+      "cat": "mix",
+      "name": "خلطة كبسة",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🍚",
+      "demo_price_halalas": 1500
+    },
+    {
+      "id": "MIX-SOU-500",
+      "cat": "mix",
+      "name": "خلطة شوربة",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥣",
+      "demo_price_halalas": 1300
+    },
+    {
+      "id": "MIX-KSH-500",
+      "cat": "mix",
+      "name": "خلطة كشنة",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🧅",
+      "demo_price_halalas": 1200
+    },
+    {
+      "id": "MIX-EDA-500",
+      "cat": "mix",
+      "name": "خلطة إيدام",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🍲",
+      "demo_price_halalas": 1500
+    },
+    {
+      "id": "MIX-OVN-500",
+      "cat": "mix",
+      "name": "خلطة خضار للفرن",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🫑",
+      "demo_price_halalas": 1600
+    },
+    {
+      "id": "MAH-ZUC-500",
+      "cat": "mahshi",
+      "name": "كوسا محفورة للحشي",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥒",
+      "demo_price_halalas": 1600
+    },
+    {
+      "id": "MAH-EGG-500",
+      "cat": "mahshi",
+      "name": "باذنجان محفور للحشي",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🍆",
+      "demo_price_halalas": 1700
+    },
+    {
+      "id": "MAH-POT-500",
+      "cat": "mahshi",
+      "name": "بطاطس محفورة للحشي",
+      "weight": 500,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥔",
+      "demo_price_halalas": 1300
+    },
+    {
+      "id": "LEA-PAR-050",
+      "cat": "leaves",
+      "name": "بقدونس مفروم",
+      "weight": 50,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🌿",
+      "demo_price_halalas": 400
+    },
+    {
+      "id": "LEA-CIL-050",
+      "cat": "leaves",
+      "name": "كزبرة مفرومة",
+      "weight": 50,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🌿",
+      "demo_price_halalas": 400
+    },
+    {
+      "id": "LEA-MIN-050",
+      "cat": "leaves",
+      "name": "نعناع مجهز",
+      "weight": 50,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🍃",
+      "demo_price_halalas": 400
+    },
+    {
+      "id": "LEA-ROC-150",
+      "cat": "leaves",
+      "name": "جرجير مغسول",
+      "weight": 150,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥬",
+      "demo_price_halalas": 600
+    },
+    {
+      "id": "FRU-MIX-300",
+      "cat": "fruit",
+      "name": "فواكه مشكلة",
+      "weight": 300,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🍓",
+      "demo_price_halalas": 1500
+    },
+    {
+      "id": "FRU-WAT-300",
+      "cat": "fruit",
+      "name": "بطيخ مقطع",
+      "weight": 300,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🍉",
+      "demo_price_halalas": 1000
+    },
+    {
+      "id": "FRU-MAN-300",
+      "cat": "fruit",
+      "name": "مانجو مقطعة",
+      "weight": 300,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥭",
+      "demo_price_halalas": 1600
+    },
+    {
+      "id": "FRU-POM-150",
+      "cat": "fruit",
+      "name": "حبّ رمان",
+      "weight": 150,
+      "unit": "جم",
+      "image": null,
+      "emoji": "❤️",
+      "demo_price_halalas": 1000
+    },
+    {
+      "id": "DAT-SUK-250",
+      "cat": "dates",
+      "name": "تمر سكري",
+      "weight": 250,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🌴",
+      "demo_price_halalas": 1000
+    },
+    {
+      "id": "DAT-ALM-150",
+      "cat": "dates",
+      "name": "لوز",
+      "weight": 150,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥜",
+      "demo_price_halalas": 1400
+    },
+    {
+      "id": "DAT-MIX-150",
+      "cat": "dates",
+      "name": "مكسرات مشكلة",
+      "weight": 150,
+      "unit": "جم",
+      "image": null,
+      "emoji": "🥜",
+      "demo_price_halalas": 1500
+    },
+    {
+      "id": "BOX-COO-001",
+      "cat": "boxes",
+      "name": "بوكس أساسيات الطبخ",
+      "weight": 1,
+      "unit": "بوكس",
+      "image": null,
+      "emoji": "🧺",
+      "demo_price_halalas": 2900
+    },
+    {
+      "id": "BOX-VEG-001",
+      "cat": "boxes",
+      "name": "بوكس تجهيز الطبخ",
+      "weight": 1,
+      "unit": "بوكس",
+      "image": null,
+      "emoji": "🥬",
+      "demo_price_halalas": 4500
+    },
+    {
+      "id": "BOX-FRU-001",
+      "cat": "boxes",
+      "name": "بوكس فواكه",
+      "weight": 1,
+      "unit": "بوكس",
+      "image": null,
+      "emoji": "🍇",
+      "demo_price_halalas": 3800
+    }
+  ]
+}
