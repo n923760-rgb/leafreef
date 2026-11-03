@@ -1,0 +1,6 @@
+# Example only. Replace the invalid hostname with the owner's approved hostname.
+# The Caddy container must share leafreef_preview_edge with this preview service.
+shop.example.invalid {
+    encode gzip
+    reverse_proxy leafreef-preview:8080
+}
