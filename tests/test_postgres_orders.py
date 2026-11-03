@@ -1,0 +1,168 @@
+"""Exercise real order handlers on PostgreSQL with synthetic, test-only intake.
+
+The fixture replaces the database dependency inside pytest, after normal closed
+preview startup. There is no environment switch or application bypass added.
+No payment provider is contacted; provider scenarios replace moyasar_call.
+These serial embedded tests do not qualify production concurrency.
+"""
+from functools import partial
+import os
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+import pytest
+from fastapi.testclient import TestClient
+
+from app import database as d
+from app import main as m
+from scripts.export_postgres import export_postgres
+from postgres_harness import embedded_database
+from native_postgres_harness import native_database
+from test_checkout import client as sqlite_client, AUTH, enable, order
+import test_checkout as checkout_cases
+import test_product_options as option_cases
+import test_delivery_orders_v5 as delivery_cases
+
+
+@pytest.fixture
+def pg_client(sqlite_client,tmp_path,monkeypatch):
+    engine=os.environ.get('LEAFREEF_PG_TEST_ENGINE','embedded')
+    if engine not in ('embedded','native'):raise ValueError('Unknown PostgreSQL test engine')
+    schema='leafreef_qa_'+uuid.uuid4().hex if engine=='native' else 'leafreef_import'
+    sql=tmp_path/'source.sql'
+    export_postgres(m.DB_PATH,sql,schema)
+    context=native_database(sql,schema) if engine=='native' else embedded_database(sql)
+    with context as url:
+        monkeypatch.setattr(m,'DB_BACKEND','postgres-preview')
+        monkeypatch.setattr(m,'DATABASE_URL',url)
+        monkeypatch.setattr(m,'PG_SCHEMA',schema)
+        monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
+        monkeypatch.setattr(m,'ALLOW_LIVE_PAYMENTS',False)
+        monkeypatch.setattr(m,'PAYMENT_KEY','')
+        with TestClient(m.app) as client:
+            assert client.post('/api/checkout',json=order('none')).status_code==409
+            # Fixture-only replacement; the shipped database validation stays locked.
+            monkeypatch.setattr(m,'db',partial(d.postgres_database,url,schema))
+            monkeypatch.setattr(m,'ALLOW_CHECKOUT',True)
+            monkeypatch.setattr(m,'PAYMENT_KEY','sk_test_NOT_REAL_DO_NOT_USE')
+            async def no_external_provider(*args,**kwargs):
+                raise AssertionError('Payment provider calls must be replaced by a test fake')
+            monkeypatch.setattr(m,'moyasar_call',no_external_provider)
+            yield client
+
+
+CASES=[
+    checkout_cases.test_shipping_server_calculation_bank_verification,
+    checkout_cases.test_invalid_products_and_input,
+    delivery_cases.test_order_progress_and_audit_history,
+    delivery_cases.test_whatsapp_requires_actual_collection_note,
+    delivery_cases.test_cancellation_restrictions_and_bad_verification,
+    delivery_cases.test_shipping_snapshot_and_no_duplicate_districts,
+    option_cases.test_variant_and_modifier_snapshot_with_independent_stock,
+    option_cases.test_quotes_invalid_options_and_incompatible_modifiers,
+    option_cases.test_disabled_options_hidden_and_cannot_order,
+    option_cases.test_stale_admin_cannot_overwrite_order_reservation,
+    option_cases.test_reservation_cancel_releases_once,
+    option_cases.test_prepared_cancellation_does_not_restock_food,
+    option_cases.test_shared_stock_reservation_aggregates_and_releases_all_choices,
+    option_cases.test_cannot_drop_stock_tracking_with_live_reservation,
+]
+
+
+@pytest.mark.parametrize('case',CASES,ids=lambda case:case.__name__)
+def test_postgres_order_regressions(pg_client,case):
+    # Keep the same assertions as SQLite; engine differences must not weaken them.
+    case(pg_client)
+
+
+PAYMENT_CASES=[
+    checkout_cases.test_moyasar_not_credited_until_verified,
+    checkout_cases.test_invoice_amount_mismatch_never_marks_paid,
+    checkout_cases.test_uncertain_invoice_retry_never_calls_provider_twice,
+    checkout_cases.test_admin_payment_check_does_not_release_stock_until_cancel,
+    option_cases.test_unknown_invoice_creation_keeps_stock_for_review,
+]
+
+
+@pytest.mark.parametrize('case',PAYMENT_CASES,ids=lambda case:case.__name__)
+def test_postgres_provider_states_with_fake_provider(pg_client,case,monkeypatch):
+    case(pg_client,monkeypatch)
+
+
+def test_postgres_retry_is_one_order_one_reservation(pg_client):
+    zone=enable(pg_client);option_cases.config(pg_client)
+    payload={**option_cases.purchase(zone),'request_key':'a'*32}
+    first=pg_client.post('/api/checkout',json=payload)
+    assert first.status_code==200
+    second=pg_client.post('/api/checkout',json=payload)
+    assert second.status_code==200
+    for field in ('id','token','total','payment_status'):
+        assert second.json()[field]==first.json()[field]
+    assert option_cases.options(pg_client)['variants'][0]['stock']==1
+    with m.db() as conn:
+        assert conn.execute('SELECT count(*) FROM orders').fetchone()[0]==1
+        assert conn.execute('SELECT count(*) FROM checkout_requests').fetchone()[0]==1
+        assert conn.execute('SELECT quantity FROM stock_reservations').fetchone()[0]==1
+        assert conn.execute("SELECT count(*) FROM order_events WHERE event_type='order_created'").fetchone()[0]==1
+    assert pg_client.post('/api/checkout',json={**payload,'notes':'طلب مختلف'}).status_code==409
+    assert option_cases.options(pg_client)['variants'][0]['stock']==1
+
+
+@pytest.mark.parametrize('failure',['shared_stock','minimum','later_product'])
+def test_postgres_partial_reservation_rolls_back(pg_client,failure):
+    zone=enable(pg_client);option_cases.config(pg_client,stock=1)
+    payload=option_cases.purchase(zone,variant='default',mod='',price=550)
+    if failure=='shared_stock':
+        payload['items'].append(option_cases.purchase(zone,variant='default',price=650)['items'][0])
+    elif failure=='minimum':
+        with m.db() as conn:conn.execute("UPDATE config SET value='100000' WHERE key='minimum_halalas'")
+    else:payload['items'].append({'id':'MISSING','quantity':1})
+    before=option_cases.options(pg_client)
+    assert pg_client.post('/api/checkout',json=payload).status_code==409
+    assert option_cases.options(pg_client)==before
+    with m.db() as conn:
+        for table in ('orders','checkout_requests','stock_reservations','order_events'):
+            assert conn.execute('SELECT count(*) FROM '+table).fetchone()[0]==0
+
+
+native_only=pytest.mark.skipif(os.environ.get('LEAFREEF_PG_TEST_ENGINE')!='native',reason='Requires standalone PostgreSQL with independent connections')
+
+
+def simultaneous_orders(payload):
+    barrier=Barrier(2,timeout=10)
+    def send(_):
+        # The outer fixture already ran lifespan. Separate clients without a
+        # lifespan context create independent event loops and DB connections.
+        client=TestClient(m.app)
+        try:
+            barrier.wait()
+            return client.post('/api/checkout',json=payload)
+        finally:client.close()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        return list(pool.map(send,range(2)))
+
+
+@native_only
+def test_native_concurrent_last_package_not_oversold(pg_client):
+    zone=enable(pg_client);option_cases.config(pg_client,stock=1)
+    payload=option_cases.purchase(zone,variant='default',mod='',price=550)
+    results=simultaneous_orders(payload)
+    assert sorted(r.status_code for r in results)==[200,409]
+    assert option_cases.options(pg_client)['stock']==0
+    with m.db() as conn:
+        assert conn.execute('SELECT count(*) FROM orders').fetchone()[0]==1
+        assert conn.execute('SELECT sum(quantity) FROM stock_reservations').fetchone()[0]==1
+
+
+@native_only
+def test_native_concurrent_same_key_is_one_reservation(pg_client):
+    zone=enable(pg_client);option_cases.config(pg_client,stock=2)
+    payload={**option_cases.purchase(zone,variant='default',mod='',price=550),'request_key':'c'*32}
+    results=simultaneous_orders(payload)
+    assert all(r.status_code==200 for r in results)
+    assert results[0].json()['id']==results[1].json()['id']
+    assert option_cases.options(pg_client)['stock']==1
+    with m.db() as conn:
+        for table in ('orders','checkout_requests','stock_reservations'):
+            assert conn.execute('SELECT count(*) FROM '+table).fetchone()[0]==1
+        assert conn.execute('SELECT sum(quantity) FROM stock_reservations').fetchone()[0]==1

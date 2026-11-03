@@ -1,0 +1,350 @@
+"""Checkout and payment-state regressions. No real payments or network calls."""
+import os
+import pytest
+from fastapi.testclient import TestClient
+
+os.environ.setdefault('ADMIN_PASSWORD', 'TEST_STRONG_PASSWORD_32_CHARACTERS')
+os.environ.setdefault('PUBLIC_URL', 'https://store.example.test')
+os.environ.setdefault('MOYASAR_SECRET_KEY', 'sk_test_NOT_REAL_DO_NOT_USE')
+from app import main as m
+
+AUTH=('leafreef-admin','TEST_STRONG_PASSWORD_32_CHARACTERS')
+
+@pytest.fixture()
+def client(tmp_path,monkeypatch):
+    monkeypatch.setattr(m, 'DB_PATH', tmp_path/'leafreef.db')
+    monkeypatch.setattr(m, 'ADMIN_PASS', 'TEST_STRONG_PASSWORD_32_CHARACTERS')
+    monkeypatch.setattr(m, 'PUBLIC_URL', 'https://store.example.test')
+    monkeypatch.setattr(m, 'PAYMENT_KEY', 'sk_test_NOT_REAL_DO_NOT_USE')
+    monkeypatch.setattr(m, 'ALLOW_CHECKOUT', True)
+    with TestClient(m.app) as c:
+        yield c
+
+
+def enable(client, method='bank'):
+    assert client.put('/api/admin/products/BAS-ONI-150', auth=AUTH,json={'enabled':True,'price_halalas':550}).status_code==200
+    zone=client.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1200,'enabled':True})
+    assert zone.status_code==200
+    cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,'bank_name':'تجريبي','bank_iban':'SA'+'0'*22,'bank_owner':'Leaf reef','moyasar_active':method=='moyasar','minimum_halalas':0}
+    assert client.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
+    return zone.json()['id']
+
+
+def order(zone,method='bank',quantity=2):
+    return {'customer':'اختبار عميل','phone':'0500000000','zone_id':zone,'address':'شارع تجريبي قرب المعلم','notes':'اختبار فقط','method':method,'items':[{'id':'BAS-ONI-150','quantity':quantity}]}
+
+
+def test_new_store_is_off_and_admin_needs_auth(client):
+    res=client.get('/api/catalog').json()
+    assert res['shop_active'] is False
+    assert len(res['products'])==34
+    assert all(not p['enabled'] for p in res['products'])
+    assert client.get('/api/admin/data').status_code==401
+    assert client.post('/api/checkout',json=order('absent')).status_code==409
+
+
+def test_shipping_server_calculation_bank_verification(client):
+    zone=enable(client)
+    res=client.post('/api/checkout',json=order(zone))
+    assert res.status_code==200,res.text
+    d=res.json()
+    assert d['total']==2300 # two onions (2*550) + delivery (1200)
+    status=client.get(f"/api/orders/{d['id']}?token={d['token']}")
+    assert status.json()['status']=='awaiting_transfer'
+    assert client.get(f"/api/orders/{d['id']}?token=wrong").status_code==404
+    assert client.put(f"/api/admin/orders/{d['id']}",auth=AUTH,json={'fulfilment':'delivered','verify_bank_transfer':False}).status_code==409
+    ok=client.put(f"/api/admin/orders/{d['id']}",auth=AUTH,json={'fulfilment':'accepted','verify_bank_transfer':True})
+    assert ok.status_code==200
+    assert client.get(f"/api/orders/{d['id']}?token={d['token']}").json()['status']=='paid'
+
+
+def test_invalid_products_and_input(client):
+    zone=enable(client)
+    assert client.post('/api/checkout',json=order('unknown')).status_code==400
+    bad=order(zone);bad['items'][0]['id']='CUT-ZUC-500'
+    assert client.post('/api/checkout',json=bad).status_code==409
+    dupe=order(zone);dupe['items'].append(dupe['items'][0])
+    assert client.post('/api/checkout',json=dupe).status_code==400
+    badphone=order(zone);badphone['phone']='12345'
+    assert client.post('/api/checkout',json=badphone).status_code==422
+    assert client.put('/api/admin/products/CUT-CAR-500',auth=AUTH,json={'enabled':True,'price_halalas':0}).status_code==400
+
+
+def test_moyasar_not_credited_until_verified(client,monkeypatch):
+    zone=enable(client,'moyasar')
+    state={'paid':False,'invoice_id':'test_invoice_uuid'}
+    async def fake_moyasar(method,path,data=None):
+        if method=='POST':
+            assert path=='/invoices'
+            assert data['amount']==1750 # 550 + 1200
+            assert data['currency']=='SAR'
+            return {'id':state['invoice_id'],'url':'https://checkout.moyasar.com/invoices/sample'}
+        assert method=='GET' and path=='/invoices/'+state['invoice_id']
+        return {'id':state['invoice_id'],'amount':1750,'currency':'SAR','status':'paid' if state['paid'] else 'initiated'}
+    monkeypatch.setattr(m,'moyasar_call',fake_moyasar)
+    r=client.post('/api/checkout',json=order(zone,'moyasar',1));assert r.status_code==200,r.text
+    response=r.json();oid=response['id'];tok=response['token']
+    assert response['payment_url'].startswith('https://checkout.moyasar.com')
+    assert client.get(f'/api/orders/{oid}?token={tok}').json()['status']=='awaiting_payment'
+    state['paid']=True
+    assert client.get(f'/api/orders/{oid}?token={tok}').json()['status']=='test_paid'
+
+
+def test_invoice_amount_mismatch_never_marks_paid(client,monkeypatch):
+    zone=enable(client,'moyasar')
+    async def fake(method,path,data=None):
+        if method=='POST':return {'id':'inv_x','url':'https://checkout.moyasar.com/invoices/sample'}
+        return {'id':'inv_x','amount':1,'currency':'SAR','status':'paid'}
+    monkeypatch.setattr(m,'moyasar_call',fake)
+    response=client.post('/api/checkout',json=order(zone,'moyasar',1)).json()
+    assert client.get(f"/api/orders/{response['id']}?token={response['token']}").json()['status']=='awaiting_payment'
+
+
+def test_admin_can_add_disabled_product_without_exposing_before_launch(client):
+    res=client.post('/api/admin/products',auth=AUTH,json={
+        'name':'فلفل رومي شرائح','cat':'cut','weight':500,'unit':'جم','price_halalas':800,'emoji':'🫑','enabled':False})
+    assert res.status_code==200
+    p=next(x for x in client.get('/api/catalog').json()['products'] if x['id']==res.json()['id'])
+    assert p['name']=='فلفل رومي شرائح' and p['enabled']==0
+    assert client.post('/api/admin/products',auth=AUTH,json={'name':'منتج','cat':'invalid','weight':100,'price_halalas':100}).status_code==400
+
+
+def test_status_page_does_not_cache_or_forward_order_token(client):
+    response = client.get('/status?ref=demo&token=private')
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['referrer-policy'] == 'no-referrer'
+
+
+def test_checkout_rejects_whitespace_identity_and_address(client):
+    zone = enable(client)
+    for field in ('customer', 'address'):
+        body = order(zone)
+        body[field] = '          '
+        assert client.post('/api/checkout', json=body).status_code == 422
+    with m.db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 0
+
+
+def test_custom_categories_and_duplicate_drafts(client):
+    category={'name':'تجهيزات أسبوعية','sort':9,'enabled':False}
+    assert client.post('/api/admin/categories',json=category).status_code==401
+    res=client.post('/api/admin/categories',auth=AUTH,json=category)
+    assert res.status_code==200
+    cid=res.json()['id']
+    assert client.post('/api/admin/categories',auth=AUTH,json=category).status_code==409
+    assert cid not in [c['id'] for c in client.get('/api/catalog').json()['categories']]
+    pid=client.post('/api/admin/products',auth=AUTH,json={'name':'منتج جديد','cat':cid,'weight':250,'price_halalas':750,'description':'وصف المنتج'}).json()['id']
+    assert client.put('/api/admin/categories/'+cid,auth=AUTH,json={**category,'enabled':True}).status_code==200
+    assert len(client.get('/api/catalog').json()['categories'])==9
+    copy=client.post('/api/admin/products/'+pid+'/duplicate',auth=AUTH).json()['id']
+    p=next(p for p in client.get('/api/admin/data',auth=AUTH).json()['products'] if p['id']==copy)
+    assert p['enabled']==0 and p['price_approved']==0 and p['description']=='وصف المنتج'
+    assert p['options']['stock'] is None and p['options']['variants']==[]
+    assert client.post('/api/admin/products/'+pid+'/duplicate').status_code==401
+    assert client.put('/api/admin/products/'+copy,auth=AUTH,json={'enabled':True}).status_code==400
+    assert client.put('/api/admin/products/'+copy,auth=AUTH,json={'enabled':True,'price_halalas':800}).status_code==200
+    assert client.post('/api/admin/categories',auth=AUTH,json={**category,'name':'  '}).status_code==422
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'name':'  '}).status_code==400
+
+
+def test_private_preview_persists_catalog_and_keeps_checkout_locked(client,monkeypatch):
+    monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
+    cid=client.post('/api/admin/categories',auth=AUTH,json={'name':'قسم التجربة','sort':10,'enabled':True}).json()['id']
+    pid=client.post('/api/admin/products',auth=AUTH,json={'name':'منتج التجربة','cat':cid,'weight':150,'price_halalas':900,'description':'وصف محفوظ','enabled':False}).json()['id']
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'description':'تعديل محفوظ','price_halalas':950}).status_code==200
+    m.start_db()
+    products=client.get('/api/admin/data',auth=AUTH).json()['products']
+    p=next(p for p in products if p['id']==pid)
+    assert p['description']=='تعديل محفوظ' and p['price_halalas']==950 and p['cat']==cid
+    assert client.get('/api/catalog').json()['shop_active'] is False
+    assert client.post('/api/checkout',json=order('absent')).status_code==409
+    config={'shop_active':True,'whatsapp_active':False,'bank_active':False,'moyasar_active':False,'minimum_halalas':0}
+    assert client.put('/api/admin/config',auth=AUTH,json=config).status_code==409
+
+
+def test_multiple_transfer_destinations_snapshot_and_disabled_rejection(client):
+    zone=enable(client)
+    account={'kind':'wallet','name':'محفظة تجريبية','owner':'المنشأة','reference':'0500000000','enabled':True}
+    assert client.post('/api/admin/transfer-accounts',json=account).status_code==401
+    aid=client.post('/api/admin/transfer-accounts',auth=AUTH,json=account).json()['id']
+    catalog=client.get('/api/catalog').json()
+    assert len(catalog['transfer_accounts'])==2
+    # A stale client may not silently choose the first of multiple destinations.
+    assert client.post('/api/checkout',json=order(zone)).status_code==409
+    body={**order(zone),'transfer_account_id':aid}
+    result=client.post('/api/checkout',json=body)
+    assert result.status_code==200,result.text
+    d=result.json()
+    assert d['payment_status']=='awaiting_transfer'
+    changed={**account,'reference':'0511111111','enabled':False}
+    assert client.put('/api/admin/transfer-accounts/'+aid,auth=AUTH,json=changed).status_code==200
+    snapshot=client.get('/api/orders/'+d['id']+'?token='+d['token']).json()['transfer_account']
+    assert snapshot['reference']=='0500000000'
+    assert client.post('/api/checkout',json=body).status_code==409
+    assert not any(a['id']==aid for a in client.get('/api/catalog').json()['transfer_accounts'])
+    m.start_db()
+    assert client.get('/api/orders/'+d['id']+'?token='+d['token']).json()['transfer_account']==snapshot
+
+
+def test_transfer_account_validation_and_wallet_only_setup(client):
+    account={'kind':'bank','name':'بنك','owner':'منشأة','reference':'invalid','enabled':False}
+    assert client.post('/api/admin/transfer-accounts',auth=AUTH,json=account).status_code==422
+    assert client.post('/api/admin/transfer-accounts',auth=AUTH,json={**account,'kind':'wallet','reference':'https://example.test'}).status_code==422
+    wallet={**account,'kind':'wallet','reference':'0500000000','enabled':True}
+    aid=client.post('/api/admin/transfer-accounts',auth=AUTH,json=wallet).json()['id']
+    cfg={'shop_active':True,'whatsapp_active':False,'bank_active':True,'bank_iban':'','moyasar_active':False,'minimum_halalas':0}
+    assert client.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
+    assert client.get('/api/catalog').json()['bank_active'] is True
+    assert client.get('/api/catalog').json()['transfer_accounts'][0]['id']==aid
+    assert client.put('/api/admin/config',auth=AUTH,json={**cfg,'shop_active':False}).status_code==200
+    assert client.get('/api/catalog').json()['transfer_accounts']==[]
+
+
+def test_unified_transfer_form_detects_reference_and_can_change_it(client):
+    body={'name':'حساب موحد','owner':'المستفيد','reference':'sa'+'0'*22,'enabled':False}
+    aid=client.post('/api/admin/transfer-accounts',auth=AUTH,json=body).json()['id']
+    account=next(a for a in client.get('/api/admin/data',auth=AUTH).json()['transfer_accounts'] if a['id']==aid)
+    assert account['kind']=='bank' and account['reference']=='SA'+'0'*22
+    assert client.put('/api/admin/transfer-accounts/'+aid,auth=AUTH,json={**body,'reference':'0500000000'}).status_code==200
+    account=next(a for a in client.get('/api/admin/data',auth=AUTH).json()['transfer_accounts'] if a['id']==aid)
+    assert account['kind']=='wallet'
+    assert client.post('/api/admin/transfer-accounts',auth=AUTH,json={**body,'reference':'invalid'}).status_code==422
+
+
+def test_legacy_bank_moves_to_single_account_list_once(client):
+    enable(client)
+    data=client.get('/api/admin/data',auth=AUTH).json()
+    assert len(data['transfer_accounts'])==1
+    assert data['transfer_accounts'][0]['id']=='legacy'
+    assert data['config']['bank_iban']==''
+    m.start_db();m.start_db()
+    assert len(client.get('/api/admin/data',auth=AUTH).json()['transfer_accounts'])==1
+    a=data['transfer_accounts'][0]
+    assert client.put('/api/admin/transfer-accounts/legacy',auth=AUTH,json={**a,'enabled':False}).status_code==200
+    m.start_db()
+    assert client.get('/api/catalog').json()['transfer_accounts']==[]
+
+
+def test_bulk_product_operations_are_atomic_and_preserve_prices(client):
+    enable(client)
+    pid='BAS-ONI-150'
+    before=next(p for p in client.get('/api/admin/data',auth=AUTH).json()['products'] if p['id']==pid)
+    body={'ids':[pid],'action':'disable'}
+    assert client.put('/api/admin/products/bulk',json=body).status_code==401
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={**body,'ids':[pid,'missing']}).status_code==409
+    assert next(p for p in client.get('/api/admin/data',auth=AUTH).json()['products'] if p['id']==pid)['enabled']==1
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={**body,'ids':[pid,pid]}).status_code==400
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={**body,'action':'move','category_id':'missing'}).status_code==400
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json=body).json()['updated']==1
+    cats=client.get('/api/admin/data',auth=AUTH).json()['categories']
+    target=next(c['id'] for c in cats if c['id']!=before['cat'])
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={**body,'action':'move','category_id':target}).status_code==200
+    after=next(p for p in client.get('/api/admin/data',auth=AUTH).json()['products'] if p['id']==pid)
+    assert after['cat']==target and after['enabled']==0
+    assert after['price_halalas']==before['price_halalas'] and after['options']==before['options']
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={**body,'action':'enable'}).status_code==422
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={**body,'ids':[]}).status_code==422
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={**body,'ids':['x']*51}).status_code==422
+
+
+def test_checkout_retry_returns_same_order_without_second_reservation(client):
+    from concurrent.futures import ThreadPoolExecutor
+    zone=enable(client)
+    pid='BAS-ONI-150'
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'options':{'revision':0,'stock':2,'variants':[],'modifiers':[]}}).status_code==200
+    body={**order(zone,quantity=1),'request_key':'a'*32}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses=list(pool.map(lambda _:client.post('/api/checkout',json=body),range(2)))
+    assert all(r.status_code==200 for r in responses)
+    assert responses[0].json()['id']==responses[1].json()['id']
+    assert responses[0].json()['token']==responses[1].json()['token']
+    data=client.get('/api/admin/data',auth=AUTH).json()
+    assert len(data['orders'])==1
+    assert next(p for p in data['products'] if p['id']==pid)['options']['stock']==1
+    assert client.post('/api/checkout',json={**body,'quantity':3,'notes':'تغيير'}).status_code==409
+    m.start_db()
+    assert client.post('/api/checkout',json=body).json()['id']==responses[0].json()['id']
+
+
+def test_uncertain_invoice_retry_never_calls_provider_twice(client,monkeypatch):
+    from fastapi import HTTPException
+    zone=enable(client,method='moyasar');calls=[]
+    async def failed(*args,**kwargs):
+        calls.append(True)
+        raise HTTPException(502,'تعذر الاتصال')
+    monkeypatch.setattr(m,'moyasar_call',failed)
+    body={**order(zone,method='moyasar'),'request_key':'b'*32}
+    assert client.post('/api/checkout',json=body).status_code==502
+    assert client.post('/api/checkout',json=body).status_code==409
+    assert len(calls)==1
+    assert len(client.get('/api/admin/data',auth=AUTH).json()['orders'])==1
+
+
+def test_review_deadline_is_optional_and_saved_per_order(client):
+    zone=enable(client)
+    cfg=client.get('/api/admin/data',auth=AUTH).json()['config']
+    assert cfg['pending_review_minutes']=='0'
+    payload={'shop_active':True,'whatsapp_active':False,'bank_active':True,'moyasar_active':False,'minimum_halalas':0,'pending_review_minutes':30}
+    assert client.put('/api/admin/config',auth=AUTH,json=payload).status_code==200
+    oid=client.post('/api/checkout',json=order(zone)).json()['id']
+    due=client.get('/api/admin/data',auth=AUTH).json()['orders'][0]['review_due_at']
+    assert due
+    assert client.put('/api/admin/config',auth=AUTH,json={**payload,'pending_review_minutes':90}).status_code==200
+    m.start_db()
+    assert next(o for o in client.get('/api/admin/data',auth=AUTH).json()['orders'] if o['id']==oid)['review_due_at']==due
+    assert client.put('/api/admin/config',auth=AUTH,json={**payload,'pending_review_minutes':-1}).status_code==422
+
+
+def test_admin_payment_check_does_not_release_stock_until_cancel(client,monkeypatch):
+    zone=enable(client,method='moyasar')
+    client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'options':{'revision':0,'stock':3,'variants':[],'modifiers':[]}})
+    async def provider(method,path,data=None):
+        return {'id':'inv-check','url':'https://pay.example.test/inv-check','currency':'SAR','amount':2300,'status':'expired'}
+    monkeypatch.setattr(m,'moyasar_call',provider)
+    oid=client.post('/api/checkout',json=order(zone,method='moyasar')).json()['id']
+    url='/api/admin/orders/'+oid+'/check-payment'
+    assert client.post(url).status_code==401
+    assert client.post(url,auth=AUTH).json()['payment_status']=='expired'
+    products=client.get('/api/admin/data',auth=AUTH).json()['products']
+    assert next(p for p in products if p['id']=='BAS-ONI-150')['options']['stock']==1
+    assert client.put('/api/admin/orders/'+oid,auth=AUTH,json={'fulfilment':'canceled'}).status_code==200
+    products=client.get('/api/admin/data',auth=AUTH).json()['products']
+    assert next(p for p in products if p['id']=='BAS-ONI-150')['options']['stock']==3
+    assert client.post('/api/admin/orders/missing/check-payment',auth=AUTH).status_code==404
+
+
+def test_product_creation_retry_resumes_one_draft(client):
+    from concurrent.futures import ThreadPoolExecutor
+    category=client.get('/api/admin/data',auth=AUTH).json()['categories'][0]['id']
+    body={'name':'مسودة موحدة','cat':category,'weight':150,'price_halalas':500,'enabled':False,'create_key':'d'*32}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results=list(pool.map(lambda _:client.post('/api/admin/products',auth=AUTH,json=body),range(2)))
+    assert all(r.status_code==200 for r in results)
+    pid=results[0].json()['id'];assert results[1].json()['id']==pid
+    m.start_db()
+    assert client.post('/api/admin/products',auth=AUTH,json=body).json()['id']==pid
+    products=client.get('/api/admin/data',auth=AUTH).json()['products']
+    assert len(products)==35
+    assert next(p for p in products if p['id']==pid)['enabled']==0
+    assert client.post('/api/admin/products',json=body).status_code==401
+
+
+def test_unified_catalog_acceptance_with_photo_options_and_locked_checkout(client,monkeypatch,tmp_path):
+    from io import BytesIO
+    from PIL import Image
+    monkeypatch.setattr(m,'MEDIA_PATH',tmp_path/'media')
+    monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
+    cid=client.post('/api/admin/categories',auth=AUTH,json={'name':'قسم قبول تجريبي','sort':12,'enabled':True}).json()['id']
+    pid=client.post('/api/admin/products',auth=AUTH,json={'name':'منتج القبول','cat':cid,'weight':150,'price_halalas':500,'create_key':'e'*32}).json()['id']
+    result=client.put('/api/admin/products/'+pid,auth=AUTH,json={'description':'وصف المنتج','price_halalas':500,'options':{'revision':0,'stock':5,'variants':[],'modifiers':[]}})
+    assert result.status_code==200
+    photo=BytesIO();Image.new('RGB',(20,20),'green').save(photo,format='PNG')
+    upload=client.post('/api/admin/products/'+pid+'/image',auth=AUTH,files={'image':('photo.png',photo.getvalue(),'image/png')})
+    assert upload.status_code==200
+    image_url=upload.json()['image'];assert client.get(image_url).status_code==200
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'enabled':True}).status_code==200
+    m.start_db()
+    data=client.get('/api/admin/data',auth=AUTH).json()
+    p=next(p for p in data['products'] if p['id']==pid)
+    assert p['image']==image_url and p['description']=='وصف المنتج' and p['options']['stock']==5
+    assert client.post('/api/checkout',json={**order('absent'),'items':[{'id':pid,'quantity':1}]}).status_code==409
