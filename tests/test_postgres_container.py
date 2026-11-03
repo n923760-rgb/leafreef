@@ -1,0 +1,117 @@
+"""Actual isolated Compose stack acceptance; opt-in CI only, synthetic data."""
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import time
+import uuid
+
+import httpx
+import pytest
+
+from app import main as m
+from scripts.export_postgres import export_postgres
+from test_checkout import AUTH, client, order
+
+
+@pytest.mark.skipif(os.environ.get('LEAFREEF_CONTAINER_TEST') != '1',
+                    reason='Requires an explicitly enabled disposable Docker Compose runner')
+def test_closed_postgres_compose_stack(client, tmp_path):
+    project = 'leafreef-pg-ci-' + uuid.uuid4().hex
+    schema = 'leafreef_qa_' + uuid.uuid4().hex
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+    envfile = tmp_path / 'preview.env'
+    password = secrets.token_hex(32)
+    fd = os.open(envfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w') as output:
+        output.write(f'POSTGRES_PASSWORD={password}\nADMIN_PASSWORD={AUTH[1]}\n'
+                     f'LEAFREEF_PG_SCHEMA={schema}\nLEAFREEF_PG_HTTP_PORT={port}\n'
+                     'LEAFREEF_PG_IMAGE=leafreef-postgres-preview:ci\n')
+    # No ambient project variables or .env from another stack are used.
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(('COMPOSE_', 'LEAFREEF_', 'POSTGRES_', 'ADMIN_', 'PUBLIC_URL', 'MOYASAR_'))}
+    command = ['docker', 'compose', '--env-file', str(envfile), '-p', project,
+               '-f', str(Path(__file__).resolve().parents[1] / 'compose.postgres.preview.yaml')]
+
+    def run(*args, data=None, check=True):
+        result = subprocess.run(command + list(args), input=data, capture_output=True,
+                                env=env, timeout=120)
+        if check:
+            assert result.returncode == 0, 'Disposable Compose operation failed; private diagnostics withheld'
+        return result
+
+    model = json.loads(run('config', '--format', 'json').stdout)
+    app = model['services']['leafreef']
+    assert app['environment']['LEAFREEF_ALLOW_CHECKOUT'] == '0'
+    assert app['environment']['LEAFREEF_ALLOW_LIVE_PAYMENTS'] == '0'
+    assert not app['environment']['MOYASAR_SECRET_KEY']
+    assert app['ports'][0]['host_ip'] == '127.0.0.1'
+    assert not model['services']['postgres'].get('ports')
+    assert app['read_only'] is True and 'ALL' in app['cap_drop']
+    for kind in ('container', 'network', 'volume'):
+        listed = subprocess.run(['docker', kind, 'ls', '-q', '--filter',
+                                 'label=com.docker.compose.project=' + project],
+                                capture_output=True, env=env, timeout=15, check=True)
+        assert not listed.stdout.strip(), 'Disposable project identity already exists'
+    sql = tmp_path / 'seed.sql'
+    before = m.DB_PATH.read_bytes()
+    export_postgres(m.DB_PATH, sql, schema)
+    base = f'http://127.0.0.1:{port}'
+    settings = {'shop_active': False, 'whatsapp_active': False, 'bank_active': False,
+                'moyasar_active': False, 'minimum_halalas': 7300}
+    with httpx.Client(base_url=base, timeout=10, trust_env=False) as api:
+        def ready():
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                try:
+                    response = api.get('/api/catalog')
+                    if response.status_code == 200:
+                        return response.json()
+                except httpx.RequestError:
+                    pass
+                time.sleep(.5)
+            pytest.fail('PostgreSQL preview API did not become ready')
+
+        try:
+            run('up', '-d', 'postgres')
+            # The explicit import precedes app startup; the app never seeds PostgreSQL.
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                status = run('exec', '-T', 'postgres', 'pg_isready', '-h', '127.0.0.1', '-U', 'leafreef_preview',
+                             '-d', 'leafreef_preview', check=False)
+                if status.returncode == 0:
+                    break
+                time.sleep(.5)
+            else:
+                pytest.fail('Disposable PostgreSQL did not become ready')
+            run('exec', '-T', 'postgres', 'psql', '-U', 'leafreef_preview', '-d', 'leafreef_preview',
+                '--set=ON_ERROR_STOP=1', data=sql.read_bytes())
+            run('up', '-d', '--no-build', 'leafreef')
+            catalog = ready()
+            assert catalog['shop_active'] is False and len(catalog['products']) == 34
+            assert api.get('/api/admin/data').status_code == 401
+            assert api.get('/api/admin/data', auth=AUTH).status_code == 200
+            assert api.put('/api/admin/config', auth=AUTH, json=settings).status_code == 200
+            assert api.put('/api/admin/config', auth=AUTH, json={**settings, 'shop_active': True}).status_code == 409
+            assert api.post('/api/checkout', json=order('missing')).status_code == 409
+            run('restart', 'leafreef')
+            assert ready()['minimum_halalas'] == 7300
+            container = run('ps', '-q', 'leafreef').stdout.decode().strip()
+            state = json.loads(subprocess.run(['docker', 'inspect', container], capture_output=True,
+                                             env=env, timeout=15, check=True).stdout)[0]
+            assert state['Config']['User'] == 'leafreef'
+            assert state['HostConfig']['ReadonlyRootfs'] is True
+            assert state['HostConfig']['Memory'] == 320 * 1024 * 1024
+            run('stop', 'postgres')
+            response = api.get('/api/catalog')
+            assert response.status_code >= 500  # No SQLite fallback when PostgreSQL disappears.
+            run('start', 'postgres')
+            assert ready()['minimum_halalas'] == 7300
+            assert api.post('/api/checkout', json=order('missing')).status_code == 409
+        finally:
+            run('down', '--volumes', '--remove-orphans')
+    assert m.DB_PATH.read_bytes() == before
