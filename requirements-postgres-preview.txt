@@ -1,0 +1,3 @@
+# Optional experimental preview driver; production qualification is pending.
+-r requirements.txt
+psycopg[binary]>=3.2,<4

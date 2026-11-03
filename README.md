@@ -1,0 +1,39 @@
+# Leaf reef
+
+Arabic storefront and mobile-first administration for prepared produce in Abha and Khamis Mushait.
+
+**Development preview — not approved for production.** Checkout and live payments remain disabled. Real products, prices, images and delivery coverage require owner approval.
+
+## Current implementation
+
+- RTL storefront, category navigation, product details and basket.
+- Administration for products, optional package/preparation choices, categories, orders, delivery zones and a unified bank/wallet account list.
+- Server-calculated integer halala totals, order idempotency, stock reservations and payment verification rules.
+- SQLite development backend; experimental closed PostgreSQL administration profile and an opt-in standalone PostgreSQL test harness.
+
+## Local preview
+
+Use Python 3.12. Create an isolated environment and install `requirements.txt`. Copy `.env.example` to a private environment configuration and set a unique administrator password of at least 16 characters. The application reads process environment variables; it does not automatically load a `.env` file.
+
+Keep `LEAFREEF_ALLOW_CHECKOUT=0`, `LEAFREEF_ALLOW_LIVE_PAYMENTS=0` and `MOYASAR_SECRET_KEY` empty. Run `uvicorn app.main:app --host 127.0.0.1 --port 8080` with that environment. Compose preview instructions are in [PRIVATE_PREVIEW_AR.md](PRIVATE_PREVIEW_AR.md).
+
+## Verification
+
+The last completed local checkpoint passed **150 Python tests and 61 JavaScript tests**. Three standalone PostgreSQL checks were not run; this is not a production qualification.
+
+```bash
+python -m pytest -q -rs
+node --test tests/*.test.cjs
+```
+
+Optional embedded PostgreSQL tests require the module paths documented in [POSTGRES_MIGRATION_AR.md](POSTGRES_MIGRATION_AR.md). Without those dependencies, additional tests skip. Standalone concurrency tests require the separate disposable test database described in [POSTGRES_NATIVE_TEST_AR.md](POSTGRES_NATIVE_TEST_AR.md).
+
+## Project references
+
+- [AGENTS.md](AGENTS.md): implementation boundaries and verify-before-next-step rule.
+- [README_AR_V6.md](README_AR_V6.md): Arabic implementation history.
+- [VERIFICATION_2026_11_03.md](VERIFICATION_2026_11_03.md): acceptance evidence and open limitations.
+- [PORTABILITY_AR.md](PORTABILITY_AR.md): SQLite backup and restoration.
+- [RELEASE_CHECKLIST_AR.md](RELEASE_CHECKLIST_AR.md): release requirements.
+
+Do not commit environment secrets, databases, customer data, SQL exports or local backups. This repository does not authorize production deployment or changes to other VPS projects.

@@ -1,0 +1,23 @@
+name: leafreef-preview
+services:
+  leafreef:
+    build: .
+    restart: unless-stopped
+    env_file: .env.preview
+    volumes:
+      - preview_data:/srv/app/data
+    ports:
+      - "127.0.0.1:8088:8080"
+    read_only: true
+    tmpfs: /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 320m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+volumes:
+  preview_data:

@@ -1,0 +1,5 @@
+# This is a template only. Replace the domain with the one you own.
+shop.YOUR-DOMAIN.sa {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8088
+}

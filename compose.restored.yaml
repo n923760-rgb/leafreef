@@ -1,0 +1,10 @@
+# Optional, local SQLite preview only. Use on a NEW host/project after restoration.
+# The restored-data directory must already exist and belong to uid/gid 10001.
+services:
+  leafreef:
+    volumes:
+      - type: bind
+        source: ./restored-data
+        target: /srv/app/data
+        bind:
+          create_host_path: false

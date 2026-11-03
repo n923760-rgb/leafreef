@@ -1,0 +1,18 @@
+name: leafreef
+services:
+  leafreef:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - leafreef_data:/srv/app/data
+    ports:
+      - "127.0.0.1:${LEAFREEF_BIND_PORT:-8088}:8080"
+    read_only: true
+    tmpfs: /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 320m
+    cpus: 0.5
+volumes:
+  leafreef_data:

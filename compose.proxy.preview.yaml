@@ -1,0 +1,12 @@
+# Optional preview HTTPS attachment; use only after reviewing the shared proxy.
+services:
+  leafreef:
+    networks:
+      default: {}
+      preview_edge:
+        aliases:
+          - leafreef-preview
+networks:
+  preview_edge:
+    external: true
+    name: leafreef_preview_edge

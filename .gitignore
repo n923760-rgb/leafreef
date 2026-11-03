@@ -1,0 +1,30 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Persistent customer data and private exports
+data/
+media/
+backups/
+restored-data/
+*.db
+*.db-*
+*.sqlite*
+*.sql
+*.wire.log
+# Local dependencies and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+.DS_Store
+# Generated delivery artifacts; canonical app is app/static/
+*.zip
+Admin_V6_preview.html
+Customer_V6_preview.html

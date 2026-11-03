@@ -1,0 +1,5 @@
+# Optional development-only SQL parser and temporary PostgreSQL integration test.
+# Never install pgserver into the production application image.
+pglast>=7,<8
+psycopg[binary]>=3.2,<4
+pgserver==0.1.4
