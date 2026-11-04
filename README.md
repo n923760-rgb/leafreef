@@ -19,7 +19,7 @@ Keep `LEAFREEF_ALLOW_CHECKOUT=0`, `LEAFREEF_ALLOW_LIVE_PAYMENTS=0` and `MOYASAR_
 
 ## Verification
 
-The latest local Python checkpoint passed **162 tests with 8 skips**. The existing JavaScript checkpoint passed **61 tests**. [Standalone PostgreSQL 17 qualification](https://github.com/n923760-rgb/leafreef/actions/runs/41673821038/job/126049275835) passed **30 cases with zero skips**, including migration, concurrency, backup recovery, and TCP disconnect/retry checks before and after COMMIT. The legacy pgserver path remains unexecuted. Production recovery, TLS and broader fault qualification remain pending. See [POSTGRES_DISCONNECT_AR.md](POSTGRES_DISCONNECT_AR.md) and [POSTGRES_RECOVERY_AR.md](POSTGRES_RECOVERY_AR.md).
+The latest local Python checkpoint passed **162 tests with 9 skips**. The existing JavaScript checkpoint passed **61 tests**. [Standalone PostgreSQL 17 qualification](https://github.com/n923760-rgb/leafreef/actions/runs/41673821038/job/126049275835) passed **30 cases with zero skips**, including migration, concurrency, backup recovery, and TCP disconnect/retry checks before and after COMMIT. [Actual isolated container acceptance](https://github.com/n923760-rgb/leafreef/actions/runs/41773312130/job/126387790612?pr=3) passed one compound case without skips: image build, synthetic import, admin access, closed checkout, persistence, database outage and recovery. See [POSTGRES_CONTAINER_PREVIEW_AR.md](POSTGRES_CONTAINER_PREVIEW_AR.md). Eight locally skipped cases run in the separate native/container jobs; the legacy pgserver path remains unexecuted. Production recovery, TLS and broader fault qualification remain pending. See [POSTGRES_DISCONNECT_AR.md](POSTGRES_DISCONNECT_AR.md) and [POSTGRES_RECOVERY_AR.md](POSTGRES_RECOVERY_AR.md).
 
 ```bash
 python -m pytest -q -rs
@@ -32,6 +32,7 @@ Optional embedded PostgreSQL tests require the module paths documented in [POSTG
 
 - [AGENTS.md](AGENTS.md): implementation boundaries and verify-before-next-step rule.
 - [README_AR_V6.md](README_AR_V6.md): Arabic implementation history.
+- [VERIFICATION_2026_11_04.md](VERIFICATION_2026_11_04.md): isolated PostgreSQL container acceptance.
 - [VERIFICATION_2026_11_03.md](VERIFICATION_2026_11_03.md): acceptance evidence and open limitations.
 - [PORTABILITY_AR.md](PORTABILITY_AR.md): SQLite backup and restoration.
 - [RELEASE_CHECKLIST_AR.md](RELEASE_CHECKLIST_AR.md): release requirements.
