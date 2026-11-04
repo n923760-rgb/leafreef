@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app import main as m
 from native_postgres_harness import native_database, validate_test_url
 from scripts.export_postgres import TABLES, export_postgres
+from scripts.postgres_bundle import create, stage
 from test_checkout import AUTH, client, enable, order
 
 native_only = pytest.mark.skipif(os.environ.get('LEAFREEF_PG_TEST_ENGINE') != 'native',
@@ -121,6 +122,20 @@ def test_native_backup_restore(client, tmp_path, monkeypatch, corrupt):
             with os.fdopen(fd, 'wb') as output:
                 output.write(dump.stdout)
             assert stat.S_IMODE(backup.stat().st_mode) == 0o600
+            media = tmp_path / 'source-media'
+            media.mkdir()
+            (media / 'synthetic.webp').write_bytes(b'synthetic image bytes')
+            private = tmp_path / 'synthetic.env'
+            private.write_text('SYNTHETIC_SETTINGS=only\n')
+            private.chmod(0o600)
+            bundle = tmp_path / 'recovery.zip'
+            create(backup, media, private, bundle)
+            recovered = tmp_path / 'recovery-stage'
+            stage(bundle, recovered)
+            assert (recovered / 'private.env').read_bytes() == private.read_bytes()
+            assert (recovered / 'media/synthetic.webp').read_bytes() == (media / 'synthetic.webp').read_bytes()
+            assert (recovered / 'database.dump').read_bytes() == backup.read_bytes()
+            backup = recovered / 'database.dump'
             target_name = 'leafreef_test_r_' + uuid.uuid4().hex
             with fresh_database(url, target_name) as target_url:
                 with pytest.raises(RuntimeError, match='already exists'):
