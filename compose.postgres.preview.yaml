@@ -1,0 +1,57 @@
+name: leafreef-postgres-preview
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leafreef_preview
+      POSTGRES_DB: leafreef_preview
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a unique hexadecimal preview database password}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "leafreef_preview", "-d", "leafreef_preview"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  leafreef:
+    image: ${LEAFREEF_PG_IMAGE:-leafreef-postgres-preview:local}
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres-preview
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a unique preview administrator password}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8089}
+      LEAFREEF_DB_BACKEND: postgres-preview
+      LEAFREEF_DATABASE_URL: postgresql://leafreef_preview:${POSTGRES_PASSWORD:?Set a hexadecimal preview password}@postgres:5432/leafreef_preview
+      LEAFREEF_PG_SCHEMA: ${LEAFREEF_PG_SCHEMA:-leafreef_preview}
+      LEAFREEF_ALLOW_CHECKOUT: "0"
+      LEAFREEF_ALLOW_LIVE_PAYMENTS: "0"
+      MOYASAR_SECRET_KEY: ""
+    ports:
+      - "127.0.0.1:${LEAFREEF_PG_HTTP_PORT:-8089}:8080"
+    volumes:
+      - pg_media:/srv/app/data
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 320m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; data=json.load(urllib.request.urlopen('http://127.0.0.1:8080/api/catalog',timeout=3)); assert data['shop_active'] is False"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+volumes:
+  pg_data:
+  pg_media:
