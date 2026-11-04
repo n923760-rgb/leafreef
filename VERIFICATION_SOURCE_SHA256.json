@@ -109,8 +109,10 @@
     "production_qualified": false
   },
   "runtime_role": {
-    "status": "PENDING_CONTAINER_CI",
+    "status": "PASS_CONTAINER_CI",
     "unit_passed": 5,
-    "production_qualified": false
+    "production_qualified": false,
+    "source_commit": "d7f90b74f36556d3339e193c84a50dcceea73a43",
+    "evidence": "https://github.com/n923760-rgb/leafreef/actions/runs/41835349896/job/126593190010?pr=5"
   }
 }
