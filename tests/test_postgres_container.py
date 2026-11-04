@@ -13,6 +13,7 @@ import pytest
 
 from app import main as m
 from scripts.export_postgres import export_postgres
+from scripts.postgres_runtime_role import runtime_sql
 from test_checkout import AUTH, client, order
 
 
@@ -26,9 +27,10 @@ def test_closed_postgres_compose_stack(client, tmp_path):
         port = probe.getsockname()[1]
     envfile = tmp_path / 'preview.env'
     password = secrets.token_hex(32)
+    app_password = secrets.token_hex(32)
     fd = os.open(envfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as output:
-        output.write(f'POSTGRES_PASSWORD={password}\nADMIN_PASSWORD={AUTH[1]}\n'
+        output.write(f'POSTGRES_PASSWORD={password}\nPOSTGRES_APP_PASSWORD={app_password}\nADMIN_PASSWORD={AUTH[1]}\n'
                      f'LEAFREEF_PG_SCHEMA={schema}\nLEAFREEF_PG_HTTP_PORT={port}\n'
                      'LEAFREEF_PG_IMAGE=leafreef-postgres-preview:ci\n')
     # No ambient project variables or .env from another stack are used.
@@ -90,6 +92,18 @@ def test_closed_postgres_compose_stack(client, tmp_path):
                 pytest.fail('Disposable PostgreSQL did not become ready')
             run('exec', '-T', 'postgres', 'psql', '-U', 'leafreef_preview', '-d', 'leafreef_preview',
                 '--set=ON_ERROR_STOP=1', data=sql.read_bytes())
+            run('exec', '-T', 'postgres', 'psql', '-U', 'leafreef_preview', '-d', 'leafreef_preview',
+                '--set=ON_ERROR_STOP=1', data=runtime_sql(schema, app_password).encode())
+            # Exercise forbidden operations in transactions which always roll back on disconnect.
+            for forbidden in [f'CREATE TABLE {schema}.forbidden(id int)',
+                              f'ALTER TABLE {schema}.products ADD COLUMN forbidden int',
+                              f'TRUNCATE {schema}.products CASCADE',
+                              f'DELETE FROM {schema}.audit_log',
+                              f'UPDATE {schema}.order_events SET note=note',
+                              'SET ROLE leafreef_preview', 'CREATE SCHEMA forbidden']:
+                denied = run('exec', '-T', '-e', 'PGPASSWORD=' + app_password, 'postgres', 'psql', '-h', '127.0.0.1', '-U', 'leafreef_app', '-d', 'leafreef_preview',
+                             '--set=ON_ERROR_STOP=1', data=('BEGIN; ' + forbidden + '; ROLLBACK;').encode(), check=False)
+                assert denied.returncode != 0 and (b'permission denied' in denied.stderr or b'must be owner' in denied.stderr)
             run('up', '-d', '--no-build', 'leafreef')
             catalog = ready()
             assert catalog['shop_active'] is False and len(catalog['products']) == 34
