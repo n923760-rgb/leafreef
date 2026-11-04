@@ -31,7 +31,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a unique preview administrator password}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8089}
       LEAFREEF_DB_BACKEND: postgres-preview
-      LEAFREEF_DATABASE_URL: postgresql://leafreef_preview:${POSTGRES_PASSWORD:?Set a hexadecimal preview password}@postgres:5432/leafreef_preview
+      LEAFREEF_DATABASE_URL: postgresql://leafreef_app:${POSTGRES_APP_PASSWORD:?Set a unique hexadecimal runtime password}@postgres:5432/leafreef_preview
       LEAFREEF_PG_SCHEMA: ${LEAFREEF_PG_SCHEMA:-leafreef_preview}
       LEAFREEF_ALLOW_CHECKOUT: "0"
       LEAFREEF_ALLOW_LIVE_PAYMENTS: "0"
