@@ -3,11 +3,6 @@
   "timezone": "Asia/Riyadh",
   "scope": "runtime source, settings, tests and project instructions; excludes data, secrets, media and documentation",
   "previous_checkpoint_verified": true,
-  "python": {
-    "passed": 162,
-    "skipped": 9,
-    "failed": 0
-  },
   "javascript": {
     "passed": 61,
     "skipped": 0,
@@ -66,12 +61,14 @@
     "tests/test_product_options.py": "8997a171e9db04acefb47b9ebdaf075cce9211ade9e24fb3e127784f9493a436",
     "tests/test_native_postgres_migration.py": "1d29a4864807569d0da8d99d3fba29e1f5323f0965829adb21a63ac310759944",
     ".github/workflows/qualification.yml": "837ea1a195c2d34c80e27c8e725324886ddbce4007350feb0a7f98ce1958e607",
-    "tests/test_native_postgres_restore.py": "27283f7b27839bd07e230df4893f060b0d523fa0f28b5b3f23b2e0f320dd33b6",
+    "tests/test_native_postgres_restore.py": "9c60ceaa6e93f7b2a3937a9aac4ae50c139dc7cb2cddbcff0059da4ba3aeeefe",
     "tests/test_native_postgres_disconnect.py": "37890e9d5e3c435cf259470c039e61ae425409151e4e24376563a260f56f8b8c",
     "Dockerfile.postgres-preview": "99a8105cd790037ae5b5c139265414e9bec896d8d35fe2408d452461ca627c90",
     "compose.postgres.preview.yaml": "26d235ff579457dd788263eb3d74e283e787db3e2b6e0082094af211fa0bb72d",
     "postgres-preview.env.example": "408a8d1c10eb3835b466487200dc460ea8b299ba6675af30ef5e09be5b44cbca",
-    "tests/test_postgres_container.py": "398727e0a0504d2b1c2fd9f1a064a5906152ab4f5c67fb95d93e64280e0be92b"
+    "tests/test_postgres_container.py": "398727e0a0504d2b1c2fd9f1a064a5906152ab4f5c67fb95d93e64280e0be92b",
+    "scripts/postgres_bundle.py": "b7b998547db45a51b36b367d782431179b4cea9278774e3f55387ee81b37a0e0",
+    "tests/test_postgres_bundle.py": "fc7401263a59c87523f982f60cf6c5b3c05816089ab7bd71661592a416a817da"
   },
   "native_qualification": {
     "passed": 30,
@@ -90,6 +87,23 @@
     "failed": 0,
     "source_commit": "47e5ed64f6f3ae99fd91b48fb66f4e41a0219577",
     "evidence": "https://github.com/n923760-rgb/leafreef/actions/runs/41773312130/job/126387790612?pr=3",
+    "production_qualified": false
+  },
+  "previous_python_checkpoint": {
+    "passed": 162,
+    "skipped": 9,
+    "failed": 0
+  },
+  "python": {
+    "scope": "new bundle unit tests only; full suite runs in CI",
+    "passed": 8,
+    "skipped": 0,
+    "failed": 0
+  },
+  "bundle_native_qualification": {
+    "status": "PASS",
+    "source_commit": "df881eb0b4ed73a682e51a9137b8196e0a7eb4b0",
+    "evidence": "https://github.com/n923760-rgb/leafreef/actions/runs/41828633714/job/126569926263?pr=4",
     "production_qualified": false
   }
 }
