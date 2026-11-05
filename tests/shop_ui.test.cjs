@@ -3,11 +3,11 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
-async function fixture(){
+async function fixture(overrides={}){
   const nodes=new Map();
   function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
   const catalog={shop_active:true,categories:[{id:'basics',name:'أساسيات',emoji:'🌱'}],products:[{id:'onion',name:'بصل',cat:'basics',price_halalas:550,enabled:true,unit:'جم',weight:150}],zones:[{id:'zone',fee_halalas:1000}],minimum_halalas:0};
-  const context=vm.createContext({Intl,URL,console,clearTimeout(){},setTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{getElementById:node,addEventListener(){},activeElement:null,body:{style:{},children:[]},querySelector:()=>null},fetch:async()=>({ok:true,json:async()=>catalog})});
+  const context=vm.createContext({Intl,URL,console,clearTimeout(){},setTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{getElementById:node,addEventListener(){},activeElement:null,body:{style:{},children:[]},querySelector:()=>null},fetch:async()=>({ok:true,json:async()=>catalog}),...overrides});
   vm.runInContext(code,context);await new Promise(r=>setImmediate(r));
   return {node,run:s=>vm.runInContext(s,context)};
 }
@@ -27,3 +27,18 @@ test('malformed saved quantities do not inflate demand or totals',async()=>{cons
 test('empty search offers an actionable recovery',async()=>{const {node,run}=await fixture();run("app.query='missing';productUI()");assert.match(node('productsGrid').innerHTML,/id="resetFilters"/);assert.equal(node('resultCount').textContent,'0 منتج');});
 test('product photograph is an accessible details control',async()=>{const {node,run}=await fixture();run('productUI()');assert.match(node('productsGrid').innerHTML,/<button type="button" class="pImage" data-product="onion" aria-label="تفاصيل بصل">/);});
 test('each transfer destination appears separately with escaped names',async()=>{const {node,run}=await fixture();run("app.catalog.bank_active=true;app.catalog.transfer_accounts=[{id:'bank1',kind:'bank',name:'بنك',owner:'المنشأة'},{id:'wallet1',kind:'wallet',name:'<img onerror=x>',owner:'المستفيد'}];setupForm()");const html=node('paymentOptions').innerHTML;assert.match(html,/value="bank:bank1"/);assert.match(html,/value="bank:wallet1"/);assert.match(html,/&lt;img onerror=x&gt;/);assert.doesNotMatch(html,/<img onerror=x>/);});
+test('announcement renders as plain text and empty text hides strip',async()=>{const {node,run}=await fixture();run("app.catalog.announcement='<img onerror=alert(1)> إعلان';");await run('init()');assert.equal(node('storeAnnouncement').textContent,'<img onerror=alert(1)> إعلان');assert.equal(node('storeAnnouncement').innerHTML,'');assert.equal(node('storeAnnouncement').hidden,false);run("app.catalog.announcement='';");await run('init()');assert.equal(node('storeAnnouncement').hidden,true);});
+
+test('manual order reaches tracking without storing a duplicate contact message',async()=>{
+ const location={origin:'https://store.example',href:''};let sessionWrites=0;let submitted;
+ const {node,run}=await fixture({location,crypto:require('node:crypto').webcrypto,TextEncoder,capture:options=>{submitted=JSON.parse(options.body)},localStorage:{getItem:()=>null,setItem(){throw Error('blocked')},removeItem(){throw Error('blocked')}},sessionStorage:{setItem(){sessionWrites++;throw Error('blocked')}}});
+ run("document.querySelector=()=>({value:'whatsapp'});updateQty('onion',1)");
+ for(const [id,value] of Object.entries({zone:'zone',customer:'عميل تجريبي',phone:'0500000000',address:'عنوان اختباري'}))node(id).value=value;
+ run("fetch=async(url,options)=>{capture(options);return {ok:true,json:async()=>({id:'ORDER-1',token:'tracking-token',total:1550,whatsapp:'966500000000',payment_url:null})}};");
+ await run('checkout()');
+ assert.equal(new URL(location.href).pathname,'/status');
+ assert.equal(new URL(location.href).searchParams.get('ref'),'ORDER-1');
+ assert.equal(new URL(location.href).searchParams.get('token'),'tracking-token');
+ assert.equal(submitted.method,'whatsapp');assert.match(submitted.request_key,/^[a-f0-9]{32}$/);assert.equal(run('count()'),0);
+ assert.equal(sessionWrites,0);assert.equal(node('submitOrder').disabled,false);
+});

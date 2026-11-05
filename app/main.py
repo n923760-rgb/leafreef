@@ -122,7 +122,7 @@ def start_db():
                 conn.execute('''INSERT INTO products (id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved)
                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                              (p['id'], p['cat'], p['name'], p['weight'], p['unit'], None, p['image'], p['emoji'], 0, ix, '', 0, utc_now(), 0))
-        defaults = {'shop_active':'0', 'whatsapp':'', 'bank_name':'', 'bank_iban':'', 'bank_owner':'', 'bank_active':'0', 'whatsapp_active':'1', 'moyasar_active':'0', 'shipping_note':'رسوم التوصيل حسب الحي', 'minimum_halalas':'0','pending_review_minutes':'0'}
+        defaults = {'announcement_text':'', 'announcement_enabled':'0', 'shop_active':'0', 'whatsapp':'', 'bank_name':'', 'bank_iban':'', 'bank_owner':'', 'bank_active':'0', 'whatsapp_active':'1', 'moyasar_active':'0', 'shipping_note':'رسوم التوصيل حسب الحي', 'minimum_halalas':'0','pending_review_minutes':'0'}
         for key, val in defaults.items():
             conn.execute('INSERT INTO config (key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING', (key, val))
         transfer_accounts.migrate_legacy(conn)
@@ -215,7 +215,7 @@ def catalog():
         populated_cats = {p['cat'] for p in products}
         categories = [c for c in categories if c['id'] in populated_cats]
     # Keep unconfirmed items visible for browsing demo but never purchasable.
-    return {'shop_active':active, 'categories':categories, 'products':products,
+    return {'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
@@ -280,6 +280,13 @@ def order_event(conn, oid, event_type, previous, current, note=''):
     # Events contain no customer name, phone, address or payment provider secret.
     conn.execute('''INSERT INTO order_events (order_id,created,event_type,previous,current,note)
                     VALUES (?,?,?,?,?,?)''', (oid, utc_now(), event_type, previous, current, note[:250]))
+
+
+def order_whatsapp_url(cfg, oid):
+    phone=cfg.get('whatsapp','')
+    if cfg.get('whatsapp_active')!='1' or not re.fullmatch(r'9665[0-9]{8}',phone): return None
+    message=f'مرحبًا، أود متابعة طلبي لدى ليف ريف رقم {oid} وترتيب التأكيد والدفع معكم.'
+    return 'https://wa.me/'+phone+'?text='+quote(message)
 
 
 def order_payload(row):
@@ -430,6 +437,8 @@ async def public_order(oid: str, token: str):
     # Payment status is NOT taken from the user redirect URL.
     status = await reconcile_invoice(row) if row['method']=='moyasar' else row['payment_status']
     result=order_payload(row); result['status']=status
+    with db() as conn:
+        result['whatsapp_url']=order_whatsapp_url(config(conn), row['id'])
     if row['method']=='moyasar' and status not in ('paid','test_paid','refunded','expired','canceled') and row['invoice_url'] and row['invoice_url'].startswith('https://'):
         result['payment_url']=row['invoice_url']
     return result
@@ -461,6 +470,8 @@ def admin_data(_: bool=Depends(auth)):
 
 
 class AdminConfig(BaseModel):
+    announcement_text: str = Field(default='', max_length=180)
+    announcement_enabled: bool = False
     shop_active: bool
     whatsapp: str = Field(default='',max_length=20)
     whatsapp_active: bool
@@ -487,6 +498,9 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
     if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم')
     values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':payload.bank_iban.replace(' ','')}
     if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
+    for key in ('announcement_text','announcement_enabled'):
+        if key not in payload.model_fields_set: values.pop(key,None)
+    if 'announcement_text' in values: values['announcement_text']=values['announcement_text'].strip()
     with db() as conn:
         for k,v in values.items(): conn.execute('INSERT INTO config(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(k,'1' if v is True else '0' if v is False else str(v)))
         transfer_accounts.migrate_legacy(conn)

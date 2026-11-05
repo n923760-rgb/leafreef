@@ -48,3 +48,12 @@ button,input,select,textarea{font-family:inherit}button{cursor:pointer}button:di
 .adminPage .ordersListTable thead{display:none}.adminPage .ordersListTable,.adminPage .ordersListTable tbody,.adminPage #ordersRows>tr,.adminPage #ordersRows>tr>td{display:block;width:100%;box-sizing:border-box}.adminPage #ordersRows>tr{padding:0;margin:12px 0;border:0}.adminPage #ordersRows .orderCardCell{padding:0;border:0}.adminPage #ordersRows td:before{display:none}.orderCard{border:1px solid #e2e9dc;border-radius:14px;background:white;overflow:hidden}.orderCard>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;cursor:pointer;padding:16px;list-style:none}.orderCard>summary::-webkit-details-marker{display:none}.orderCardIdentity strong,.orderCardIdentity small,.orderCardTotal strong,.orderCardTotal small{display:block;overflow-wrap:anywhere}.orderCard small{font-size:12px;color:#6d7e67;margin-top:4px}.orderCardTotal{text-align:left}.orderCard .statusPill{font-size:11px;justify-self:start}.orderCardPrompt{grid-column:1/-1;font-size:12px;color:#3d6c46}.orderCardPrompt:after{content:' ＋'}.orderCard[open] .orderCardPrompt:after{content:' −'}.orderCardBody{border-top:1px solid var(--line);padding:0 16px 16px;font-size:14px}.orderCardBody section{border-bottom:1px solid var(--line);padding-block:14px}.orderCardBody section:last-child{border:0;padding-bottom:0}.orderCardBody h3{font-size:14px;margin:0 0 10px}.orderCardBody p{margin:7px 0;overflow-wrap:anywhere}.orderPhone{text-align:right}.orderCustomerNote{background:#f5f8f1;border-radius:8px;padding:10px}.orderCardBody .orderButtons{display:flex;flex-wrap:wrap;gap:8px}.orderCardBody .fulfilment{width:100%}.orderCardBody .orderNote{width:100%;margin-top:10px}
 
 .orderNoteState{color:#946116!important;grid-column:1/-1}.orderNoteState:empty{display:none}
+
+/* Owner-managed announcement: plain text, no animation or empty space. */
+.storeAnnouncement{background:#edf3e9;color:#294b32;text-align:center;padding:10px 20px;font-size:.875rem;line-height:1.7;overflow-wrap:anywhere;white-space:pre-line;border-bottom:1px solid #dce7d8}
+.storeAnnouncement[hidden]{display:none}
+.storePage .simpleMain{padding-bottom:100px}
+.storePage .topCategories{scrollbar-width:thin;scroll-padding-inline:16px}
+.storePage .simpleFootnote{margin-top:32px;line-height:1.7}
+.storePage .resultCard #waLink{margin-block:14px 6px}
+@media(prefers-reduced-motion:reduce){.storePage *{scroll-behavior:auto!important}}
