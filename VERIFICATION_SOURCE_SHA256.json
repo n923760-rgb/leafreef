@@ -1,5 +1,5 @@
 {
-  "checked_date": "2026-11-04",
+  "checked_date": "2026-11-06",
   "timezone": "Asia/Riyadh",
   "scope": "runtime source, settings, tests and project instructions; excludes data, secrets, media and documentation",
   "previous_checkpoint_verified": true,
@@ -18,16 +18,16 @@
     "Dockerfile": "c689619dc49862f8b4e9b595e5a6880ce18b8b9b3182de35428c85708f6e8976",
     "app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "app/database.py": "899a6104e97c6aaa61e4964213ed4b491bf55d9adb06387aa04206e9f41900de",
-    "app/main.py": "9827ad11ee5fdd382632b0ff2909daf46f9ada817828c1bcc65de1056d4ac977",
+    "app/main.py": "7a4d953682b45729c85647e0091e762b16422364c5d035dd1e78076bbb3cff77",
     "app/options.py": "46eb96d3be85b99a3d5e7a93770cc308b5afdec15ffae406f4c4c10b96fda8ad",
     "app/seed.json": "0a53be2da6b122bbcba8c5b8866a894653ecf69fc39fb44a30b0bab348b226ce",
-    "app/static/admin.html": "1f0b26ddd0f671c128ee184b6f6eb6311bd2f9e8d940210eca18613911463eaa",
-    "app/static/admin.js": "873e656c3bf07c2f971886d16378ef67560f61fb938d9feef3e2f09ce8868758",
-    "app/static/index.html": "37e1cad962aefba6fff3435a661fb4d74fbb6aa3fcae3077ff0c4f4fe20d250c",
-    "app/static/refinements.css": "ada7cd27fca421ef9f0622822969fe6d9683bf1becc9f028ae6046c3bf84720a",
-    "app/static/shop.js": "12673b633e1c5e406680b86e9ad35da2f8f3bd7904450de84e1c7343693b4db6",
-    "app/static/status.html": "550ff59f09bf0fdb4960b9f19efa230bb4ebfc479f857c41594844da2737af30",
-    "app/static/status.js": "2f9a9f5664b17e43e07900307cc3713830d76ab886d0b39b8d683bbf2490fc3f",
+    "app/static/admin.html": "5aabd490318cc37dab0a5126621cd4d84b47449ccad563f978506b5895ba3d41",
+    "app/static/admin.js": "ec1c4c5437229d5913ef9ee6f54b273d323d453148d28ee7b7d7438d7cc68803",
+    "app/static/index.html": "6ce3a473efda47d2d9f706d97d18df0666db36089bb901522944b02b5e55d0cb",
+    "app/static/refinements.css": "f6c818596bf17161c4a83b1754859b42f33c9b333618d7c7aae5ded559d38ae1",
+    "app/static/shop.js": "4f1d99bc74f865d394a0fa99a796e178da8ad3b1f023b285fed03ca6cb5179c7",
+    "app/static/status.html": "afc7059cc2dd34764161f951f906ca464c13d1c9d9febea7860d99455d1e177f",
+    "app/static/status.js": "3e27daf7a0f37edcb9d2758cadca058a833b1d7cf92c394158c87339afae8128",
     "app/static/styles.css": "7a34df669d1757dbb0edde90a4d1ffe7c1c09eff8092bb27293d2526455ca4f5",
     "app/transfer_accounts.py": "a14471e05702cc77cc7cd1f27cea952636da2ed6d497745047b6d39ec6881af7",
     "compose.preview.yaml": "d87259994ab31aabffe788dcf9d3a9b0d215f001ca62d80d6fb18bcb0de23656",
@@ -46,8 +46,8 @@
     "tests/postgres_harness.py": "2ecb019805fa90371efa38d33dbba6b0472610a25c8e29c67260105a7b9ca819",
     "tests/postgres_preview_server.mjs": "aaae457e6b188b7ddefe504432d16f470cba6bafe87360e0b698b9c60ea2b055",
     "tests/postgres_rehearsal.mjs": "e7642dd2a85ce8f4bdba63473a0decdf3be141aa02e7131d887fa8ce40e06578",
-    "tests/shop_ui.test.cjs": "7d7f5c5d050c22afea1ec18ee155a6a612e24be83e11a2e2b0bb089e9b99b9e7",
-    "tests/status_ui.test.cjs": "cb4f04aa955ee1f1ce136192746096b1deb5a445f5c482b77f88c663bfe00bf4",
+    "tests/shop_ui.test.cjs": "060764bf2fd3a9a522e8967bc8b9778d4ecd121376638785c18dea39172153ea",
+    "tests/status_ui.test.cjs": "e99b5d4c61881263e2d8c40e74a8396a8af3ce0722d5148b658c116c1b1b914f",
     "tests/test_category_admin.py": "fca2cfb804f02d2529a246f0930067778d6b3d7dd75ca39560614ec1db6191ef",
     "tests/test_checkout.py": "4c4687dd9de8294bf8ecdcf639664813c14960d07e34c0c3e0e0ef37c55c6a55",
     "tests/test_data_archive.py": "8268ea011d7abd9400881ff18a2f9902953f1e2dc60dd9bcc8904dd8803f67d4",
@@ -70,7 +70,8 @@
     "scripts/postgres_bundle.py": "b7b998547db45a51b36b367d782431179b4cea9278774e3f55387ee81b37a0e0",
     "tests/test_postgres_bundle.py": "fc7401263a59c87523f982f60cf6c5b3c05816089ab7bd71661592a416a817da",
     "scripts/postgres_runtime_role.py": "7e54379b102bd015e7b668e6c921f491ed5b0e6a485276c1af0c7a81ed4d8e8e",
-    "tests/test_postgres_runtime_role.py": "d104146c4523a5a494c3b9ece508f1611774b35bf58e30ea4293dee8d3b445e2"
+    "tests/test_postgres_runtime_role.py": "d104146c4523a5a494c3b9ece508f1611774b35bf58e30ea4293dee8d3b445e2",
+    "tests/test_store_contact.py": "5e1d3b87de0ee2b3c602616962cd6989f0f67983c22095102dd01da05e2efd3d"
   },
   "native_qualification": {
     "passed": 30,
@@ -114,5 +115,20 @@
     "production_qualified": false,
     "source_commit": "d7f90b74f36556d3339e193c84a50dcceea73a43",
     "evidence": "https://github.com/n923760-rgb/leafreef/actions/runs/41835349896/job/126593190010?pr=5"
+  },
+  "store_contact_checkpoint": {
+    "python_local": {
+      "passed": 121,
+      "skipped": 34,
+      "failed": 0
+    },
+    "javascript": {
+      "passed": 65,
+      "skipped": 0,
+      "failed": 0
+    },
+    "visual_qa": "NOT_RUN",
+    "production_deploy": "NOT_RUN",
+    "note": "Historical PostgreSQL evidence retained; current branch CI must be checked separately."
   }
 }
