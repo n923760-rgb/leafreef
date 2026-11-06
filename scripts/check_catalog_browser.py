@@ -110,6 +110,23 @@ def main():
                     assert page.locator('#productEditor').evaluate('d=>d.scrollWidth<=d.clientWidth')
                     assert not errors, 'Browser JavaScript errors occurred'
                     print('PASS: admin_optional_inventory_save_reload_and_new_product')
+                    # Synthetic tracking response exercises the actual confirmation DOM only.
+                    import json
+                    tracking = {'id':'QA-ORDER','status':'awaiting_confirmation','fulfilment':'new',
+                                'method':'whatsapp','subtotal':5000,'shipping':1000,'total':6000,
+                                'items':[{'name':'منتج اختبار','quantity':2}],
+                                'whatsapp_url':'https://wa.me/966500000000?text=QA-ORDER'}
+                    page.route('**/api/orders/QA-ORDER?token=synthetic',lambda route:route.fulfill(
+                        status=200,content_type='application/json',body=json.dumps(tracking)))
+                    for width in (320,390,768,1280):
+                        page.set_viewport_size({'width':width,'height':900})
+                        page.goto(base+'/status?ref=QA-ORDER&token=synthetic',wait_until='load')
+                        expect(page.locator('#priceSummary')).to_be_visible()
+                        expect(page.locator('#orderTitle')).to_have_text('استلمنا طلبك')
+                        expect(page.locator('#waLink')).to_have_attribute('href',tracking['whatsapp_url'])
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                        expect(page.locator('#status')).to_have_text('بانتظار تأكيد المتجر')
+                    print('PASS: confirmation_totals_layout_and_order_whatsapp_link')
                     browser.close()
                 assert api.get('/api/catalog').json()['shop_active'] is False
         finally:
