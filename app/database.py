@@ -77,7 +77,7 @@ class PostgresConnection:
 
 
 def validate_preview(backend, url, schema, checkout, live_payments, payment_key):
-    if backend not in ('sqlite','postgres-preview'):
+    if backend not in ('sqlite','postgres-preview','postgres-manual'):
         raise RuntimeError('Unsupported LEAFREEF_DB_BACKEND')
     if backend=='sqlite':
         if url:raise RuntimeError('PostgreSQL URL requires explicit postgres-preview backend')
@@ -86,8 +86,8 @@ def validate_preview(backend, url, schema, checkout, live_payments, payment_key)
         raise RuntimeError('Set a PostgreSQL connection URL for the preview')
     if not re.fullmatch(r'leafreef_[a-z][a-z0-9_]{0,53}',schema):
         raise RuntimeError('Use a dedicated lowercase leafreef_ preview schema')
-    if checkout or live_payments or payment_key:
-        raise RuntimeError('PostgreSQL preview requires checkout and payments disabled')
+    if live_payments or payment_key or (backend=='postgres-preview' and checkout):
+        raise RuntimeError('PostgreSQL preview requires checkout and payments disabled; manual mode forbids payment keys')
 
 
 def connect_postgres(url):
@@ -133,7 +133,7 @@ def account_order(conn):
     return 'legacy_rowid' if isinstance(conn,PostgresConnection) else 'rowid'
 
 
-def verify_preview_schema(conn):
+def verify_preview_schema(conn, *, require_closed=True):
     # Imported schema only: no automatic creation, migration or sample reseeding.
     for table in ('categories','products','zones','config','orders','order_events','audit_log',
                   'stock_reservations','transfer_accounts','product_create_requests','checkout_requests'):
@@ -142,5 +142,10 @@ def verify_preview_schema(conn):
     if not identity or identity['is_identity']!='YES':
         raise RuntimeError('Re-export with the current migration tool before PostgreSQL preview')
     active=conn.execute("SELECT value FROM config WHERE key='shop_active'").fetchone()
-    if not active or active['value']!='0':
+    if not active or active['value'] not in ('0','1') or (require_closed and active['value']!='0'):
         raise RuntimeError('PostgreSQL preview requires a closed imported store')
+
+    if not require_closed:
+        electronic=conn.execute("SELECT value FROM config WHERE key='moyasar_active'").fetchone()
+        if not electronic or electronic['value']!='0':
+            raise RuntimeError('Manual PostgreSQL mode requires electronic payments disabled')
