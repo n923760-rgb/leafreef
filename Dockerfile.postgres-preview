@@ -4,6 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt requirements-postgres-preview.txt ./
 RUN pip install --no-cache-dir -r requirements-postgres-preview.txt
 COPY app ./app
+RUN chmod -R a+rX /srv/app/app
 RUN groupadd -g 10001 -r leafreef && useradd -u 10001 -g 10001 -r -m leafreef && mkdir -p /srv/app/data && chown leafreef /srv/app/data
 USER leafreef
 EXPOSE 8080

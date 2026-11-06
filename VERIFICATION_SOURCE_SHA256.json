@@ -18,11 +18,11 @@
     "Dockerfile": "c689619dc49862f8b4e9b595e5a6880ce18b8b9b3182de35428c85708f6e8976",
     "app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "app/database.py": "899a6104e97c6aaa61e4964213ed4b491bf55d9adb06387aa04206e9f41900de",
-    "app/main.py": "7a4d953682b45729c85647e0091e762b16422364c5d035dd1e78076bbb3cff77",
+    "app/main.py": "f7b5063baad160ed625f7394cf2347b6837c11cc11dd819cd3d37b9579dbe4cc",
     "app/options.py": "46eb96d3be85b99a3d5e7a93770cc308b5afdec15ffae406f4c4c10b96fda8ad",
     "app/seed.json": "0a53be2da6b122bbcba8c5b8866a894653ecf69fc39fb44a30b0bab348b226ce",
-    "app/static/admin.html": "5aabd490318cc37dab0a5126621cd4d84b47449ccad563f978506b5895ba3d41",
-    "app/static/admin.js": "ec1c4c5437229d5913ef9ee6f54b273d323d453148d28ee7b7d7438d7cc68803",
+    "app/static/admin.html": "ef69e684152fb140d2501ca01b6e1393e04f4d4f291eac33acf5d968e0ac71a7",
+    "app/static/admin.js": "3f3be20760a19fbf104b9f55b5d98f590852272843b5d47db30d09a757f94166",
     "app/static/index.html": "6ce3a473efda47d2d9f706d97d18df0666db36089bb901522944b02b5e55d0cb",
     "app/static/refinements.css": "f6c818596bf17161c4a83b1754859b42f33c9b333618d7c7aae5ded559d38ae1",
     "app/static/shop.js": "4f1d99bc74f865d394a0fa99a796e178da8ad3b1f023b285fed03ca6cb5179c7",
@@ -40,7 +40,7 @@
     "scripts/check_preview.py": "91f42c076ec1a0ba979f0a3f338a0985c712fc99e0b951973ce790b56b500f4f",
     "scripts/data_archive.py": "a4a1c2f8d30a7b8d3b807fefd38c393c69dde0cd7140f65253780e692ab3b4f3",
     "scripts/export_postgres.py": "fa485b753864ca4ed505eceb4287797c3bc34a69e278aa534d6c18094cbecf04",
-    "tests/admin_ui.test.cjs": "f9459fb08194d5528193b7c14e4b37530d89c88ee58f2f832f9fe33c83ad5afd",
+    "tests/admin_ui.test.cjs": "67c2190f738066bde2cf7ea43ff31abb4cc8c7eb87c9d8e5eee17c08cb0e7dae",
     "tests/checkout_retry_ui.test.cjs": "1153cd1830fe5136595fa05731024e92b0bc7a0ca4aec5cd41bb9708fbff6488",
     "tests/native_postgres_harness.py": "cd5b99cf72cb118846952c44bf18993c85469293b734478b5bc2c6462660da48",
     "tests/postgres_harness.py": "2ecb019805fa90371efa38d33dbba6b0472610a25c8e29c67260105a7b9ca819",
@@ -49,7 +49,7 @@
     "tests/shop_ui.test.cjs": "060764bf2fd3a9a522e8967bc8b9778d4ecd121376638785c18dea39172153ea",
     "tests/status_ui.test.cjs": "e99b5d4c61881263e2d8c40e74a8396a8af3ce0722d5148b658c116c1b1b914f",
     "tests/test_category_admin.py": "fca2cfb804f02d2529a246f0930067778d6b3d7dd75ca39560614ec1db6191ef",
-    "tests/test_checkout.py": "4c4687dd9de8294bf8ecdcf639664813c14960d07e34c0c3e0e0ef37c55c6a55",
+    "tests/test_checkout.py": "04f073944727fe3b32ce52ce3fa4bb213b2115c0a36db0cdfc86e84a93866fb0",
     "tests/test_data_archive.py": "8268ea011d7abd9400881ff18a2f9902953f1e2dc60dd9bcc8904dd8803f67d4",
     "tests/test_database.py": "530672ca649834f8f52c1af50ff25fed171c2e1ab4cb004ed36b6bbb3297e1ad",
     "tests/test_delivery_orders_v5.py": "f77e51b910601f1fadcf1a3720d07fba68e9aeda24ee3c843a857cf3a7ba7a3a",
@@ -57,16 +57,16 @@
     "tests/test_postgres_export.py": "9359f9ae9da43967b110052ff2d3cff7e4d908867b5fe7ed517a03eaee629902",
     "tests/test_postgres_orders.py": "c90d67e78a095f847ec77e87f97c38e1d5c6c534b31069efc374d424551b51e9",
     "tests/test_preview_wiring.py": "7c8e92d11d442d4ee4cfb3ac6c82ea8b51e7a24cf97a71a756194c130b7a5f29",
-    "tests/test_product_admin_v4.py": "81aad2d60b51ca7805cb76e0d6b62507a85b349bf82fc1a2ff3d81434ad2507a",
+    "tests/test_product_admin_v4.py": "541a958f09caf3ab867112960d850c2f04c71879dc4c5c58fadcea69ab1823ad",
     "tests/test_product_options.py": "8997a171e9db04acefb47b9ebdaf075cce9211ade9e24fb3e127784f9493a436",
     "tests/test_native_postgres_migration.py": "1d29a4864807569d0da8d99d3fba29e1f5323f0965829adb21a63ac310759944",
     ".github/workflows/qualification.yml": "837ea1a195c2d34c80e27c8e725324886ddbce4007350feb0a7f98ce1958e607",
     "tests/test_native_postgres_restore.py": "9c60ceaa6e93f7b2a3937a9aac4ae50c139dc7cb2cddbcff0059da4ba3aeeefe",
     "tests/test_native_postgres_disconnect.py": "37890e9d5e3c435cf259470c039e61ae425409151e4e24376563a260f56f8b8c",
-    "Dockerfile.postgres-preview": "99a8105cd790037ae5b5c139265414e9bec896d8d35fe2408d452461ca627c90",
+    "Dockerfile.postgres-preview": "fefd81a8b12ef9c78e06d30ec4c6ecbbc6ad3b61495ffc36f0928d6f157c92f5",
     "compose.postgres.preview.yaml": "586dbc3bcb1f8dbc707c11d9c13bd2ec89267dfd8bb098e7a6806f0254c1c1c0",
     "postgres-preview.env.example": "8e1f40153cbdd72296fab3a86c76a469bf6680a34413427bcebee95f910c45fb",
-    "tests/test_postgres_container.py": "750dce37ae191be27a87494be361455741fc8c327d2f7b978c4fbf9aed937299",
+    "tests/test_postgres_container.py": "fcf0eba0e466f080599be43af63413acb53af2a4a0f3e0b6d194c1e96719be22",
     "scripts/postgres_bundle.py": "b7b998547db45a51b36b367d782431179b4cea9278774e3f55387ee81b37a0e0",
     "tests/test_postgres_bundle.py": "fc7401263a59c87523f982f60cf6c5b3c05816089ab7bd71661592a416a817da",
     "scripts/postgres_runtime_role.py": "7e54379b102bd015e7b668e6c921f491ed5b0e6a485276c1af0c7a81ed4d8e8e",
@@ -130,5 +130,20 @@
     "visual_qa": "NOT_RUN",
     "production_deploy": "NOT_RUN",
     "note": "Historical PostgreSQL evidence retained; current branch CI must be checked separately."
+  },
+  "product_visibility_checkpoint": {
+    "python_local": {
+      "passed": 123,
+      "skipped": 34,
+      "failed": 0
+    },
+    "javascript": {
+      "passed": 66,
+      "skipped": 0,
+      "failed": 0
+    },
+    "deployment": "NOT_RUN",
+    "scope": "Always hide unavailable/unapproved products; recoverable product delete UI; non-root source permissions. Current branch CI pending.",
+    "container_test": "Updated to check 34 admin products but no public drafts, enable/disable visibility and closed checkout; awaiting rerun."
   }
 }

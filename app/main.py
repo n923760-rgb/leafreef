@@ -197,7 +197,7 @@ def catalog():
     with db() as conn:
         cfg = config(conn)
         categories = [dict(r) for r in conn.execute('SELECT * FROM categories WHERE enabled=1 ORDER BY sort,id')]
-        products = [dict(r) for r in conn.execute('SELECT * FROM products WHERE archived=0 ORDER BY sort')]
+        products = [dict(r) for r in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1 AND price_approved=1 AND price_halalas>0 ORDER BY sort')]
         zones = [dict(r) for r in conn.execute('SELECT * FROM zones WHERE enabled=1 ORDER BY city,district')]
         accounts=transfer_accounts.available(conn,cfg)
     for p in products:
@@ -210,11 +210,9 @@ def catalog():
     products = [p for p in products if p['cat'] in visible_cats]
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     if active:
-        products = [p for p in products if p['enabled'] and p['price_approved'] and p['price_halalas'] and not p['archived']]
-    if active:
         populated_cats = {p['cat'] for p in products}
         categories = [c for c in categories if c['id'] in populated_cats]
-    # Keep unconfirmed items visible for browsing demo but never purchasable.
+    # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
