@@ -141,3 +141,38 @@ def test_delete_preserves_real_order_snapshot_and_restore_stays_hidden(client,mo
     assert client.get('/api/catalog').json()['products']==[]
     assert client.post('/api/admin/products/'+pid+'/restore',auth=AUTH).status_code==200
     assert client.get('/api/catalog').json()['products']==[]
+
+
+def test_catalog_accepts_more_than_bulk_batch_and_preserves_all_products(client):
+    initial=client.get('/api/admin/data',auth=AUTH).json()['products']
+    created=[]
+    for i in range(70):
+        response=client.post('/api/admin/products',auth=AUTH,json={
+            'name':f'منتج إضافي {i}', 'cat':'basics','weight':150,'unit':'جم',
+            'enabled':True,'price_halalas':500})
+        assert response.status_code==200,response.text
+        created.append(response.json()['id'])
+    products=client.get('/api/admin/data',auth=AUTH).json()['products']
+    assert len(products)==len(initial)+70
+    assert set(created)=={p['id'] for p in client.get('/api/catalog').json()['products']}
+    assert all(p['options']['stock'] is None for p in products if p['id'] in created)
+
+
+def test_uploaded_product_images_keep_orientation_and_white_transparency(client):
+    url='/api/admin/products/BAS-ONI-150/image'
+    transparent=Image.new('RGBA',(80,100),(0,0,0,0))
+    transparent.paste((220,70,30,255),(20,20,60,80))
+    stream=BytesIO();transparent.save(stream,format='PNG')
+    result=client.post(url,auth=AUTH,files={'image':('pack.png',stream.getvalue(),'image/png')})
+    assert result.status_code==200
+    with Image.open(BytesIO(client.get(result.json()['image']).content)) as stored:
+        assert stored.size==(80,100)
+        assert min(stored.getpixel((2,2)))>245
+    portrait=Image.new('RGB',(160,80),(40,150,65))
+    exif=Image.Exif();exif[274]=6
+    stream=BytesIO();portrait.save(stream,format='JPEG',exif=exif)
+    result=client.post(url,auth=AUTH,files={'image':('phone.jpg',stream.getvalue(),'image/jpeg')})
+    assert result.status_code==200
+    with Image.open(BytesIO(client.get(result.json()['image']).content)) as stored:
+        assert stored.size==(80,160)
+        assert not stored.getexif().get(274)

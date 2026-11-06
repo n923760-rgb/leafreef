@@ -162,3 +162,18 @@ def test_legacy_product_options_migration_is_repeatable(client):
     m.start_db();m.start_db()
     assert options(client)=={'revision':0,'stock':None,'variants':[],'modifiers':[]}
     assert len(client.get('/api/admin/data',auth=AUTH).json()['products'])==34
+
+
+def test_untracked_stock_can_take_repeated_orders_and_be_enabled_later(client):
+    zone=enable(client);config(client,stock=None)
+    for _ in range(3):
+        result=client.post('/api/checkout',json=purchase(zone,variant='default',mod='',qty=10,price=550))
+        assert result.status_code==200,result.text
+    cfg=options(client)
+    assert cfg['stock'] is None
+    cfg['stock']=0
+    assert client.put('/api/admin/products/'+PID,auth=AUTH,json={'options':cfg}).status_code==200
+    assert client.post('/api/checkout',json=purchase(zone,variant='default',mod='',qty=1,price=550)).status_code==409
+    cfg=options(client);cfg['stock']=None
+    assert client.put('/api/admin/products/'+PID,auth=AUTH,json={'options':cfg}).status_code==200
+    assert client.post('/api/checkout',json=purchase(zone,variant='default',mod='',qty=1,price=550)).status_code==200

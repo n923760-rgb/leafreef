@@ -8,7 +8,7 @@ import re
 import secrets
 import time
 import uuid
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from contextlib import contextmanager, asynccontextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -732,8 +732,12 @@ async def upload_product_image(product_id:str, image:UploadFile=File(...), _:boo
             im.verify()
         with Image.open(BytesIO(raw)) as im:
             if im.width*im.height>8_000_000:raise HTTPException(413,'أبعاد الصورة كبيرة جدًا')
-            im.thumbnail((1200,1200))
-            cleaned=im.convert('RGB')
+            oriented=ImageOps.exif_transpose(im)
+            oriented.thumbnail((1200,1200))
+            # Composite alpha explicitly so transparent pack shots stay white.
+            rgba=oriented.convert('RGBA')
+            cleaned=Image.new('RGB',rgba.size,'white')
+            cleaned.paste(rgba,mask=rgba.getchannel('A'))
             filename=uuid.uuid4().hex+'.webp'
             MEDIA_PATH.mkdir(parents=True,exist_ok=True)
             file_path=MEDIA_PATH/filename
