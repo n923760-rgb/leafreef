@@ -144,6 +144,32 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             run('start', 'postgres')
             assert ready()['minimum_halalas'] == 7300
             assert api.post('/api/checkout', json=order('missing')).status_code == 409
+            # Qualify the explicit manual runtime with the same limited application role.
+            command.extend(['-f', str(Path(__file__).resolve().parents[1] / 'compose.postgres.manual.yaml')])
+            env['LEAFREEF_ALLOW_MANUAL_ORDERS'] = '1'
+            run('up', '-d', '--no-build', '--no-deps', 'leafreef')
+            assert ready()['shop_active'] is False
+            assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'price_halalas':550,'enabled':True}).status_code == 200
+            zone = api.post('/api/admin/zones', auth=AUTH, json={'city':'أبها','district':'اختبار معزول','fee_halalas':1000,'enabled':True})
+            assert zone.status_code == 200
+            manual = {**settings, 'shop_active':True,'whatsapp_active':True,'whatsapp':'966500000000','minimum_halalas':0}
+            assert api.put('/api/admin/config',auth=AUTH,json=manual).status_code == 200
+            body = {**order(zone.json()['id'],'whatsapp'), 'request_key':'4'*32}
+            first = api.post('/api/checkout',json=body)
+            assert first.status_code == 200, 'Manual runtime checkout failed'
+            saved = first.json()
+            assert saved['payment_status'] == 'awaiting_confirmation' and not saved['payment_url']
+            assert api.post('/api/checkout',json=body).json()['id'] == saved['id']
+            assert api.post('/api/checkout',json={**body,'method':'moyasar','request_key':'5'*32}).status_code == 409
+            assert api.put('/api/admin/config',auth=AUTH,json={**manual,'moyasar_active':True}).status_code == 409
+            run('restart','leafreef')
+            assert ready()['shop_active'] is True
+            tracking = api.get('/api/orders/'+saved['id'],params={'token':saved['token']}).json()
+            assert saved['id'] in tracking['whatsapp_url'] and tracking['status']=='awaiting_confirmation'
+            env['LEAFREEF_ALLOW_MANUAL_ORDERS']='0'
+            run('up','-d','--no-build','--no-deps','leafreef')
+            assert ready()['shop_active'] is False
+            assert api.post('/api/checkout',json=body).status_code == 409
         finally:
             run('down', '--volumes', '--remove-orphans')
     assert m.DB_PATH.read_bytes() == before

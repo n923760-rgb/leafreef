@@ -72,9 +72,9 @@ jobs:
           python - <<'PY'
           import xml.etree.ElementTree as ET
           cases = ET.parse('native-results.xml').findall('.//testcase')
-          assert len(cases) == 30, 'Expected all 30 native cases'
+          assert len(cases) == 31, 'Expected all 31 native cases'
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
-          print('PASS: all 30 native PostgreSQL cases ran without skips')
+          print('PASS: all 31 native PostgreSQL cases ran without skips')
           PY
   container-preview:
     runs-on: ubuntu-24.04

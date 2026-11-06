@@ -64,14 +64,14 @@ def utc_now():
 @contextmanager
 def db():
     database.validate_preview(DB_BACKEND,DATABASE_URL,PG_SCHEMA,ALLOW_CHECKOUT,ALLOW_LIVE_PAYMENTS,PAYMENT_KEY)
-    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA) if DB_BACKEND=='postgres-preview' else database.sqlite_database(DB_PATH)
+    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
     with connection as conn:
         yield conn
 
 
 def start_db():
-    if DB_BACKEND=='postgres-preview':
-        with db() as conn:database.verify_preview_schema(conn)
+    if DB_BACKEND in ('postgres-preview','postgres-manual'):
+        with db() as conn:database.verify_preview_schema(conn,require_closed=DB_BACKEND=='postgres-preview')
         return
     with db() as conn:
         conn.execute('PRAGMA journal_mode=WAL')
@@ -218,7 +218,7 @@ def catalog():
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
             'transfer_accounts':accounts if active and cfg['bank_active']=='1' else [],
-            'moyasar_active':cfg['moyasar_active']=='1' and bool(PAYMENT_KEY) and bool(PUBLIC_URL) and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS),
+            'moyasar_active':DB_BACKEND!='postgres-manual' and cfg['moyasar_active']=='1' and bool(PAYMENT_KEY) and bool(PUBLIC_URL) and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS),
             'moyasar_test_mode':PAYMENT_KEY.startswith('sk_test_'),
             'bank_details':{'name':accounts[0]['name'],'iban':accounts[0]['reference'],'owner':accounts[0]['owner']} if active and cfg['bank_active']=='1' and accounts and accounts[0]['kind']=='bank' else None,
             'shipping_note':cfg['shipping_note']}
@@ -294,6 +294,7 @@ def order_payload(row):
 
 
 async def moyasar_call(method, path, data=None):
+    if DB_BACKEND=='postgres-manual':raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية')
     if not PAYMENT_KEY:
         raise HTTPException(503, 'بوابة الدفع غير مهيأة')
     try:
@@ -308,6 +309,8 @@ async def moyasar_call(method, path, data=None):
 @app.post('/api/checkout')
 async def checkout(request: Request, order: Checkout):
     throttle(request)
+    if DB_BACKEND=='postgres-manual' and order.method=='moyasar':
+        raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية')
     if len({(x.id,x.variant_id,tuple(x.modifier_ids)) for x in order.items}) != len(order.items):
         raise HTTPException(400, 'يوجد منتج مكرر في السلة')
     with db() as conn:
@@ -484,6 +487,8 @@ class AdminConfig(BaseModel):
 
 @app.put('/api/admin/config')
 def save_config(payload: AdminConfig, _: bool=Depends(auth)):
+    if DB_BACKEND=='postgres-manual' and payload.moyasar_active:
+        raise HTTPException(409,'وضع الطلبات اليدوية لا يتيح الدفع الإلكتروني')
     phone=re.sub(r'\D','',payload.whatsapp)
     if phone and not re.fullmatch(r'9665\d{8}',phone): raise HTTPException(400,'رقم واتساب يجب أن يبدأ بـ 9665')
     if payload.shop_active and not ALLOW_CHECKOUT:

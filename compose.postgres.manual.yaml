@@ -1,0 +1,10 @@
+# Explicit manual-order runtime overlay; never apply to another project.
+services:
+  leafreef:
+    environment:
+      LEAFREEF_DB_BACKEND: postgres-manual
+      LEAFREEF_ALLOW_CHECKOUT: ${LEAFREEF_ALLOW_MANUAL_ORDERS:-0}
+      LEAFREEF_ALLOW_LIVE_PAYMENTS: "0"
+      MOYASAR_SECRET_KEY: ""
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8080/api/catalog',timeout=3)); assert isinstance(d['shop_active'],bool)"]

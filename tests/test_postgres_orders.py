@@ -166,3 +166,31 @@ def test_native_concurrent_same_key_is_one_reservation(pg_client):
         for table in ('orders','checkout_requests','stock_reservations'):
             assert conn.execute('SELECT count(*) FROM '+table).fetchone()[0]==1
         assert conn.execute('SELECT sum(quantity) FROM stock_reservations').fetchone()[0]==1
+
+
+@native_only
+def test_manual_runtime_uses_real_postgres_without_database_bypass(sqlite_client,tmp_path,monkeypatch):
+    schema='leafreef_qa_'+uuid.uuid4().hex
+    sql=tmp_path/'manual.sql';export_postgres(m.DB_PATH,sql,schema)
+    with native_database(sql,schema) as url:
+        monkeypatch.setattr(m,'DB_BACKEND','postgres-manual')
+        monkeypatch.setattr(m,'DATABASE_URL',url);monkeypatch.setattr(m,'PG_SCHEMA',schema)
+        monkeypatch.setattr(m,'ALLOW_CHECKOUT',True);monkeypatch.setattr(m,'ALLOW_LIVE_PAYMENTS',False);monkeypatch.setattr(m,'PAYMENT_KEY','')
+        async def no_provider(*a,**kw):raise AssertionError('No payment provider permitted')
+        monkeypatch.setattr(m,'moyasar_call',no_provider)
+        with TestClient(m.app) as api:
+            zone=enable(api);option_cases.config(api)
+            body={**option_cases.purchase(zone),'method':'whatsapp','request_key':'c'*32}
+            first=api.post('/api/checkout',json=body);assert first.status_code==200
+            result=first.json();assert result['payment_status']=='awaiting_confirmation' and not result['payment_url']
+            assert api.post('/api/checkout',json=body).json()['id']==result['id']
+            assert option_cases.options(api)['variants'][0]['stock']==1
+            assert api.post('/api/checkout',json={**body,'method':'moyasar','request_key':'d'*32}).status_code==409
+            assert api.get('/api/orders/'+result['id'],params={'token':'wrong'}).status_code==404
+        # Actual application lifespan must reopen an active imported manual store.
+        with TestClient(m.app) as api:
+            saved=api.get('/api/orders/'+result['id'],params={'token':result['token']}).json()
+            assert saved['status']=='awaiting_confirmation' and result['id'] in saved['whatsapp_url']
+            assert api.get('/api/catalog').json()['shop_active'] is True
+            monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
+            assert api.post('/api/checkout',json=body).status_code==409
