@@ -124,11 +124,11 @@ function drawProducts(){
   $('productsRows').innerHTML=products.length?products.map(p=>`<tr data-pid="${esc(p.id)}" class="${quickProductDrafts.has(p.id)?'quickEdited':''}"><td>${!p.archived?`<label class="bulkPick"><input type="checkbox" class="bulkSelect" aria-label="تحديد ${esc(p.name)}" value="${esc(p.id)}"> تحديد</label>`:''}
     ${p.image?`<img class="productImageTiny" src="${esc(p.image)}" alt="">`:`<span style="font-size:23px">${esc(p.emoji)}</span>`}
     <b>${esc(p.name)}</b><span class="inlineWeight">${esc(p.weight)} ${esc(p.unit)}</span><small class="quickSaveState" role="status">${quickProductDrafts.has(p.id)?'تعديل غير محفوظ':''}</small><small class="productCode">${esc(p.id)}</small>
-    ${!p.archived?inventoryStatus(p).map(v=>`<small class="stockWarning">${esc(v.name)}: ${v.empty?'نفدت':v.stock+' عبوات — كمية منخفضة'}</small>`).join(''):''}<small class="catalogStatus">${p.archived?'مؤرشف':p.enabled?'مفعّل':'مسودة / غير مفعّل'} · ${esc(data.categories.find(c=>c.id===p.cat)?.name||'')}</small></td>
+    ${!p.archived?inventoryStatus(p).map(v=>`<small class="stockWarning">${esc(v.name)}: ${v.empty?'نفدت':v.stock+' عبوات — كمية منخفضة'}</small>`).join(''):''}<small class="catalogStatus">${p.archived?'محذوف / قابل للاستعادة':p.enabled?'مفعّل':'مسودة / غير مفعّل'} · ${esc(data.categories.find(c=>c.id===p.cat)?.name||'')}</small></td>
     <td>${p.unit==='جم'?p.weight+' جم':'بوكس'}</td>
     <td><label class="mobileFieldLabel">سعر العبوة (ر.س)</label><input class="prodPrice" aria-label="سعر ${esc(p.name)}" type="number" step="0.01" min="0" value="${esc(quickProductValues(p).price)}" placeholder="بدون سعر" ${p.archived?'disabled':''}></td>
     <td><span class="mobileFieldLabel">متاح للبيع</span><input class="prodActive" aria-label="توفر ${esc(p.name)}" type="checkbox" ${quickProductValues(p).enabled?'checked':''} ${p.archived?'disabled':''}></td>
-    <td><div class="productControl">${p.archived?'<button class="button secondary productRestore">استعادة</button>':`<button class="button secondary productSave" ${quickProductDrafts.has(p.id)?'':'disabled'}>حفظ السعر والتوفر</button><button type="button" class="textButton productDiscard" aria-label="إلغاء تعديل ${esc(p.name)}" ${quickProductDrafts.has(p.id)?'':'hidden'}>إلغاء التعديل</button><button class="button secondary productEdit">تعديل التفاصيل</button><details class="rowMore"><summary>المزيد</summary><button class="button outline productDuplicate">نسخ المنتج</button></details>`}</div></td></tr>`).join(''):'<tr><td colspan="5">لا توجد منتجات تطابق التصفية.</td></tr>';
+    <td><div class="productControl">${p.archived?'<button class="button secondary productRestore">استعادة</button>':`<button class="button secondary productSave" ${quickProductDrafts.has(p.id)?'':'disabled'}>حفظ السعر والتوفر</button><button type="button" class="textButton productDiscard" aria-label="إلغاء تعديل ${esc(p.name)}" ${quickProductDrafts.has(p.id)?'':'hidden'}>إلغاء التعديل</button><button class="button secondary productEdit">تعديل التفاصيل</button><details class="rowMore"><summary>المزيد</summary><button class="button outline productDuplicate">نسخ المنتج</button><button type="button" class="button outline productDelete">حذف المنتج</button></details>`}</div></td></tr>`).join(''):'<tr><td colspan="5">لا توجد منتجات تطابق التصفية.</td></tr>';
   document.querySelectorAll('#productsRows tr[data-pid]').forEach(updateQuickProductRow);updateQuickEditsBanner();
 }
 function openProduct(id=null){
@@ -335,6 +335,7 @@ $('productsRows').addEventListener('click',async e=>{
   if(e.target.closest('.productSave'))return saveQuickProduct(tr);
   if(quickProductSaving.has(id))return;
   if(e.target.closest('.productEdit'))return openProduct(id);
+  if(e.target.closest('.productDelete'))return deleteProduct(id,e.target.closest('button'));
   if(e.target.closest('.productDuplicate')&&quickProductDrafts.has(id))return message('احفظ تعديل المنتج أو ألغِه قبل نسخه.',true);
   try{
     if(e.target.closest('.productDuplicate')){const b=e.target.closest('button');b.disabled=true;try{const result=await call('/api/admin/products/'+encodeURIComponent(id)+'/duplicate','POST');await reload();openProduct(result.id);message('نُسخت البيانات الأساسية والصورة كمسودة؛ راجع السعر وأضف الخيارات والكميات بصورة مستقلة');}finally{b.disabled=false;}return;}
@@ -345,7 +346,17 @@ $('productsRows').addEventListener('click',async e=>{
   }catch(ex){message(ex.message,true);}
 });
 $('saveProductDetails').addEventListener('click',async()=>{const b=$('saveProductDetails');if(b.disabled)return;b.disabled=true;try{await saveProduct()}catch(ex){editError(ex.message)}finally{b.disabled=false;}});
-$('archiveProduct').addEventListener('click',async()=>{if(!editingId||!confirm('أرشفة المنتج وإخفاؤه من الكتالوج؟ الطلبات السابقة لن تُحذف.'))return;try{await call('/api/admin/products/'+encodeURIComponent(editingId)+'/archive','POST');$('productEditor').close();message('تمت أرشفة المنتج');await reload();}catch(e){editError(e.message)}});
+async function deleteProduct(id,button){
+ if(!id||button?.disabled)return;
+ if(quickProductSaving.has(id))return;
+ if(!confirm('حذف المنتج وإخفاؤه عن العميل؟ يمكنك استعادته من قائمة المحذوفة. تبقى الطلبات السابقة محفوظة.'))return;
+ quickProductSaving.add(id);if(button)button.disabled=true;
+ try{await call('/api/admin/products/'+encodeURIComponent(id)+'/archive','POST');quickProductDrafts.delete(id);if(editingId===id){$('productEditor').close();editState.product=false;}await refreshAfterSave('تم حذف المنتج؛ يمكنك استعادته من قائمة المحذوفة.');}
+ catch(e){message(e.message,true);}
+ finally{quickProductSaving.delete(id);if(button)button.disabled=false;}
+}
+$('archiveProduct').addEventListener('click',()=>deleteProduct(editingId,$('archiveProduct')));
+
 $('addZone').addEventListener('click',async()=>{try{await call('/api/admin/zones','POST',{city:$('newCity').value,district:$('newDistrict').value.trim(),fee_halalas:toHalalas($('newFee').value,true),enabled:true});$('newDistrict').value='';$('newFee').value='';message('تمت إضافة الحي');await reload();}catch(e){message(e.message,true)}});
 $('zonesRows').addEventListener('click',async e=>{const b=e.target.closest('.zoneSave');if(!b)return;const tr=b.closest('tr');try{await call('/api/admin/zones/'+tr.dataset.zid,'PUT',{city:tr.querySelector('.zoneCity').value,district:tr.querySelector('.zoneDistrict').value.trim(),fee_halalas:toHalalas(tr.querySelector('.zoneFee').value,true),enabled:tr.querySelector('.zoneActive').checked});message('تم حفظ المنطقة');await reload();}catch(ex){message(ex.message,true)}});
 ['orderSearch','orderFilter','orderPaymentFilter'].forEach(id=>$(id).addEventListener(id==='orderSearch'?'input':'change',drawOrders));
