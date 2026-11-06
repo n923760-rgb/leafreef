@@ -106,7 +106,13 @@ def test_closed_postgres_compose_stack(client, tmp_path):
                 assert denied.returncode != 0 and (b'permission denied' in denied.stderr or b'must be owner' in denied.stderr)
             run('up', '-d', '--no-build', 'leafreef')
             catalog = ready()
-            assert catalog['shop_active'] is False and len(catalog['products']) == 34
+            assert catalog['shop_active'] is False and catalog['products'] == []
+            assert len(api.get('/api/admin/data', auth=AUTH).json()['products']) == 34
+            pid = 'BAS-ONI-150'
+            assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'price_halalas':550, 'enabled':True}).status_code == 200
+            assert [p['id'] for p in ready()['products']] == [pid]
+            assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'enabled':False}).status_code == 200
+            assert ready()['products'] == []
             assert api.get('/api/admin/data').status_code == 401
             assert api.get('/api/admin/data', auth=AUTH).status_code == 200
             assert api.put('/api/admin/config', auth=AUTH, json=settings).status_code == 200
