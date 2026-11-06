@@ -79,7 +79,7 @@ def main():
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')
                     assert page.locator('#announcementText').evaluate("e=>getComputedStyle(e).animationPlayState") == 'paused'
-                    page.emulate_media(reduced_motion='no-preference')
+                    page.emulate_media(reduced_motion='reduce')
                     assert page.locator('#announcementText').evaluate("e=>getComputedStyle(e).animationName") == 'none'
                     page.set_viewport_size({'width':390,'height':900})
                     page.goto(base+'/admin',wait_until='load')
