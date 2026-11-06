@@ -37,7 +37,7 @@ def order(zone,method='bank',quantity=2):
 def test_new_store_is_off_and_admin_needs_auth(client):
     res=client.get('/api/catalog').json()
     assert res['shop_active'] is False
-    assert len(res['products'])==34
+    assert res['products']==[]
     assert all(not p['enabled'] for p in res['products'])
     assert client.get('/api/admin/data').status_code==401
     assert client.post('/api/checkout',json=order('absent')).status_code==409
@@ -104,7 +104,8 @@ def test_admin_can_add_disabled_product_without_exposing_before_launch(client):
     res=client.post('/api/admin/products',auth=AUTH,json={
         'name':'فلفل رومي شرائح','cat':'cut','weight':500,'unit':'جم','price_halalas':800,'emoji':'🫑','enabled':False})
     assert res.status_code==200
-    p=next(x for x in client.get('/api/catalog').json()['products'] if x['id']==res.json()['id'])
+    assert all(x['id']!=res.json()['id'] for x in client.get('/api/catalog').json()['products'])
+    p=next(x for x in client.get('/api/admin/data',auth=AUTH).json()['products'] if x['id']==res.json()['id'])
     assert p['name']=='فلفل رومي شرائح' and p['enabled']==0
     assert client.post('/api/admin/products',auth=AUTH,json={'name':'منتج','cat':'invalid','weight':100,'price_halalas':100}).status_code==400
 

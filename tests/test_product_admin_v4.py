@@ -25,7 +25,8 @@ def client(tmp_path, monkeypatch):
 
 
 def test_seed_prices_are_unapproved(client):
-    products=client.get('/api/catalog').json()['products']
+    assert client.get('/api/catalog').json()['products']==[]
+    products=client.get('/api/admin/data',auth=AUTH).json()['products']
     assert len(products)==34
     assert all(p['price_halalas'] is None and not p['price_approved'] for p in products)
     assert client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'enabled':True}).status_code==400
@@ -59,7 +60,8 @@ def test_archive_and_restore_keeps_customer_orders_untouched(client):
     assert not any(p['id']==pid for p in client.get('/api/catalog').json()['products'])
     assert client.put(f'/api/admin/products/{pid}',auth=AUTH,json={'price_halalas':500}).status_code==404
     assert client.post(f'/api/admin/products/{pid}/restore',auth=AUTH).status_code==200
-    p=next(p for p in client.get('/api/catalog').json()['products'] if p['id']==pid)
+    assert all(p['id']!=pid for p in client.get('/api/catalog').json()['products'])
+    p=next(p for p in client.get('/api/admin/data',auth=AUTH).json()['products'] if p['id']==pid)
     assert not p['enabled'] and not p['archived']
     assert client.post(f'/api/admin/products/{pid}/restore',auth=AUTH).status_code==404
 
@@ -110,3 +112,32 @@ def test_v3_database_additive_migration(tmp_path,monkeypatch):
     m.start_db()
     with sqlite3.connect(dbfile) as conn:
         assert conn.execute('SELECT COUNT(*) FROM products').fetchone()[0]==1
+
+
+def test_visibility_is_enforced_even_with_checkout_closed(client,monkeypatch):
+    monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
+    pid='BAS-ONI-150'
+    assert client.get('/api/catalog').json()['products']==[]
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'price_halalas':500,'enabled':True}).status_code==200
+    assert [p['id'] for p in client.get('/api/catalog').json()['products']]==[pid]
+    assert client.get('/api/catalog').json()['shop_active'] is False
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'enabled':False}).status_code==200
+    assert client.get('/api/catalog').json()['products']==[]
+    m.start_db()
+    assert client.get('/api/catalog').json()['products']==[]
+
+
+def test_delete_preserves_real_order_snapshot_and_restore_stays_hidden(client,monkeypatch):
+    monkeypatch.setattr(m,"ALLOW_CHECKOUT",True)
+    from test_checkout import enable,order
+    zone=enable(client)
+    result=client.post('/api/checkout',json=order(zone)).json()
+    path='/api/orders/'+result['id']+'?token='+result['token']
+    before=client.get(path).json()
+    pid='BAS-ONI-150'
+    assert client.post('/api/admin/products/'+pid+'/archive').status_code==401
+    assert client.post('/api/admin/products/'+pid+'/archive',auth=AUTH).status_code==200
+    assert client.get(path).json()==before
+    assert client.get('/api/catalog').json()['products']==[]
+    assert client.post('/api/admin/products/'+pid+'/restore',auth=AUTH).status_code==200
+    assert client.get('/api/catalog').json()['products']==[]

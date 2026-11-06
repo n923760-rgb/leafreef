@@ -72,3 +72,14 @@ test('rejected unsaved settings or an open editor keep the current route during 
 test('order note drafts retain raw text per order and clear when the input is emptied',()=>{const {ctx,run,controls}=orderContext();controls['.orderNoteState']={textContent:''};controls['.orderNote'].value='  ملاحظة تجهيز  ';run('trackOrderNote(row)');assert.equal(run('orderNoteValue("o")'),'  ملاحظة تجهيز  ');assert.equal(run('orderNoteValue("other")'),'');controls['.orderNote'].value='  ';run('trackOrderNote(row)');assert.equal(run('orderNoteDrafts.size'),0);});
 test('order note is retained after failed save and removed only after successful update',async()=>{const {ctx,run}=orderContext();run('orderNoteDrafts.set("o","ملاحظة")');ctx.call=async()=>{throw Error('offline')};await run('saveOrderRow(row)');assert.equal(run('orderNoteDrafts.size'),1);ctx.call=async()=>{};await run('saveOrderRow(row)');assert.equal(run('orderNoteDrafts.size'),0);});
 test('discarding order notes requires consent and is blocked while an order action is pending',()=>{const {ctx,run}=orderContext();ctx.canDiscardChanges=(dirty,ask)=>!dirty||ask();ctx.drawOrders=()=>{};run('orderNoteDrafts.set("o","نص")');ctx.confirm=()=>false;run('discardOrderNotes()');assert.equal(run('orderNoteDrafts.size'),1);ctx.confirm=()=>true;run('orderActionsPending.add("o");discardOrderNotes()');assert.equal(run('orderNoteDrafts.size'),1);run('orderActionsPending.clear();discardOrderNotes()');assert.equal(run('orderNoteDrafts.size'),0);});
+
+test('product deletion confirms, preserves failed drafts and prevents duplicate requests',async()=>{
+ let allowed=false,fail=false,resolveSave,calls=0,closed=0,refreshed=0;
+ const ctx=vm.createContext({confirm:()=>allowed,quickProductSaving:new Set(),quickProductDrafts:new Map([['p',{}]]),editingId:'p',editState:{product:true},$:()=>({close(){closed++}}),message(){},refreshAfterSave:async()=>{refreshed++},call:async()=>{calls++;if(fail)throw Error('failed');await new Promise(r=>{resolveSave=r})}});
+ vm.runInContext(s.slice(s.indexOf('async function deleteProduct('),s.indexOf("$('archiveProduct').addEventListener",s.indexOf('async function deleteProduct('))),ctx);
+ const button={disabled:false};ctx.button=button;
+ await vm.runInContext("deleteProduct('p',button)",ctx);assert.equal(calls,0);
+ allowed=true;fail=true;await vm.runInContext("deleteProduct('p',button)",ctx);assert.equal(button.disabled,false);assert.equal(ctx.quickProductDrafts.has('p'),true);assert.equal(closed,0);
+ fail=false;const pending=vm.runInContext("deleteProduct('p',button)",ctx);await vm.runInContext("deleteProduct('p',{disabled:false})",ctx);assert.equal(calls,2);resolveSave();await pending;
+ assert.equal(closed,1);assert.equal(refreshed,1);assert.equal(ctx.quickProductDrafts.has('p'),false);assert.equal(button.disabled,false);
+});
