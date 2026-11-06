@@ -51,9 +51,10 @@ def main():
                     image.paste((60,130,75,255),(size[0]//4,size[1]//4,size[0]*3//4,size[1]*3//4))
                     stream=BytesIO();image.save(stream,format='PNG')
                     api.post(f'/api/admin/products/{pid}/image',files={'image':('qa.png',stream.getvalue(),'image/png')}).raise_for_status()
+                api.put('/api/admin/config',json={'shop_active':False,'whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000','announcement_text':'إعلان اختبار المتجر','announcement_enabled':True}).raise_for_status()
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch()
-                    context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='reduce')
+                    context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
                     errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
                     for width in (320,390,768,1280):
@@ -69,9 +70,17 @@ def main():
                             assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && i.naturalWidth>0 && getComputedStyle(i).mixBlendMode==='normal'")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
+                        assert page.locator('#customerProduct img').bounding_box()['height'] <= 160
+                        expect(page.locator('#resultCount')).not_to_be_visible()
                         assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
+                    expect(page.locator('#storeAnnouncement')).to_be_visible()
+                    page.locator('#announcementPause').click()
+                    expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')
+                    assert page.locator('#announcementText').evaluate("e=>getComputedStyle(e).animationPlayState") == 'paused'
+                    page.emulate_media(reduced_motion='reduce')
+                    assert page.locator('#announcementText').evaluate("e=>getComputedStyle(e).animationName") == 'none'
                     page.set_viewport_size({'width':390,'height':900})
                     page.goto(base+'/admin',wait_until='load')
                     page.locator('[data-panel="products"]').click()

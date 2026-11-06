@@ -66,3 +66,16 @@ button,input,select,textarea{font-family:inherit}button{cursor:pointer}button:di
 @media(hover:hover){.storePage .pImage:hover img{transform:none}}
 @media(max-width:420px){.storePage .pImage{flex-basis:88px;width:88px;height:88px;padding:6px}.storePage .product{gap:10px}}
 .storePage .pBottom{flex-wrap:wrap}.storePage .productName{overflow-wrap:anywhere}
+
+/* Compact detail photo; the catalog keeps its independent thumbnail frame. */
+.customerProduct img{display:block;width:min(100%,230px);height:156px;aspect-ratio:auto;margin:8px auto 14px;padding:8px;border-radius:14px}
+.customerProduct>button{float:none;display:block;margin-inline-start:auto}
+.customerProduct h2{margin-top:8px}.customerProduct .pBottom{margin-top:14px;padding-top:12px}
+#resultCount,#productCount{display:none}
+.storeAnnouncement{display:flex;align-items:center;gap:12px;background:#245844;color:white;padding:9px 16px;text-align:start;white-space:normal}
+.announcementWindow{flex:1;min-width:0;overflow:hidden}
+#announcementText{display:block;white-space:nowrap;width:max-content;min-width:100%;padding-inline:12px;animation:leafreefAnnouncement 22s linear infinite}
+#announcementPause{flex:none;border:1px solid #ffffff55;background:transparent;color:inherit;border-radius:8px;min-height:36px;padding:4px 10px;font-size:12px}
+.storeAnnouncement:hover #announcementText,.storeAnnouncement:focus-within #announcementText{animation-play-state:paused}
+@keyframes leafreefAnnouncement{0%,12%{transform:translateX(-100%)}88%,100%{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#announcementText{animation:none;white-space:normal;width:auto}#announcementPause{display:none}}
