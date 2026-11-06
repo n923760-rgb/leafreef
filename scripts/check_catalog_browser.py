@@ -1,0 +1,115 @@
+"""Chromium acceptance on synthetic local data only; never accesses the live store."""
+from io import BytesIO
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+import httpx
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='leafreef-browser-') as tmp:
+        with socket.socket() as probe:
+            probe.bind(('127.0.0.1', 0))
+            port = probe.getsockname()[1]
+        base = f'http://127.0.0.1:{port}'
+        password = secrets.token_hex(24)
+        env = {**os.environ, 'ADMIN_USER': 'browser-qa', 'ADMIN_PASSWORD': password,
+               'PUBLIC_URL': f'http://localhost:{port}', 'LEAFREEF_MEDIA': str(Path(tmp)/'media'), 'LEAFREEF_DB': str(Path(tmp)/'store.db'),
+               'LEAFREEF_DB_BACKEND': 'sqlite', 'LEAFREEF_DATABASE_URL': '',
+               'LEAFREEF_ALLOW_CHECKOUT': '0', 'LEAFREEF_ALLOW_LIVE_PAYMENTS': '0',
+               'MOYASAR_SECRET_KEY': ''}
+        server = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.main:app',
+                                   '--host', '127.0.0.1', '--port', str(port)],
+                                  env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            with httpx.Client(base_url=base, timeout=10, auth=('browser-qa', password)) as api:
+                for _ in range(100):
+                    try:
+                        if api.get('/api/health').status_code == 200:
+                            break
+                    except httpx.RequestError:
+                        pass
+                    assert server.poll() is None, 'Disposable browser server stopped'
+                    time.sleep(.1)
+                else:
+                    raise AssertionError('Disposable browser server did not start')
+                ids = []
+                for i, size in enumerate([(400,400), (240,600), (640,240), (300,400)]):
+                    response = api.post('/api/admin/products', json={'name': f'منتج اختبار الصور {i}',
+                        'cat': 'basics', 'weight':150, 'unit':'جم', 'price_halalas':500, 'enabled':True})
+                    response.raise_for_status()
+                    pid=response.json()['id'];ids.append(pid)
+                    image=Image.new('RGBA',size,(0,0,0,0))
+                    image.paste((60,130,75,255),(size[0]//4,size[1]//4,size[0]*3//4,size[1]*3//4))
+                    stream=BytesIO();image.save(stream,format='PNG')
+                    api.post(f'/api/admin/products/{pid}/image',files={'image':('qa.png',stream.getvalue(),'image/png')}).raise_for_status()
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='reduce')
+                    page=context.new_page()
+                    errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
+                    for width in (320,390,768,1280):
+                        page.set_viewport_size({'width':width,'height':900})
+                        page.goto(base,wait_until='load')
+                        expect(page.locator('.product')).to_have_count(4)
+                        page.locator('.pImage img').evaluate_all('(imgs)=>Promise.all(imgs.map(i=>i.decode()))')
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
+                        for frame in page.locator('.pImage').all():
+                            box=frame.bounding_box()
+                            assert abs(box['width']-box['height'])<1
+                        for img in page.locator('.pImage img').all():
+                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && i.naturalWidth>0 && getComputedStyle(i).mixBlendMode==='normal'")
+                        page.locator('.pImage').first.click()
+                        expect(page.locator('#customerProduct')).to_be_visible()
+                        assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
+                        page.locator('#closeProduct').click()
+                        print(f'PASS: store_and_photo_layout_{width}')
+                    page.set_viewport_size({'width':390,'height':900})
+                    page.goto(base+'/admin',wait_until='load')
+                    page.locator('[data-panel="products"]').click()
+                    row=page.locator(f'[data-pid="{ids[0]}"]')
+                    row.locator('.productEdit').click()
+                    page.locator('#productOptions > summary').click()
+                    expect(page.locator('#trackBaseStock')).not_to_be_checked()
+                    expect(page.locator('#baseStock')).to_be_disabled()
+                    page.locator('#trackBaseStock').check()
+                    page.locator('#baseStock').fill('7')
+                    page.locator('#saveProductDetails').click()
+                    expect(page.locator('#productEditor')).not_to_be_visible()
+                    page.reload(wait_until='load')
+                    page.locator('[data-panel="products"]').click()
+                    page.locator(f'[data-pid="{ids[0]}"] .productEdit').click()
+                    page.locator('#productOptions > summary').click()
+                    expect(page.locator('#trackBaseStock')).to_be_checked()
+                    expect(page.locator('#baseStock')).to_have_value('7')
+                    page.locator('#trackBaseStock').uncheck()
+                    page.locator('#saveProductDetails').click()
+                    expect(page.locator('#productEditor')).not_to_be_visible()
+                    saved=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[0])
+                    assert saved['options']['stock'] is None
+                    page.locator('#newProductShortcut').click()
+                    page.locator('#productOptions > summary').click()
+                    expect(page.locator('#trackBaseStock')).not_to_be_checked()
+                    assert page.locator('#productEditor').evaluate('d=>d.scrollWidth<=d.clientWidth')
+                    assert not errors, 'Browser JavaScript errors occurred'
+                    print('PASS: admin_optional_inventory_save_reload_and_new_product')
+                    browser.close()
+                assert api.get('/api/catalog').json()['shop_active'] is False
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill();server.wait(timeout=10)
+
+
+if __name__=='__main__':
+    main()

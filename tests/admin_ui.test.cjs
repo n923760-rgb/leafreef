@@ -83,3 +83,20 @@ test('product deletion confirms, preserves failed drafts and prevents duplicate 
  fail=false;const pending=vm.runInContext("deleteProduct('p',button)",ctx);await vm.runInContext("deleteProduct('p',{disabled:false})",ctx);assert.equal(calls,2);resolveSave();await pending;
  assert.equal(closed,1);assert.equal(refreshed,1);assert.equal(ctx.quickProductDrafts.has('p'),false);assert.equal(button.disabled,false);
 });
+test('stock tracking defaults to optional and preserves quantity when toggled',()=>{
+  const nodes={trackBaseStock:{checked:false,setAttribute(k,v){this[k]=v}},baseStockField:{},baseStock:{value:'7'}};
+  const ctx=vm.createContext({$:id=>nodes[id]});
+  const start=s.indexOf('function syncBaseStockTracking('),end=s.indexOf("$('trackBaseStock').addEventListener",start);
+  const readStart=s.indexOf('function readStock('),readEnd=s.indexOf('function collectOptions(',readStart);
+  vm.runInContext(s.slice(start,end)+s.slice(readStart,readEnd),ctx);
+  vm.runInContext('syncBaseStockTracking()',ctx);
+  assert.equal(nodes.baseStock.disabled,true);assert.equal(nodes.baseStockField.hidden,true);
+  assert.equal(vm.runInContext('baseStockValue()',ctx),null);
+  nodes.trackBaseStock.checked=true;vm.runInContext('syncBaseStockTracking()',ctx);
+  assert.equal(nodes.baseStock.required,true);assert.equal(nodes.baseStockField.hidden,false);
+  assert.equal(vm.runInContext('baseStockValue()',ctx),7);
+  nodes.baseStock.value='0';assert.equal(vm.runInContext('baseStockValue()',ctx),0);
+  nodes.baseStock.value='';assert.throws(()=>vm.runInContext('baseStockValue()',ctx),/أدخل عدد/);
+  nodes.baseStock.value='-1';assert.throws(()=>vm.runInContext('baseStockValue()',ctx),/غير صالحة/);
+  nodes.trackBaseStock.checked=false;assert.equal(vm.runInContext('baseStockValue()',ctx),null);
+});

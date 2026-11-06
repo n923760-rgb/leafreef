@@ -42,3 +42,14 @@ test('manual order reaches tracking without storing a duplicate contact message'
  assert.equal(submitted.method,'whatsapp');assert.match(submitted.request_key,/^[a-f0-9]{32}$/);assert.equal(run('count()'),0);
  assert.equal(sessionWrites,0);assert.equal(node('submitOrder').disabled,false);
 });
+test('empty catalog has an availability message rather than a misleading search reset',async()=>{
+  const {node,run}=await fixture();run('app.catalog.products=[];productUI()');
+  assert.match(node('productsGrid').innerHTML,/لا توجد منتجات متاحة/);
+  assert.doesNotMatch(node('productsGrid').innerHTML,/resetFilters/);
+});
+test('catalog renders all supplied products and distinguishes filtered results',async()=>{
+  const {node,run}=await fixture();
+  run("app.catalog.products=Array.from({length:120},(_,i)=>({...app.catalog.products[0],id:'p'+i}));productUI()");
+  assert.equal((node('productsGrid').innerHTML.match(/<article /g)||[]).length,120);
+  run("app.query='لا يطابق';productUI()");assert.match(node('productsGrid').innerHTML,/resetFilters/);
+});

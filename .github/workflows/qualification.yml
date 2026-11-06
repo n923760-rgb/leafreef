@@ -105,3 +105,19 @@ jobs:
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: closed PostgreSQL container acceptance executed')
           PY
+  browser-catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install isolated browser test dependencies
+        run: |
+          python -m pip install -r requirements.txt 'playwright==1.56.0'
+          python -m playwright install --with-deps chromium
+      - name: Verify mobile catalog photos and optional inventory in Chromium
+        run: python scripts/check_catalog_browser.py

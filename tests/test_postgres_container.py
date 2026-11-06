@@ -111,6 +111,18 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             pid = 'BAS-ONI-150'
             assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'price_halalas':550, 'enabled':True}).status_code == 200
             assert [p['id'] for p in ready()['products']] == [pid]
+            # Real runtime role must persist tracked -> untracked stock without opening checkout.
+            current = next(p for p in api.get('/api/admin/data', auth=AUTH).json()['products'] if p['id'] == pid)
+            options = current['options']
+            options['stock'] = 7
+            assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'options':options}).status_code == 200
+            current = next(p for p in api.get('/api/admin/data', auth=AUTH).json()['products'] if p['id'] == pid)
+            assert current['options']['stock'] == 7
+            options = current['options']
+            options['stock'] = None
+            assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'options':options}).status_code == 200
+            run('restart', 'leafreef')
+            assert next(p for p in ready()['products'] if p['id'] == pid)['options']['stock'] is None
             assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'enabled':False}).status_code == 200
             assert ready()['products'] == []
             assert api.get('/api/admin/data').status_code == 401
