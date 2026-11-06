@@ -66,7 +66,7 @@
     "Dockerfile.postgres-preview": "fefd81a8b12ef9c78e06d30ec4c6ecbbc6ad3b61495ffc36f0928d6f157c92f5",
     "compose.postgres.preview.yaml": "586dbc3bcb1f8dbc707c11d9c13bd2ec89267dfd8bb098e7a6806f0254c1c1c0",
     "postgres-preview.env.example": "8e1f40153cbdd72296fab3a86c76a469bf6680a34413427bcebee95f910c45fb",
-    "tests/test_postgres_container.py": "750dce37ae191be27a87494be361455741fc8c327d2f7b978c4fbf9aed937299",
+    "tests/test_postgres_container.py": "fcf0eba0e466f080599be43af63413acb53af2a4a0f3e0b6d194c1e96719be22",
     "scripts/postgres_bundle.py": "b7b998547db45a51b36b367d782431179b4cea9278774e3f55387ee81b37a0e0",
     "tests/test_postgres_bundle.py": "fc7401263a59c87523f982f60cf6c5b3c05816089ab7bd71661592a416a817da",
     "scripts/postgres_runtime_role.py": "7e54379b102bd015e7b668e6c921f491ed5b0e6a485276c1af0c7a81ed4d8e8e",
@@ -143,6 +143,7 @@
       "failed": 0
     },
     "deployment": "NOT_RUN",
-    "scope": "Always hide unavailable/unapproved products; recoverable product delete UI; non-root source permissions. Current branch CI pending."
+    "scope": "Always hide unavailable/unapproved products; recoverable product delete UI; non-root source permissions. Current branch CI pending.",
+    "container_test": "Updated to check 34 admin products but no public drafts, enable/disable visibility and closed checkout; awaiting rerun."
   }
 }
