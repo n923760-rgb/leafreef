@@ -13,7 +13,7 @@ from contextlib import contextmanager, asynccontextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 from . import options as product_options
@@ -214,7 +214,7 @@ def catalog():
         categories = [c for c in categories if c['id'] in populated_cats]
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
-            'zones':zones, 'minimum_halalas':int(cfg['minimum_halalas']),
+            'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
             'transfer_accounts':accounts if active and cfg['bank_active']=='1' else [],
@@ -238,6 +238,7 @@ class Checkout(BaseModel):
     zone_id: str = Field(max_length=80)
     address: str = Field(min_length=5, max_length=240)
     notes: str = Field(default='', max_length=400)
+    location_url: str = Field(default='', max_length=500)
     method: Literal['whatsapp','bank','moyasar']
     transfer_account_id: str | None = Field(default=None,max_length=40)
     request_key: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
@@ -251,6 +252,20 @@ class Checkout(BaseModel):
         if len(clean) < minimum:
             raise ValueError('أكمل اسم المستلم والعنوان بصورة صحيحة')
         return clean
+
+    @field_validator('location_url')
+    @classmethod
+    def map_link(cls, value):
+        value=value.strip()
+        if not value:return ''
+        if any(ord(c)<32 for c in value):raise ValueError('رابط الموقع غير صالح')
+        parsed=urlsplit(value)
+        hosts={'maps.app.goo.gl','maps.google.com','www.google.com','google.com','goo.gl','maps.apple.com'}
+        if parsed.scheme!='https' or parsed.hostname not in hosts or parsed.username or parsed.password or parsed.port not in (None,443):
+            raise ValueError('أضف رابط خرائط Google أو Apple صحيحًا')
+        if parsed.hostname in {'www.google.com','google.com','goo.gl'} and not (parsed.path=='/maps' or parsed.path.startswith('/maps/')):
+            raise ValueError('أضف رابط الموقع من تطبيق الخرائط')
+        return value
 
     @field_validator('phone')
     @classmethod
@@ -317,7 +332,9 @@ async def checkout(request: Request, order: Checkout):
         database.begin_write(conn)
         cfg = config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1': raise HTTPException(409, 'الطلبات لم تُفعّل بعد')
-        fingerprint=hashlib.sha256(json.dumps(order.model_dump(exclude={'request_key'}),sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        fingerprint_data=order.model_dump(exclude={'request_key'})
+        if not order.location_url:fingerprint_data.pop('location_url')  # Preserve old retry fingerprints.
+        fingerprint=hashlib.sha256(json.dumps(fingerprint_data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
         if order.request_key:
             previous=conn.execute('SELECT * FROM checkout_requests WHERE request_key=?',(order.request_key,)).fetchone()
             if previous:
@@ -349,7 +366,7 @@ async def checkout(request: Request, order: Checkout):
         status='awaiting_payment' if order.method=='moyasar' else ('awaiting_transfer' if order.method=='bank' else 'awaiting_confirmation')
         conn.execute('''INSERT INTO orders (id,token,created,customer,phone,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                     (oid,token,utc_now(),order.customer.strip(),order.phone,z['id'],z['district'],order.address.strip(),order.notes.strip(),json.dumps(lines,ensure_ascii=False),subtotal,z['fee_halalas'],total,order.method,status,invtoken))
+                     (oid,token,utc_now(),order.customer.strip(),order.phone,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,z['fee_halalas'],total,order.method,status,invtoken))
         review_minutes=int(cfg.get('pending_review_minutes','0'))
         if review_minutes:
             due=(datetime.now(timezone.utc)+timedelta(minutes=review_minutes)).isoformat()
@@ -465,7 +482,8 @@ def admin_data(_: bool=Depends(auth)):
                 'products':[{**dict(r), 'options':product_options.read_options(r)} for r in conn.execute('SELECT * FROM products ORDER BY sort')],
                 'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
                 'zones':[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')],
-                'orders':[dict(r) for r in conn.execute('''SELECT o.*, z.city AS city
+                'cities':[dict(r) for r in conn.execute("SELECT * FROM zones WHERE district='' ORDER BY city")],
+                'orders':[dict(r) for r in conn.execute('''SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city
                            FROM orders o LEFT JOIN zones z ON z.id=o.zone_id
                            ORDER BY o.created DESC LIMIT 250''')]}
 
@@ -757,6 +775,48 @@ async def upload_product_image(product_id:str, image:UploadFile=File(...), _:boo
             raise HTTPException(409,'المنتج لم يعد متاحًا للتعديل')
         audit(conn, 'product_image_updated', product_id, {'image':old['image']}, {'image':'/media/'+filename})
     return {'ok':True,'image':'/media/'+filename}
+
+
+class CityInput(BaseModel):
+    city: str = Field(min_length=2,max_length=80)
+    fee_halalas: int = Field(ge=0,le=1000000)
+    enabled: bool = True
+
+    @field_validator('city')
+    @classmethod
+    def city_name(cls,value):
+        value=' '.join(value.split())
+        if len(value)<2:raise ValueError('أدخل اسم المدينة')
+        return value
+
+
+def check_city_name(conn,city,exclude=''):
+    rows=conn.execute("SELECT id,city FROM zones WHERE district='' AND id!=?",(exclude,))
+    if any(' '.join(row['city'].split()).casefold()==city.casefold() for row in rows):
+        raise HTTPException(409,'المدينة مسجلة؛ عدّل رسومها بدل إضافتها مرتين')
+
+
+@app.post('/api/admin/cities')
+def create_city(value:CityInput,_:bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        check_city_name(conn,value.city)
+        zid=uuid.uuid4().hex[:12]
+        conn.execute('INSERT INTO zones VALUES(?,?,?,?,?)',(zid,value.city,'',value.fee_halalas,int(value.enabled)))
+        audit(conn,'city_created',zid,None,value.model_dump())
+    return {'id':zid}
+
+
+@app.put('/api/admin/cities/{zid}')
+def update_city(zid:str,value:CityInput,_:bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        old=conn.execute("SELECT * FROM zones WHERE id=? AND district=''",(zid,)).fetchone()
+        if not old:raise HTTPException(404)
+        check_city_name(conn,value.city,zid)
+        conn.execute('UPDATE zones SET city=?,fee_halalas=?,enabled=? WHERE id=?',(value.city,value.fee_halalas,int(value.enabled),zid))
+        audit(conn,'city_updated',zid,dict(old),value.model_dump())
+    return {'ok':True}
 
 
 class ZoneInput(BaseModel):
