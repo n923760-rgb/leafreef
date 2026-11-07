@@ -24,7 +24,7 @@ def main():
         env = {**os.environ, 'ADMIN_USER': 'browser-qa', 'ADMIN_PASSWORD': password,
                'PUBLIC_URL': f'http://localhost:{port}', 'LEAFREEF_MEDIA': str(Path(tmp)/'media'), 'LEAFREEF_DB': str(Path(tmp)/'store.db'),
                'LEAFREEF_DB_BACKEND': 'sqlite', 'LEAFREEF_DATABASE_URL': '',
-               'LEAFREEF_ALLOW_CHECKOUT': '0', 'LEAFREEF_ALLOW_LIVE_PAYMENTS': '0',
+               'LEAFREEF_ALLOW_CHECKOUT': '1', 'LEAFREEF_ALLOW_LIVE_PAYMENTS': '0',
                'MOYASAR_SECRET_KEY': ''}
         server = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app.main:app',
                                    '--host', '127.0.0.1', '--port', str(port)],
@@ -127,6 +127,40 @@ def main():
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                         expect(page.locator('#status')).to_have_text('بانتظار تأكيد المتجر')
                     print('PASS: confirmation_totals_layout_and_order_whatsapp_link')
+                    # Full city administration -> checkout -> saved order, synthetic data only.
+                    page.goto(base+'/admin#admin/shipping',wait_until='load')
+                    page.locator('#newCity').fill('مدينة اختبار')
+                    page.locator('#newFee').fill('10')
+                    page.locator('#addZone').click()
+                    expect(page.locator('#zonesRows .zoneCity').first).to_have_value('مدينة اختبار')
+                    cities=api.get('/api/catalog').json()['cities']
+                    assert len(cities)==1
+                    settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
+                              'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000'}
+                    api.put('/api/admin/config',json=settings).raise_for_status()
+                    page.set_viewport_size({'width':390,'height':900})
+                    page.goto(base,wait_until='load')
+                    page.locator('.addBtn').first.click()
+                    page.locator('#openCart').click()
+                    page.locator('#continueCheckout').click()
+                    page.locator('#customer').fill('عميل اختبار')
+                    page.locator('#phone').fill('0500000000')
+                    page.locator('#zone').select_option(cities[0]['id'])
+                    page.locator('#address').fill('عنوان اختبار قرب المعلم')
+                    page.locator('.deliveryExtras summary').click()
+                    page.locator('#locationUrl').fill('https://maps.app.goo.gl/synthetic')
+                    expect(page.locator('#submitOrder')).to_contain_text('إرسال الطلب —')
+                    page.locator('#submitOrder').click()
+                    import re
+                    page.wait_for_url(re.compile(r'/status\?ref='))
+                    expect(page.locator('#priceSummary')).to_be_visible()
+                    saved_order=api.get('/api/admin/data').json()['orders'][0]
+                    assert saved_order['shipping']==1000 and saved_order['total']==1500
+                    assert 'maps.app.goo.gl/synthetic' in saved_order['notes']
+                    assert saved_order['id'] in page.locator('#waLink').get_attribute('href')
+                    assert not errors
+                    api.put('/api/admin/config',json={**settings,'shop_active':False}).raise_for_status()
+                    print('PASS: city_admin_checkout_total_location_and_whatsapp')
                     browser.close()
                 assert api.get('/api/catalog').json()['shop_active'] is False
         finally:
