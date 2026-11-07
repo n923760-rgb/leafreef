@@ -67,15 +67,22 @@ button,input,select,textarea{font-family:inherit}button{cursor:pointer}button:di
 @media(max-width:420px){.storePage .pImage{flex-basis:88px;width:88px;height:88px;padding:6px}.storePage .product{gap:10px}}
 .storePage .pBottom{flex-wrap:wrap}.storePage .productName{overflow-wrap:anywhere}
 
-/* Compact detail photo; the catalog keeps its independent thumbnail frame. */
-.customerProduct img{display:block;width:min(100%,230px);height:156px;aspect-ratio:auto;margin:8px auto 14px;padding:8px;border-radius:14px}
-.customerProduct>button{float:none;display:block;margin-inline-start:auto}
-.customerProduct h2{margin-top:8px}.customerProduct .pBottom{margin-top:14px;padding-top:12px}
+
+/* Product details: larger photography with a compact visual close control. */
+.customerProduct{width:min(480px,calc(100% - 24px));padding:18px 20px 22px;border-radius:24px;max-height:90dvh}
+.customerProduct img{display:block;width:min(100%,340px);height:clamp(200px,32svh,270px);aspect-ratio:auto;margin:0 auto 18px;padding:12px;border:0;border-radius:20px;background:#f7f9f5;object-fit:contain}
+.customerProduct>#closeProduct{float:none;display:block;margin-inline-start:auto;position:sticky;top:0;z-index:2;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;font-size:16px;line-height:1;border:0;border-radius:50%;background:radial-gradient(circle,#edf2e9 0 14px,transparent 15px);color:#45664a}
+.customerProduct h2{margin:4px 0 8px;font-size:21px;line-height:1.5;overflow-wrap:anywhere}.customerProduct p{line-height:1.8}
+.customerProduct .pBottom{margin-top:18px;padding:14px;border:0;border-radius:16px;background:#f2f6ee;gap:14px;flex-wrap:wrap}.customerProduct .price{font-size:20px}
+.storePage .pImage{flex-basis:128px;width:128px;height:128px;border-radius:16px}
+@media(max-width:420px){.storePage .pImage{flex-basis:104px;width:104px;height:104px}.storePage .product{min-height:150px}.customerProduct{padding-inline:16px}}
 #resultCount,#productCount{display:none}
-.storeAnnouncement{display:flex;align-items:center;gap:12px;background:#245844;color:white;padding:9px 16px;text-align:start;white-space:normal}
+/* Two equal copies keep the announcement moving without a blank interval. */
+.storeAnnouncement{display:flex;align-items:center;gap:12px;background:#245844;color:#fff;padding:7px 12px;text-align:start;white-space:normal;border-bottom:1px solid #ffffff22}
 .announcementWindow{flex:1;min-width:0;overflow:hidden}
-#announcementText{display:block;white-space:nowrap;width:max-content;min-width:100%;padding-inline:12px;animation:leafreefAnnouncement 22s linear infinite}
-#announcementPause{flex:none;border:1px solid #ffffff55;background:transparent;color:inherit;border-radius:8px;min-height:36px;padding:4px 10px;font-size:12px}
-.storeAnnouncement:hover #announcementText,.storeAnnouncement:focus-within #announcementText{animation-play-state:paused}
-@keyframes leafreefAnnouncement{0%,12%{transform:translateX(-100%)}88%,100%{transform:translateX(100%)}}
-@media(prefers-reduced-motion:reduce){#announcementText{animation:none;white-space:normal;width:auto}#announcementPause{display:none}}
+#announcementTrack{display:flex;direction:ltr;width:max-content;min-width:200%;animation:leafreefAnnouncement 24s linear infinite;will-change:transform}
+#announcementTrack>span{display:block;flex:1 0 auto;text-align:center;white-space:nowrap;padding-inline:28px;font-size:13px;line-height:1.8}
+#announcementPause{flex:none;border:1px solid #ffffff44;background:#ffffff0a;color:inherit;border-radius:9px;min-height:36px;padding:4px 10px;font-size:11px}
+@media(hover:hover) and (pointer:fine){.announcementWindow:hover #announcementTrack{animation-play-state:paused}}
+@keyframes leafreefAnnouncement{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){#announcementTrack{animation:none;width:100%;min-width:0;will-change:auto}#announcementText{white-space:normal;padding-inline:4px}#announcementCopy,#announcementPause{display:none}}
