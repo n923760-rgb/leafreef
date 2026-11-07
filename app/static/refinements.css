@@ -77,12 +77,15 @@ button,input,select,textarea{font-family:inherit}button{cursor:pointer}button:di
 .storePage .pImage{flex-basis:128px;width:128px;height:128px;border-radius:16px}
 @media(max-width:420px){.storePage .pImage{flex-basis:104px;width:104px;height:104px}.storePage .product{min-height:150px}.customerProduct{padding-inline:16px}}
 #resultCount,#productCount{display:none}
-/* Two equal copies keep the announcement moving without a blank interval. */
+/* One readable announcement floats gently without duplicated text. */
 .storeAnnouncement{display:flex;align-items:center;gap:12px;background:#245844;color:#fff;padding:7px 12px;text-align:start;white-space:normal;border-bottom:1px solid #ffffff22}
 .announcementWindow{flex:1;min-width:0;overflow:hidden}
-#announcementTrack{display:flex;direction:ltr;width:max-content;min-width:200%;animation:leafreefAnnouncement 24s linear infinite;will-change:transform}
-#announcementTrack>span{display:block;flex:1 0 auto;text-align:center;white-space:nowrap;padding-inline:28px;font-size:13px;line-height:1.8}
+#announcementTrack{display:block;width:100%;min-width:0;animation:leafreefAnnouncement 6s ease-in-out infinite alternate;will-change:transform}
+#announcementTrack>span{display:block;text-align:center;white-space:normal;overflow-wrap:anywhere;padding-inline:16px;font-size:13px;line-height:1.8}
 #announcementPause{flex:none;border:1px solid #ffffff44;background:#ffffff0a;color:inherit;border-radius:9px;min-height:36px;padding:4px 10px;font-size:11px}
 @media(hover:hover) and (pointer:fine){.announcementWindow:hover #announcementTrack{animation-play-state:paused}}
-@keyframes leafreefAnnouncement{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){#announcementTrack{animation:none;width:100%;min-width:0;will-change:auto}#announcementText{white-space:normal;padding-inline:4px}#announcementCopy,#announcementPause{display:none}}
+@keyframes leafreefAnnouncement{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){#announcementTrack{animation:none;width:100%;min-width:0;will-change:auto}#announcementText{white-space:normal;padding-inline:4px}#announcementPause{display:none}}
+
+.serviceArea strong{display:block;font-size:13px;color:#345b3e;font-weight:700}.serviceArea small{font-size:10px;line-height:1.7}
+@media(max-width:360px){.simpleHeader{gap:6px;padding-inline:12px}.simpleBrand{flex-basis:92px}.simpleBrand img{width:92px;height:72px}.serviceArea{display:block}.serviceArea strong{font-size:11px}.serviceArea small{font-size:9px}.headerCart{padding-inline:8px}}
