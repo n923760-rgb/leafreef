@@ -70,17 +70,24 @@ def main():
                             assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && i.naturalWidth>0 && getComputedStyle(i).mixBlendMode==='normal'")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
-                        assert page.locator('#customerProduct img').bounding_box()['height'] <= 160
+                        assert 196 <= page.locator('#customerProduct img').bounding_box()['height'] <= 274
+                        close_box=page.locator('#closeProduct').bounding_box()
+                        assert close_box['width']>=44 and close_box['height']>=44
                         expect(page.locator('#resultCount')).not_to_be_visible()
                         assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
+                    assert page.locator('#announcementCopy').text_content()==page.locator('#announcementText').text_content()
+                    assert page.locator('#announcementTrack').evaluate('e=>e.getAnimations().length')>0
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')
-                    assert page.locator('#announcementText').evaluate("e=>getComputedStyle(e).animationPlayState") == 'paused'
+                    assert page.locator('#announcementTrack').evaluate("e=>getComputedStyle(e).animationPlayState") == 'paused'
+                    page.locator('#announcementPause').click()
+                    expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','false')
+                    assert page.locator('#announcementTrack').evaluate("e=>getComputedStyle(e).animationPlayState") == 'running'
                     page.emulate_media(reduced_motion='reduce')
-                    assert page.locator('#announcementText').evaluate("e=>getComputedStyle(e).animationName") == 'none'
+                    assert page.locator('#announcementTrack').evaluate("e=>getComputedStyle(e).animationName") == 'none'
                     page.set_viewport_size({'width':390,'height':900})
                     page.goto(base+'/admin',wait_until='load')
                     page.locator('[data-panel="products"]').click()
