@@ -61,6 +61,8 @@ def main():
                         page.set_viewport_size({'width':width,'height':900})
                         page.goto(base,wait_until='load')
                         expect(page.locator('.product')).to_have_count(4)
+                        expect(page.locator('#announcementTrack > span')).to_have_count(1)
+                        assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر'
                         page.locator('.pImage img').evaluate_all('(imgs)=>Promise.all(imgs.map(i=>i.decode()))')
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
                         for frame in page.locator('.pImage').all():
@@ -78,7 +80,9 @@ def main():
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
-                    assert page.locator('#announcementCopy').text_content()==page.locator('#announcementText').text_content()
+                    expect(page.locator('#announcementTrack > span')).to_have_count(1)
+                    expect(page.locator('#announcementCopy')).to_have_count(0)
+                    expect(page.locator('.serviceArea')).to_contain_text('جاهزة لوصفاتك')
                     assert page.locator('#announcementTrack').evaluate('e=>e.getAnimations().length')>0
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')
