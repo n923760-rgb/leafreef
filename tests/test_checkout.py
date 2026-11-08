@@ -116,9 +116,9 @@ def test_status_page_does_not_cache_or_forward_order_token(client):
     assert response.headers['referrer-policy'] == 'no-referrer'
 
 
-def test_checkout_rejects_whitespace_identity_and_address(client):
+def test_checkout_rejects_whitespace_identity(client):
     zone = enable(client)
-    for field in ('customer', 'address'):
+    for field in ('customer',):
         body = order(zone)
         body[field] = '          '
         assert client.post('/api/checkout', json=body).status_code == 422
@@ -349,3 +349,52 @@ def test_unified_catalog_acceptance_with_photo_options_and_locked_checkout(clien
     p=next(p for p in data['products'] if p['id']==pid)
     assert p['image']==image_url and p['description']=='وصف المنتج' and p['options']['stock']==5
     assert client.post('/api/checkout',json={**order('absent'),'items':[{'id':pid,'quantity':1}]}).status_code==409
+
+
+
+def test_manual_checkout_optional_details_and_required_contact(client):
+    zone=enable(client,'whatsapp')
+    body=order(zone,'whatsapp',1)
+    for key in ('address','notes','location_url'): body.pop(key,None)
+    body['request_key']='a'*32
+    first=client.post('/api/checkout',json=body)
+    assert first.status_code==200,first.text
+    retry=client.post('/api/checkout',json=body)
+    assert retry.json()['id']==first.json()['id']
+    with m.db() as conn:
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(first.json()['id'],)).fetchone()
+        assert row['address']=='' and row['notes']==''
+        assert row['total']==1750 and row['shipping']==1200
+    for field in ('customer','phone','zone_id'):
+        bad={**body};bad.pop(field)
+        assert client.post('/api/checkout',json=bad).status_code==422
+    assert client.post('/api/checkout',json={**body,'zone_id':'unknown','request_key':'b'*32}).status_code==400
+    assert client.post('/api/checkout',json={**body,'location_url':'https://evil.example/'}).status_code==422
+    assert client.post('/api/checkout',json={**body,'method':'moyasar'}).status_code==422
+
+
+def test_complete_manual_preserves_payment_and_closes_once(client):
+    zone=enable(client,'whatsapp')
+    assert client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'options':{'revision':0,'stock':3,'variants':[],'modifiers':[]}}).status_code==200
+    oid=client.post('/api/checkout',json=order(zone,'whatsapp',1)).json()['id']
+    url=f'/api/admin/orders/{oid}/complete-manual'
+    assert client.post(url).status_code==401
+    assert client.post('/api/admin/orders/missing/complete-manual',auth=AUTH).status_code==404
+    for _ in range(2): assert client.post(url,auth=AUTH).status_code==200
+    with m.db() as conn:
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        assert row['fulfilment_status']=='delivered' and row['delivered_at']
+        assert row['payment_status']=='awaiting_confirmation'
+        product=conn.execute('SELECT options_json FROM products WHERE id=?',('BAS-ONI-150',)).fetchone()
+        import json
+        assert json.loads(product['options_json'])['stock']==2
+        assert conn.execute('SELECT COUNT(*) FROM stock_reservations WHERE order_id=? AND state=?',(oid,'held')).fetchone()[0]==0
+        events=conn.execute("SELECT * FROM order_events WHERE order_id=? AND event_type='fulfilment_changed'",(oid,)).fetchall()
+        assert len(events)==1 and events[0]['previous']=='new' and events[0]['current']=='delivered'
+        assert not conn.execute("SELECT * FROM order_events WHERE order_id=? AND event_type='manual_collection_verified'",(oid,)).fetchall()
+    other=client.post('/api/checkout',json=order(zone,'whatsapp',1)).json()['id']
+    assert client.put(f'/api/admin/orders/{other}',auth=AUTH,json={'fulfilment':'canceled'}).status_code==200
+    assert client.post(f'/api/admin/orders/{other}/complete-manual',auth=AUTH).status_code==409
+    with m.db() as conn:
+        conn.execute("UPDATE orders SET method='moyasar',fulfilment_status='new' WHERE id=?",(other,))
+    assert client.post(f'/api/admin/orders/{other}/complete-manual',auth=AUTH).status_code==409

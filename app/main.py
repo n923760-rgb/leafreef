@@ -22,7 +22,7 @@ from . import database
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv('LEAFREEF_DB', str(ROOT.parent / 'data' / 'leafreef.db')))
@@ -236,7 +236,7 @@ class Checkout(BaseModel):
     customer: str = Field(min_length=2, max_length=80)
     phone: str = Field(min_length=10, max_length=16)
     zone_id: str = Field(max_length=80)
-    address: str = Field(min_length=5, max_length=240)
+    address: str = Field(default='', max_length=240)
     notes: str = Field(default='', max_length=400)
     location_url: str = Field(default='', max_length=500)
     method: Literal['whatsapp','bank','moyasar']
@@ -248,10 +248,15 @@ class Checkout(BaseModel):
     @classmethod
     def meaningful_text(cls, value, info):
         clean = value.strip()
-        minimum = 2 if info.field_name == 'customer' else 5
-        if len(clean) < minimum:
-            raise ValueError('أكمل اسم المستلم والعنوان بصورة صحيحة')
+        if info.field_name == 'customer' and len(clean) < 2:
+            raise ValueError('أكمل اسم المستلم بصورة صحيحة')
         return clean
+
+    @model_validator(mode='after')
+    def electronic_delivery_address(self):
+        if self.method == 'moyasar' and len(self.address) < 5:
+            raise ValueError('أكمل عنوان التوصيل للدفع الإلكتروني')
+        return self
 
     @field_validator('location_url')
     @classmethod
@@ -932,6 +937,26 @@ def manage_order(oid:str, payload:OrderUpdate, _:bool=Depends(auth)):
     return {'ok':True,'payment_status':new_pay,'fulfilment':payload.fulfilment}
 
 
+@app.post('/api/admin/orders/{oid}/complete-manual')
+def complete_manual_order(oid: str, _: bool=Depends(auth)):
+    # Completion records fulfilment only; it never asserts payment or invents stages.
+    with db() as conn:
+        database.begin_write(conn)
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        if not row: raise HTTPException(404)
+        if row['method'] not in ('whatsapp','bank'):
+            raise HTTPException(409,'هذا الإجراء للطلبات المتفق عليها مباشرة فقط')
+        previous=row['fulfilment_status']
+        if previous=='canceled': raise HTTPException(409,'الطلب ملغي')
+        if previous=='delivered': return {'ok':True}
+        if previous not in ('new','accepted','preparing','delivering'):
+            raise HTTPException(409,'حالة الطلب غير صالحة للإغلاق')
+        product_options.finish_reservations(conn,oid)
+        conn.execute("UPDATE orders SET fulfilment_status='delivered',delivered_at=? WHERE id=?",(utc_now(),oid))
+        order_event(conn,oid,'fulfilment_changed',previous,'delivered','إنهاء الطلب بعد التواصل المباشر؛ دون تغيير حالة الدفع')
+    return {'ok':True}
+
+
 @app.get('/api/admin/orders/{oid}/history')
 def order_history(oid:str, _:bool=Depends(auth)):
     with db() as conn:
@@ -944,3 +969,4 @@ def order_history(oid:str, _:bool=Depends(auth)):
 @app.get('/api/health')
 def health():
     return {'ok':True,'service':'leafreef'}
+

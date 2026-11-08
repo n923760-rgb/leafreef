@@ -154,7 +154,7 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             assert zone.status_code == 200
             manual = {**settings, 'shop_active':True,'whatsapp_active':True,'whatsapp':'966500000000','minimum_halalas':0}
             assert api.put('/api/admin/config',auth=AUTH,json=manual).status_code == 200
-            body = {**order(zone.json()['id'],'whatsapp'), 'request_key':'4'*32,'location_url':'https://maps.app.goo.gl/synthetic'}
+            body = {**order(zone.json()['id'],'whatsapp'), 'address':'', 'request_key':'4'*32,'location_url':'https://maps.app.goo.gl/synthetic'}
             first = api.post('/api/checkout',json=body)
             assert first.status_code == 200, 'Manual runtime checkout failed'
             saved = first.json()
@@ -169,6 +169,10 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             assert ready()['shop_active'] is True
             tracking = api.get('/api/orders/'+saved['id'],params={'token':saved['token']}).json()
             assert saved['id'] in tracking['whatsapp_url'] and tracking['status']=='awaiting_confirmation'
+            complete='/api/admin/orders/'+saved['id']+'/complete-manual'
+            for _ in range(2): assert api.post(complete,auth=AUTH).status_code==200
+            closed=api.get('/api/orders/'+saved['id'],params={'token':saved['token']}).json()
+            assert closed['fulfilment']=='delivered' and closed['status']=='awaiting_confirmation'
             env['LEAFREEF_ALLOW_MANUAL_ORDERS']='0'
             run('up','-d','--no-build','--no-deps','leafreef')
             assert ready()['shop_active'] is False
@@ -176,3 +180,4 @@ def test_closed_postgres_compose_stack(client, tmp_path):
         finally:
             run('down', '--volumes', '--remove-orphans')
     assert m.DB_PATH.read_bytes() == before
+

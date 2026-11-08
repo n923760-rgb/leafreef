@@ -52,6 +52,8 @@ def pg_client(sqlite_client,tmp_path,monkeypatch):
 
 
 CASES=[
+    checkout_cases.test_manual_checkout_optional_details_and_required_contact,
+    checkout_cases.test_complete_manual_preserves_payment_and_closes_once,
     checkout_cases.test_shipping_server_calculation_bank_verification,
     checkout_cases.test_invalid_products_and_input,
     delivery_cases.test_order_progress_and_audit_history,
@@ -194,3 +196,4 @@ def test_manual_runtime_uses_real_postgres_without_database_bypass(sqlite_client
             assert api.get('/api/catalog').json()['shop_active'] is True
             monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
             assert api.post('/api/checkout',json=body).status_code==409
+

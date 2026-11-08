@@ -33,13 +33,13 @@ test('manual order reaches tracking without storing a duplicate contact message'
  const location={origin:'https://store.example',href:''};let sessionWrites=0;let submitted;
  const {node,run}=await fixture({location,crypto:require('node:crypto').webcrypto,TextEncoder,capture:options=>{submitted=JSON.parse(options.body)},localStorage:{getItem:()=>null,setItem(){throw Error('blocked')},removeItem(){throw Error('blocked')}},sessionStorage:{setItem(){sessionWrites++;throw Error('blocked')}}});
  run("document.querySelector=()=>({value:'whatsapp'});updateQty('onion',1)");
- for(const [id,value] of Object.entries({zone:'zone',customer:'عميل تجريبي',phone:'0500000000',address:'عنوان اختباري'}))node(id).value=value;
+ for(const [id,value] of Object.entries({zone:'zone',customer:'عميل تجريبي',phone:'0500000000',address:''}))node(id).value=value;
  run("fetch=async(url,options)=>{capture(options);return {ok:true,json:async()=>({id:'ORDER-1',token:'tracking-token',total:1550,whatsapp:'966500000000',payment_url:null})}};");
  await run('checkout()');
  assert.equal(new URL(location.href).pathname,'/status');
  assert.equal(new URL(location.href).searchParams.get('ref'),'ORDER-1');
  assert.equal(new URL(location.href).searchParams.get('token'),'tracking-token');
- assert.equal(submitted.method,'whatsapp');assert.match(submitted.request_key,/^[a-f0-9]{32}$/);assert.equal(run('count()'),0);
+ assert.equal(submitted.address,'');assert.equal(submitted.notes,'');assert.equal(submitted.method,'whatsapp');assert.match(submitted.request_key,/^[a-f0-9]{32}$/);assert.equal(run('count()'),0);
  assert.equal(sessionWrites,0);assert.equal(node('submitOrder').disabled,false);
 });
 test('empty catalog has an availability message rather than a misleading search reset',async()=>{
@@ -58,3 +58,6 @@ test('approved prices remain visible while checkout is closed and product count 
 test('city selection controls delivery and submit total without district text',async()=>{const {node,run}=await fixture();run("app.catalog.cities=[{id:'abha',city:'أبها',fee_halalas:1000}];setupForm();updateQty('onion',1)");node('zone').value='abha';run('calcUI()');assert.equal(node('shipping').textContent,run('money(1000)'));assert.equal(node('grandTotal').textContent,run('money(1550)'));assert.ok(node('submitOrder').textContent.includes(run('money(1550)')));assert.doesNotMatch(node('zone').innerHTML,/undefined|الحي/);});
 
 test('announcement is a single text node and brand copy describes prepared produce',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="announcementText"/g)||[]).length,1);assert.doesNotMatch(html,/announcementCopy/);assert.match(html,/جاهزة لوصفاتك/);assert.match(html,/خضار وفواكه مجهّزة/);});
+
+
+test('checkout labels required contact and collapses optional delivery details',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.match(html,/<input required[^>]*id="customer"/);assert.match(html,/<input required[^>]*id="phone"/);assert.match(html,/<select required id="zone"/);assert.doesNotMatch(html,/<input required[^>]*id="address"/);assert.match(html,/<details[^>]*id="optionalDelivery"/);assert.doesNotMatch(html,/<details[^>]*id="optionalDelivery"[^>]* open/);});
