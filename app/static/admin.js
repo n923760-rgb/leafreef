@@ -299,6 +299,7 @@ function drawAudit(){
     let before={},after={};try{before=JSON.parse(a.before_json||'{}');after=JSON.parse(a.after_json||'{}')}catch{}
     let change='';if(before.price_halalas!==after.price_halalas&&(before.price_halalas!==undefined||after.price_halalas!==undefined))change=`السعر: ${before.price_halalas==null?'—':money(before.price_halalas)+' ر.س'} ← ${after.price_halalas==null?'—':money(after.price_halalas)+' ر.س'}`;
     else if(a.action==='category_updated')change=`الاسم: ${after.name} • الترتيب: ${before.sort} ← ${after.sort} • الظهور: ${after.enabled?'ظاهر':'مخفي'}`;
+    else if(a.action==='category_archived'||a.action==='category_restored')change=a.action==='category_archived'?'إخفاء القسم ومنتجاته مع الاحتفاظ بها':'استعادة القسم مخفيًا';
     else if(before.name!==after.name&&after.name)change=`الاسم: ${before.name||'—'} ← ${after.name}`;
     else if(before.options_json!==after.options_json)change='تحديث العبوات أو التجهيز أو الكميات';
     else if(after.image)change='تم حفظ صورة جديدة';
@@ -446,7 +447,7 @@ async function saveCategory(){
   b.disabled=true;
   try{
     await call('/api/admin/categories'+(editingCategoryId?'/'+encodeURIComponent(editingCategoryId):''),editingCategoryId?'PUT':'POST',body);
-    editState.category=false;$('categoryEditor').close();await refreshAfterSave('حُفظ القسم');$('addCategory').focus();
+    $('categoryView').value='active';editState.category=false;$('categoryEditor').close();await refreshAfterSave('حُفظ القسم');$('addCategory').focus();
   }catch(e){$('categoryEditorError').textContent=e.message;$('categoryEditorError').scrollIntoView({block:'nearest'});}finally{b.disabled=false;}
 }
 $('categoryRows').addEventListener('click',e=>{const row=e.target.closest('[data-cid]');if(!row||categoryActionsPending.has(row.dataset.cid))return;if(e.target.closest('.categoryEditButton'))openCategoryEditor(row.dataset.cid);else if(e.target.closest('.categoryVisibilityButton'))categoryAction(row.dataset.cid,'visibility');else if(e.target.closest('.categoryArchiveButton'))categoryAction(row.dataset.cid,'archive');else if(e.target.closest('.categoryRestoreButton'))categoryAction(row.dataset.cid,'restore');});
