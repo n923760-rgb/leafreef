@@ -30,6 +30,8 @@ function changeWeightUnit(input,unit){
   }
   weightLimits(input,unit);
 }
+function productDescriptionDraft(name,weight,unit){const title=String(name).trim();if(title.length<2)throw Error('أدخل اسم المنتج أولًا');return title+'. '+(unit==='بوكس'?'العبوة الأساسية: ':'وزن العبوة الأساسية: ')+formatWeight(weight,unit)+'.';}
+function catalogContentSummary(categories,products){const active=categories.filter(c=>!c.archived&&c.enabled!==0),ids=new Set(active.map(c=>c.id)),visible=products.filter(p=>!p.archived&&p.enabled&&p.price_approved&&p.price_halalas>0&&ids.has(p.cat));return {missingDescriptions:visible.filter(p=>!String(p.description||'').trim()).length,missingPhotos:visible.filter(p=>!p.image).length,emptyCategories:active.filter(c=>!visible.some(p=>p.cat===c.id)).length};}
 function inventoryStatus(p){
   const o=p.options||{},entries=[{name:'العبوة الأساسية',stock:o.stock},...(o.variants||[]).filter(v=>v.enabled)];
   return entries.filter(v=>Number.isInteger(v.stock)&&v.stock>=0&&v.stock<=5).map(v=>({name:v.name,stock:v.stock,empty:v.stock===0}));
@@ -169,7 +171,7 @@ function openProduct(id=null){
   $('editProductWeight').value=measure.value;
   $('editProductUnit').value=measure.unit;weightLimits($('editProductWeight'),measure.unit);
   $('editProductPrice').value=money(p.price_halalas);
-  $('editProductDescription').value=p.description||'';
+  $('editProductDescription').value=p.description||'';$('suggestDescription').disabled=!!String(p.description||'').trim();
   $('editProductEmoji').value=p.emoji||'🥬';
   $('editProductEnabled').checked=!!p.enabled;
   $('editProductSort').value=p.sort;
@@ -332,7 +334,7 @@ function drawAudit(){
     return `<tr><td>${esc(a.created.slice(0,16).replace('T',' '))}</td><td>${esc(labels[a.action]||a.action)}</td><td>${esc(a.target)}</td><td>${esc(change)}</td></tr>`;
   }).join('')||'<tr><td colspan="4">لا توجد تغييرات مسجلة بعد.</td></tr>';
 }
-function drawConfig(){const c=data.config;$('cfg-announcement_text').value=c.announcement_text||'';$('cfg-announcement_enabled').checked=c.announcement_enabled==='1';$('cfg-reviewMinutes').value=Number(c.pending_review_minutes)||0;['whatsapp'].forEach(k=>$('cfg-'+k).value=c[k]||'');$('cfg-minimum').value=money(Number(c.minimum_halalas)||0);['shop_active','whatsapp_active','bank_active','moyasar_active'].forEach(k=>$('cfg-'+k).checked=c[k]==='1');
+function drawConfig(){const content=catalogContentSummary(data.categories||[],data.products||[]);$('contentReadiness').textContent=content.missingDescriptions+' منتجات تحتاج وصفًا · '+content.missingPhotos+' تحتاج صورة · '+content.emptyCategories+' أقسام ظاهرة فارغة';const c=data.config;$('cfg-announcement_text').value=c.announcement_text||'';$('cfg-announcement_enabled').checked=c.announcement_enabled==='1';$('cfg-reviewMinutes').value=Number(c.pending_review_minutes)||0;['whatsapp'].forEach(k=>$('cfg-'+k).value=c[k]||'');$('cfg-minimum').value=money(Number(c.minimum_halalas)||0);['shop_active','whatsapp_active','bank_active','moyasar_active'].forEach(k=>$('cfg-'+k).checked=c[k]==='1');
   $('cfg-shop_active').disabled=!data.launch_gate_open;
   $('launchGateNote').textContent=data.launch_gate_open?'بوابة استقبال الطلبات متاحة تقنيًا، لكن لا تفتح المتجر قبل اعتماد الأسعار والتوصيل والدفع.':'استقبال الطلبات مقفل من إعدادات الخادم. تبقى لوحة الإدارة قابلة للتجربة وإدخال الأسعار دون بيع فعلي.';
 }
@@ -612,3 +614,6 @@ async function pollNewOrders(){
 }
 window.setInterval(pollNewOrders,30000);
 $('dismissOrderNotice').onclick=()=>$('newOrderNotice').hidden=true;
+
+$('editProductDescription').addEventListener('input',()=>$('suggestDescription').disabled=!!$('editProductDescription').value.trim());
+$('suggestDescription').onclick=()=>{if($('editProductDescription').value.trim())return;try{const unit=$('editProductUnit').value,weight=weightValue($('editProductWeight').value,unit);$('editProductDescription').value=productDescriptionDraft($('editProductName').value,weight,unit==='بوكس'?'بوكس':'جم');$('suggestDescription').disabled=true;editState.product=true;$('productSaveState').textContent='وصف مقترح؛ راجعه ثم احفظ المنتج';if(!$('productLivePreview').hidden)drawProductPreview();}catch(e){editError(e.message);}};
