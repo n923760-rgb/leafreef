@@ -250,6 +250,7 @@ def main():
                     import re
                     page.wait_for_url(re.compile(r'/status\?ref='))
                     expect(page.locator('#priceSummary')).to_be_visible()
+                    expect(page.locator('#orderItems')).to_contain_text('شرائح')
                     saved_order=api.get('/api/admin/data').json()['orders'][0]
                     assert saved_order['shipping']==1000 and saved_order['total']==2300
                     line=json.loads(saved_order['items_json'])[0]
