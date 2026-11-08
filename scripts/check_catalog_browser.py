@@ -1,6 +1,7 @@
 """Chromium acceptance on synthetic local data only; never accesses the live store."""
 from io import BytesIO
 import os
+import re
 from pathlib import Path
 import secrets
 import socket
@@ -160,6 +161,8 @@ def main():
                     page.locator('#editProductUnit').select_option('كجم')
                     expect(page.locator('#editProductWeight')).to_have_value('0.15')
                     page.locator('#editProductWeight').fill('1.5')
+                    page.locator('#suggestDescription').click()
+                    expect(page.locator('#editProductDescription')).to_have_value(re.compile('.*1.5 كجم.*'))
                     page.locator('#productOptions > summary').click()
                     page.locator('#addVariant').click()
                     variant=page.locator('#variantRows [data-vid]').last
@@ -182,6 +185,7 @@ def main():
                     page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
                     expect(page.locator('#editProductUnit')).to_have_value('كجم')
                     expect(page.locator('#editProductWeight')).to_have_value('1.5')
+                    expect(page.locator('#suggestDescription')).to_be_disabled()
                     page.locator('#editProductUnit').select_option('جم')
                     expect(page.locator('#editProductWeight')).to_have_value('1500')
                     page.locator('#editProductUnit').select_option('كجم')
@@ -255,7 +259,12 @@ def main():
                     page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
                     page.locator('#saveCartChoice').click()
                     expect(page.locator('#basketSubtotal')).to_have_text(page.evaluate('money(2600)'))
+                    assert page.locator('#basketCity').bounding_box()['height']>=44
+                    page.locator('#basketCity').select_option(cities[0]['id'])
+                    expect(page.locator('#basketGrandTotal')).to_have_text(page.evaluate('money(3600)'))
                     page.locator('#continueCheckout').click()
+                    expect(page.locator('#zone')).to_have_value(cities[0]['id'])
+                    expect(page.locator('#paymentOptionsHeading')).not_to_be_visible()
                     page.locator('#customer').fill('عميل اختبار')
                     page.locator('#phone').fill('0500000000')
                     page.locator('#zone').select_option(cities[0]['id'])
@@ -263,7 +272,6 @@ def main():
                     page.locator('#locationUrl').fill('https://maps.app.goo.gl/synthetic')
                     expect(page.locator('#submitOrder')).to_contain_text('إرسال الطلب —')
                     page.locator('#submitOrder').click()
-                    import re
                     page.wait_for_url(re.compile(r'/status\?ref='))
                     expect(page.locator('#priceSummary')).to_be_visible()
                     expect(page.locator('#orderItems')).to_contain_text('شرائح')
