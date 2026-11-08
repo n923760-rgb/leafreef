@@ -241,6 +241,24 @@ async function saveOrderRow(tr){
   }catch(e){message(e.message,true);}
   finally{orderActionsPending.delete(id);updateOrderDraftBanner();setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===id)setOrderBusy(row,false);});}
 }
+function manualOrderMarkup(o){
+  const closed=['delivered','canceled'].includes(o.fulfilment_status);
+  const phone=String(o.phone||'').replace(/[^0-9]/g,'').replace(/^05/,'9665');
+  const contact=/^9665[0-9]{8}$/.test(phone)?`<a class="button primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/${phone}?text=${encodeURIComponent('مرحبًا، بخصوص طلبك من ليف ريف رقم '+o.id)}">تواصل واتساب</a>`:'';
+  return `<tr data-oid="${esc(o.id)}"><td class="orderCardCell"><details class="orderCard"><summary><span class="orderCardIdentity"><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}</small></span><span class="orderCardTotal"><strong>${money(o.total)} ر.س</strong><small>${closed?(o.fulfilment_status==='delivered'?'مكتمل':'ملغي'):'طلب مفتوح'}</small></span><span class="orderCardPrompt">عرض التفاصيل</span></summary><div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p><section><h3>العميل والتوصيل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||o.district||'')}</p><p>${esc(o.address||'العنوان يُنسّق عبر واتساب')}</p>${o.notes?`<p class="orderCustomerNote">${esc(o.notes)}</p>`:''}</section><section><h3>طلب العميل</h3><div>${orderItemsMarkup(o.items_json)}</div><p>المنتجات: ${money(o.subtotal)} ر.س · التوصيل: ${money(o.shipping)} ر.س</p><strong>الإجمالي: ${money(o.total)} ر.س</strong>${orderTransferMarkup(o.transfer_account_json)}</section><div class="orderButtons">${contact}${!closed?'<button type="button" class="button outline completeManualOrder">إنهاء الطلب</button>':''}${!closed&&!['paid','test_paid'].includes(o.payment_status)?'<button type="button" class="textButton cancelManualOrder">إلغاء الطلب</button>':''}</div>${!closed?'<p class="micro">بعد تسليم الطلب، اضغط «إنهاء الطلب» لإزالته من الطلبات المفتوحة.</p>':''}</div></details></td></tr>`;
+}
+async function finishManualOrder(tr,cancel=false){
+  const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
+  if(!confirm(cancel?'إلغاء هذا الطلب؟':'هل تم تسليم الطلب؟'))return;
+  orderActionsPending.add(id);setOrderBusy(tr,true);
+  try{
+    const url='/api/admin/orders/'+encodeURIComponent(id);
+    if(cancel)await call(url,'PUT',{fulfilment:'canceled'});
+    else await call(url+'/complete-manual','POST');
+    await refreshAfterSave(cancel?'أُلغي الطلب':'تم إنهاء الطلب');
+  }catch(e){message(e.message,true);}
+  finally{orderActionsPending.delete(id);setOrderBusy(tr,false);}
+}
 function drawOrders(){
   const q=$('orderSearch').value.trim().toLocaleLowerCase('ar');
   const filter=$('orderFilter').value, payment=$('orderPaymentFilter').value;
@@ -251,6 +269,7 @@ function drawOrders(){
   });
   $('orderCount').textContent=`عرض ${orders.length} من ${data.orders.length} طلب (آخر 250 طلبًا)`;
   $('ordersRows').innerHTML=orders.length?orders.map(o=>{
+    if(['whatsapp','bank'].includes(o.method))return manualOrderMarkup(o);
     const payPending=['awaiting_transfer','awaiting_confirmation','awaiting_payment'].includes(o.payment_status);
     const open=!['canceled','delivered'].includes(o.fulfilment_status);
     const options=(NEXT_PROGRESS[o.fulfilment_status]||[o.fulfilment_status]).map(id=>`<option value="${id}" ${o.fulfilment_status===id?'selected':''}>${STATES[id]}</option>`).join('');
@@ -318,7 +337,7 @@ function recentOrdersMarkup(orders){
 }
 function drawHome(){
   const open=data.orders.filter(o=>!['delivered','canceled'].includes(o.fulfilment_status));
-  const cards=[['طلبات جديدة',open.filter(o=>o.fulfilment_status==='new').length],['قيد التجهيز',open.filter(o=>o.fulfilment_status==='preparing').length]];
+  const cards=[['طلبات جديدة',open.filter(o=>o.fulfilment_status==='new').length],['طلبات مفتوحة',open.length]];
   $('operationSummary').innerHTML=cards.map(([label,n])=>`<button data-go="orders" class="metricCard"><span>${label}</span><strong>${n}</strong></button>`).join('');
   $('recentOrders').innerHTML=recentOrdersMarkup(data.orders);
 }
@@ -367,6 +386,8 @@ $('ordersRows').addEventListener('click',async e=>{
   if(orderActionsPending.has(tr.dataset.oid))return;
   try{
     if(e.target.closest('.checkOrderPayment')){orderActionsPending.add(tr.dataset.oid);setOrderBusy(tr,true);try{const result=await call('/api/admin/orders/'+encodeURIComponent(tr.dataset.oid)+'/check-payment','POST');await refreshAfterSave(result.message);}finally{orderActionsPending.delete(tr.dataset.oid);setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===tr.dataset.oid)setOrderBusy(row,false);});}return;}
+    if(e.target.closest('.completeManualOrder')){await finishManualOrder(tr);return;}
+    if(e.target.closest('.cancelManualOrder')){await finishManualOrder(tr,true);return;}
     if(e.target.closest('.orderHistory')){await openOrderHistory(tr.dataset.oid);return;}
     if(!e.target.closest('.orderSave'))return;
     await saveOrderRow(tr);
@@ -513,3 +534,4 @@ $('discardQuickEdits').onclick=()=>{if(quickProductSaving.size||!canDiscardChang
 
 $('ordersRows').addEventListener('input',e=>{if(e.target.matches('.orderNote')){const tr=e.target.closest('tr[data-oid]');if(tr)trackOrderNote(tr);}});
 $('discardOrderNotes').onclick=discardOrderNotes;
+

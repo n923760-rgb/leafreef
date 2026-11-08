@@ -30,7 +30,7 @@ def main():
                                    '--host', '127.0.0.1', '--port', str(port)],
                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            with httpx.Client(base_url=base, timeout=10, auth=('browser-qa', password)) as api:
+            with httpx.Client(base_url=base, timeout=10, trust_env=False, auth=('browser-qa', password)) as api:
                 for _ in range(100):
                     try:
                         if api.get('/api/health').status_code == 200:
@@ -53,7 +53,7 @@ def main():
                     api.post(f'/api/admin/products/{pid}/image',files={'image':('qa.png',stream.getvalue(),'image/png')}).raise_for_status()
                 api.put('/api/admin/config',json={'shop_active':False,'whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000','announcement_text':'إعلان اختبار المتجر','announcement_enabled':True}).raise_for_status()
                 with sync_playwright() as pw:
-                    browser=pw.chromium.launch()
+                    browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
                     errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
@@ -157,7 +157,6 @@ def main():
                     page.locator('#customer').fill('عميل اختبار')
                     page.locator('#phone').fill('0500000000')
                     page.locator('#zone').select_option(cities[0]['id'])
-                    page.locator('#address').fill('عنوان اختبار قرب المعلم')
                     page.locator('.deliveryExtras summary').click()
                     page.locator('#locationUrl').fill('https://maps.app.goo.gl/synthetic')
                     expect(page.locator('#submitOrder')).to_contain_text('إرسال الطلب —')
@@ -167,8 +166,20 @@ def main():
                     expect(page.locator('#priceSummary')).to_be_visible()
                     saved_order=api.get('/api/admin/data').json()['orders'][0]
                     assert saved_order['shipping']==1000 and saved_order['total']==1500
+                    assert saved_order['address']==''
                     assert 'maps.app.goo.gl/synthetic' in saved_order['notes']
                     assert saved_order['id'] in page.locator('#waLink').get_attribute('href')
+                    page.goto(base+'/admin#admin/orders',wait_until='load')
+                    card=page.locator('tr[data-oid="'+saved_order['id']+'"]')
+                    card.locator('summary').click()
+                    expect(card.locator('.manualVerified,.bankVerified,.orderSave,.orderNote')).to_have_count(0)
+                    expect(card.locator('a[href^="https://wa.me/"]')).to_be_visible()
+                    page.once('dialog',lambda dialog:dialog.accept())
+                    card.locator('.completeManualOrder').click()
+                    expect(page.locator('tr[data-oid="'+saved_order['id']+'"] summary')).to_contain_text('مكتمل')
+                    completed=api.get('/api/admin/data').json()['orders'][0]
+                    assert completed['payment_status']=='awaiting_confirmation'
+                    assert completed['fulfilment_status']=='delivered'
                     assert not errors
                     api.put('/api/admin/config',json={**settings,'shop_active':False}).raise_for_status()
                     print('PASS: city_admin_checkout_total_location_and_whatsapp')
@@ -184,3 +195,4 @@ def main():
 
 if __name__=='__main__':
     main()
+

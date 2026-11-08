@@ -15,6 +15,7 @@ async function refreshStatus(){
   if(!Number.isSafeInteger(o.total)||o.total<0)throw Error();
   el('orderTitle').textContent=o.fulfilment==='new'?'استلمنا طلبك':'متابعة طلبك';
   el('orderDetails').textContent=money(o.total);
+  if(['whatsapp','bank'].includes(o.method)&&o.fulfilment==='delivered'&&!['paid','refunded'].includes(o.status))el('status').textContent='تم إنهاء الطلب بالتنسيق مع المتجر';
   el('orderSubtotal').textContent=Number.isSafeInteger(o.subtotal)?money(o.subtotal):'غير متاح';
   el('orderShipping').textContent=Number.isSafeInteger(o.shipping)?money(o.shipping):'غير متاح';
   el('priceSummary').hidden=false;
@@ -35,3 +36,4 @@ async function refreshStatus(){
  }finally{button.disabled=false;}
 }
 el('refreshStatus').onclick=refreshStatus;refreshStatus();
+
