@@ -163,7 +163,7 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             assert stored['city']=='أبها'
             assert saved['payment_status'] == 'awaiting_confirmation' and not saved['payment_url']
             assert api.post('/api/checkout',json=body).json()['id'] == saved['id']
-            assert api.post('/api/checkout',json={**body,'method':'moyasar','request_key':'5'*32}).status_code == 409
+            assert api.post('/api/checkout',json={**body,'method':'moyasar','address':'عنوان اختبار للدفع الإلكتروني','request_key':'5'*32}).status_code == 409
             assert api.put('/api/admin/config',auth=AUTH,json={**manual,'moyasar_active':True}).status_code == 409
             run('restart','leafreef')
             assert ready()['shop_active'] is True
