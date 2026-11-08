@@ -20,6 +20,7 @@ from postgres_harness import embedded_database
 from native_postgres_harness import native_database
 from test_checkout import client as sqlite_client, AUTH, enable, order
 import test_checkout as checkout_cases
+import test_category_admin as category_cases
 import test_product_options as option_cases
 import test_delivery_orders_v5 as delivery_cases
 
@@ -52,6 +53,11 @@ def pg_client(sqlite_client,tmp_path,monkeypatch):
 
 
 CASES=[
+    category_cases.test_rename_order_and_audit_persist,
+    category_cases.test_hidden_category_blocks_stale_cart_and_can_be_restored,
+    category_cases.test_enabled_categories_remain_visible_even_when_empty,
+    category_cases.test_archive_restore_preserves_products_orders_and_original_ids,
+    category_cases.test_archive_and_visibility_auth_validation_and_product_assignment,
     checkout_cases.test_manual_checkout_optional_details_and_required_contact,
     checkout_cases.test_complete_manual_preserves_payment_and_closes_once,
     checkout_cases.test_shipping_server_calculation_bank_verification,

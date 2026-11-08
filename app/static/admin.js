@@ -60,9 +60,9 @@ async function call(url,method='GET',body){
 }
 async function reload(){const serial=++adminReloadSerial;const next=await call('/api/admin/data');if(serial!==adminReloadSerial)return;data=next;loadCats();drawProducts();drawZones();drawOrders();drawPreparation();if(!editState.settings)drawConfig();drawAudit();drawHome();drawCategories();drawTransferAccounts();}
 function loadCats(){
-  const choices=data.categories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.enabled===0?' — مخفي':''}</option>`).join('');
+  const choices=data.categories.filter(c=>!c.archived).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.enabled===0?' — مخفي':''}</option>`).join('');
   const filter=$('categoryFilter').value;
-  $('categoryFilter').innerHTML='<option value="all">جميع الأقسام</option>'+choices;
+  $('categoryFilter').innerHTML='<option value="all">جميع الأقسام</option>'+data.categories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.archived?' — محذوف':c.enabled===0?' — مخفي':''}</option>`).join('');
   $('categoryFilter').value=data.categories.some(c=>c.id===filter)?filter:'all';
   $('bulkCategory').innerHTML=choices;
   if(!$('productEditor').open)$('editProductCat').innerHTML=choices;
@@ -124,7 +124,7 @@ function drawProducts(){
   $('productsRows').innerHTML=products.length?products.map(p=>`<tr data-pid="${esc(p.id)}" class="${quickProductDrafts.has(p.id)?'quickEdited':''}"><td>${!p.archived?`<label class="bulkPick"><input type="checkbox" class="bulkSelect" aria-label="تحديد ${esc(p.name)}" value="${esc(p.id)}"> تحديد</label>`:''}
     ${p.image?`<img class="productImageTiny" src="${esc(p.image)}" alt="">`:`<span style="font-size:23px">${esc(p.emoji)}</span>`}
     <b>${esc(p.name)}</b><span class="inlineWeight">${esc(p.weight)} ${esc(p.unit)}</span><small class="quickSaveState" role="status">${quickProductDrafts.has(p.id)?'تعديل غير محفوظ':''}</small><small class="productCode">${esc(p.id)}</small>
-    ${!p.archived?inventoryStatus(p).map(v=>`<small class="stockWarning">${esc(v.name)}: ${v.empty?'نفدت':v.stock+' عبوات — كمية منخفضة'}</small>`).join(''):''}<small class="catalogStatus">${p.archived?'محذوف / قابل للاستعادة':p.enabled?'مفعّل':'مسودة / غير مفعّل'} · ${esc(data.categories.find(c=>c.id===p.cat)?.name||'')}</small></td>
+    ${!p.archived?inventoryStatus(p).map(v=>`<small class="stockWarning">${esc(v.name)}: ${v.empty?'نفدت':v.stock+' عبوات — كمية منخفضة'}</small>`).join(''):''}<small class="catalogStatus">${p.archived?'محذوف / قابل للاستعادة':p.enabled?'مفعّل':'مسودة / غير مفعّل'} · ${esc(data.categories.find(c=>c.id===p.cat)?.name||'')}${data.categories.some(c=>c.id===p.cat&&(c.archived||c.enabled===0))?' · مخفي بسبب القسم':''}</small></td>
     <td>${p.unit==='جم'?p.weight+' جم':'بوكس'}</td>
     <td><label class="mobileFieldLabel">سعر العبوة (ر.س)</label><input class="prodPrice" aria-label="سعر ${esc(p.name)}" type="number" step="0.01" min="0" value="${esc(quickProductValues(p).price)}" placeholder="بدون سعر" ${p.archived?'disabled':''}></td>
     <td><span class="mobileFieldLabel">متاح للبيع</span><input class="prodActive" aria-label="توفر ${esc(p.name)}" type="checkbox" ${quickProductValues(p).enabled?'checked':''} ${p.archived?'disabled':''}></td>
@@ -133,7 +133,9 @@ function drawProducts(){
 }
 function openProduct(id=null){
   if(id&&quickProductDrafts.has(id))return message('احفظ تعديل السعر والتوفر أو ألغِه من بطاقة المنتج قبل فتح التفاصيل.',true);
-  const p=id?data.products.find(x=>x.id===id):{id:null,name:'',cat:data.categories[0]?.id||'',weight:150,unit:'جم',price_halalas:null,description:'',emoji:'🥬',enabled:false,sort:data.products.length};if(!p)return;
+  const p=id?data.products.find(x=>x.id===id):{id:null,name:'',cat:data.categories.find(c=>!c.archived)?.id||'',weight:150,unit:'جم',price_halalas:null,description:'',emoji:'🥬',enabled:false,sort:data.products.length};if(!p)return;
+  if(!id&&!p.cat)return message('أضف قسمًا أو استعد قسمًا محذوفًا قبل إضافة منتج.',true);
+  $('editProductCat').innerHTML=data.categories.filter(c=>!c.archived||c.id===p.cat).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.archived?' — محذوف':c.enabled===0?' — مخفي':''}</option>`).join('');
   productCreationKey=null;createdInEditor=false;$('productDialogTitle').textContent=id?'تعديل المنتج':'إضافة منتج';$('archiveProduct').hidden=!id;
   editingId=id;editState.product=false;$('productSaveState').textContent='';
   $('productLivePreview').hidden=true;
@@ -292,11 +294,12 @@ async function openOrderHistory(id){
 }
 
 function drawAudit(){
-  const labels={product_updated:'تعديل منتج',product_created:'إضافة منتج',product_archived:'أرشفة',product_restored:'استعادة',product_image_updated:'تحديث الصورة',category_updated:'تعديل قسم',category_created:'إضافة قسم',transfer_account_created:'إضافة حساب تحويل',transfer_account_updated:'تعديل حساب تحويل'};
+  const labels={product_updated:'تعديل منتج',product_created:'إضافة منتج',product_archived:'أرشفة',product_restored:'استعادة',product_image_updated:'تحديث الصورة',category_updated:'تعديل قسم',category_created:'إضافة قسم',category_archived:'حذف قسم',category_restored:'استعادة قسم',transfer_account_created:'إضافة حساب تحويل',transfer_account_updated:'تعديل حساب تحويل'};
   $('auditRows').innerHTML=(data.audit||[]).map(a=>{
     let before={},after={};try{before=JSON.parse(a.before_json||'{}');after=JSON.parse(a.after_json||'{}')}catch{}
     let change='';if(before.price_halalas!==after.price_halalas&&(before.price_halalas!==undefined||after.price_halalas!==undefined))change=`السعر: ${before.price_halalas==null?'—':money(before.price_halalas)+' ر.س'} ← ${after.price_halalas==null?'—':money(after.price_halalas)+' ر.س'}`;
     else if(a.action==='category_updated')change=`الاسم: ${after.name} • الترتيب: ${before.sort} ← ${after.sort} • الظهور: ${after.enabled?'ظاهر':'مخفي'}`;
+    else if(a.action==='category_archived'||a.action==='category_restored')change=a.action==='category_archived'?'إخفاء القسم ومنتجاته مع الاحتفاظ بها':'استعادة القسم مخفيًا';
     else if(before.name!==after.name&&after.name)change=`الاسم: ${before.name||'—'} ← ${after.name}`;
     else if(before.options_json!==after.options_json)change='تحديث العبوات أو التجهيز أو الكميات';
     else if(after.image)change='تم حفظ صورة جديدة';
@@ -400,16 +403,34 @@ $('saveSettings').addEventListener('click',async()=>{const b=$('saveSettings');i
 });
 reload().then(()=>goPanel(panelFromHash(location.hash),false)).catch(e=>message('تعذر تحميل لوحة الإدارة: '+e.message,true));
 
+const categoryActionsPending=new Set();
 function categoryMarkup(c,products){
   const count=products.filter(p=>p.cat===c.id&&!p.archived).length;
-  return `<div class="categoryItem"><div><strong>${esc(c.name)}</strong><small>${count} منتج · ترتيب ${Number(c.sort)||0}</small><span class="categoryState ${c.enabled===0?'isHidden':''}">${c.enabled===0?'مخفي':'ظاهر للعميل'}</span></div><button type="button" class="button outline categoryEditButton" data-cid="${esc(c.id)}" aria-label="تعديل قسم ${esc(c.name)}">تعديل</button></div>`;
+  const hidden=c.enabled===0,archived=!!c.archived,busy=categoryActionsPending.has(c.id);
+  return `<div class="categoryItem" data-cid="${esc(c.id)}"><div><strong>${esc(c.name)}</strong><small>${count} منتج · ترتيب ${Number(c.sort)||0}</small><span class="categoryState ${hidden||archived?'isHidden':''}">${archived?'محذوف':hidden?'مخفي':'ظاهر للعميل'}</span></div><div class="categoryActions">${archived?`<button type="button" class="button outline categoryRestoreButton" aria-label="استعادة قسم ${esc(c.name)}" ${busy?'disabled':''}>استعادة</button>`:`<button type="button" class="button outline categoryEditButton" data-cid="${esc(c.id)}" aria-label="تعديل قسم ${esc(c.name)}" ${busy?'disabled':''}>تعديل</button><button type="button" class="button secondary categoryVisibilityButton" aria-label="${hidden?'إظهار':'إخفاء'} قسم ${esc(c.name)}" ${busy?'disabled':''}>${hidden?'إظهار':'إخفاء'}</button><button type="button" class="textButton categoryArchiveButton" aria-label="حذف قسم ${esc(c.name)}" ${busy?'disabled':''}>حذف</button>`}</div></div>`;
 }
 function drawCategories(){
-  $('categoryRows').innerHTML=data.categories.map(c=>categoryMarkup(c,data.products)).join('')||'<p class="micro">أضف أول قسم لتنظيم منتجاتك.</p>';
+  const archived=$('categoryView').value==='archived';
+  const categories=data.categories.filter(c=>!!c.archived===archived);
+  $('categoryRows').innerHTML=categories.map(c=>categoryMarkup(c,data.products)).join('')||`<p class="micro">${archived?'لا توجد أقسام محذوفة.':'لا توجد أقسام. أضف قسمًا جديدًا.'}</p>`;
 }
+async function categoryAction(id,action){
+  if(categoryActionsPending.has(id))return;
+  const category=data.categories.find(c=>c.id===id);if(!category)return;
+  if(action==='archive'&&!confirm('حذف قسم «'+category.name+'» وإخفاء منتجاته؟ تبقى المنتجات والطلبات محفوظة ويمكن استعادة القسم.'))return;
+  categoryActionsPending.add(id);drawCategories();
+  try{
+    if(action==='visibility')await call('/api/admin/categories/'+encodeURIComponent(id)+'/visibility','PUT',{enabled:category.enabled===0});
+    else await call('/api/admin/categories/'+encodeURIComponent(id)+'/'+action,'POST');
+    await refreshAfterSave(action==='archive'?'حُذف القسم؛ يمكنك استعادته من المحذوفة':action==='restore'?'استُعيد القسم مخفيًا. اضغط إظهار عندما يكون جاهزًا':'حُفظ ظهور القسم للعميل');
+  }catch(e){message(e.message,true);}
+  finally{categoryActionsPending.delete(id);drawCategories();}
+}
+$('categoryView').addEventListener('change',drawCategories);
+$('manageCategories').addEventListener('click',()=>{$('categoryManager').open=true;$('categoryManager').scrollIntoView({behavior:'smooth',block:'start'});});
 let editingCategoryId=null;
 function openCategoryEditor(id=null){
-  const c=id?data.categories.find(c=>c.id===id):null;if(id&&!c)return;
+  const c=id?data.categories.find(c=>c.id===id&&!c.archived):null;if(id&&!c)return;
   editingCategoryId=id;editState.category=false;
   $('categoryEditorTitle').textContent=id?'تعديل القسم':'إضافة قسم';
   $('categoryName').value=c?.name||'';
@@ -426,10 +447,10 @@ async function saveCategory(){
   b.disabled=true;
   try{
     await call('/api/admin/categories'+(editingCategoryId?'/'+encodeURIComponent(editingCategoryId):''),editingCategoryId?'PUT':'POST',body);
-    editState.category=false;$('categoryEditor').close();await refreshAfterSave('حُفظ القسم');$('addCategory').focus();
+    $('categoryView').value='active';editState.category=false;$('categoryEditor').close();await refreshAfterSave('حُفظ القسم');$('addCategory').focus();
   }catch(e){$('categoryEditorError').textContent=e.message;$('categoryEditorError').scrollIntoView({block:'nearest'});}finally{b.disabled=false;}
 }
-$('categoryRows').addEventListener('click',e=>{const b=e.target.closest('.categoryEditButton');if(b)openCategoryEditor(b.dataset.cid);});
+$('categoryRows').addEventListener('click',e=>{const row=e.target.closest('[data-cid]');if(!row||categoryActionsPending.has(row.dataset.cid))return;if(e.target.closest('.categoryEditButton'))openCategoryEditor(row.dataset.cid);else if(e.target.closest('.categoryVisibilityButton'))categoryAction(row.dataset.cid,'visibility');else if(e.target.closest('.categoryArchiveButton'))categoryAction(row.dataset.cid,'archive');else if(e.target.closest('.categoryRestoreButton'))categoryAction(row.dataset.cid,'restore');});
 $('categoryForm').addEventListener('submit',e=>{e.preventDefault();saveCategory();});
 $('closeCategoryEditor').onclick=()=>attemptCloseEditor('categoryEditor','category','saveCategory');
 

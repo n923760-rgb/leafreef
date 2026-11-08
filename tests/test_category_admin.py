@@ -1,6 +1,7 @@
 """Category visibility is enforced by catalog and checkout, including legacy carts."""
 import json
 import sqlite3
+import pytest
 
 from app import main as m
 from test_checkout import AUTH, client, enable, order
@@ -46,11 +47,13 @@ def test_hidden_category_blocks_stale_cart_and_can_be_restored(client):
     assert client.post('/api/checkout',json=order(zone)).status_code==200
 
 
-def test_empty_categories_hidden_in_active_shop_only(client):
+def test_enabled_categories_remain_visible_even_when_empty(client):
     assert len(client.get('/api/catalog').json()['categories'])==8
     enable(client)
     data=client.get('/api/catalog').json()
-    assert [c['id'] for c in data['categories']]==['basics']
+    assert len(data['categories'])==8
+    assert update(client,category='cut',name='خضار مقطعة',enabled=False).status_code==200
+    assert all(c['id']!='cut' for c in client.get('/api/catalog').json()['categories'])
     assert len(client.get('/api/admin/data',auth=AUTH).json()['categories'])==8
 
 
@@ -78,3 +81,66 @@ def test_legacy_migration_and_backup_restore(client, tmp_path, monkeypatch):
             assert conn.execute('SELECT count(*) FROM categories').fetchone()[0]==8
             assert conn.execute('SELECT count(*) FROM products').fetchone()[0]==34
             assert conn.execute("SELECT name,enabled FROM categories WHERE id='basics'").fetchone()==('اسم محفوظ',1)
+
+
+
+def test_archive_restore_preserves_products_orders_and_original_ids(client):
+    zone=enable(client)
+    placed=client.post('/api/checkout',json=order(zone)).json()
+    tracking=f"/api/orders/{placed['id']}?token={placed['token']}"
+    before=client.get(tracking).json()
+    for _ in range(2): assert client.post('/api/admin/categories/basics/archive',auth=AUTH).status_code==200
+    data=client.get('/api/admin/data',auth=AUTH).json()
+    assert len(data['categories'])==8 and len(data['products'])==34
+    category=next(c for c in data['categories'] if c['id']=='basics')
+    assert category['archived'] and not category['enabled']
+    assert client.get(tracking).json()==before
+    assert not client.get('/api/catalog').json()['products']
+    assert client.post('/api/checkout',json=order(zone)).status_code==409
+    assert client.put('/api/admin/categories/basics/visibility',auth=AUTH,json={'enabled':True}).status_code==409
+    assert update(client).status_code==409
+    for _ in range(2): assert client.post('/api/admin/categories/basics/restore',auth=AUTH).status_code==200
+    category=next(c for c in client.get('/api/admin/data',auth=AUTH).json()['categories'] if c['id']=='basics')
+    assert not category['archived'] and not category['enabled']
+    assert client.put('/api/admin/categories/basics/visibility',auth=AUTH,json={'enabled':True}).status_code==200
+    assert client.post('/api/checkout',json=order(zone)).status_code==200
+    with m.db() as conn:
+        assert conn.execute("SELECT count(*) FROM audit_log WHERE action='category_archived' AND target='basics'").fetchone()[0]==1
+        assert conn.execute("SELECT count(*) FROM audit_log WHERE action='category_restored' AND target='basics'").fetchone()[0]==1
+
+
+def test_archive_and_visibility_auth_validation_and_product_assignment(client):
+    for action in ('archive','restore'):
+        assert client.post('/api/admin/categories/basics/'+action).status_code==401
+        assert client.post('/api/admin/categories/missing/'+action,auth=AUTH).status_code==404
+    assert client.put('/api/admin/categories/basics/visibility',json={'enabled':False}).status_code==401
+    assert client.put('/api/admin/categories/basics/visibility',auth=AUTH,json={}).status_code==422
+    assert client.post('/api/admin/categories/basics/archive',auth=AUTH).status_code==200
+    product=dict(name='منتج تجريبي',cat='basics',weight=150)
+    assert client.post('/api/admin/products',auth=AUTH,json=product).status_code==409
+    assert client.put('/api/admin/products/CUT-CAR-500',auth=AUTH,json={'cat':'basics'}).status_code==409
+    assert client.put('/api/admin/products/bulk',auth=AUTH,json={'ids':['CUT-CAR-500'],'action':'move','category_id':'basics'}).status_code==409
+    assert client.post('/api/admin/products/BAS-ONI-150/duplicate',auth=AUTH).status_code==409
+    # Existing products remain editable and can leave the archived category.
+    assert client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'cat':'basics','description':'وصف جديد'}).status_code==200
+    assert client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'cat':'cut'}).status_code==200
+
+
+def test_archive_survives_restart_and_config_save(client):
+    assert client.post('/api/admin/categories/basics/archive',auth=AUTH).status_code==200
+    m.start_db()
+    cfg=dict(shop_active=False,whatsapp_active=False,bank_active=False,moyasar_active=False,minimum_halalas=0)
+    assert client.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
+    data=client.get('/api/admin/data',auth=AUTH).json()
+    assert next(c for c in data['categories'] if c['id']=='basics')['archived']
+    assert all(c['id']!='basics' for c in client.get('/api/catalog').json()['categories'])
+
+
+def test_archive_rolls_back_metadata_and_visibility_if_audit_fails(client,monkeypatch):
+    def fail(*args,**kwargs): raise RuntimeError('synthetic audit failure')
+    monkeypatch.setattr(m,'audit',fail)
+    with pytest.raises(RuntimeError,match='synthetic audit failure'):
+        client.post('/api/admin/categories/basics/archive',auth=AUTH)
+    category=next(c for c in client.get('/api/admin/data',auth=AUTH).json()['categories'] if c['id']=='basics')
+    assert not category['archived'] and category['enabled']==1
+    assert any(c['id']=='basics' for c in client.get('/api/catalog').json()['categories'])
