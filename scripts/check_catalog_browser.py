@@ -60,6 +60,8 @@ def main():
                     for width in (320,390,768,1280):
                         page.set_viewport_size({'width':width,'height':900})
                         page.goto(base,wait_until='load')
+                        page.evaluate('document.fonts.ready')
+                        assert page.evaluate("document.fonts.check('400 16px Leafreef')")
                         expect(page.locator('.product')).to_have_count(4)
                         expect(page.locator('#announcementTrack > span')).to_have_count(1)
                         assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر'
@@ -154,6 +156,39 @@ def main():
                     expect(page.locator('#productEditor')).not_to_be_visible()
                     saved=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[0])
                     assert saved['options']['stock'] is None
+                    page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
+                    page.locator('#editProductUnit').select_option('كجم')
+                    expect(page.locator('#editProductWeight')).to_have_value('0.15')
+                    page.locator('#editProductWeight').fill('1.5')
+                    page.locator('#productOptions > summary').click()
+                    page.locator('#addVariant').click()
+                    variant=page.locator('#variantRows [data-vid]').last
+                    variant.locator('.vName').fill('عبوة صغيرة')
+                    variant.locator('.vUnit').select_option('كجم')
+                    variant.locator('.vWeight').fill('0.5')
+                    variant.locator('.vPrice').fill('12')
+                    variant.locator('.vEnabled').check()
+                    page.locator('#addModifier').click()
+                    modifier=page.locator('#modifierRows [data-mid]').last
+                    modifier.locator('.mName').fill('شرائح')
+                    modifier.locator('.mExtra').fill('1')
+                    modifier.locator('.mEnabled').check()
+                    page.locator('#saveProductDetails').click()
+                    expect(page.locator('#productEditor')).not_to_be_visible()
+                    weighted=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[1])
+                    assert weighted['weight']==1500 and weighted['unit']=='جم'
+                    assert weighted['options']['variants'][0]['weight']==500
+                    assert weighted['options']['variants'][0]['price_halalas']==1200
+                    page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
+                    expect(page.locator('#editProductUnit')).to_have_value('كجم')
+                    expect(page.locator('#editProductWeight')).to_have_value('1.5')
+                    page.locator('#editProductUnit').select_option('جم')
+                    expect(page.locator('#editProductWeight')).to_have_value('1500')
+                    page.locator('#editProductUnit').select_option('كجم')
+                    expect(page.locator('#editProductWeight')).to_have_value('1.5')
+                    page.locator('#saveProductDetails').click()
+                    expect(page.locator('#productEditor')).not_to_be_visible()
+                    print('PASS: kilogram_base_and_variant_editor_save_reload')
                     page.locator('#newProductShortcut').click()
                     page.locator('#productOptions > summary').click()
                     expect(page.locator('#trackBaseStock')).not_to_be_checked()
@@ -190,7 +225,19 @@ def main():
                     api.put('/api/admin/config',json=settings).raise_for_status()
                     page.set_viewport_size({'width':390,'height':900})
                     page.goto(base,wait_until='load')
-                    page.locator('.addBtn').first.click()
+                    page.locator(f'.pImage[data-product="{ids[1]}"]').click()
+                    for width in (320,390,768):
+                        page.set_viewport_size({'width':width,'height':900})
+                        assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
+                    page.set_viewport_size({'width':390,'height':900})
+                    vid=weighted['options']['variants'][0]['id']
+                    mid=weighted['options']['modifiers'][0]['id']
+                    page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
+                    page.locator('input[name="modifierChoice"][value="'+mid+'"]').check()
+                    expected_price=page.evaluate('money(1300)')
+                    expect(page.locator('#customerProduct .price')).to_have_text(expected_price)
+                    page.locator('#customerProduct .addBtn').click()
+                    page.locator('#closeProduct').click()
                     page.locator('#openCart').click()
                     page.locator('#continueCheckout').click()
                     page.locator('#customer').fill('عميل اختبار')
@@ -203,8 +250,12 @@ def main():
                     import re
                     page.wait_for_url(re.compile(r'/status\?ref='))
                     expect(page.locator('#priceSummary')).to_be_visible()
+                    expect(page.locator('#orderItems')).to_contain_text('شرائح')
                     saved_order=api.get('/api/admin/data').json()['orders'][0]
-                    assert saved_order['shipping']==1000 and saved_order['total']==1500
+                    assert saved_order['shipping']==1000 and saved_order['total']==2300
+                    line=json.loads(saved_order['items_json'])[0]
+                    assert line['weight']==500 and line['variant_id']==vid
+                    assert line['modifiers'][0]['id']==mid and line['unit_halalas']==1300
                     assert saved_order['address']==''
                     assert 'maps.app.goo.gl/synthetic' in saved_order['notes']
                     assert saved_order['id'] in page.locator('#waLink').get_attribute('href')
@@ -221,7 +272,7 @@ def main():
                     assert completed['fulfilment_status']=='delivered'
                     assert not errors
                     api.put('/api/admin/config',json={**settings,'shop_active':False}).raise_for_status()
-                    print('PASS: city_admin_checkout_total_location_and_whatsapp')
+                    print('PASS: city_admin_checkout_options_total_location_and_whatsapp')
                     browser.close()
                 assert api.get('/api/catalog').json()['shop_active'] is False
         finally:

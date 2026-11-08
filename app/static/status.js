@@ -20,7 +20,7 @@ async function refreshStatus(){
   el('orderShipping').textContent=Number.isSafeInteger(o.shipping)?money(o.shipping):'غير متاح';
   el('priceSummary').hidden=false;
   const items=Array.isArray(o.items)?o.items:[];
-  el('orderItems').textContent=items.map(i=>String(i.name||'منتج')+' × '+String(i.quantity||0)).join('\n');
+  el('orderItems').textContent=items.map(i=>{const weight=Number.isSafeInteger(i.weight)&&i.weight>0?(i.unit==='جم'&&i.weight>=1000?(i.weight/1000)+' كجم':i.weight+' '+String(i.unit||'جم')):'';const details=[weight,i.variant_id&&i.variant_id!=='default'?String(i.variant_name||''):'',...(Array.isArray(i.modifiers)?i.modifiers.filter(Boolean).map(m=>String(m.name||'')):[])].filter(Boolean);return String(i.name||'منتج')+(details.length?' · '+details.join(' · '):'')+' × '+String(i.quantity||0);}).join('\n');
   el('orderedItems').hidden=!items.length;
   el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;
   if(o.payment_url&&/^https:\/\//.test(o.payment_url)){el('payLink').href=o.payment_url;el('payLink').hidden=false;}
