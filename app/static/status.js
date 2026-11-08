@@ -18,6 +18,11 @@ async function refreshStatus(){
   if(['whatsapp','bank'].includes(o.method)&&o.fulfilment==='delivered'&&!['paid','refunded'].includes(o.status))el('status').textContent='تم إنهاء الطلب بالتنسيق مع المتجر';
   el('orderSubtotal').textContent=Number.isSafeInteger(o.subtotal)?money(o.subtotal):'غير متاح';
   el('orderShipping').textContent=Number.isSafeInteger(o.shipping)?money(o.shipping):'غير متاح';
+  const manual=['whatsapp','bank'].includes(o.method);
+  el('fulfilmentHeading').hidden=manual;el('paymentHeading').hidden=manual;
+  if(manual&&o.fulfilment==='new')el('fulfilment').textContent='سنتواصل معك لتنسيق طلبك';
+  el('status').hidden=manual&&!['paid','refunded','canceled'].includes(o.status);
+  el('waLink').className=manual?'button primary':'button secondary';
   el('priceSummary').hidden=false;
   const items=Array.isArray(o.items)?o.items:[];
   el('orderItems').textContent=items.map(i=>{const weight=Number.isSafeInteger(i.weight)&&i.weight>0?(i.unit==='جم'&&i.weight>=1000?(i.weight/1000)+' كجم':i.weight+' '+String(i.unit||'جم')):'';const details=[weight,i.variant_id&&i.variant_id!=='default'?String(i.variant_name||''):'',...(Array.isArray(i.modifiers)?i.modifiers.filter(Boolean).map(m=>String(m.name||'')):[])].filter(Boolean);return String(i.name||'منتج')+(details.length?' · '+details.join(' · '):'')+' × '+String(i.quantity||0);}).join('\n');

@@ -40,7 +40,7 @@ function productPreviewMarkup(v){
 function preparationSummary(orders){
   const groups=new Map();let orderCount=0,invalid=0;
   for(const o of orders){
-    if(!['accepted','preparing'].includes(o.fulfilment_status))continue;
+    if(['delivered','canceled'].includes(o.fulfilment_status))continue;
     orderCount++;let lines;try{lines=JSON.parse(o.items_json);if(!Array.isArray(lines))throw Error();}catch{invalid++;continue;}
     for(const x of lines){
       if(!x||!Number.isInteger(x.quantity)||x.quantity<1||!Number.isInteger(x.weight)||x.weight<1||!x.name){invalid++;continue;}
@@ -80,7 +80,7 @@ async function call(url,method='GET',body){
   if(!r.ok)throw Error(validationMessage(d.detail));
   return d;
 }
-async function reload(){const serial=++adminReloadSerial;const next=await call('/api/admin/data');if(serial!==adminReloadSerial)return;data=next;loadCats();drawProducts();drawZones();drawOrders();drawPreparation();if(!editState.settings)drawConfig();drawAudit();drawHome();drawCategories();drawTransferAccounts();}
+async function reload(){reload.pending=(reload.pending||0)+1;try{const serial=++adminReloadSerial;const next=await call('/api/admin/data');if(serial!==adminReloadSerial)return;data=next;loadCats();drawProducts();drawZones();drawOrders();drawPreparation();if(!editState.settings)drawConfig();drawAudit();drawHome();drawCategories();drawTransferAccounts();}finally{reload.pending--;}}
 function loadCats(){
   const choices=data.categories.filter(c=>!c.archived).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.enabled===0?' — مخفي':''}</option>`).join('');
   const filter=$('categoryFilter').value;
@@ -225,6 +225,7 @@ function orderTransferMarkup(raw){
   if(!account||typeof account.name!=='string'||typeof account.reference!=='string')return '<small class="stockWarning">تعذر قراءة حساب التحويل المحفوظ؛ راجع الطلب قبل تأكيد التحصيل.</small>';
   return `<small class="miniLine">حساب التحويل: ${esc(account.name)} · ${esc(account.reference)}</small>`;
 }
+const preparationExcluded=new Set();
 const orderActionsPending=new Set(),orderNoteDrafts=new Map();
 function orderNoteValue(id){return orderNoteDrafts.get(id)||'';}
 function updateOrderDraftBanner(){
@@ -270,7 +271,7 @@ function manualOrderMarkup(o){
   const closed=['delivered','canceled'].includes(o.fulfilment_status);
   const phone=String(o.phone||'').replace(/[^0-9]/g,'').replace(/^05/,'9665');
   const contact=/^9665[0-9]{8}$/.test(phone)?`<a class="button primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/${phone}?text=${encodeURIComponent('مرحبًا، بخصوص طلبك من ليف ريف رقم '+o.id)}">تواصل واتساب</a>`:'';
-  return `<tr data-oid="${esc(o.id)}"><td class="orderCardCell"><details class="orderCard"><summary><span class="orderCardIdentity"><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}</small></span><span class="orderCardTotal"><strong>${money(o.total)} ر.س</strong><small>${closed?(o.fulfilment_status==='delivered'?'مكتمل':'ملغي'):'طلب مفتوح'}</small></span><span class="orderCardPrompt">عرض التفاصيل</span></summary><div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p><section><h3>العميل والتوصيل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||o.district||'')}</p><p>${esc(o.address||'العنوان يُنسّق عبر واتساب')}</p>${o.notes?`<p class="orderCustomerNote">${esc(o.notes)}</p>`:''}</section><section><h3>طلب العميل</h3><div>${orderItemsMarkup(o.items_json)}</div><p>المنتجات: ${money(o.subtotal)} ر.س · التوصيل: ${money(o.shipping)} ر.س</p><strong>الإجمالي: ${money(o.total)} ر.س</strong>${orderTransferMarkup(o.transfer_account_json)}</section><div class="orderButtons">${contact}${!closed?'<button type="button" class="button outline completeManualOrder">إنهاء الطلب</button>':''}${!closed&&!['paid','test_paid'].includes(o.payment_status)?'<button type="button" class="textButton cancelManualOrder">إلغاء الطلب</button>':''}</div>${!closed?'<p class="micro">بعد تسليم الطلب، اضغط «إنهاء الطلب» لإزالته من الطلبات المفتوحة.</p>':''}</div></details></td></tr>`;
+  return `<tr data-oid="${esc(o.id)}"><td class="orderCardCell"><details class="orderCard"><summary><span class="orderCardIdentity"><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}</small></span><span class="orderCardTotal"><strong>${money(o.total)} ر.س</strong><small>${closed?(o.fulfilment_status==='delivered'?'مكتمل':'ملغي'):'طلب مفتوح'}</small></span><span class="orderCardPrompt">عرض التفاصيل</span></summary><div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p><section><h3>العميل والتوصيل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||o.district||'')}</p><p>${esc(o.address||'العنوان يُنسّق عبر واتساب')}</p>${o.notes?`<p class="orderCustomerNote">${esc(o.notes)}</p>`:''}</section><section><h3>طلب العميل</h3><div>${orderItemsMarkup(o.items_json)}</div><p>المنتجات: ${money(o.subtotal)} ر.س · التوصيل: ${money(o.shipping)} ر.س</p><strong>الإجمالي: ${money(o.total)} ر.س</strong>${orderTransferMarkup(o.transfer_account_json)}</section><label class="inlineOption"><input type="checkbox" class="includePreparation" ${!preparationExcluded.has(o.id)?'checked':''} ${closed?'disabled':''}> ضمن كشف التجهيز</label><div class="orderButtons">${contact}${!closed?'<button type="button" class="button outline completeManualOrder">إنهاء الطلب</button>':''}${!closed&&!['paid','test_paid'].includes(o.payment_status)?'<button type="button" class="textButton cancelManualOrder">إلغاء الطلب</button>':''}</div>${!closed?'<p class="micro">بعد تسليم الطلب، اضغط «إنهاء الطلب» لإزالته من الطلبات المفتوحة.</p>':''}</div></details></td></tr>`;
 }
 async function finishManualOrder(tr,cancel=false){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
@@ -559,8 +560,8 @@ $('bulkAction').onchange=()=>$('bulkCategoryField').hidden=$('bulkAction').value
 $('applyBulkProducts').onclick=async()=>{if(quickProductDrafts.size||quickProductSaving.size)return message('احفظ تعديلات الأسعار والتوفر أو ألغِها قبل التعديل الجماعي.',true);const ids=selectedProductIds();if(!ids.length||ids.length>50)return;const action=$('bulkAction').value,category_id=$('bulkCategory').value,cat=data.categories.find(c=>c.id===category_id);if(action==='move'&&!cat)return message('اختر قسمًا',true);const names=data.products.filter(p=>ids.includes(p.id)).map(p=>p.name);if(!confirm((action==='move'?'نقل إلى '+cat.name:'إيقاف توفر المنتجات')+' — '+ids.length+' منتج:\n'+names.join('، ')))return;const b=$('applyBulkProducts');b.disabled=true;try{const result=await call('/api/admin/products/bulk','PUT',{ids,action,category_id:action==='move'?category_id:null});await reload();message('تم تحديث '+result.updated+' منتج');}catch(e){message(e.message,true);}finally{updateBulkSelection();}};
 
 function drawPreparation(){
-  const report=preparationSummary(data.orders||[]);
-  $('preparationSummary').textContent=report.orderCount+' طلب مقبول أو قيد التجهيز من أحدث '+data.orders.length+' طلبًا محمّلًا'+(report.invalid?' — توجد بيانات غير مكتملة؛ راجع تفاصيل الطلبات.':'');
+  const report=preparationSummary((data.orders||[]).filter(o=>!preparationExcluded.has(o.id)));
+  $('preparationSummary').textContent=report.orderCount+' طلب مفتوح مختار من أحدث '+data.orders.length+' طلبًا محمّلًا'+(report.invalid?' — توجد بيانات غير مكتملة؛ راجع تفاصيل الطلبات.':'');
   $('preparationRows').innerHTML=report.rows.length?report.rows.map(x=>`<tr><td>${esc(x.name)}<small class="miniLine">${esc([x.variant,x.modifiers].filter(Boolean).join(' · '))}</small></td><td>${esc(formatWeight(x.weight,x.unit))}</td><td><strong>${x.quantity}</strong></td></tr>`).join(''):'<tr><td colspan="3">لا توجد أصناف للتجهيز حاليًا.</td></tr>';
 }
 $('refreshOrders').onclick=async()=>{const b=$('refreshOrders');b.disabled=true;try{await reload();message('حُدّثت الطلبات وكشف التجهيز')}catch(e){message(e.message,true)}finally{b.disabled=false;}};
@@ -587,6 +588,27 @@ window.addEventListener('beforeunload',e=>{if(Object.values(editState).some(Bool
 for(const event of ['input','change'])$('productsRows').addEventListener(event,e=>{if(e.target.matches('.prodPrice,.prodActive')){const tr=e.target.closest('tr[data-pid]');if(tr)trackQuickProductEdit(tr);}});
 $('discardQuickEdits').onclick=()=>{if(quickProductSaving.size||!canDiscardChanges(quickProductDrafts.size>0,confirm))return;quickProductDrafts.clear();drawProducts();};
 
+$('ordersRows').addEventListener('change',e=>{if(e.target.matches('.includePreparation')){const id=e.target.closest('tr[data-oid]').dataset.oid;if(e.target.checked)preparationExcluded.delete(id);else preparationExcluded.add(id);drawPreparation();}});
 $('ordersRows').addEventListener('input',e=>{if(e.target.matches('.orderNote')){const tr=e.target.closest('tr[data-oid]');if(tr)trackOrderNote(tr);}});
 $('discardOrderNotes').onclick=discardOrderNotes;
 
+
+function canPollOrders(){return !!data&&!document.hidden&&!reload.pending&&!document.querySelector('dialog[open]')&&!Object.values(editState).some(Boolean)&&!quickProductDrafts.size&&!quickProductSaving.size&&!orderNoteDrafts.size&&!orderActionsPending.size&&!categoryActionsPending.size;}
+let orderPollPending=false;
+async function pollNewOrders(){
+  if(orderPollPending||!canPollOrders())return;
+  orderPollPending=true;
+  try{
+    const serial=adminReloadSerial,next=await call('/api/admin/data');
+    if(!canPollOrders()||serial!==adminReloadSerial)return;
+    const known=new Set(data.orders.map(o=>o.id)),incoming=next.orders.filter(o=>!known.has(o.id));
+    const expanded=[...document.querySelectorAll('#ordersRows tr[data-oid]')].filter(row=>row.querySelector('.orderCard')?.open).map(row=>row.dataset.oid);
+    data.orders=next.orders;drawOrders();drawHome();drawPreparation();
+    document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(expanded.includes(row.dataset.oid))row.querySelector('.orderCard').open=true;});
+    if(incoming.length){$('newOrderNotice').hidden=false;$('newOrderText').textContent='وصل '+incoming.length+' طلب جديد — راجع الطلبات';}
+    $('orderConnection').textContent='تحديث تلقائي كل 30 ثانية';
+  }catch{$('orderConnection').textContent='تعذر التحديث التلقائي؛ استخدم تحديث الطلبات';}
+  finally{orderPollPending=false;}
+}
+window.setInterval(pollNewOrders,30000);
+$('dismissOrderNotice').onclick=()=>$('newOrderNotice').hidden=true;
