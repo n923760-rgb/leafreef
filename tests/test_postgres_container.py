@@ -111,6 +111,18 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             pid = 'BAS-ONI-150'
             assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'price_halalas':550, 'enabled':True}).status_code == 200
             assert [p['id'] for p in ready()['products']] == [pid]
+            category_url='/api/admin/categories/basics'
+            assert api.put(category_url,auth=AUTH,json={'name':'أساسيات اختبار الحاوية','sort':0,'enabled':True}).status_code==200
+            assert api.put(category_url+'/visibility',auth=AUTH,json={'enabled':False}).status_code==200
+            assert ready()['products']==[]
+            assert api.put(category_url+'/visibility',auth=AUTH,json={'enabled':True}).status_code==200
+            assert api.post(category_url+'/archive',auth=AUTH).status_code==200
+            assert ready()['products']==[]
+            assert api.post(category_url+'/restore',auth=AUTH).status_code==200
+            assert ready()['products']==[]
+            assert api.put(category_url+'/visibility',auth=AUTH,json={'enabled':True}).status_code==200
+            assert [p['id'] for p in ready()['products']]==[pid]
+
             # Real runtime role must persist tracked -> untracked stock without opening checkout.
             current = next(p for p in api.get('/api/admin/data', auth=AUTH).json()['products'] if p['id'] == pid)
             options = current['options']

@@ -89,3 +89,6 @@ button,input,select,textarea{font-family:inherit}button{cursor:pointer}button:di
 
 .serviceArea strong{display:block;font-size:13px;color:#345b3e;font-weight:700}.serviceArea small{font-size:10px;line-height:1.7}
 @media(max-width:360px){.simpleHeader{gap:6px;padding-inline:12px}.simpleBrand{flex-basis:92px}.simpleBrand img{width:92px;height:72px}.serviceArea{display:block}.serviceArea strong{font-size:11px}.serviceArea small{font-size:9px}.headerCart{padding-inline:8px}}
+
+
+.categoryActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.categoryActions .button,.categoryActions .textButton{margin:0!important;min-height:44px}.categoryItem{align-items:flex-start}.categoryActions .textButton{color:#8b453b}@media(max-width:500px){.categoryItem{flex-wrap:wrap}.categoryActions{width:100%;justify-content:flex-start}.categoryActions .button{flex:1}}

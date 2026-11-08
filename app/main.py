@@ -196,7 +196,8 @@ def media(filename: str):
 def catalog():
     with db() as conn:
         cfg = config(conn)
-        categories = [dict(r) for r in conn.execute('SELECT * FROM categories WHERE enabled=1 ORDER BY sort,id')]
+        archived=archived_category_ids(conn)
+        categories = [dict(r) for r in conn.execute('SELECT * FROM categories WHERE enabled=1 ORDER BY sort,id') if r['id'] not in archived]
         products = [dict(r) for r in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1 AND price_approved=1 AND price_halalas>0 ORDER BY sort')]
         zones = [dict(r) for r in conn.execute('SELECT * FROM zones WHERE enabled=1 ORDER BY city,district')]
         accounts=transfer_accounts.available(conn,cfg)
@@ -209,9 +210,6 @@ def catalog():
     visible_cats = {c['id'] for c in categories}
     products = [p for p in products if p['cat'] in visible_cats]
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
-    if active:
-        populated_cats = {p['cat'] for p in products}
-        categories = [c for c in categories if c['id'] in populated_cats]
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
@@ -357,9 +355,10 @@ async def checkout(request: Request, order: Checkout):
         if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
         destination=transfer_accounts.select(conn,cfg,order.transfer_account_id) if order.method=='bank' else {}
         lines=[]
+        archived_categories=archived_category_ids(conn)
         for line in order.items:
             p=conn.execute('SELECT p.* FROM products p JOIN categories c ON c.id=p.cat WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1', (line.id,)).fetchone()
-            if not p or p['price_halalas'] is None or p['price_halalas'] <= 0 or not p['price_approved']:
+            if not p or p['cat'] in archived_categories or p['price_halalas'] is None or p['price_halalas'] <= 0 or not p['price_approved']:
                 raise HTTPException(409, 'هناك منتج غير متاح أو لم يحدد سعره')
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
@@ -481,9 +480,10 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
 @app.get('/api/admin/data')
 def admin_data(_: bool=Depends(auth)):
     with db() as conn:
+        archived=archived_category_ids(conn)
         return {'config':config(conn), 'launch_gate_open':ALLOW_CHECKOUT,
                 'transfer_accounts':transfer_accounts.list_accounts(conn),
-                'categories':[dict(r) for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],
+                'categories':[{**dict(r),'archived':r['id'] in archived} for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],
                 'products':[{**dict(r), 'options':product_options.read_options(r)} for r in conn.execute('SELECT * FROM products ORDER BY sort')],
                 'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
                 'zones':[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')],
@@ -579,8 +579,7 @@ def create_product(product:ProductCreate, _:bool=Depends(auth)):
         if product.create_key:
             previous=conn.execute('SELECT product_id FROM product_create_requests WHERE request_key=?',(product.create_key,)).fetchone()
             if previous:return {'id':previous['product_id']}
-        if not conn.execute('SELECT 1 FROM categories WHERE id=?',(product.cat,)).fetchone():
-            raise HTTPException(400,'تصنيف المنتج غير موجود')
+        require_assignable_category(conn,product.cat)
         pid='NEW-'+uuid.uuid4().hex[:10].upper()
         sort=(conn.execute('SELECT COALESCE(MAX(sort),0)+1 FROM products').fetchone()[0])
         conn.execute('''INSERT INTO products (id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved)
@@ -595,6 +594,28 @@ def audit(conn, action: str, target: str, before, after):
     conn.execute('INSERT INTO audit_log (created,action,target,before_json,after_json) VALUES (?,?,?,?,?)',
                  (utc_now(), action, target, json.dumps(before, ensure_ascii=False) if before is not None else None,
                   json.dumps(after, ensure_ascii=False) if after is not None else None))
+
+
+def archived_category_ids(conn):
+    # Archive metadata lives in existing config so PostgreSQL needs no DDL grants.
+    row=conn.execute("SELECT value FROM config WHERE key='archived_categories'").fetchone()
+    if not row: return set()
+    value=json.loads(row['value'])
+    if not isinstance(value,list) or any(not isinstance(cid,str) for cid in value):
+        raise RuntimeError('Invalid category archive metadata')
+    return set(value)
+
+
+def save_category_archives(conn, ids):
+    conn.execute("INSERT INTO config(key,value) VALUES ('archived_categories',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                 (json.dumps(sorted(ids)),))
+
+
+def require_assignable_category(conn, cid):
+    if not conn.execute('SELECT 1 FROM categories WHERE id=?',(cid,)).fetchone():
+        raise HTTPException(400,'القسم غير موجود')
+    if cid in archived_category_ids(conn):
+        raise HTTPException(409,'القسم محذوف؛ استعده أو اختر قسمًا آخر')
 
 
 class CategoryUpdate(BaseModel):
@@ -630,6 +651,7 @@ def duplicate_product(product_id: str, _: bool=Depends(auth)):
         database.begin_write(conn)
         old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
         if not old: raise HTTPException(404,'المنتج غير موجود')
+        require_assignable_category(conn,old['cat'])
         pid='NEW-'+uuid.uuid4().hex[:10].upper()
         conn.execute('INSERT INTO products(id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
           (pid,old['cat'],old['name'][:94]+' (نسخة)',old['weight'],old['unit'],old['price_halalas'],old['image'],old['emoji'],0,old['sort']+1,old['description'],0,utc_now(),0))
@@ -640,9 +662,12 @@ def duplicate_product(product_id: str, _: bool=Depends(auth)):
 @app.put('/api/admin/categories/{category_id}')
 def update_category(category_id: str, value: CategoryUpdate, _: bool=Depends(auth)):
     with db() as conn:
+        database.begin_write(conn)
         old = conn.execute('SELECT * FROM categories WHERE id=?', (category_id,)).fetchone()
         if not old:
             raise HTTPException(404, 'القسم غير موجود')
+        if category_id in archived_category_ids(conn):
+            raise HTTPException(409,'استعد القسم المحذوف قبل تعديله أو إظهاره')
         if conn.execute('SELECT id FROM categories WHERE name=? AND id!=?', (value.name, category_id)).fetchone():
             raise HTTPException(409, 'اسم القسم مستخدم بالفعل')
         conn.execute('UPDATE categories SET name=?,sort=?,enabled=? WHERE id=?',
@@ -650,6 +675,52 @@ def update_category(category_id: str, value: CategoryUpdate, _: bool=Depends(aut
         new = dict(conn.execute('SELECT * FROM categories WHERE id=?', (category_id,)).fetchone())
         audit(conn, 'category_updated', category_id, dict(old), new)
     return {'ok': True}
+
+
+class CategoryVisibility(BaseModel):
+    enabled: bool
+
+
+@app.put('/api/admin/categories/{category_id}/visibility')
+def category_visibility(category_id: str, value: CategoryVisibility, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        require_assignable_category(conn,category_id)
+        old=dict(conn.execute('SELECT * FROM categories WHERE id=?',(category_id,)).fetchone())
+        if bool(old['enabled'])!=value.enabled:
+            conn.execute('UPDATE categories SET enabled=? WHERE id=?',(int(value.enabled),category_id))
+            audit(conn,'category_updated',category_id,old,{**old,'enabled':int(value.enabled)})
+    return {'ok':True}
+
+
+@app.post('/api/admin/categories/{category_id}/archive')
+def archive_category(category_id: str, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        old=conn.execute('SELECT * FROM categories WHERE id=?',(category_id,)).fetchone()
+        if not old: raise HTTPException(404,'القسم غير موجود')
+        ids=archived_category_ids(conn)
+        if category_id not in ids:
+            ids.add(category_id)
+            save_category_archives(conn,ids)
+            conn.execute('UPDATE categories SET enabled=0 WHERE id=?',(category_id,))
+            audit(conn,'category_archived',category_id,dict(old),{'archived':True,'enabled':0})
+    return {'ok':True}
+
+
+@app.post('/api/admin/categories/{category_id}/restore')
+def restore_category(category_id: str, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        if not conn.execute('SELECT 1 FROM categories WHERE id=?',(category_id,)).fetchone():
+            raise HTTPException(404,'القسم غير موجود')
+        ids=archived_category_ids(conn)
+        if category_id in ids:
+            ids.remove(category_id)
+            save_category_archives(conn,ids)
+            conn.execute('UPDATE categories SET enabled=0 WHERE id=?',(category_id,))
+            audit(conn,'category_restored',category_id,{'archived':True},{'archived':False,'enabled':0})
+    return {'ok':True}
 
 
 class BulkProducts(BaseModel):
@@ -663,7 +734,7 @@ def bulk_products(value:BulkProducts,_:bool=Depends(auth)):
     if len(set(value.ids))!=len(value.ids):raise HTTPException(400,'قائمة المنتجات مكررة')
     with db() as conn:
         database.begin_write(conn)
-        if value.action=='move' and not conn.execute('SELECT 1 FROM categories WHERE id=?',(value.category_id,)).fetchone():raise HTTPException(400,'اختر القسم المطلوب')
+        if value.action=='move': require_assignable_category(conn,value.category_id)
         rows=[]
         for pid in value.ids:
             row=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(pid,)).fetchone()
@@ -702,8 +773,7 @@ def update_product(product_id:str, value:ProductUpdate, _:bool=Depends(auth)):
         database.begin_write(conn)
         old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
         if not old: raise HTTPException(404)
-        if 'cat' in changes and not conn.execute('SELECT 1 FROM categories WHERE id=?',(changes['cat'],)).fetchone():
-            raise HTTPException(400,'التصنيف غير موجود')
+        if 'cat' in changes and changes['cat']!=old['cat']: require_assignable_category(conn,changes['cat'])
         for key in ('name','description'):
             if key in changes and changes[key] is not None:changes[key]=changes[key].strip()
         for key in ('cat','weight','unit','name','emoji','sort'):

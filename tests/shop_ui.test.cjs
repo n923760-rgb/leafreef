@@ -61,3 +61,5 @@ test('announcement is a single text node and brand copy describes prepared produ
 
 
 test('checkout labels required contact and collapses optional delivery details',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.match(html,/<input required[^>]*id="customer"/);assert.match(html,/<input required[^>]*id="phone"/);assert.match(html,/<select required id="zone"/);assert.doesNotMatch(html,/<input required[^>]*id="address"/);assert.match(html,/<details[^>]*id="optionalDelivery"/);assert.doesNotMatch(html,/<details[^>]*id="optionalDelivery"[^>]* open/);});
+
+test('enabled empty category shows an availability message instead of a failed search',async()=>{const {node,run}=await fixture();run("app.catalog.categories.push({id:'empty',name:'قسم فارغ'});app.category='empty';categoryUI();productUI()");assert.match(node('categories').innerHTML,/قسم فارغ/);assert.match(node('productsGrid').innerHTML,/لا توجد منتجات متاحة في هذا القسم/);assert.doesNotMatch(node('productsGrid').innerHTML,/لم نجد منتجات مطابقة/);});
