@@ -259,6 +259,7 @@ def main():
                     page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
                     page.locator('#saveCartChoice').click()
                     expect(page.locator('#basketSubtotal')).to_have_text(page.evaluate('money(2600)'))
+                    assert page.locator('#basketCity').bounding_box()['height']>=44
                     page.locator('#basketCity').select_option(cities[0]['id'])
                     expect(page.locator('#basketGrandTotal')).to_have_text(page.evaluate('money(3600)'))
                     page.locator('#continueCheckout').click()
