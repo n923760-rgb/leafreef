@@ -16,3 +16,5 @@ test('incomplete tracking link has a clear state and releases refresh button',as
 
 
 test('confirmation includes the saved package weight and preparation choice as plain text',async()=>{const {get,responses,run}=await fixture();responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:2300,items:[{name:'منتج',weight:1500,unit:'جم',variant_id:'large',variant_name:'عائلية',modifiers:[{name:'<شرائح>'}],quantity:1}]})});await run('refreshStatus()');assert.match(get('orderItems').textContent,/1.5 كجم/);assert.match(get('orderItems').textContent,/عائلية.*<شرائح>.*× 1/);});
+
+test('manual confirmation prioritizes contact and totals without a pending-payment block',async()=>{const {get,responses,run}=await fixture();responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:1500})});await run('refreshStatus()');assert.equal(get('paymentHeading').hidden,true);assert.equal(get('status').hidden,true);assert.equal(get('waLink').className,'button primary');assert.equal(get('fulfilment').textContent,'سنتواصل معك لتنسيق طلبك');});

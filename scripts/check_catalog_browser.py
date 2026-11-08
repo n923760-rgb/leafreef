@@ -210,7 +210,8 @@ def main():
                         expect(page.locator('#orderTitle')).to_have_text('استلمنا طلبك')
                         expect(page.locator('#waLink')).to_have_attribute('href',tracking['whatsapp_url'])
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-                        expect(page.locator('#status')).to_have_text('بانتظار تأكيد المتجر')
+                        expect(page.locator('#status')).not_to_be_visible()
+                        expect(page.locator('#paymentHeading')).not_to_be_visible()
                     print('PASS: confirmation_totals_layout_and_order_whatsapp_link')
                     # Full city administration -> checkout -> saved order, synthetic data only.
                     page.goto(base+'/admin#admin/shipping',wait_until='load')
@@ -237,8 +238,23 @@ def main():
                     expected_price=page.evaluate('money(1300)')
                     expect(page.locator('#customerProduct .price')).to_have_text(expected_price)
                     page.locator('#customerProduct .addBtn').click()
+                    page.locator('#customerProduct button[data-delta="1"]').click()
                     page.locator('#closeProduct').click()
                     page.locator('#openCart').click()
+                    page.locator('[data-edit-choice]').click()
+                    page.locator('input[name="variantChoice"][value="default"]').check()
+                    page.locator('#closeProduct').click()
+                    expect(page.locator('#cartOverlay')).to_be_visible()
+                    expect(page.locator('#basketSubtotal')).to_have_text(page.evaluate('money(2600)'))
+                    page.locator('[data-edit-choice]').click()
+                    page.locator('input[name="variantChoice"][value="default"]').check()
+                    page.locator('#saveCartChoice').click()
+                    expect(page.locator('#cartOverlay')).to_be_visible()
+                    expect(page.locator('#basketSubtotal')).to_have_text(page.evaluate('money(1200)'))
+                    page.locator('[data-edit-choice]').click()
+                    page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
+                    page.locator('#saveCartChoice').click()
+                    expect(page.locator('#basketSubtotal')).to_have_text(page.evaluate('money(2600)'))
                     page.locator('#continueCheckout').click()
                     page.locator('#customer').fill('عميل اختبار')
                     page.locator('#phone').fill('0500000000')
@@ -252,9 +268,9 @@ def main():
                     expect(page.locator('#priceSummary')).to_be_visible()
                     expect(page.locator('#orderItems')).to_contain_text('شرائح')
                     saved_order=api.get('/api/admin/data').json()['orders'][0]
-                    assert saved_order['shipping']==1000 and saved_order['total']==2300
+                    assert saved_order['shipping']==1000 and saved_order['total']==3600
                     line=json.loads(saved_order['items_json'])[0]
-                    assert line['weight']==500 and line['variant_id']==vid
+                    assert line['weight']==500 and line['variant_id']==vid and line['quantity']==2
                     assert line['modifiers'][0]['id']==mid and line['unit_halalas']==1300
                     assert saved_order['address']==''
                     assert 'maps.app.goo.gl/synthetic' in saved_order['notes']
@@ -264,12 +280,20 @@ def main():
                     card.locator('summary').click()
                     expect(card.locator('.manualVerified,.bankVerified,.orderSave,.orderNote')).to_have_count(0)
                     expect(card.locator('a[href^="https://wa.me/"]')).to_be_visible()
+                    expect(page.locator('#preparationSummary')).to_contain_text('1 طلب مفتوح')
+                    card.locator('.includePreparation').uncheck()
+                    expect(page.locator('#preparationSummary')).to_contain_text('0 طلب مفتوح')
+                    card.locator('.includePreparation').check()
+                    expect(page.locator('#preparationSummary')).to_contain_text('1 طلب مفتوح')
                     page.once('dialog',lambda dialog:dialog.accept())
                     card.locator('.completeManualOrder').click()
                     expect(page.locator('tr[data-oid="'+saved_order['id']+'"] summary')).to_contain_text('مكتمل')
                     completed=api.get('/api/admin/data').json()['orders'][0]
                     assert completed['payment_status']=='awaiting_confirmation'
                     assert completed['fulfilment_status']=='delivered'
+                    page.evaluate("async()=>{const original=call;call=async()=>({orders:[{...data.orders[0],id:'QA-NOTIFY',fulfilment_status:'new'},...data.orders]});try{await pollNewOrders();}finally{call=original;}}")
+                    expect(page.locator('#newOrderNotice')).to_be_visible()
+                    expect(page.locator('#newOrderText')).to_contain_text('1 طلب جديد')
                     assert not errors
                     api.put('/api/admin/config',json={**settings,'shop_active':False}).raise_for_status()
                     print('PASS: city_admin_checkout_options_total_location_and_whatsapp')
