@@ -80,6 +80,13 @@ def main():
                         assert close_box['width']>=44 and close_box['height']>=44
                         expect(page.locator('#resultCount')).not_to_be_visible()
                         assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
+                        image_box=page.locator('#customerProductContent img').bounding_box()
+                        assert image_box['height']<=(200 if width<=780 else 220), 'Product photo must fit its viewport'
+                        close_box=page.locator('#closeProduct').bounding_box()
+                        assert close_box['width']>=44 and close_box['height']>=44
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')
+                        expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
@@ -239,6 +246,16 @@ def main():
                     mid=weighted['options']['modifiers'][0]['id']
                     page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
                     page.locator('input[name="modifierChoice"][value="'+mid+'"]').check()
+                    shots=Path('browser-evidence')
+                    shots.mkdir(exist_ok=True)
+                    for shot_width in (320,390,768,1440):
+                        page.set_viewport_size({'width':shot_width,'height':900})
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
+                        page.screenshot(path=str(shots/f'product-{shot_width}.png'))
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')
+                        page.screenshot(path=str(shots/f'product-{shot_width}-scrolled.png'))
+                    page.set_viewport_size({'width':390,'height':900})
+                    page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                     expected_price=page.evaluate('money(1300)')
                     expect(page.locator('#customerProduct .price')).to_have_text(expected_price)
                     page.locator('#customerProduct .addBtn').click()

@@ -122,3 +122,10 @@ jobs:
       - name: Verify mobile catalog photos and optional inventory in Chromium
         run: python scripts/check_catalog_browser.py
 
+      - name: Upload synthetic browser review images
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: product-detail-review
+          path: browser-evidence/
+          if-no-files-found: error
+          retention-days: 7
