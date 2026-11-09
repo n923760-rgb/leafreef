@@ -80,6 +80,13 @@ def main():
                         assert close_box['width']>=44 and close_box['height']>=44
                         expect(page.locator('#resultCount')).not_to_be_visible()
                         assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
+                        image_box=page.locator('#customerProductContent img').bounding_box()
+                        assert image_box['height']<=200, 'Compact product photo must fit mobile viewport'
+                        close_box=page.locator('#closeProduct').bounding_box()
+                        assert close_box['width']>=44 and close_box['height']>=44
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')
+                        expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
