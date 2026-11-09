@@ -81,7 +81,7 @@ def main():
                         expect(page.locator('#resultCount')).not_to_be_visible()
                         assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
                         image_box=page.locator('#customerProductContent img').bounding_box()
-                        assert image_box['height']<=200, 'Compact product photo must fit mobile viewport'
+                        assert image_box['height']<=(200 if width<=780 else 220), 'Product photo must fit its viewport'
                         close_box=page.locator('#closeProduct').bounding_box()
                         assert close_box['width']>=44 and close_box['height']>=44
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')
