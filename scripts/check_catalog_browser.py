@@ -246,6 +246,16 @@ def main():
                     mid=weighted['options']['modifiers'][0]['id']
                     page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
                     page.locator('input[name="modifierChoice"][value="'+mid+'"]').check()
+                    shots=Path('browser-evidence')
+                    shots.mkdir(exist_ok=True)
+                    for shot_width in (320,390,768,1440):
+                        page.set_viewport_size({'width':shot_width,'height':900})
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
+                        page.screenshot(path=str(shots/f'product-{shot_width}.png'))
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')
+                        page.screenshot(path=str(shots/f'product-{shot_width}-scrolled.png'))
+                    page.set_viewport_size({'width':390,'height':900})
+                    page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                     expected_price=page.evaluate('money(1300)')
                     expect(page.locator('#customerProduct .price')).to_have_text(expected_price)
                     page.locator('#customerProduct .addBtn').click()
