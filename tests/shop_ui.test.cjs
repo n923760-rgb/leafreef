@@ -79,3 +79,39 @@ test('a single contact method is selected without a redundant choice heading',as
 
 test('city is required before continuing and checkout has only a read-only summary',async()=>{const {node,run}=await fixture();run("updateQty('onion',1);continueToCheckout()");assert.equal(node('checkoutDetails').classList.contains('hidden'),true);node('basketCity').value='zone';run('continueToCheckout();calcUI()');assert.equal(node('checkoutDetails').classList.contains('hidden'),false);const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="basketCity"/g)||[]).length,1);assert.match(html,/id="deliverySummary"/);assert.match(html,/id="changeCity"/);assert.doesNotMatch(html,/<select[^>]*id="zone"/);});
 test('changing the single city updates both basket total and checkout summary',async()=>{const {node,run}=await fixture();run("app.catalog.cities=[{id:'a',city:'أبها',fee_halalas:1000},{id:'b',city:'خميس مشيط',fee_halalas:1500}];setupForm();updateQty('onion',1)");node('basketCity').value='b';run('calcUI()');assert.equal(node('basketGrandTotal').textContent,run('money(2050)'));assert.ok(node('deliverySummary').textContent.includes('خميس مشيط'));assert.ok(node('deliverySummary').textContent.includes(run('money(1500)')));});
+
+
+test('only owner preparations appear and first enabled compatible option determines price',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.products[0].options={modifiers:[{id:'off',name:'مخفي',enabled:false,extra_halalas:0},{id:'large',name:'عائلية فقط',enabled:true,extra_halalas:0,variant_ids:['large']},{id:'cubes',name:'مربعات',enabled:true,extra_halalas:100},{id:'slices',name:'شرائح',enabled:true,extra_halalas:0}]};showProduct('onion')");
+ const html=node('customerProductContent').innerHTML;
+ assert.equal((html.match(/name="modifierChoice"/g)||[]).length,2);
+ assert.doesNotMatch(html,/التجهيز الأساسي|اختياري|مخفي|عائلية فقط/);
+ assert.match(html,/value="cubes" checked/);
+ assert.equal(run('app.selection.mid'),'cubes');
+ assert.ok(html.includes(run('money(650)')));
+ run("updateQty(choiceKey(app.selection.pid,app.selection.vid,app.selection.mid),1)");
+ assert.equal(run('cartItems()[0].p.modifier_ids[0]'),'cubes');
+ assert.equal(run('subtotal()'),650);
+});
+test('changing package selects a compatible owner preparation and preserves a valid choice',async()=>{
+ const {run}=await fixture();
+ run("app.catalog.products[0].options={variants:[{id:'large',enabled:true,weight:500,price_halalas:1000}],modifiers:[{id:'a',name:'مربعات',enabled:true,extra_halalas:0,variant_ids:['default']},{id:'b',name:'شرائح',enabled:true,extra_halalas:200,variant_ids:['large']}]};showProduct('onion')");
+ assert.equal(run('app.selection.mid'),'a');
+ run("app.selection.vid='large';showProduct('onion')");
+ assert.equal(run('app.selection.mid'),'b');
+ run("showProduct('onion')");assert.equal(run('app.selection.mid'),'b');
+});
+test('products without compatible preparations show no preparation group',async()=>{
+ const {node,run}=await fixture();run("showProduct('onion')");
+ assert.doesNotMatch(node('customerProductContent').innerHTML,/name="modifierChoice"|التجهيز الأساسي/);
+ assert.equal(run('app.selection.mid'),'');
+});
+test('explicit owner label is retained and existing basket choices are not silently rewritten',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.products[0].options={modifiers:[{id:'owner',name:'التجهيز الأساسي',enabled:true,extra_halalas:0},{id:'cut',name:'شرائح',enabled:true,extra_halalas:50}]};updateQty('onion',1);app.selection={pid:'onion',vid:'default',mid:'cut'};showProduct('onion')");
+ assert.equal(run('app.selection.mid'),'cut');
+ assert.match(node('customerProductContent').innerHTML,/التجهيز الأساسي/);
+ assert.equal(run('storedQty("onion")'),1);
+ assert.equal(run('subtotal()'),550);
+});
