@@ -324,6 +324,48 @@ def main():
                     page.evaluate("async()=>{const original=call;call=async()=>({orders:[{...data.orders[0],id:'QA-NOTIFY',fulfilment_status:'new'},...data.orders]});try{await pollNewOrders();}finally{call=original;}}")
                     expect(page.locator('#newOrderNotice')).to_be_visible()
                     expect(page.locator('#newOrderText')).to_contain_text('1 طلب جديد')
+                    # Disposable order: confirm cancellation through the owner UI
+                    # and verify reservation restoration happens exactly once.
+                    current=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[0])
+                    option_config=current['options']
+                    option_config['stock']=3
+                    api.put('/api/admin/products/'+ids[0],json={'options':option_config}).raise_for_status()
+                    purchase={'items':[{'id':ids[0],'quantity':2,'expected_unit_halalas':current['price_halalas']}],
+                              'customer':'عميل اختبار الإلغاء','phone':'0500000000','zone_id':cities[0]['id'],
+                              'method':'whatsapp','address':'','notes':'اختبار معزول'}
+                    created=api.post('/api/checkout',json=purchase)
+                    created.raise_for_status()
+                    cancel_id=created.json()['id']
+                    def reserved_stock():
+                        return next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[0])['options']['stock']
+                    assert reserved_stock()==1
+                    page.goto(base+'/admin#admin/orders',wait_until='load')
+                    cancel_card=page.locator('tr[data-oid="'+cancel_id+'"]')
+                    cancel_card.locator('summary').click()
+                    page.once('dialog',lambda dialog:dialog.dismiss())
+                    cancel_card.locator('.cancelManualOrder').click()
+                    expect(cancel_card.locator('.cancelManualOrder')).to_be_visible()
+                    assert reserved_stock()==1
+                    page.once('dialog',lambda dialog:dialog.accept())
+                    cancel_card.locator('.cancelManualOrder').click()
+                    expect(cancel_card.locator('summary')).to_contain_text('ملغي')
+                    assert reserved_stock()==3
+                    api.put('/api/admin/orders/'+cancel_id,json={'fulfilment':'canceled'}).raise_for_status()
+                    assert reserved_stock()==3
+                    canceled=next(o for o in api.get('/api/admin/data').json()['orders'] if o['id']==cancel_id)
+                    assert canceled['payment_status']=='awaiting_confirmation'
+                    assert canceled['total']==current['price_halalas']*2+1000
+                    print('PASS: owner_cancel_dismiss_confirm_and_stock_restored_once')
+                    shots=Path('browser-evidence')
+                    shots.mkdir(exist_ok=True)
+                    for review_width in (320,390,768,1440):
+                        page.set_viewport_size({'width':review_width,'height':900})
+                        for panel in ('home','products','orders','settings'):
+                            page.locator('.adminTabs [data-panel="'+panel+'"]').click()
+                            expect(page.locator('#panel-'+panel)).to_be_visible()
+                            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Admin {panel} overflow at {review_width}'
+                            page.screenshot(path=str(shots/f'admin-{panel}-{review_width}.png'))
+                    print('PASS: admin_home_products_orders_settings_320_390_768_1440')
                     assert not errors
                     api.put('/api/admin/config',json={**settings,'shop_active':False}).raise_for_status()
                     print('PASS: city_admin_checkout_options_total_location_and_whatsapp')
