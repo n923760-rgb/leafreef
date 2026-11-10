@@ -111,3 +111,7 @@ body.storePage,body.adminPage{font-family:Leafreef,system-ui,Tahoma,Arial,sans-s
 .customerProduct .choiceCard>span{min-width:0}
 .customerProduct .choiceCard:has(input:focus-visible){outline:3px solid #a3c69b;outline-offset:2px}
 @media(max-width:780px){.customerProduct{padding-top:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}.customerProduct img{height:clamp(144px,24svh,200px)}.customerProduct .pBottom{gap:10px}.customerProduct .addBtn{min-height:44px}.customerProduct>#closeProduct{margin-bottom:4px}}
+
+/* Owner settings: full-width fields with the shared mobile reading scale. */
+.adminPage .settingsCard textarea{display:block;width:100%;max-width:100%;min-height:112px;resize:vertical;padding:12px;border:1px solid #dae5da;border-radius:12px;background:#fcfefa;color:var(--text);font:inherit;font-size:16px;line-height:1.7}
+.adminPage .settingsCard input[type=number]{width:100%;max-width:none;min-width:0}
