@@ -364,6 +364,11 @@ def main():
                             page.locator('.adminTabs [data-panel="'+panel+'"]').click()
                             expect(page.locator('#panel-'+panel)).to_be_visible()
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Admin {panel} overflow at {review_width}'
+                            if panel=='settings':
+                                announcement=page.locator('#cfg-announcement_text')
+                                assert announcement.bounding_box()['height']>=112
+                                assert announcement.evaluate("e=>parseFloat(getComputedStyle(e).fontSize)>=16")
+                                assert announcement.evaluate("e=>e.offsetWidth>=e.parentElement.clientWidth-32"), 'Announcement must use available card width'
                             page.screenshot(path=str(shots/f'admin-{panel}-{review_width}.png'))
                     print('PASS: admin_home_products_orders_settings_320_390_768_1440')
                     assert not errors
