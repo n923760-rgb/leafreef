@@ -368,7 +368,7 @@ def main():
                                 announcement=page.locator('#cfg-announcement_text')
                                 assert announcement.bounding_box()['height']>=112
                                 assert announcement.evaluate("e=>parseFloat(getComputedStyle(e).fontSize)>=16")
-                                assert announcement.evaluate("e=>e.offsetWidth>=e.parentElement.clientWidth-32"), 'Announcement must use available card width'
+                                assert announcement.evaluate("e=>{const p=e.parentElement,s=getComputedStyle(p);return Math.abs(e.offsetWidth-(p.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)))<=1}"), 'Announcement must use available card width'
                             page.screenshot(path=str(shots/f'admin-{panel}-{review_width}.png'))
                     print('PASS: admin_home_products_orders_settings_320_390_768_1440')
                     assert not errors
