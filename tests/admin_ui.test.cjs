@@ -50,9 +50,9 @@ test('returning quick fields to the saved values clears the pending state',()=>{
 
 function orderContext(){
  const nodes=new Map(),messages=[],controls={'.bankVerified':{checked:false},'.manualVerified':{checked:false},'.orderNote':{value:'ملاحظة محفوظة في النموذج'},'.fulfilment':{value:'accepted'},'.orderSave':{disabled:false}};
- const ctx=vm.createContext({document:{querySelectorAll:()=>[]},data:{orders:[{id:'o',fulfilment_status:'new'}]},confirm:()=>true,call:async()=>{},refreshAfterSave:async()=>{},message:(...args)=>messages.push(args),$:id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',hidden:false,disabled:false});return nodes.get(id)},esc:vm.runInContext('esc',c),formatWeight:vm.runInContext('formatWeight',c)});
- vm.runInContext(s.slice(s.indexOf('function orderItemsMarkup('),s.indexOf('function drawOrders(){')),ctx);
- ctx.row={dataset:{oid:'o'},querySelector:s=>controls[s]||null,querySelectorAll:()=>Object.values(controls)};
+ const ctx=vm.createContext({document:{querySelectorAll:()=>[]},data:{orders:[{id:'o',fulfilment_status:'new',total:1500}]},confirm:()=>true,call:async()=>{},refreshAfterSave:async()=>{},message:(...args)=>messages.push(args),$:id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',hidden:false,disabled:false});return nodes.get(id)},esc:vm.runInContext('esc',c),money:vm.runInContext('money',c),formatWeight:vm.runInContext('formatWeight',c)});
+ vm.runInContext(s.slice(s.indexOf('const STATES='),s.indexOf('function drawOrders(){')),ctx);
+ ctx.row={dataset:{oid:'o'},querySelector:s=>controls[s]||null,querySelectorAll:selector=>selector==='.orderNote,.fulfilment'?['.orderNote','.fulfilment'].map(key=>controls[key]).filter(Boolean):Object.values(controls)};
  return {ctx,controls,messages,run:code=>vm.runInContext(code,ctx)};
 }
 test('order items reject malformed snapshots without throwing and preserve readable valid lines',()=>{const {ctx,run}=orderContext();for(const raw of ['null','{}','broken','[null]','[{"name":"x","weight":150,"quantity":1,"modifiers":[null]}]']){ctx.raw=raw;assert.match(run('orderItemsMarkup(raw)'),/stockWarning/);}ctx.raw=JSON.stringify([{name:'<img>',weight:150,unit:'جم',quantity:2,modifiers:[{name:'<cut>'}]}]);const out=run('orderItemsMarkup(raw)');assert.match(out,/&lt;img&gt;/);assert.match(out,/&lt;cut&gt;/);assert.match(out,/× 2/);});
@@ -102,7 +102,7 @@ test('stock tracking defaults to optional and preserves quantity when toggled',(
 });
 
 
-test('manual orders escape content and WhatsApp carries order reference without payment prompts',()=>{const {ctx,run}=orderContext();ctx.money=vm.runInContext('money',c);ctx.o={id:'ORDER-1',customer:'<img>',phone:'0500000000',city:'أبها',address:'',notes:'<script>',total:1500,subtotal:500,shipping:1000,method:'whatsapp',fulfilment_status:'new',items_json:'[]'};const html=run('manualOrderMarkup(o)');assert.match(html,/wa\.me\/966500000000/);assert.ok(decodeURIComponent(html).includes('ORDER-1'));assert.match(html,/&lt;img&gt;|&lt;script&gt;/);assert.doesNotMatch(html,/<script>|bankVerified|manualVerified|orderSave|orderNote/);ctx.o.fulfilment_status='delivered';assert.doesNotMatch(run('manualOrderMarkup(o)'),/completeManualOrder|cancelManualOrder/);});
+test('manual orders escape content and WhatsApp carries order reference without payment prompts',()=>{const {ctx,run}=orderContext();ctx.money=vm.runInContext('money',c);ctx.o={id:'ORDER-1',customer:'<img>',phone:'0500000000',city:'أبها',address:'',notes:'<script>',total:1500,subtotal:500,shipping:1000,method:'whatsapp',fulfilment_status:'new',items_json:'[]'};const html=run('manualOrderMarkup(o)');assert.match(html,/wa\.me\/966500000000/);assert.ok(decodeURIComponent(html).includes('ORDER-1'));assert.match(html,/&lt;img&gt;|&lt;script&gt;/);assert.doesNotMatch(html,/<script>|bankVerified|manualVerified|orderSave|class="orderNote"/);ctx.o.fulfilment_status='delivered';assert.doesNotMatch(run('manualOrderMarkup(o)'),/completeManualOrder|cancelManualOrder/);});
 
 test('manual finish suppresses duplicate clicks and never submits payment confirmation',async()=>{const {ctx,run}=orderContext();let release,calls=[];ctx.call=async(...args)=>{calls.push(args);await new Promise(resolve=>release=resolve)};const first=run('finishManualOrder(row)');await run('finishManualOrder(row)');assert.equal(calls.length,1);assert.equal(calls[0][0],'/api/admin/orders/o/complete-manual');assert.equal(calls[0][1],'POST');assert.equal(calls[0][2],undefined);release();await first;assert.equal(run('orderActionsPending.size'),0);});
 
@@ -123,3 +123,57 @@ test('late poll cannot overwrite edits started during the request and errors rem
 
 test('description draft uses only supplied identity and base mass',()=>{const text=vm.runInContext("productDescriptionDraft(' طماطم مقطعة ',1500,'جم')",c);assert.equal(text,'طماطم مقطعة. وزن العبوة الأساسية: 1.5 كجم.');assert.doesNotMatch(text,/طازج|غسل|صلاحية|حفظ/);});
 test('content readiness evaluates currently visible products and enabled empty sections',()=>{c.cats=[{id:'a',enabled:1},{id:'b',enabled:1},{id:'hidden',enabled:0}];c.products=[{id:'1',cat:'a',enabled:1,price_approved:1,price_halalas:500,description:'',image:null},{cat:'hidden',enabled:1,price_approved:1,price_halalas:500},{cat:'a',enabled:0}];const report=vm.runInContext('catalogContentSummary(cats,products)',c);assert.equal(report.missingDescriptions,1);assert.equal(report.missingPhotos,1);assert.equal(report.emptyCategories,1);});
+
+function collectionContext(){
+ const fixture=orderContext();
+ delete fixture.controls['.orderNote'];
+ fixture.controls['.collectionNote']={value:'تم التحقق من وصول كامل المبلغ',focus(){}};
+ fixture.controls['.orderNoteState']={textContent:''};
+ fixture.controls['.confirmManualCollection']={disabled:false};
+ return fixture;
+}
+test('manual collection requires a note and explicit confirmation before sending',async()=>{
+ const {ctx,run,controls}=collectionContext();let calls=0;ctx.call=async()=>calls++;
+ controls['.collectionNote'].value='   ';await run('confirmManualCollection(row)');assert.equal(calls,0);
+ controls['.collectionNote'].value='استلام نقدي كامل';ctx.confirm=()=>false;
+ await run('confirmManualCollection(row)');assert.equal(calls,0);
+});
+test('manual collection suppresses duplicate clicks and preserves financial drafts after failure',async()=>{
+ const {ctx,run,controls,messages}=collectionContext();let release,calls=[];
+ run('trackOrderNote(row)');assert.equal(run('orderNoteDrafts.size'),1);
+ ctx.call=async(...args)=>{calls.push(args);await new Promise(resolve=>release=resolve);throw Error('offline')};
+ const first=run('confirmManualCollection(row)');await run('confirmManualCollection(row)');
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'/api/admin/orders/o/confirm-collection');
+ assert.equal(calls[0][1],'POST');assert.equal(calls[0][2].note,'تم التحقق من وصول كامل المبلغ');
+ assert.equal(controls['.confirmManualCollection'].disabled,true);release();await first;
+ assert.equal(run('orderNoteDrafts.size'),1);assert.equal(controls['.collectionNote'].value,'تم التحقق من وصول كامل المبلغ');
+ assert.equal(controls['.confirmManualCollection'].disabled,false);assert.equal(messages[0][0],'offline');
+ ctx.data.orders[0].fulfilment_status='delivered';ctx.call=async()=>{};
+ await run('confirmManualCollection(row)');assert.equal(run('orderNoteDrafts.size'),0);
+ assert.equal(controls['.collectionNote'].disabled,false);
+});
+test('manual order displays payment and history with collection available after delivery only when pending',()=>{
+ const {ctx,run}=orderContext();ctx.o={id:'o',customer:'عميل',method:'bank',payment_status:'awaiting_transfer',fulfilment_status:'delivered',total:1500,items_json:'[]'};
+ let html=run('manualOrderMarkup(o)');assert.match(html,/لم يُؤكد التحصيل/);assert.match(html,/confirmManualCollection/);assert.match(html,/orderHistory/);
+ run('orderNoteDrafts.set("o",\'<script>نص</script>\')');html=run('manualOrderMarkup(o)');assert.match(html,/manualCollectionDetails" open/);assert.match(html,/&lt;script&gt;/);
+ for(const state of ['paid','refunded','test_paid']){ctx.o.payment_status=state;html=run('manualOrderMarkup(o)');assert.doesNotMatch(html,/confirmManualCollection/);}
+ ctx.o.payment_status='paid';assert.match(run('manualOrderMarkup(o)'),/مدفوع/);
+ ctx.o.payment_status='awaiting_transfer';ctx.o.fulfilment_status='canceled';assert.doesNotMatch(run('manualOrderMarkup(o)'),/confirmManualCollection/);
+});
+test('canceling discards an unusable collection draft while completing delivery retains it',async()=>{
+ const {run}=orderContext();run('orderNoteDrafts.set("o","استلام نقدي يحتاج مراجعة")');
+ await run('finishManualOrder(row)');assert.equal(run('orderNoteDrafts.size'),1);
+ await run('finishManualOrder(row,true)');assert.equal(run('orderNoteDrafts.size'),0);
+});
+test('delivery completion unlocks the refreshed collection form and keeps closed preparation disabled',async()=>{
+ const {ctx,run}=collectionContext();
+ const note={disabled:true},button={disabled:true},preparation={disabled:true};
+ const fresh={dataset:{oid:'o'},querySelector:selector=>({'.collectionNote':note,'.confirmManualCollection':button,'.includePreparation':preparation}[selector]||null),querySelectorAll:selector=>selector==='.orderNote,.fulfilment'?[]:[note,button,preparation]};
+ ctx.document.querySelectorAll=()=>[fresh];ctx.refreshAfterSave=async()=>{ctx.data.orders[0].fulfilment_status='delivered'};
+ await run('finishManualOrder(row)');assert.equal(note.disabled,false);assert.equal(button.disabled,false);assert.equal(preparation.disabled,true);
+});
+test('polling cannot replace an open collection form even before a note is entered',async()=>{
+ const {ctx,run}=pollContext();let calls=0;ctx.call=async()=>{calls++;return{orders:[]}};
+ ctx.document.querySelector=selector=>selector.includes('.manualCollectionDetails[open]')?{}:null;
+ await run('pollNewOrders()');assert.equal(calls,0);
+});

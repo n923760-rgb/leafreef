@@ -23,6 +23,7 @@ import test_checkout as checkout_cases
 import test_category_admin as category_cases
 import test_product_options as option_cases
 import test_delivery_orders_v5 as delivery_cases
+import test_manual_collection as collection_cases
 
 
 @pytest.fixture
@@ -53,6 +54,8 @@ def pg_client(sqlite_client,tmp_path,monkeypatch):
 
 
 CASES=[
+    collection_cases.test_manual_collection_lifecycle,
+    collection_cases.test_manual_collection_rejects_wrong_state_and_missing_confirmation,
     category_cases.test_rename_order_and_audit_persist,
     category_cases.test_hidden_category_blocks_stale_cart_and_can_be_restored,
     category_cases.test_enabled_categories_remain_visible_even_when_empty,
@@ -203,3 +206,30 @@ def test_manual_runtime_uses_real_postgres_without_database_bypass(sqlite_client
             monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
             assert api.post('/api/checkout',json=body).status_code==409
 
+
+
+@native_only
+def test_native_concurrent_manual_collection_is_one_event(pg_client):
+    zone=enable(pg_client);option_cases.config(pg_client,stock=1)
+    body={**option_cases.purchase(zone,variant='default',mod='',price=550),'method':'whatsapp'}
+    placed=pg_client.post('/api/checkout',json=body).json()
+    oid=placed['id']
+    assert pg_client.post(f'/api/admin/orders/{oid}/complete-manual',auth=AUTH).status_code==200
+    before=pg_client.get(f'/api/admin/orders/{oid}/history',auth=AUTH).json()['order']
+    barrier=Barrier(2)
+    def send(_):
+        # The fixture owns lifespan; each contender only needs its own loop.
+        api=TestClient(m.app)
+        try:
+            barrier.wait(timeout=10)
+            return api.post(f'/api/admin/orders/{oid}/confirm-collection',auth=AUTH,
+                            json={'note':'استلام كامل المبلغ نقدًا عند التسليم'})
+        finally:api.close()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results=list(pool.map(send,range(2)))
+    assert all(r.status_code==200 for r in results)
+    assert sorted(r.json()['already_confirmed'] for r in results)==[False,True]
+    history=pg_client.get(f'/api/admin/orders/{oid}/history',auth=AUTH).json()
+    assert len([e for e in history['events'] if e['event_type']=='manual_collection_verified'])==1
+    assert history['order']=={**before,'payment_status':'paid'}
+    assert option_cases.options(pg_client)['stock']==0

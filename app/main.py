@@ -1007,6 +1007,39 @@ def manage_order(oid:str, payload:OrderUpdate, _:bool=Depends(auth)):
     return {'ok':True,'payment_status':new_pay,'fulfilment':payload.fulfilment}
 
 
+class ManualCollection(BaseModel):
+    note: str = Field(min_length=5, max_length=250)
+
+    @field_validator('note')
+    @classmethod
+    def meaningful_note(cls, value):
+        clean = value.strip()
+        if len(clean) < 5:
+            raise ValueError('اكتب كيف تحققت من استلام كامل المبلغ')
+        return clean
+
+
+@app.post('/api/admin/orders/{oid}/confirm-collection')
+def confirm_manual_collection(oid: str, payload: ManualCollection, _: bool=Depends(auth)):
+    # Financial confirmation is independent of delivery, including after delivery.
+    # A retried confirmation preserves the first event and never changes stock.
+    with db() as conn:
+        database.begin_write(conn)
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        if not row: raise HTTPException(404)
+        pending={'bank':'awaiting_transfer','whatsapp':'awaiting_confirmation'}
+        if row['method'] not in pending or row['fulfilment_status']=='canceled':
+            raise HTTPException(409,'تأكيد التحصيل متاح للطلبات اليدوية غير الملغية فقط')
+        if row['payment_status']=='paid':
+            return {'ok':True,'payment_status':'paid','already_confirmed':True}
+        if row['payment_status']!=pending[row['method']]:
+            raise HTTPException(409,'حالة الدفع لا تسمح بتأكيد التحصيل اليدوي')
+        conn.execute("UPDATE orders SET payment_status='paid' WHERE id=?",(oid,))
+        kind='bank_transfer_verified' if row['method']=='bank' else 'manual_collection_verified'
+        order_event(conn,oid,kind,row['payment_status'],'paid',payload.note)
+    return {'ok':True,'payment_status':'paid','already_confirmed':False}
+
+
 @app.post('/api/admin/orders/{oid}/complete-manual')
 def complete_manual_order(oid: str, _: bool=Depends(auth)):
     # Completion records fulfilment only; it never asserts payment or invents stages.
