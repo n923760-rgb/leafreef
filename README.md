@@ -31,6 +31,7 @@ Optional embedded PostgreSQL tests require the module paths documented in [POSTG
 ## Project references
 
 - [AGENTS.md](AGENTS.md): implementation boundaries and verify-before-next-step rule.
+- [ADMIN_LOGIN_SECURITY_AR.md](ADMIN_LOGIN_SECURITY_AR.md): failed-login throttling, exact trusted proxy configuration, validation and single-worker limits.
 - [README_AR_V6.md](README_AR_V6.md): Arabic implementation history.
 - [VERIFICATION_2026_11_04.md](VERIFICATION_2026_11_04.md): isolated PostgreSQL container acceptance.
 - [VERIFICATION_2026_11_03.md](VERIFICATION_2026_11_03.md): acceptance evidence and open limitations.

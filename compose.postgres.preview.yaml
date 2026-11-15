@@ -29,6 +29,7 @@ services:
         condition: service_healthy
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a unique preview administrator password}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8089}
       LEAFREEF_DB_BACKEND: postgres-preview
       LEAFREEF_DATABASE_URL: postgresql://leafreef_app:${POSTGRES_APP_PASSWORD:?Set a unique hexadecimal runtime password}@postgres:5432/leafreef_preview
