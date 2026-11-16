@@ -307,7 +307,7 @@ def main():
                     assert saved_order['id'] in page.locator('#waLink').get_attribute('href')
                     page.goto(base+'/admin#admin/orders',wait_until='load')
                     card=page.locator('tr[data-oid="'+saved_order['id']+'"]')
-                    card.locator('summary').click()
+                    card.locator('.orderCard > summary').click()
                     expect(card.locator('.manualVerified,.bankVerified,.orderSave,.orderNote')).to_have_count(0)
                     expect(card.locator('a[href^="https://wa.me/"]')).to_be_visible()
                     expect(page.locator('#preparationSummary')).to_contain_text('1 طلب مفتوح')
@@ -317,10 +317,44 @@ def main():
                     expect(page.locator('#preparationSummary')).to_contain_text('1 طلب مفتوح')
                     page.once('dialog',lambda dialog:dialog.accept())
                     card.locator('.completeManualOrder').click()
-                    expect(page.locator('tr[data-oid="'+saved_order['id']+'"] summary')).to_contain_text('مكتمل')
+                    expect(page.locator('tr[data-oid="'+saved_order['id']+'"] .orderCard > summary')).to_contain_text('مكتمل')
                     completed=api.get('/api/admin/data').json()['orders'][0]
                     assert completed['payment_status']=='awaiting_confirmation'
                     assert completed['fulfilment_status']=='delivered'
+                    # Delivery completion alone leaves collection pending. Record it
+                    # separately, with an explicit note and a cancelable confirmation.
+                    card.locator('.orderCard > summary').click()
+                    card.locator('.manualCollectionDetails > summary').click()
+                    note='استلام كامل المبلغ نقدًا بعد التسليم'
+                    card.locator('.collectionNote').fill(note)
+                    for review_width in (320,390,768,1440):
+                        page.set_viewport_size({'width':review_width,'height':900})
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                        assert card.locator('.confirmManualCollection').bounding_box()['height']>=44
+                        page.screenshot(path=str(shots/f'collection-{review_width}.png'))
+                    page.set_viewport_size({'width':390,'height':900})
+                    page.once('dialog',lambda dialog:dialog.dismiss())
+                    card.locator('.confirmManualCollection').click()
+                    assert api.get('/api/admin/data').json()['orders'][0]['payment_status']=='awaiting_confirmation'
+                    # A failed request retains the note and allows an explicit retry.
+                    page.route('**/api/admin/orders/*/confirm-collection',lambda route:route.abort(),times=1)
+                    page.once('dialog',lambda dialog:dialog.accept())
+                    card.locator('.confirmManualCollection').click()
+                    expect(page.locator('#adminMessage')).to_contain_text('Failed to fetch')
+                    expect(card.locator('.collectionNote')).to_have_value(note)
+                    expect(card.locator('.confirmManualCollection')).to_be_enabled()
+                    page.once('dialog',lambda dialog:dialog.accept())
+                    card.locator('.confirmManualCollection').click()
+                    expect(card.locator('.statusPill')).to_have_text('مدفوع')
+                    expect(card.locator('.confirmManualCollection')).to_have_count(0)
+                    card.locator('.orderCard > summary').click()
+                    card.locator('.orderHistory').click()
+                    expect(page.locator('#orderHistoryContent')).to_contain_text(note)
+                    page.locator('#closeOrderHistory').click()
+                    collected=api.get('/api/admin/data').json()['orders'][0]
+                    assert collected['payment_status']=='paid' and collected['fulfilment_status']=='delivered'
+                    assert collected['delivered_at']==completed['delivered_at']
+                    print('PASS: manual_collection_after_delivery_note_decline_network_retry_and_history')
                     page.evaluate("async()=>{const original=call;call=async()=>({orders:[{...data.orders[0],id:'QA-NOTIFY',fulfilment_status:'new'},...data.orders]});try{await pollNewOrders();}finally{call=original;}}")
                     expect(page.locator('#newOrderNotice')).to_be_visible()
                     expect(page.locator('#newOrderText')).to_contain_text('1 طلب جديد')
@@ -340,15 +374,17 @@ def main():
                         return next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[0])['options']['stock']
                     assert reserved_stock()==1
                     page.goto(base+'/admin#admin/orders',wait_until='load')
+                    # Same-document hash navigation does not fetch orders.
+                    page.evaluate('reload()')
                     cancel_card=page.locator('tr[data-oid="'+cancel_id+'"]')
-                    cancel_card.locator('summary').click()
+                    cancel_card.locator('.orderCard > summary').click()
                     page.once('dialog',lambda dialog:dialog.dismiss())
                     cancel_card.locator('.cancelManualOrder').click()
                     expect(cancel_card.locator('.cancelManualOrder')).to_be_visible()
                     assert reserved_stock()==1
                     page.once('dialog',lambda dialog:dialog.accept())
                     cancel_card.locator('.cancelManualOrder').click()
-                    expect(cancel_card.locator('summary')).to_contain_text('ملغي')
+                    expect(cancel_card.locator('.orderCard > summary')).to_contain_text('ملغي')
                     assert reserved_stock()==3
                     api.put('/api/admin/orders/'+cancel_id,json={'fulfilment':'canceled'}).raise_for_status()
                     assert reserved_stock()==3

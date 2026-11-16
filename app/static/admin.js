@@ -237,7 +237,7 @@ function updateOrderDraftBanner(){
 }
 function trackOrderNote(tr){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
-  const text=tr.querySelector('.orderNote').value;
+  const text=(tr.querySelector('.orderNote')||tr.querySelector('.collectionNote')).value;
   if(text.trim())orderNoteDrafts.set(id,text);else orderNoteDrafts.delete(id);
   tr.querySelector('.orderNoteState').textContent=orderNoteDrafts.has(id)?'ملاحظة غير محفوظة':'';
   updateOrderDraftBanner();
@@ -250,6 +250,7 @@ function setOrderBusy(tr,busy){
   tr.querySelectorAll('input,select,button').forEach(el=>el.disabled=busy);
   const closed=['canceled','delivered'].includes(data.orders.find(o=>o.id===tr.dataset.oid)?.fulfilment_status);
   const save=tr.querySelector('.orderSave');if(save)save.disabled=busy||closed;
+  const preparation=tr.querySelector('.includePreparation');if(preparation)preparation.disabled=busy||closed;
   if(closed)tr.querySelectorAll('.orderNote,.fulfilment').forEach(el=>el.disabled=true);
 }
 async function saveOrderRow(tr){
@@ -271,9 +272,27 @@ async function saveOrderRow(tr){
 }
 function manualOrderMarkup(o){
   const closed=['delivered','canceled'].includes(o.fulfilment_status);
+  const pending=o.method==='bank'?o.payment_status==='awaiting_transfer':o.payment_status==='awaiting_confirmation';
+  const canCollect=o.fulfilment_status!=='canceled'&&pending;
+  const paymentLabel=pending?'لم يُؤكد التحصيل':PAYS[o.payment_status]||'حالة التحصيل غير متاحة';
   const phone=String(o.phone||'').replace(/[^0-9]/g,'').replace(/^05/,'9665');
   const contact=/^9665[0-9]{8}$/.test(phone)?`<a class="button primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/${phone}?text=${encodeURIComponent('مرحبًا، بخصوص طلبك من ليف ريف رقم '+o.id)}">تواصل واتساب</a>`:'';
-  return `<tr data-oid="${esc(o.id)}"><td class="orderCardCell"><details class="orderCard"><summary><span class="orderCardIdentity"><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}</small></span><span class="orderCardTotal"><strong>${money(o.total)} ر.س</strong><small>${closed?(o.fulfilment_status==='delivered'?'مكتمل':'ملغي'):'طلب مفتوح'}</small></span><span class="orderCardPrompt">عرض التفاصيل</span></summary><div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p><section><h3>العميل والتوصيل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||o.district||'')}</p><p>${esc(o.address||'العنوان يُنسّق عبر واتساب')}</p>${o.notes?`<p class="orderCustomerNote">${esc(o.notes)}</p>`:''}</section><section><h3>طلب العميل</h3><div>${orderItemsMarkup(o.items_json)}</div><p>المنتجات: ${money(o.subtotal)} ر.س · التوصيل: ${money(o.shipping)} ر.س</p><strong>الإجمالي: ${money(o.total)} ر.س</strong>${orderTransferMarkup(o.transfer_account_json)}</section><label class="inlineOption"><input type="checkbox" class="includePreparation" ${!preparationExcluded.has(o.id)?'checked':''} ${closed?'disabled':''}> ضمن كشف التجهيز</label><div class="orderButtons">${contact}${!closed?'<button type="button" class="button outline completeManualOrder">إنهاء الطلب</button>':''}${!closed&&!['paid','test_paid'].includes(o.payment_status)?'<button type="button" class="textButton cancelManualOrder">إلغاء الطلب</button>':''}</div>${!closed?'<p class="micro">بعد تسليم الطلب، اضغط «إنهاء الطلب» لإزالته من الطلبات المفتوحة.</p>':''}</div></details></td></tr>`;
+  const collection=canCollect?`<details class="manualCollectionDetails" ${orderNoteDrafts.has(o.id)?'open':''}><summary>تسجيل استلام المبلغ</summary><p class="micro">أكد فقط بعد التحقق من استلام كامل الإجمالي: ${money(o.total)} ر.س. إنهاء الطلب وحده لا يسجّل التحصيل.</p><label for="collection-note-${esc(o.id)}">كيف تحققت من استلام المبلغ؟</label><input id="collection-note-${esc(o.id)}" class="collectionNote" minlength="5" maxlength="250" value="${esc(orderNoteValue(o.id))}" placeholder="مثل: تحويل مطابق في كشف الحساب أو استلام نقدي"><button type="button" class="button outline confirmManualCollection">تأكيد استلام كامل المبلغ</button></details>`:'';
+  return `<tr data-oid="${esc(o.id)}"><td class="orderCardCell"><details class="orderCard"><summary><span class="orderCardIdentity"><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}</small></span><span class="orderCardTotal"><strong>${money(o.total)} ر.س</strong><small>${closed?(o.fulfilment_status==='delivered'?'مكتمل':'ملغي'):'طلب مفتوح'}</small></span><span class="statusPill ${o.payment_status==='paid'?'settled':pending?'pending':''}">${esc(paymentLabel)}</span><small class="orderNoteState">${orderNoteDrafts.has(o.id)?'ملاحظة غير محفوظة':''}</small><span class="orderCardPrompt">عرض التفاصيل</span></summary><div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p><section><h3>العميل والتوصيل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||o.district||'')}</p><p>${esc(o.address||'العنوان يُنسّق عبر واتساب')}</p>${o.notes?`<p class="orderCustomerNote">${esc(o.notes)}</p>`:''}</section><section><h3>طلب العميل</h3><div>${orderItemsMarkup(o.items_json)}</div><p>المنتجات: ${money(o.subtotal)} ر.س · التوصيل: ${money(o.shipping)} ر.س</p><strong>الإجمالي: ${money(o.total)} ر.س</strong>${orderTransferMarkup(o.transfer_account_json)}</section>${collection}<label class="inlineOption"><input type="checkbox" class="includePreparation" ${!preparationExcluded.has(o.id)?'checked':''} ${closed?'disabled':''}> ضمن كشف التجهيز</label><div class="orderButtons">${contact}${!closed?'<button type="button" class="button outline completeManualOrder">إنهاء الطلب</button>':''}${!closed&&!['paid','test_paid'].includes(o.payment_status)?'<button type="button" class="textButton cancelManualOrder">إلغاء الطلب</button>':''}<button type="button" class="button outline orderHistory">سجل الطلب</button></div>${!closed?'<p class="micro">بعد تسليم الطلب، اضغط «إنهاء الطلب» لإزالته من الطلبات المفتوحة. التحصيل يُؤكد بصورة مستقلة.</p>':''}</div></details></td></tr>`;
+}
+async function confirmManualCollection(tr){
+  const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
+  const input=tr.querySelector('.collectionNote'),note=input?.value.trim()||'';
+  if(note.length<5){message('اكتب كيف تحققت من استلام كامل المبلغ',true);input?.focus();return;}
+  const order=data.orders.find(o=>o.id===id);if(!order)return;
+  if(!confirm('هل تحققت من استلام كامل مبلغ الطلب: '+money(order.total)+' ر.س؟ سيُحفظ التأكيد في سجل الطلب.'))return;
+  orderActionsPending.add(id);setOrderBusy(tr,true);updateOrderDraftBanner();
+  try{
+    await call('/api/admin/orders/'+encodeURIComponent(id)+'/confirm-collection','POST',{note});
+    orderNoteDrafts.delete(id);updateOrderDraftBanner();
+    await refreshAfterSave('تم تأكيد التحصيل وحفظه في سجل الطلب');
+  }catch(e){message(e.message,true);}
+  finally{orderActionsPending.delete(id);updateOrderDraftBanner();setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===id)setOrderBusy(row,false);});}
 }
 async function finishManualOrder(tr,cancel=false){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
@@ -283,9 +302,10 @@ async function finishManualOrder(tr,cancel=false){
     const url='/api/admin/orders/'+encodeURIComponent(id);
     if(cancel)await call(url,'PUT',{fulfilment:'canceled'});
     else await call(url+'/complete-manual','POST');
+    if(cancel){orderNoteDrafts.delete(id);updateOrderDraftBanner();}
     await refreshAfterSave(cancel?'أُلغي الطلب':'تم إنهاء الطلب');
   }catch(e){message(e.message,true);}
-  finally{orderActionsPending.delete(id);setOrderBusy(tr,false);}
+  finally{orderActionsPending.delete(id);setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===id)setOrderBusy(row,false);});}
 }
 function drawOrders(){
   const q=$('orderSearch').value.trim().toLocaleLowerCase('ar');
@@ -415,6 +435,7 @@ $('ordersRows').addEventListener('click',async e=>{
   if(orderActionsPending.has(tr.dataset.oid))return;
   try{
     if(e.target.closest('.checkOrderPayment')){orderActionsPending.add(tr.dataset.oid);setOrderBusy(tr,true);try{const result=await call('/api/admin/orders/'+encodeURIComponent(tr.dataset.oid)+'/check-payment','POST');await refreshAfterSave(result.message);}finally{orderActionsPending.delete(tr.dataset.oid);setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===tr.dataset.oid)setOrderBusy(row,false);});}return;}
+    if(e.target.closest('.confirmManualCollection')){await confirmManualCollection(tr);return;}
     if(e.target.closest('.completeManualOrder')){await finishManualOrder(tr);return;}
     if(e.target.closest('.cancelManualOrder')){await finishManualOrder(tr,true);return;}
     if(e.target.closest('.orderHistory')){await openOrderHistory(tr.dataset.oid);return;}
@@ -591,11 +612,11 @@ for(const event of ['input','change'])$('productsRows').addEventListener(event,e
 $('discardQuickEdits').onclick=()=>{if(quickProductSaving.size||!canDiscardChanges(quickProductDrafts.size>0,confirm))return;quickProductDrafts.clear();drawProducts();};
 
 $('ordersRows').addEventListener('change',e=>{if(e.target.matches('.includePreparation')){const id=e.target.closest('tr[data-oid]').dataset.oid;if(e.target.checked)preparationExcluded.delete(id);else preparationExcluded.add(id);drawPreparation();}});
-$('ordersRows').addEventListener('input',e=>{if(e.target.matches('.orderNote')){const tr=e.target.closest('tr[data-oid]');if(tr)trackOrderNote(tr);}});
+$('ordersRows').addEventListener('input',e=>{if(e.target.matches('.orderNote,.collectionNote')){const tr=e.target.closest('tr[data-oid]');if(tr)trackOrderNote(tr);}});
 $('discardOrderNotes').onclick=discardOrderNotes;
 
 
-function canPollOrders(){return !!data&&!document.hidden&&!reload.pending&&!document.querySelector('dialog[open]')&&!Object.values(editState).some(Boolean)&&!quickProductDrafts.size&&!quickProductSaving.size&&!orderNoteDrafts.size&&!orderActionsPending.size&&!categoryActionsPending.size;}
+function canPollOrders(){return !!data&&!document.hidden&&!reload.pending&&!document.querySelector('dialog[open],.manualCollectionDetails[open]')&&!Object.values(editState).some(Boolean)&&!quickProductDrafts.size&&!quickProductSaving.size&&!orderNoteDrafts.size&&!orderActionsPending.size&&!categoryActionsPending.size;}
 let orderPollPending=false;
 async function pollNewOrders(){
   if(orderPollPending||!canPollOrders())return;
