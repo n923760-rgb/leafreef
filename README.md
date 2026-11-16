@@ -37,5 +37,6 @@ Optional embedded PostgreSQL tests require the module paths documented in [POSTG
 - [VERIFICATION_2026_11_03.md](VERIFICATION_2026_11_03.md): acceptance evidence and open limitations.
 - [PORTABILITY_AR.md](PORTABILITY_AR.md): SQLite backup and restoration.
 - [RELEASE_CHECKLIST_AR.md](RELEASE_CHECKLIST_AR.md): release requirements.
+- [ADMIN_LOGIN_SECURITY_AR.md](ADMIN_LOGIN_SECURITY_AR.md): failed-login throttling, exact trusted proxy configuration, validation and single-worker limits.
 
 Do not commit environment secrets, databases, customer data, SQL exports or local backups. This repository does not authorize production deployment or changes to other VPS projects.

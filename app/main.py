@@ -19,9 +19,10 @@ import httpx
 from . import options as product_options
 from . import transfer_accounts
 from . import database
+from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.security import HTTPBasic
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 ROOT = Path(__file__).resolve().parent
@@ -49,12 +50,14 @@ async def lifespan(application):
         raise RuntimeError('Live payments are disabled: explicit LEAFREEF_ALLOW_LIVE_PAYMENTS=1 required')
     if PUBLIC_URL and not PUBLIC_URL.startswith('https://') and not PUBLIC_URL.startswith('http://localhost'):
         raise RuntimeError('PUBLIC_URL must be HTTPS outside localhost')
+    validate_forwarded_allow_ips(os.getenv('FORWARDED_ALLOW_IPS','127.0.0.1'))
     start_db()
     yield
 
 
 app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-basic = HTTPBasic()
+basic = HTTPBasic(auto_error=False)
+admin_login_limiter = AdminLoginLimiter()
 
 
 def utc_now():
@@ -133,9 +136,26 @@ def config(conn):
     return {r['key']:r['value'] for r in conn.execute('SELECT key,value FROM config')}
 
 
-def auth(credentials: HTTPBasicCredentials = Depends(basic)):
-    if not (hmac.compare_digest(credentials.username.encode(), ADMIN_USER.encode()) and hmac.compare_digest(credentials.password.encode(), ADMIN_PASS.encode())):
-        raise HTTPException(401, 'غير مصرح', headers={'WWW-Authenticate':'Basic realm="Leafreef Administration"'})
+async def auth(request: Request):
+    try:
+        credentials=await basic(request)
+    except HTTPException as error:
+        if error.status_code!=401:raise
+        credentials=None
+    username=credentials.username if credentials else ''
+    password=credentials.password if credentials else ''
+    # Evaluate both comparisons, including for missing/malformed credentials.
+    user_ok=hmac.compare_digest(username.encode(),ADMIN_USER.encode())
+    password_ok=hmac.compare_digest(password.encode(),ADMIN_PASS.encode())
+    valid=credentials is not None and user_ok and password_ok
+    # Uvicorn alone may interpret forwarding headers from configured trusted IPs.
+    # Never read X-Forwarded-For/X-Real-IP directly in the application.
+    source=request.client.host if request.client else 'unknown'
+    retry=admin_login_limiter.attempt(source,valid)
+    if retry:
+        raise HTTPException(429,'محاولات دخول متكررة؛ انتظر ثم أعد المحاولة',headers={'Retry-After':str(retry)})
+    if not valid:
+        raise HTTPException(401,'غير مصرح',headers={'WWW-Authenticate':'Basic realm="Leafreef Administration"'})
     return True
 
 
