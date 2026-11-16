@@ -35,6 +35,62 @@ def test_rename_order_and_audit_persist(client):
     assert len(data['categories'])==8
 
 
+
+def test_category_icon_and_description_are_owner_editable_and_legacy_updates_preserve_them(client):
+    payload = dict(name='صناديق المناسبات', sort=82, enabled=True,
+                   emoji=' 🎁 ', description='  تجهيزات خاصة حسب المناسبة  ')
+    created = client.post('/api/admin/categories', auth=AUTH, json=payload)
+    assert created.status_code == 200, created.text
+    cid = created.json()['id']
+
+    def read_admin():
+        categories = client.get('/api/admin/data', auth=AUTH).json()['categories']
+        return next(category for category in categories if category['id'] == cid)
+
+    category = read_admin()
+    assert category['emoji'] == '🎁'
+    assert category['description'] == 'تجهيزات خاصة حسب المناسبة'
+    assert any(c['id'] == cid and c['emoji'] == '🎁'
+               and c['description'] == category['description']
+               for c in client.get('/api/catalog').json()['categories'])
+
+    legacy_update = dict(name='صناديق المناسبات الجديدة', sort=83, enabled=True)
+    assert client.put('/api/admin/categories/' + cid, auth=AUTH, json=legacy_update).status_code == 200
+    assert read_admin()['emoji'] == '🎁'
+    assert read_admin()['description'] == 'تجهيزات خاصة حسب المناسبة'
+
+    edited = dict(legacy_update, emoji='🥕', description='  خلطات جديدة  ')
+    assert client.put('/api/admin/categories/' + cid, auth=AUTH, json=edited).status_code == 200
+    assert read_admin()['emoji'] == '🥕'
+    assert read_admin()['description'] == 'خلطات جديدة'
+
+    edited.update(emoji=' ', description='   ')
+    assert client.put('/api/admin/categories/' + cid, auth=AUTH, json=edited).status_code == 200
+    assert read_admin()['emoji'] == '🌿'
+    assert read_admin()['description'] == ''
+    assert client.put('/api/admin/categories/' + cid, auth=AUTH,
+                      json={**edited, 'emoji': 'x' * 9}).status_code == 422
+    assert client.put('/api/admin/categories/' + cid, auth=AUTH,
+                      json={**edited, 'description': 'x' * 301}).status_code == 422
+
+    events = client.get('/api/admin/data', auth=AUTH).json()['audit']
+    assert any(e['action'] == 'category_updated' and e['target'] == cid
+               and json.loads(e['after_json'])['emoji'] == '🥕'
+               for e in events)
+
+
+def test_new_category_default_icon_and_empty_description(client):
+    payload = dict(name='قسم جديد مرن', sort=999, enabled=False)
+    response = client.post('/api/admin/categories', auth=AUTH, json=payload)
+    assert response.status_code == 200, response.text
+    cid = response.json()['id']
+    categories = client.get('/api/admin/data', auth=AUTH).json()['categories']
+    saved = next(c for c in categories if c['id'] == cid)
+    assert saved['emoji'] == '🌿'
+    assert saved['description'] == ''
+    assert saved['enabled'] == 0
+
+
 def test_hidden_category_blocks_stale_cart_and_can_be_restored(client):
     zone=enable(client)
     assert update(client, enabled=False).status_code==200

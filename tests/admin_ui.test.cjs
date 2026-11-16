@@ -31,6 +31,37 @@ test('new category starts hidden after last sort; existing category opens in the
 test('declining category hide confirmation performs no mutation and retains dirty edits',async()=>{const {ctx,$,calls,closed}=categoryContext();vm.runInContext("openCategoryEditor('c');editState.category=true",ctx);$('categoryEnabled').checked=false;ctx.confirm=()=>false;await vm.runInContext('saveCategory()',ctx);assert.equal(calls.length,0);assert.equal(closed(),0);assert.equal(ctx.editState.category,true);});
 test('category save preserves form on failure, rejects double submit and closes after success',async()=>{const {ctx,$,calls,closed}=categoryContext();vm.runInContext('openCategoryEditor();editState.category=true',ctx);$('categoryName').value=' قسم جديد ';ctx.call=async()=>{throw Error('غير متصل')};await vm.runInContext('saveCategory()',ctx);assert.equal($('categoryEditorError').textContent,'غير متصل');assert.equal(closed(),0);assert.equal(ctx.editState.category,true);assert.equal($('saveCategory').disabled,false);let release;ctx.call=async(...args)=>{calls.push(args);await new Promise(resolve=>release=resolve)};const saving=vm.runInContext('saveCategory()',ctx);await vm.runInContext('saveCategory()',ctx);assert.equal(calls.length,1);assert.equal(calls[0][1],'POST');assert.equal(calls[0][2].name,'قسم جديد');assert.equal(calls[0][2].enabled,false);release();await saving;assert.equal(closed(),1);assert.equal(ctx.editState.category,false);});
 
+
+test('category editor supports emoji and description without changing legacy category fields',async()=>{
+ const {ctx,$,calls}=categoryContext();
+ ctx.data.categories[0].emoji='🍎';
+ ctx.data.categories[0].description='الأقسام الحالية';
+ vm.runInContext("openCategoryEditor('c')",ctx);
+ assert.equal($('categoryEmoji').value,'🍎');
+ assert.equal($('categoryDescription').value,'الأقسام الحالية');
+ $('categoryEmoji').value='  🥕  ';
+ $('categoryDescription').value='  مقطعات طازجة  ';
+ await vm.runInContext('saveCategory()',ctx);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0][1],'PUT');
+ assert.equal(calls[0][2].emoji,'🥕');
+ assert.equal(calls[0][2].description,'مقطعات طازجة');
+ assert.equal(calls[0][2].name,'قسم');
+ assert.equal(calls[0][2].sort,40);
+ assert.equal(calls[0][2].enabled,true);
+});
+
+test('new category fields default safely and category description is escaped in summary',()=>{
+ const {ctx,$}=categoryContext();
+ vm.runInContext('openCategoryEditor()',ctx);
+ assert.equal($('categoryEmoji').value,'🌿');
+ assert.equal($('categoryDescription').value,'');
+ const html=vm.runInContext("categoryMarkup({id:'c',name:'قسم',emoji:'<img>',description:'<script>bad</script>',enabled:1,sort:1},[])",c);
+ assert.match(html,/&lt;img&gt;/);
+ assert.match(html,/&lt;script&gt;bad&lt;\/script&gt;/);
+ assert.doesNotMatch(html,/<script|<img>/);
+});
+
 function quickEditContext(){
  const nodes=new Map(),messages=[];
  const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{value:id==='productFilter'||id==='categoryFilter'?'all':'',hidden:false,disabled:false,textContent:'',innerHTML:''});return nodes.get(id)},querySelectorAll(){return []}};
