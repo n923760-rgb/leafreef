@@ -642,6 +642,20 @@ class CategoryUpdate(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     sort: int = Field(ge=0, le=100000)
     enabled: bool
+    # Optional for compatibility with the existing category API clients.
+    emoji: str | None = Field(default=None, max_length=8)
+    description: str | None = Field(default=None, max_length=300)
+
+    @field_validator('emoji')
+    @classmethod
+    def clean_emoji(cls, value):
+        if value is None: return value
+        return value.strip() or '🌿'
+
+    @field_validator('description')
+    @classmethod
+    def clean_category_description(cls, value):
+        return value.strip() if value is not None else None
 
     @field_validator('name')
     @classmethod
@@ -660,7 +674,7 @@ def create_category(value: CategoryUpdate, _: bool=Depends(auth)):
             raise HTTPException(409, 'اسم القسم مستخدم بالفعل')
         cid = 'CAT-' + uuid.uuid4().hex[:12]
         conn.execute('INSERT INTO categories(id,name,emoji,description,sort,enabled) VALUES (?,?,?,?,?,?)',
-                     (cid,value.name,'🌿','',value.sort,int(value.enabled)))
+                     (cid,value.name,value.emoji or '🌿',value.description or '',value.sort,int(value.enabled)))
         audit(conn,'category_created',cid,None,value.model_dump())
     return {'id':cid}
 
@@ -690,8 +704,11 @@ def update_category(category_id: str, value: CategoryUpdate, _: bool=Depends(aut
             raise HTTPException(409,'استعد القسم المحذوف قبل تعديله أو إظهاره')
         if conn.execute('SELECT id FROM categories WHERE name=? AND id!=?', (value.name, category_id)).fetchone():
             raise HTTPException(409, 'اسم القسم مستخدم بالفعل')
-        conn.execute('UPDATE categories SET name=?,sort=?,enabled=? WHERE id=?',
-                     (value.name, value.sort, int(value.enabled), category_id))
+        conn.execute('UPDATE categories SET name=?,sort=?,enabled=?,emoji=?,description=? WHERE id=?',
+                     (value.name, value.sort, int(value.enabled),
+                      old['emoji'] if value.emoji is None else value.emoji,
+                      old['description'] if value.description is None else value.description,
+                      category_id))
         new = dict(conn.execute('SELECT * FROM categories WHERE id=?', (category_id,)).fetchone())
         audit(conn, 'category_updated', category_id, dict(old), new)
     return {'ok': True}

@@ -110,8 +110,14 @@ def main():
                     category.locator('.categoryEditButton').click()
                     expect(page.locator('#categoryEditor')).to_be_visible()
                     page.locator('#categoryName').fill('أساسيات الاختبار')
+                    page.locator('#categoryEmoji').fill('🥕')
+                    page.locator('#categoryDescription').fill('خضار مجهزة للطبخ اليومي')
                     page.locator('#saveCategory').click()
-                    expect(category.locator('strong')).to_have_text('أساسيات الاختبار')
+                    expect(category.locator('strong')).to_have_text('🥕 أساسيات الاختبار')
+                    expect(category.locator('.micro')).to_have_text('خضار مجهزة للطبخ اليومي')
+                    persisted=next(c for c in api.get('/api/catalog').json()['categories'] if c['id']=='basics')
+                    assert persisted['emoji']=='🥕'
+                    assert persisted['description']=='خضار مجهزة للطبخ اليومي'
                     for width in (320,768):
                         page.set_viewport_size({'width':width,'height':900})
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Category controls overflow'
