@@ -27,6 +27,32 @@ test('malformed saved quantities do not inflate demand or totals',async()=>{cons
 test('empty search offers an actionable recovery',async()=>{const {node,run}=await fixture();run("app.query='missing';productUI()");assert.match(node('productsGrid').innerHTML,/id="resetFilters"/);assert.equal(node('resultCount').textContent,'');});
 test('product photograph is an accessible details control',async()=>{const {node,run}=await fixture();run('productUI()');assert.match(node('productsGrid').innerHTML,/<button type="button" class="pImage" data-product="onion" aria-label="تفاصيل بصل">/);});
 test('each transfer destination appears separately with escaped names',async()=>{const {node,run}=await fixture();run("app.catalog.bank_active=true;app.catalog.transfer_accounts=[{id:'bank1',kind:'bank',name:'بنك',owner:'المنشأة'},{id:'wallet1',kind:'wallet',name:'<img onerror=x>',owner:'المستفيد'}];setupForm()");const html=node('paymentOptions').innerHTML;assert.match(html,/value="bank:bank1"/);assert.match(html,/value="bank:wallet1"/);assert.match(html,/&lt;img onerror=x&gt;/);assert.doesNotMatch(html,/<img onerror=x>/);});
+
+test('owner storefront text and promotion are rendered as text only',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.storefront={headline:'<script>عنوان</script>',subtitle:'خضار اليوم',footnote:'مبردة <img>',promo_title:'عرض <img onerror=x>',promo_text:'نص العرض',promo_enabled:true}");
+ await run('init()');
+ assert.equal(node('storeHeadline').textContent,'<script>عنوان</script>');
+ assert.equal(node('storeSubtitle').textContent,'خضار اليوم');
+ assert.equal(node('storeFootnote').textContent,'مبردة <img>');
+ assert.equal(node('storePromoTitle').textContent,'عرض <img onerror=x>');
+ assert.equal(node('storePromoText').textContent,'نص العرض');
+ assert.equal(node('storePromoTitle').innerHTML,'');
+ assert.equal(node('storePromo').hidden,false);
+ run("app.catalog.storefront.promo_enabled=false");
+ await run('init()');
+ assert.equal(node('storePromo').hidden,true);
+ run("app.catalog.storefront={headline:'',subtitle:'',footnote:'',promo_enabled:true,promo_title:'  '}");
+ await run('init()');
+ assert.equal(node('storePromo').hidden,true);
+ assert.equal(node('storeHeadline').textContent,'جاهزة لوصفاتك');
+});
+test('storefront layout keeps product search and category navigation unchanged',()=>{
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');
+ for(const id of ['storeHeadline','storeSubtitle','storeFootnote','storePromo','storePromoTitle','storePromoText'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ assert.ok(html.indexOf('id="storePromo"')<html.indexOf('id="search"'));
+ assert.match(html,/id="categories"/);
+});
 test('announcement renders as plain text and empty text hides strip',async()=>{const {node,run}=await fixture();run("app.catalog.announcement='<img onerror=alert(1)> إعلان';");await run('init()');assert.equal(node('announcementText').textContent,'<img onerror=alert(1)> إعلان');assert.equal(node('storeAnnouncement').innerHTML,'');assert.equal(node('storeAnnouncement').hidden,false);run("app.catalog.announcement='';");await run('init()');assert.equal(node('storeAnnouncement').hidden,true);});
 
 test('manual order reaches tracking without storing a duplicate contact message',async()=>{

@@ -93,6 +93,36 @@ test('failed order update retains note and confirmation selections for review an
 test('declining payment confirmation never submits an order update',async()=>{const {ctx,run,controls}=orderContext();let calls=0;controls['.bankVerified'].checked=true;ctx.confirm=()=>false;ctx.call=async()=>calls++;await run('saveOrderRow(row)');assert.equal(calls,0);});
 test('closed order save stays disabled when a pending operation unlocks',()=>{const {ctx,run,controls}=orderContext();ctx.data.orders[0].fulfilment_status='delivered';run('setOrderBusy(row,true);setOrderBusy(row,false)');assert.equal(controls['.orderSave'].disabled,true);assert.equal(controls['.orderNote'].disabled,true);});
 test('one malformed historical order does not prevent rendering the rest of the order list',()=>{const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,{value:id==='orderSearch'?'':'all',textContent:'',innerHTML:''});return nodes.get(id)};const base={customer:'عميل',phone:'0500000000',district:'حي',fulfilment_status:'new',payment_status:'awaiting_transfer',method:'bank',total:1500,shipping:1000};const ctx=vm.createContext({$,document:{querySelectorAll:()=>[]},data:{orders:[{...base,id:'bad',created:null,items_json:'null',transfer_account_json:'broken'},{...base,id:'good',created:'2026-11-01',items_json:JSON.stringify([{name:'صنف سليم',weight:150,unit:'جم',quantity:1}]),transfer_account_json:'{}'}]},esc:vm.runInContext('esc',c),money:vm.runInContext('money',c),orderNeedsReview:vm.runInContext('orderNeedsReview',c),formatWeight:vm.runInContext('formatWeight',c)});vm.runInContext(s.slice(s.indexOf('const STATES='),s.indexOf('async function openOrderHistory(')),ctx);vm.runInContext('drawOrders()',ctx);assert.match(nodes.get('ordersRows').innerHTML,/صنف سليم/);assert.match(nodes.get('ordersRows').innerHTML,/أصناف الطلب غير مكتملة/);assert.match(nodes.get('ordersRows').innerHTML,/تعذر قراءة حساب التحويل/);assert.match(nodes.get('orderCount').textContent,/2 من 2/);const markup=nodes.get('ordersRows').innerHTML;assert.equal((markup.match(/<details class="orderCard">/g)||[]).length,2);const summary=markup.slice(markup.indexOf('<summary>'),markup.indexOf('</summary>'));assert.doesNotMatch(summary,/<input|<select|bankVerified|class="orderNote"/);assert.match(markup,/completeManualOrder/);assert.doesNotMatch(markup,/class="orderNote"|bankVerified|manualVerified|حفظ التحديث/);});
+
+test('storefront content remains one collapsed editor and uses the shared save control',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../app/static/admin.html'),'utf8');
+ assert.match(html,/<details class="settingsCard" id="storefrontContentSettings">/);
+ for(const key of ['storefront_headline','storefront_subtitle','storefront_footnote','storefront_promo_title','storefront_promo_text','storefront_promo_enabled']){
+   assert.equal((html.match(new RegExp('id="cfg-'+key+'"','g'))||[]).length,1);
+   assert.match(s,new RegExp("cfg-"+key));
+ }
+ assert.equal((html.match(/id="saveSettings"/g)||[]).length,1);
+});
+
+test('storefront preview never writes to the server and displays unsaved text without HTML',()=>{
+ let handler;
+ const nodes=new Map();
+ const $=id=>{
+   if(!nodes.has(id))nodes.set(id,{value:'',checked:false,textContent:'',innerHTML:'',hidden:true,addEventListener:(event,fn)=>{handler=fn}});
+   return nodes.get(id);
+ };
+ const ctx=vm.createContext({$});
+ const snippet=s.slice(s.indexOf("$('previewStorefrontCopy').addEventListener"),s.indexOf("$('saveSettings').addEventListener"));
+ vm.runInContext(snippet,ctx);
+ $('cfg-storefront_headline').value='<img onerror=x>';
+ $('cfg-storefront_subtitle').value='خضار';
+ $('cfg-storefront_promo_title').value='عرض خاص';
+ $('cfg-storefront_promo_enabled').checked=true;
+ handler();
+ assert.match($('storefrontCopyPreview').textContent,/<img onerror=x>/);
+ assert.equal($('storefrontCopyPreview').innerHTML,'');
+ assert.equal($('storefrontCopyPreview').hidden,false);
+});
 test('daily layout puts search before collapsed secondary tools and keeps each editor unique',()=>{const html=fs.readFileSync(path.join(__dirname,'../app/static/admin.html'),'utf8');assert.ok(html.indexOf('id="productSearch"')<html.indexOf('id="catalogTools"'));for(const id of ['productFilters','catalogTools','orderFiltersDisclosure','transferSettings']){assert.match(html,new RegExp('<details[^>]*id="'+id+'"'));assert.doesNotMatch(html,new RegExp('<details[^>]*id="'+id+'"[^>]* open'));}for(const id of ['productsRows','productEditor','categoryEditor','transferAccountEditor','orderSearch','saveSettings'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);assert.doesNotMatch(html,/<div class="announcement">/);});
 test('home recent orders use newest five snapshots without changing input order and escape customer text',()=>{const ctx=vm.createContext({esc:vm.runInContext('esc',c),money:vm.runInContext('money',c),STATES:{new:'جديد'}});vm.runInContext(s.slice(s.indexOf('function recentOrdersMarkup('),s.indexOf('function drawHome(){')),ctx);ctx.orders=Array.from({length:7},(_,i)=>({id:'o'+i,created:`2026-11-0${i+1}T00:00:00Z`,customer:'<img>',total:500,fulfilment_status:'new'}));const html=vm.runInContext('recentOrdersMarkup(orders)',ctx);assert.equal((html.match(/data-home-order=/g)||[]).length,5);assert.ok(html.indexOf('o6')<html.indexOf('o5'));assert.doesNotMatch(html,/data-home-order="o0"|<img>/);assert.match(html,/&lt;img&gt;/);assert.equal(ctx.orders[0].id,'o0');assert.match(vm.runInContext('recentOrdersMarkup([])',ctx),/لا توجد طلبات بعد/);});
 test('home contains only summary and latest orders while navigation keeps four named icon destinations',()=>{const html=fs.readFileSync(path.join(__dirname,'../app/static/admin.html'),'utf8');const home=html.slice(html.indexOf('<section id="panel-home"'),html.indexOf('</section>',html.indexOf('<section id="panel-home"')));assert.match(home,/id="recentOrders"/);assert.doesNotMatch(home,/id="productsRows"|id="saveSettings"|id="categoryRows"/);assert.equal((html.match(/class="navIcon"/g)||[]).length,4);});
