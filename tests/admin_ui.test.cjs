@@ -238,3 +238,15 @@ test('polling cannot replace an open collection form even before a note is enter
  ctx.document.querySelector=selector=>selector.includes('.manualCollectionDetails[open]')?{}:null;
  await run('pollNewOrders()');assert.equal(calls,0);
 });
+
+test('coupon order history explains saved amounts instead of storage JSON',()=>{
+ const note=JSON.stringify({code:'LEAF10',kind:'percent',discount_halalas:110,shipping_discount_halalas:0});
+ c.note=note;const result=vm.runInContext('couponEventSummary(note)',c);
+ assert.match(result,/LEAF10.*خصم المنتجات/);assert.doesNotMatch(result,/discount_halalas|\{/);
+});
+test('coupon audit changes are labelled separately from product edits',()=>{
+ const nodes=new Map();const ctx=vm.createContext({document:{getElementById(id){if(!nodes.has(id))nodes.set(id,{innerHTML:''});return nodes.get(id)}},data:{audit:[{action:'coupon_created',created:'2026-11-18',target:'qa',after_json:JSON.stringify({code:'<LEAF10>',kind:'percent',percent:10,enabled:true})}]}});
+ vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;'))+s.slice(s.indexOf('function drawAudit()'),s.indexOf('function drawConfig()')),ctx);
+ vm.runInContext('drawAudit()',ctx);const html=nodes.get('auditRows').innerHTML;
+ assert.match(html,/إضافة كود خصم/);assert.match(html,/&lt;LEAF10&gt;/);assert.doesNotMatch(html,/تعديل بيانات المنتج|<LEAF10>/);
+});

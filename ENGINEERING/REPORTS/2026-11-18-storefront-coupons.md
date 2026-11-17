@@ -58,7 +58,7 @@ merge, production deployment, live payments and WhatsApp activation are separate
 
 ## Qualification and limits
 
-- Local JavaScript regression: 124 passed, including stale quote races,
+- Local JavaScript regression: 126 passed, including stale quote races,
   city/cart invalidation, invalid code and percentage/free-shipping presentation.
 - Local full Python regression: 289 passed / 11 optional skipped; two added
   tampering/backup tests also passed. Skipped native/container cases are not
@@ -96,5 +96,6 @@ delivery test. No current code or promotion is activated in production by this P
   its stable storeHeadline ID after the title moved into the landing introduction.
 - Evidence: https://github.com/n923760-rgb/leafreef/actions/runs/44181680186
   and https://github.com/n923760-rgb/leafreef/actions/runs/44181680369 .
-- The subsequent final presentation adjustment only rounds/pads the coupon input;
-  the final branch checks must still be inspected before merge.
+- Subsequent presentation adjustments format the coupon input and give coupon
+  history/audit entries clear Arabic labels instead of showing storage JSON.
+  The final branch checks must still be inspected before merge.

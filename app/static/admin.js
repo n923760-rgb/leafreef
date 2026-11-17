@@ -72,6 +72,10 @@ function canDiscardChanges(dirty,ask){return !dirty||ask('لديك تعديلا�
 const quickProductDrafts=new Map(),quickProductSaving=new Set();
 let adminReloadSerial=0;
 let activeAdminPanel='home';
+function couponEventSummary(note){
+  try{const value=JSON.parse(note);return 'الكود '+value.code+' · '+(value.kind==='free_shipping'?'خصم التوصيل':'خصم المنتجات')+': '+money(value.discount_halalas+value.shipping_discount_halalas)+' ر.س';}
+  catch{return 'حُفظ خصم الكود مع الطلب';}
+}
 let data,editingId=null;
 let productCreationKey=null,createdInEditor=false;
 function editError(s){const el=$('editFormMessage');el.textContent=s;el.classList.remove('hidden');el.scrollIntoView({block:'nearest'});}
@@ -334,17 +338,18 @@ function drawOrders(){
 async function openOrderHistory(id){
   const result=await call('/api/admin/orders/'+encodeURIComponent(id)+'/history');
   const notificationStates={queued:'في الانتظار',retry:'محاولة مؤجلة',sending:'جارٍ الإرسال',accepted:'قبله مزود واتساب',unknown:'نتيجة غير مؤكدة — تحتاج مراجعة',failed:'تعذر الإرسال',skipped:'تُرك لأن الطلب مغلق'};
-  const labels={owner_whatsapp_notification:'إشعار واتساب للمتجر',order_created:'إنشاء الطلب',invoice_created:'إنشاء فاتورة الدفع',payment_setup_failed:'تعذر إنشاء الفاتورة',provider_payment:'تحديث من مزود الدفع',bank_transfer_verified:'تحقق من وصول تحويل',manual_collection_verified:'تحصيل يدوي مؤكّد',fulfilment_changed:'تغيير حالة التجهيز',admin_note:'ملاحظة إدارية'};
+  const labels={coupon_applied:'تطبيق كود خصم',owner_whatsapp_notification:'إشعار واتساب للمتجر',order_created:'إنشاء الطلب',invoice_created:'إنشاء فاتورة الدفع',payment_setup_failed:'تعذر إنشاء الفاتورة',provider_payment:'تحديث من مزود الدفع',bank_transfer_verified:'تحقق من وصول تحويل',manual_collection_verified:'تحصيل يدوي مؤكّد',fulfilment_changed:'تغيير حالة التجهيز',admin_note:'ملاحظة إدارية'};
   $('historyTitle').textContent='سجل الطلب #'+id;
-  $('orderHistoryContent').innerHTML=result.events.length?result.events.map(e=>`<div class="historyEvent"><small>${esc(e.created.slice(0,19).replace('T',' '))}</small><strong>${esc(labels[e.event_type]||e.event_type)}</strong><div>${esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.previous]||''):e.previous)} ${e.current&&e.current!==e.previous?'← '+esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.current]||'تحتاج مراجعة'):e.current):''}</div>${e.note&&e.event_type!=='owner_whatsapp_notification'?`<p>${esc(e.note)}</p>`:''}</div>`).join(''):'لا يوجد سجل تاريخي للطلب.';
+  $('orderHistoryContent').innerHTML=result.events.length?result.events.map(e=>`<div class="historyEvent"><small>${esc(e.created.slice(0,19).replace('T',' '))}</small><strong>${esc(labels[e.event_type]||e.event_type)}</strong><div>${e.event_type==='coupon_applied'?'خصم محفوظ مع الطلب':esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.previous]||''):e.previous)} ${e.event_type!=='coupon_applied'&&e.current&&e.current!==e.previous?'← '+esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.current]||'تحتاج مراجعة'):e.current):''}</div>${e.note&&e.event_type!=='owner_whatsapp_notification'?`<p>${esc(e.event_type==='coupon_applied'?couponEventSummary(e.note):e.note)}</p>`:''}</div>`).join(''):'لا يوجد سجل تاريخي للطلب.';
   $('orderHistoryDialog').showModal();
 }
 
 function drawAudit(){
-  const labels={product_updated:'تعديل منتج',product_created:'إضافة منتج',product_archived:'أرشفة',product_restored:'استعادة',product_image_updated:'تحديث الصورة',category_updated:'تعديل قسم',category_created:'إضافة قسم',category_archived:'حذف قسم',category_restored:'استعادة قسم',transfer_account_created:'إضافة حساب تحويل',transfer_account_updated:'تعديل حساب تحويل'};
+  const labels={coupon_created:'إضافة كود خصم',coupon_updated:'تعديل كود خصم',product_updated:'تعديل منتج',product_created:'إضافة منتج',product_archived:'أرشفة',product_restored:'استعادة',product_image_updated:'تحديث الصورة',category_updated:'تعديل قسم',category_created:'إضافة قسم',category_archived:'حذف قسم',category_restored:'استعادة قسم',transfer_account_created:'إضافة حساب تحويل',transfer_account_updated:'تعديل حساب تحويل'};
   $('auditRows').innerHTML=(data.audit||[]).map(a=>{
     let before={},after={};try{before=JSON.parse(a.before_json||'{}');after=JSON.parse(a.after_json||'{}')}catch{}
     let change='';if(before.price_halalas!==after.price_halalas&&(before.price_halalas!==undefined||after.price_halalas!==undefined))change=`السعر: ${before.price_halalas==null?'—':money(before.price_halalas)+' ر.س'} ← ${after.price_halalas==null?'—':money(after.price_halalas)+' ر.س'}`;
+    else if(a.action.startsWith('coupon_'))change='الكود '+after.code+' · '+(after.kind==='free_shipping'?'توصيل مجاني':'خصم '+after.percent+'٪')+' · '+(after.enabled?'مفعّل':'معطّل');
     else if(a.action==='category_updated')change=`الاسم: ${after.name} • الترتيب: ${before.sort} ← ${after.sort} • الظهور: ${after.enabled?'ظاهر':'مخفي'}`;
     else if(a.action==='category_archived'||a.action==='category_restored')change=a.action==='category_archived'?'إخفاء القسم ومنتجاته مع الاحتفاظ بها':'استعادة القسم مخفيًا';
     else if(before.name!==after.name&&after.name)change=`الاسم: ${before.name||'—'} ← ${after.name}`;
