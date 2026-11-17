@@ -35,3 +35,60 @@ def test_announcement_permissions_limit_and_old_clients(client):
     assert client.get('/api/catalog').json()['announcement']==''
     assert client.put('/api/admin/config',auth=AUTH,json={**announced,'announcement_text':'   '}).status_code==200
     assert client.get('/api/catalog').json()['announcement']==''
+
+
+def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(client):
+    basic = dict(shop_active=False, whatsapp_active=False,
+                 bank_active=False, moyasar_active=False, minimum_halalas=0)
+    defaults = client.get('/api/catalog').json()['storefront']
+    assert defaults['headline'] == 'جاهزة لوصفاتك'
+    assert defaults['subtitle'] == 'خضار وفواكه مجهّزة'
+    assert not defaults['promo_enabled']
+
+    content = {
+        **basic,
+        'storefront_headline': '  ليف ريف اليوم  ',
+        'storefront_subtitle': ' خضار وفواكه مجهزة ',
+        'storefront_footnote': ' احفظ العبوات مبردة ',
+        'storefront_promo_title': ' خصم <script>اختبار</script> ',
+        'storefront_promo_text': ' عرض هذا الأسبوع ',
+        'storefront_promo_enabled': True,
+    }
+    assert client.put('/api/admin/config', json=content).status_code == 401
+    resp = client.put('/api/admin/config', auth=AUTH, json=content)
+    assert resp.status_code == 200, resp.text
+
+    visible = client.get('/api/catalog').json()['storefront']
+    assert visible == {
+        'headline': 'ليف ريف اليوم',
+        'subtitle': 'خضار وفواكه مجهزة',
+        'footnote': 'احفظ العبوات مبردة',
+        'promo_title': 'خصم <script>اختبار</script>',
+        'promo_text': 'عرض هذا الأسبوع',
+        'promo_enabled': True,
+    }
+
+    assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
+    assert client.get('/api/catalog').json()['storefront'] == visible
+
+    disable = {**basic, 'storefront_promo_enabled': False}
+    assert client.put('/api/admin/config', auth=AUTH, json=disable).status_code == 200
+    assert client.get('/api/catalog').json()['storefront']['promo_enabled'] is False
+
+    hidden_empty = {**basic, 'storefront_promo_title': ' ', 'storefront_promo_enabled': True}
+    assert client.put('/api/admin/config', auth=AUTH, json=hidden_empty).status_code == 200
+    assert client.get('/api/catalog').json()['storefront']['promo_enabled'] is False
+
+    for field, size in [
+        ('storefront_headline', 81),
+        ('storefront_subtitle', 101),
+        ('storefront_footnote', 161),
+        ('storefront_promo_title', 91),
+        ('storefront_promo_text', 221),
+    ]:
+        assert client.put('/api/admin/config', auth=AUTH,
+                          json={**basic, field: 'x' * size}).status_code == 422
+
+    admin = client.get('/api/admin/data', auth=AUTH).json()
+    assert admin['config']['storefront_headline'] == 'ليف ريف اليوم'
+    assert admin['config']['storefront_promo_enabled'] == '1'

@@ -230,8 +230,17 @@ def catalog():
     visible_cats = {c['id'] for c in categories}
     products = [p for p in products if p['cat'] in visible_cats]
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
+    # Public storefront copy is owner-editable; defaults retain the prior display.
+    storefront = {
+        'headline':cfg.get('storefront_headline', '').strip() or 'جاهزة لوصفاتك',
+        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'خضار وفواكه مجهّزة',
+        'footnote':cfg.get('storefront_footnote', '').strip() or 'الصور توضيحية · تعليمات الحفظ على العبوة',
+        'promo_title':cfg.get('storefront_promo_title', '').strip(),
+        'promo_text':cfg.get('storefront_promo_text', '').strip(),
+        'promo_enabled':cfg.get('storefront_promo_enabled')=='1' and bool(cfg.get('storefront_promo_title', '').strip()),
+    }
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
-    return {'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
+    return {'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
@@ -516,6 +525,12 @@ def admin_data(_: bool=Depends(auth)):
 class AdminConfig(BaseModel):
     announcement_text: str = Field(default='', max_length=180)
     announcement_enabled: bool = False
+    storefront_headline: str = Field(default='', max_length=80)
+    storefront_subtitle: str = Field(default='', max_length=100)
+    storefront_footnote: str = Field(default='', max_length=160)
+    storefront_promo_title: str = Field(default='', max_length=90)
+    storefront_promo_text: str = Field(default='', max_length=220)
+    storefront_promo_enabled: bool = False
     shop_active: bool
     whatsapp: str = Field(default='',max_length=20)
     whatsapp_active: bool
@@ -544,9 +559,16 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
     if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم')
     values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':payload.bank_iban.replace(' ','')}
     if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
-    for key in ('announcement_text','announcement_enabled'):
+    storefront_keys = (
+        'announcement_text', 'announcement_enabled',
+        'storefront_headline', 'storefront_subtitle', 'storefront_footnote',
+        'storefront_promo_title', 'storefront_promo_text', 'storefront_promo_enabled',
+    )
+    for key in storefront_keys:
         if key not in payload.model_fields_set: values.pop(key,None)
-    if 'announcement_text' in values: values['announcement_text']=values['announcement_text'].strip()
+    for key in ('announcement_text','storefront_headline','storefront_subtitle',
+                'storefront_footnote','storefront_promo_title','storefront_promo_text'):
+        if key in values: values[key]=values[key].strip()
     with db() as conn:
         for k,v in values.items(): conn.execute('INSERT INTO config(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(k,'1' if v is True else '0' if v is False else str(v)))
         transfer_accounts.migrate_legacy(conn)
