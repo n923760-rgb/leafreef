@@ -1,0 +1,78 @@
+"""Synthetic banner lifecycle, concurrency, safe images and PostgreSQL storage."""
+from io import BytesIO
+from PIL import Image
+import pytest
+
+from app import main as m
+from test_product_admin_v4 import client, AUTH
+from test_postgres_orders import pg_client, sqlite_client
+
+
+def values(c, **changes):
+    doc=c.get('/api/admin/banners',auth=AUTH).json()
+    return {'revision':doc['revision'],'title':'عرض الأسبوع','text':'خضار مجهّزة',**changes}
+
+
+def png():
+    out=BytesIO();Image.new('RGB',(400,200),'green').save(out,'PNG');return out.getvalue()
+
+
+def lifecycle(c):
+    original=c.get('/api/admin/data',auth=AUTH).json()
+    r=c.post('/api/admin/banners',auth=AUTH,json=values(c,enabled=True));assert r.status_code==200,r.text
+    doc=r.json();item=doc['items'][0];bid=item['id']
+    assert not item['enabled'] and c.get('/api/catalog').json()['banners']==[]
+    assert c.put('/api/admin/banners/'+bid,auth=AUTH,json=values(c,enabled=True)).status_code==400
+    r=c.post('/api/admin/banners/'+bid+'/image',params={'revision':doc['revision']},auth=AUTH,files={'image':('a.png',png(),'image/png')})
+    assert r.status_code==200,r.text
+    img=r.json()['items'][0]['image']
+    assert c.get(img).headers['content-type']=='image/webp'
+    old=values(c,enabled=True,fit='contain',position='top',sort=3,alt='صورة العرض')
+    assert c.put('/api/admin/banners/'+bid,auth=AUTH,json=old).status_code==200
+    assert c.put('/api/admin/banners/'+bid,auth=AUTH,json=old).status_code==409
+    visible=c.get('/api/catalog').json()['banners'];assert len(visible)==1 and visible[0]['image']==img
+    assert visible[0]['fit']=='contain' and visible[0]['position']=='top'
+    assert c.put('/api/admin/banners/'+bid,auth=AUTH,json=values(c,enabled=False)).status_code==200
+    assert c.get('/api/catalog').json()['banners']==[]
+    after=c.get('/api/admin/data',auth=AUTH).json()
+    for key in ('orders','products','categories','zones','transfer_accounts'):assert after[key]==original[key]
+    for key,val in original['config'].items():assert after['config'][key]==val
+    assert after['config'][m.banners.KEY]
+
+
+def test_banner_lifecycle(client):
+    lifecycle(client)
+
+
+def test_banner_postgres(pg_client):
+    lifecycle(pg_client)
+
+
+def test_validation_and_limit(client):
+    assert client.get('/api/admin/banners').status_code==401
+    assert client.post('/api/admin/banners',json=values(client)).status_code==401
+    assert client.post('/api/admin/banners',auth=AUTH,json=values(client,title='   ')).status_code==400
+    for i in range(6):
+        assert client.post('/api/admin/banners',auth=AUTH,json=values(client,title=str(i))).status_code==200
+    assert client.post('/api/admin/banners',auth=AUTH,json=values(client)).status_code==409
+    bid=client.get('/api/admin/banners',auth=AUTH).json()['items'][0]['id']
+    assert client.put('/api/admin/banners/'+bid,auth=AUTH,json=values(client,fit='invalid')).status_code==422
+    assert client.post('/api/admin/banners',auth=AUTH,headers={'Origin':'https://evil.test'},json=values(client)).status_code==403
+
+
+@pytest.mark.parametrize('payload,mime,status',[(b'not an image','image/png',415),(b'<svg/>','image/svg+xml',415),(b'x'*(3*1024*1024+1),'image/png',413)])
+def test_invalid_upload_keeps_state(client,payload,mime,status):
+    doc=client.post('/api/admin/banners',auth=AUTH,json=values(client)).json();bid=doc['items'][0]['id']
+    r=client.post('/api/admin/banners/'+bid+'/image',auth=AUTH,params={'revision':doc['revision']},files={'image':('bad',payload,mime)})
+    assert r.status_code==status
+    assert client.get('/api/admin/banners',auth=AUTH).json()==doc
+
+
+def test_failed_transaction_removes_new_file(client,monkeypatch):
+    doc=client.post('/api/admin/banners',auth=AUTH,json=values(client)).json();bid=doc['items'][0]['id']
+    def fail(*args):raise RuntimeError('synthetic failure')
+    monkeypatch.setattr(m.banners,'save',fail)
+    with pytest.raises(RuntimeError):
+        client.post('/api/admin/banners/'+bid+'/image',auth=AUTH,params={'revision':doc['revision']},files={'image':('a.png',png(),'image/png')})
+    assert not list(m.MEDIA_PATH.glob('*.webp'))
+    assert client.get('/api/admin/banners',auth=AUTH).json()==doc

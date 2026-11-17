@@ -1,0 +1,19 @@
+'use strict';
+// Shared with runtime acceptance tests. All owner copy is inserted as plain text.
+function renderBanners(items,container){
+  container.replaceChildren();
+  for(const item of (items||[]).slice(0,6)){
+    if(!item.enabled||!/^\/media\/[a-f0-9]{32}\.webp$/.test(item.image||''))continue;
+    const card=document.createElement('article');card.className='imageBanner';
+    const img=document.createElement('img');img.src=item.image;img.alt=item.alt||item.title;
+    img.width=1200;img.height=500;img.loading='lazy';img.decoding='async';
+    img.style.objectFit=item.fit==='contain'?'contain':'cover';
+    img.style.objectPosition=['top','bottom'].includes(item.position)?item.position:'center';
+    img.addEventListener('error',()=>{card.hidden=true;});
+    const title=document.createElement('h2');title.textContent=item.title;
+    card.append(img,title);
+    if(item.text){const p=document.createElement('p');p.textContent=item.text;card.append(p);}
+    container.append(card);
+  }
+  container.hidden=!container.childElementCount;
+}

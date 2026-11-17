@@ -1,0 +1,83 @@
+"""Real mobile admin/store journeys on a disposable synthetic database."""
+from io import BytesIO
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+import httpx
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='leafreef-banner-browser-') as tmp:
+        with socket.socket() as probe:
+            probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
+        base=f'http://127.0.0.1:{port}';password=secrets.token_hex(24)
+        env={**os.environ,'ADMIN_USER':'qa','ADMIN_PASSWORD':password,
+             'LEAFREEF_DB':str(Path(tmp)/'qa.db'),'LEAFREEF_MEDIA':str(Path(tmp)/'media'),
+             'LEAFREEF_DB_BACKEND':'sqlite','LEAFREEF_DATABASE_URL':'','PUBLIC_URL':f'http://localhost:{port}',
+             'LEAFREEF_ALLOW_CHECKOUT':'0','LEAFREEF_ALLOW_LIVE_PAYMENTS':'0','MOYASAR_SECRET_KEY':''}
+        server=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--host','127.0.0.1','--port',str(port)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        try:
+            with httpx.Client(base_url=base,trust_env=False) as api:
+                for _ in range(100):
+                    try:
+                        if api.get('/api/health').status_code==200:break
+                    except httpx.RequestError:pass
+                    assert server.poll() is None
+                    time.sleep(.1)
+                else:raise AssertionError('Disposable server unavailable')
+            out=BytesIO();Image.new('RGB',(900,400),'#315b37').save(out,'PNG')
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch(executable_path=os.getenv('LEAFREEF_BROWSER_EXECUTABLE'))
+                context=browser.new_context(http_credentials={'username':'qa','password':password,'origin':base})
+                page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+                page.set_viewport_size({'width':390,'height':900});page.goto(base+'/admin')
+                page.locator('[data-go="settings"]').first.click()
+                page.locator('#bannerSettings summary').click()
+                expect(page.locator('#bannerFields')).to_be_enabled()
+                page.locator('#bannerTitle').fill('عرض <script> آمن')
+                page.locator('#bannerText').fill('خضار مجهّزة لوصفاتك')
+                page.locator('#bannerAlt').fill('صورة العرض')
+                page.locator('#bannerFile').set_input_files({'name':'qa.png','mimeType':'image/png','buffer':out.getvalue()})
+                page.locator('#bannerFit').select_option('contain')
+                page.locator('#bannerEnabled').check()
+                page.locator('#bannerForm button[type=submit]').click()
+                expect(page.locator('#bannerStatus')).to_contain_text('حُفظ البنر وسيظهر')
+                for width in (320,390,768,1280):
+                    page.set_viewport_size({'width':width,'height':900})
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Admin overflow {width}'
+                store=context.new_page()
+                for width in (320,390,768,1280):
+                    store.set_viewport_size({'width':width,'height':900});store.goto(base)
+                    expect(store.locator('#storeBanners article')).to_have_count(1)
+                    expect(store.locator('#storeBanners h2')).to_have_text('عرض <script> آمن')
+                    img=store.locator('#storeBanners img');img.evaluate('(i)=>i.decode()')
+                    assert img.evaluate("i=>i.naturalWidth>0&&getComputedStyle(i).objectFit==='contain'")
+                    assert store.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Store overflow {width}'
+                page.set_viewport_size({'width':390,'height':900})
+                page.locator('#bannerEnabled').uncheck();page.locator('#bannerForm button[type=submit]').click()
+                expect(page.locator('#bannerStatus')).to_contain_text('وهو مخفي')
+                store.reload();expect(store.locator('#storeBanners')).to_be_hidden()
+                page.reload();page.locator('[data-go="settings"]').first.click();page.locator('#bannerSettings summary').click()
+                page.locator('.bannerListItem').first.click();expect(page.locator('#bannerPreviewImage')).to_be_visible()
+                expect(page.locator('#bannerEnabled')).not_to_be_checked()
+                page.locator('#bannerTitle').fill('تعديل لم يحفظ')
+                page.route('**/api/admin/banners/*',lambda route:route.fulfill(status=503,json={'detail':'خطأ اختباري'}))
+                page.locator('#bannerForm button[type=submit]').click()
+                expect(page.locator('#bannerStatus')).to_contain_text('خطأ اختباري')
+                expect(page.locator('#bannerTitle')).to_have_value('تعديل لم يحفظ')
+                assert not errors,errors
+                browser.close()
+                print('PASS: banner upload, publish, RTL 320/390/768/1280, hide/reload, failed-save retention')
+        finally:
+            server.terminate();server.wait(timeout=10)
+
+
+if __name__=='__main__':main()
