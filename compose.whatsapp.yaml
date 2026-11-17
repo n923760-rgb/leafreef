@@ -1,0 +1,12 @@
+# Optional override for an owner-approved deployment. Disabled by default.
+# Supply values from a private env file; never commit real values.
+services:
+  leafreef:
+    environment:
+      LEAFREEF_WHATSAPP_NOTIFY_ENABLED: ${LEAFREEF_WHATSAPP_NOTIFY_ENABLED:-0}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_OWNER_PHONE: ${WHATSAPP_OWNER_PHONE:-}
+      WHATSAPP_ORDER_TEMPLATE: ${WHATSAPP_ORDER_TEMPLATE:-}
+      WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-ar}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}

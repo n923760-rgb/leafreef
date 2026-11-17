@@ -333,9 +333,10 @@ function drawOrders(){
 }
 async function openOrderHistory(id){
   const result=await call('/api/admin/orders/'+encodeURIComponent(id)+'/history');
-  const labels={order_created:'إنشاء الطلب',invoice_created:'إنشاء فاتورة الدفع',payment_setup_failed:'تعذر إنشاء الفاتورة',provider_payment:'تحديث من مزود الدفع',bank_transfer_verified:'تحقق من وصول تحويل',manual_collection_verified:'تحصيل يدوي مؤكّد',fulfilment_changed:'تغيير حالة التجهيز',admin_note:'ملاحظة إدارية'};
+  const notificationStates={queued:'في الانتظار',retry:'محاولة مؤجلة',sending:'جارٍ الإرسال',accepted:'قبله مزود واتساب',unknown:'نتيجة غير مؤكدة — تحتاج مراجعة',failed:'تعذر الإرسال',skipped:'تُرك لأن الطلب مغلق'};
+  const labels={owner_whatsapp_notification:'إشعار واتساب للمتجر',order_created:'إنشاء الطلب',invoice_created:'إنشاء فاتورة الدفع',payment_setup_failed:'تعذر إنشاء الفاتورة',provider_payment:'تحديث من مزود الدفع',bank_transfer_verified:'تحقق من وصول تحويل',manual_collection_verified:'تحصيل يدوي مؤكّد',fulfilment_changed:'تغيير حالة التجهيز',admin_note:'ملاحظة إدارية'};
   $('historyTitle').textContent='سجل الطلب #'+id;
-  $('orderHistoryContent').innerHTML=result.events.length?result.events.map(e=>`<div class="historyEvent"><small>${esc(e.created.slice(0,19).replace('T',' '))}</small><strong>${esc(labels[e.event_type]||e.event_type)}</strong><div>${esc(e.previous)} ${e.current&&e.current!==e.previous?'← '+esc(e.current):''}</div>${e.note?`<p>${esc(e.note)}</p>`:''}</div>`).join(''):'لا يوجد سجل تاريخي للطلب.';
+  $('orderHistoryContent').innerHTML=result.events.length?result.events.map(e=>`<div class="historyEvent"><small>${esc(e.created.slice(0,19).replace('T',' '))}</small><strong>${esc(labels[e.event_type]||e.event_type)}</strong><div>${esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.previous]||''):e.previous)} ${e.current&&e.current!==e.previous?'← '+esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.current]||'تحتاج مراجعة'):e.current):''}</div>${e.note&&e.event_type!=='owner_whatsapp_notification'?`<p>${esc(e.note)}</p>`:''}</div>`).join(''):'لا يوجد سجل تاريخي للطلب.';
   $('orderHistoryDialog').showModal();
 }
 

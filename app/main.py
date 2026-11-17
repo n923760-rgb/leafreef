@@ -18,6 +18,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 from . import options as product_options
 from . import transfer_accounts
+from . import notifications
 from . import database
 from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
@@ -408,6 +409,7 @@ async def checkout(request: Request, order: Checkout):
         if order.request_key:conn.execute('INSERT INTO checkout_requests(request_key,fingerprint,order_id) VALUES (?,?,?)',(order.request_key,fingerprint,oid))
         product_options.save_reservations(conn, oid, lines)
         order_event(conn, oid, 'order_created', '', 'new', f'طريقة الطلب: {order.method}')
+        if order.method in ('whatsapp','bank'):notifications.enqueue(conn,oid)
     payment_url=None
     if order.method=='moyasar':
         # Hosted invoice: credentials remain server-side; never accept amount from client.
@@ -1132,3 +1134,12 @@ def order_history(oid:str, _:bool=Depends(auth)):
 def health():
     return {'ok':True,'service':'leafreef'}
 
+
+
+@app.get('/api/admin/notifications/whatsapp')
+def whatsapp_notification_status(_: bool=Depends(auth)):
+    with db() as conn:
+        try:
+            notifications.Settings.load();configured=True
+        except ValueError:configured=False
+        return {'enabled':notifications.enabled(),'configured':configured,'items':notifications.summary(conn)}
