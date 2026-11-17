@@ -58,8 +58,11 @@ merge, production deployment, live payments and WhatsApp activation are separate
 
 ## Qualification and limits
 
-- Local JavaScript regression: 122 passed, including stale quote races,
+- Local JavaScript regression: 124 passed, including stale quote races,
   city/cart invalidation, invalid code and percentage/free-shipping presentation.
+- Local full Python regression: 289 passed / 11 optional skipped; two added
+  tampering/backup tests also passed. Skipped native/container cases are not
+  counted as passed locally.
 - Local targeted coupon checks cover rounding/caps, expiry, authentication,
   stale admin revisions, minimum, retries, rollback, forged amounts, backup and
   synthetic SQLite/embedded-PostgreSQL capacity contention.
