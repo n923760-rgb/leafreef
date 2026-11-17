@@ -105,6 +105,20 @@ jobs:
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: closed PostgreSQL container acceptance executed')
           PY
+      - name: Verify online backup and isolated restore with concurrent source writes
+        env:
+          LEAFREEF_BACKUP_CONTAINER_TEST: '1'
+          LEAFREEF_ALLOW_CHECKOUT: '0'
+          LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
+        run: |
+          python -m pytest tests/test_prepare_backup.py::test_online_backup_and_isolated_restore -q -rs --junitxml=backup-results.xml
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases=ET.parse('backup-results.xml').findall('.//testcase')
+          assert len(cases)==1
+          assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
+          print('PASS: isolated backup/restore rehearsal executed without skips')
+          PY
   browser-catalog:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
