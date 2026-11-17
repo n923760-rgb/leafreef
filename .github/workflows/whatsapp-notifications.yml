@@ -49,6 +49,23 @@ jobs:
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: notification cases executed without skips')
           PY
+      - name: Verify read-only readiness and container identity gates
+        env:
+          LEAFREEF_PG_TEST_ENGINE: native
+          LEAFREEF_PG_TEST_CONTAINER: ${{ job.services.postgres.id }}
+          LEAFREEF_NATIVE_PG_TEST_URL: postgresql://leafreef_qa:ephemeral-test-only@127.0.0.1:5432/leafreef_test_ci?sslmode=disable
+          LEAFREEF_ALLOW_CHECKOUT: '0'
+          LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
+        run: |
+          bash -n scripts/run_whatsapp_worker.sh
+          python -m pytest tests/test_whatsapp_ops.py -q -rs --junitxml=ops-results.xml
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases=ET.parse('ops-results.xml').findall('.//testcase')
+          assert len(cases)==13
+          assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
+          print('PASS: read-only readiness and identity gates executed without skips')
+          PY
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Verify Arabic mobile notification status without sending messages
