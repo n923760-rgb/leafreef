@@ -76,3 +76,14 @@ def test_failed_transaction_removes_new_file(client,monkeypatch):
         client.post('/api/admin/banners/'+bid+'/image',auth=AUTH,params={'revision':doc['revision']},files={'image':('a.png',png(),'image/png')})
     assert not list(m.MEDIA_PATH.glob('*.webp'))
     assert client.get('/api/admin/banners',auth=AUTH).json()==doc
+
+
+def test_checkout_throttle_remains_active(client):
+    # The test-fixture reset must never disable enforcement within a scenario.
+    from fastapi import Request
+    for _ in range(120):
+        m.throttle(Request({'type':'http','client':('synthetic',1)}))
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as error:
+        m.throttle(Request({'type':'http','client':('synthetic',1)}))
+    assert error.value.status_code==429
