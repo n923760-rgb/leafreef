@@ -84,3 +84,17 @@ with a restored PostgreSQL snapshot and media on the VPS, take a fresh backup,
 and deploy only with owner approval. WhatsApp still needs a configured sender,
 approved template, private server credentials and a separately authorized live
 delivery test. No current code or promotion is activated in production by this PR.
+
+## CI evidence on implementation commit 07508b5
+
+- Regression: 291 Python passed, 11 optional skipped; 124 JavaScript passed.
+- Standalone PostgreSQL: all 44 cases passed without skips, including lifecycle
+  and contention for the last coupon use.
+- Container preview, notification PostgreSQL/mobile, existing catalog/banners and
+  the new complete landing/coupon browser journey passed.
+- Browser output and mobile screenshots were inspected. The title check follows
+  its stable storeHeadline ID after the title moved into the landing introduction.
+- Evidence: https://github.com/n923760-rgb/leafreef/actions/runs/44181680186
+  and https://github.com/n923760-rgb/leafreef/actions/runs/44181680369 .
+- The subsequent final presentation adjustment only rounds/pads the coupon input;
+  the final branch checks must still be inspected before merge.
