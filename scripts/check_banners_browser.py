@@ -42,6 +42,7 @@ def main():
                 page.locator('[data-panel="settings"]').first.click()
                 page.locator('#bannerSettings summary').click()
                 expect(page.locator('#bannerFields')).to_be_enabled()
+                expect(page.locator('#bannerSort')).to_have_value('0')
                 page.locator('#bannerTitle').fill('عرض <script> آمن')
                 page.locator('#bannerText').fill('خضار مجهّزة لوصفاتك')
                 page.locator('#bannerAlt').fill('صورة العرض')

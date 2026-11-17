@@ -30,7 +30,7 @@
     selected=item?.id||null;
     el('bannerForm').reset();
     for(const [key,id] of Object.entries({title:'bannerTitle',text:'bannerText',alt:'bannerAlt',sort:'bannerSort',fit:'bannerFit',position:'bannerPosition'}))
-      el(id).value=item?.[key]??({sort:doc?.items.length||0,fit:'cover',position:'center'}[key]||'');
+      el(id).value=item?.[key]??({sort:doc?.items.length||0,fit:'cover',position:'center'}[key]??'');
     el('bannerEnabled').checked=!!item?.enabled;
     el('bannerEditorTitle').textContent=item?'تعديل البنر':'بنر جديد';
     preview();
