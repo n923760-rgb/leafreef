@@ -163,24 +163,25 @@ def restore_rehearsal(image,dump,schema,expected,project):
             '--network=none','--user=postgres','--read-only','--cap-drop=ALL','--security-opt=no-new-privileges:true',
             '--memory=512m','--cpus=0.5','--pids-limit=128','--tmpfs=/tmp:rw,nosuid,nodev,size=536870912,mode=1777',
             '--tmpfs=/var/lib/postgresql/data:rw,nosuid,nodev,size=16777216,mode=1777',
+            '--tmpfs=/var/run/postgresql:rw,nosuid,nodev,size=16777216,mode=1777',
             '--env=PGDATA=/tmp/pgdata','--env=POSTGRES_HOST_AUTH_METHOD=trust',
             '--env=POSTGRES_USER=leafreef_verify','--env=POSTGRES_DB=leafreef_verify',image,
-            'postgres','-c','listen_addresses=','-c','unix_socket_directories=/tmp').decode().strip()
+            'postgres','-c','listen_addresses=').decode().strip()
         require(bool(re.fullmatch(r'[a-f0-9]{64}',cid)),'Restore container identity unavailable')
         deadline=time.monotonic()+60
         while True:
             try:
                 require(call('exec',cid,'cat','/proc/1/comm',timeout=5).strip()==b'postgres',
                     'Waiting for final PostgreSQL process')
-                call('exec',cid,'pg_isready','--host=/tmp','--username=leafreef_verify','--dbname=leafreef_verify',timeout=5)
+                call('exec',cid,'pg_isready','--host=/var/run/postgresql','--username=leafreef_verify','--dbname=leafreef_verify',timeout=5)
                 break
             except BackupError:
                 require(time.monotonic()<deadline,'Isolated PostgreSQL did not become ready')
                 time.sleep(.5)
         with dump.open('rb') as source:
-            call(*pg_args(cid,'leafreef_verify','leafreef_verify','pg_restore','/tmp'),
+            call(*pg_args(cid,'leafreef_verify','leafreef_verify','pg_restore'),
                 '--no-owner','--no-privileges','--exit-on-error','--single-transaction',stdin=source)
-        actual=json.loads(call(*pg_args(cid,'leafreef_verify','leafreef_verify',socket='/tmp'),
+        actual=json.loads(call(*pg_args(cid,'leafreef_verify','leafreef_verify'),
             '--command=BEGIN READ ONLY; '+summary_sql(schema)+' ROLLBACK;'))
         require(actual['readonly'] is True and actual['tables']==expected['tables'],
             'Restored table counts or content hashes do not match the exported snapshot')
