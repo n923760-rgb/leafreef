@@ -51,6 +51,8 @@ python -m app.whatsapp_worker --check
   وهي تعمل. تحفظ أقفال قاعدة البيانات الحماية عند وجود عامل آخر مستقل.
 - يعتمد القالب على Docker المحلي، وملف هوية `/etc/leafreef/whatsapp-worker.env`،
   والغلاف المثبّت في `/usr/local/libexec/leafreef-whatsapp-worker`.
+- يستخدم إعداد Docker مؤقتًا ومعزولًا داخل `/run/leafreef-whatsapp-worker`، دون
+  الاعتماد على مجلد منزل `aidev` المحجوب عن الخدمة أو نسخ بيانات اعتماده.
 
 قبل التثبيت المعتمد يجب التحقق من وجود `aidev` وصلاحياته الحالية لاستخدام Docker
 ومن وحدة `docker.service` على المضيف. لا تمنح القوالب صلاحيات جديدة ولا تعدّل مجموعة

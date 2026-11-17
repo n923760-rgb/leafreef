@@ -7,6 +7,9 @@ After=docker.service network-online.target
 Type=oneshot
 User=aidev
 Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+Environment=DOCKER_CONFIG=/run/leafreef-whatsapp-worker
+RuntimeDirectory=leafreef-whatsapp-worker
+RuntimeDirectoryMode=0700
 EnvironmentFile=/etc/leafreef/whatsapp-worker.env
 ExecStart=/bin/bash /usr/local/libexec/leafreef-whatsapp-worker --run
 TimeoutStartSec=600
