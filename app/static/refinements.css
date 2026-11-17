@@ -129,3 +129,14 @@ body.storePage,body.adminPage{font-family:Leafreef,system-ui,Tahoma,Arial,sans-s
 .storePromo h2{font-size:1.15rem;line-height:1.5;margin:0 0 4px;font-weight:800}
 .storePromo p{margin:0;font-size:.94rem;line-height:1.7;overflow-wrap:anywhere}
 @media(min-width:768px){.storePromo{padding:18px 24px}}
+
+/* Owner-managed static banners: no timer, motion or horizontal carousel. */
+.imageBanner{border:1px solid #dce6dc;border-radius:16px;overflow:hidden;background:#fff;margin:12px 0;min-width:0}
+.imageBanner img{display:block;width:100%;height:auto;aspect-ratio:12/5;object-fit:cover;background:#f4f7f2}
+.imageBanner h2,.imageBanner h3,.imageBanner p{margin:12px 16px;overflow-wrap:anywhere}
+.imageBanner h2{font-size:1.15rem}.imageBanner p{font-size:.95rem}
+.bannerList{display:grid;gap:8px;margin:12px 0}.bannerListItem{white-space:normal;text-align:start;overflow-wrap:anywhere;min-height:44px}
+#bannerFields{border:0;padding:0;min-width:0}#bannerFields input[type=file]{max-width:100%}
+#bannerStatus{padding-block:10px;overflow-wrap:anywhere}
+
+.imageBanner[hidden],.imageBanner img[hidden]{display:none}

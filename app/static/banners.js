@@ -1,0 +1,89 @@
+'use strict';
+(() => {
+  const root=document.getElementById('bannerSettings');
+  if(!root)return;
+  const el=id=>document.getElementById(id);
+  let doc=null, selected=null, busy=false, previewURL=null;
+  const status=msg=>{el('bannerStatus').textContent=msg;};
+  async function request(path,method='GET',body){
+    const multipart=body instanceof FormData;
+    const response=await fetch('/api/admin/banners'+path,{method,cache:'no-store',
+      headers:body&&!multipart?{'Content-Type':'application/json'}:{},
+      body:body?(multipart?body:JSON.stringify(body)):undefined});
+    const result=await response.json();
+    if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'تعذر الحفظ؛ تحقق من الحقول وحاول مجددًا');
+    return result;
+  }
+  function preview(){
+    if(previewURL){URL.revokeObjectURL(previewURL);previewURL=null;}
+    const file=el('bannerFile').files[0];
+    if(file)previewURL=URL.createObjectURL(file);
+    const item=doc?.items.find(x=>x.id===selected);
+    const img=el('bannerPreviewImage');
+    img.src=previewURL||item?.image||'';img.hidden=!img.getAttribute('src');
+    img.alt=el('bannerAlt').value||el('bannerTitle').value;
+    img.style.objectFit=el('bannerFit').value;img.style.objectPosition=el('bannerPosition').value;
+    el('bannerPreviewTitle').textContent=el('bannerTitle').value||'عنوان البنر';
+    el('bannerPreviewText').textContent=el('bannerText').value;
+  }
+  function edit(item){
+    selected=item?.id||null;
+    el('bannerForm').reset();
+    for(const [key,id] of Object.entries({title:'bannerTitle',text:'bannerText',alt:'bannerAlt',sort:'bannerSort',fit:'bannerFit',position:'bannerPosition'}))
+      el(id).value=item?.[key]??({sort:doc?.items.length||0,fit:'cover',position:'center'}[key]??'');
+    el('bannerEnabled').checked=!!item?.enabled;
+    el('bannerEditorTitle').textContent=item?'تعديل البنر':'بنر جديد';
+    preview();
+  }
+  function list(){
+    const box=el('bannerList');box.replaceChildren();
+    for(const item of [...doc.items].sort((a,b)=>a.sort-b.sort||a.id.localeCompare(b.id))){
+      const row=document.createElement('button');row.type='button';row.className='button outline bannerListItem';
+      row.textContent=item.title+' · '+(item.enabled?'ظاهر':'مخفي')+' · ترتيب '+item.sort;
+      row.onclick=()=>{if(!busy&&confirmDiscard())edit(item);};box.append(row);
+    }
+    if(!doc.items.length)box.textContent='لا توجد بنرات مصورة بعد.';
+    el('bannerNew').disabled=doc.items.length>=6||busy;
+  }
+  let dirty=false;
+  function confirmDiscard(){if(dirty&&!window.confirm('ترك التعديلات غير المحفوظة؟'))return false;dirty=false;return true;}
+  async function load(){
+    if(busy||!confirmDiscard())return;
+    busy=true;el('bannerFields').disabled=true;
+    try{doc=await request('');list();edit(null);status('حتى ٦ بنرات. الإخفاء يحتفظ بالصورة والإعدادات.');}
+    catch(error){status(error.message);}
+    finally{busy=false;el('bannerFields').disabled=!doc;el('bannerNew').disabled=!doc||doc.items.length>=6;}
+  }
+  root.addEventListener('toggle',()=>{if(root.open&&!doc)load();});
+  el('bannerRefresh').onclick=load;
+  el('bannerNew').onclick=()=>{if(!busy&&confirmDiscard())edit(null);};
+  el('bannerForm').addEventListener('input',()=>{dirty=true;preview();});
+  el('bannerFile').addEventListener('change',()=>{dirty=true;preview();});
+  window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+  el('bannerForm').addEventListener('submit',async event=>{
+    event.preventDefault();if(busy||!doc)return;
+    const file=el('bannerFile').files[0];
+    if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3*1024*1024)){status('اختر JPG أو PNG أو WEBP بحد أقصى 3 ميجابايت');return;}
+    const values={title:el('bannerTitle').value.trim(),text:el('bannerText').value.trim(),alt:el('bannerAlt').value.trim(),
+      sort:Number(el('bannerSort').value),fit:el('bannerFit').value,position:el('bannerPosition').value,enabled:el('bannerEnabled').checked};
+    if(!values.title){status('اكتب عنوان البنر');return;}
+    if(values.enabled&&!file&&!doc.items.find(x=>x.id===selected)?.image){status('ارفع صورة قبل إظهار البنر');return;}
+    busy=true;el('bannerFields').disabled=true;status('جارٍ الحفظ…');
+    let created=false;
+    try{
+      if(!selected){
+        const previous=new Set(doc.items.map(x=>x.id));
+        doc=await request('','POST',{...values,enabled:false,revision:doc.revision});
+        selected=doc.items.find(x=>!previous.has(x.id)).id;created=true;
+      }
+      if(file){
+        const form=new FormData();form.append('image',file);
+        doc=await request('/'+selected+'/image?revision='+doc.revision,'POST',form);
+        el('bannerFile').value='';
+      }
+      doc=await request('/'+selected,'PUT',{...values,revision:doc.revision});
+      dirty=false;list();edit(doc.items.find(x=>x.id===selected));status('حُفظ البنر'+(values.enabled?' وسيظهر للعميل':' وهو مخفي'));
+    }catch(error){list();status((created?'حُفظت مسودة مخفية. ':'')+error.message+' — تعديلاتك باقية؛ عند تعارض التعديل حدّث القائمة.');}
+    finally{busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;}
+  });
+})();

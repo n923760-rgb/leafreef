@@ -1,0 +1,72 @@
+name: WhatsApp notification qualification
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: whatsapp-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  notification-postgres-and-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: leafreef_qa
+          POSTGRES_PASSWORD: ephemeral-test-only
+          POSTGRES_DB: leafreef_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U leafreef_qa -d leafreef_test_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install isolated test dependencies
+        run: python -m pip install -r requirements-postgres-preview.txt pytest 'playwright==1.56.0'
+      - name: Verify notifications and worker concurrency without live provider calls
+        env:
+          LEAFREEF_PG_TEST_ENGINE: native
+          LEAFREEF_PG_TEST_CONTAINER: ${{ job.services.postgres.id }}
+          LEAFREEF_NATIVE_PG_TEST_URL: postgresql://leafreef_qa:ephemeral-test-only@127.0.0.1:5432/leafreef_test_ci?sslmode=disable
+          LEAFREEF_ALLOW_CHECKOUT: '0'
+          LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
+        run: python -m pytest tests/test_notifications.py -q -rs --junitxml=notification-results.xml
+      - name: Require executed notification checks
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases=ET.parse('notification-results.xml').findall('.//testcase')
+          assert len(cases)==15
+          assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
+          print('PASS: notification cases executed without skips')
+          PY
+      - name: Verify read-only readiness and container identity gates
+        env:
+          LEAFREEF_PG_TEST_ENGINE: native
+          LEAFREEF_PG_TEST_CONTAINER: ${{ job.services.postgres.id }}
+          LEAFREEF_NATIVE_PG_TEST_URL: postgresql://leafreef_qa:ephemeral-test-only@127.0.0.1:5432/leafreef_test_ci?sslmode=disable
+          LEAFREEF_ALLOW_CHECKOUT: '0'
+          LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
+        run: |
+          bash -n scripts/run_whatsapp_worker.sh
+          python -m pytest tests/test_whatsapp_ops.py -q -rs --junitxml=ops-results.xml
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases=ET.parse('ops-results.xml').findall('.//testcase')
+          assert len(cases)==13
+          assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
+          print('PASS: read-only readiness and identity gates executed without skips')
+          PY
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Verify Arabic mobile notification status without sending messages
+        run: python scripts/check_notifications_browser.py

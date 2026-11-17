@@ -8,3 +8,6 @@ def isolated_admin_login_limiter(monkeypatch):
     from app import main as m
     from app.admin_security import AdminLoginLimiter
     monkeypatch.setattr(m,'admin_login_limiter',AdminLoginLimiter())
+    # Each scenario owns its budget, while requests inside a scenario still share
+    # the actual production throttle. Fast embedded-PG runs must not poison later tests.
+    monkeypatch.setattr(m,'_attempts',{})

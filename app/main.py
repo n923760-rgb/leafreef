@@ -18,6 +18,8 @@ from urllib.parse import quote, urlsplit
 import httpx
 from . import options as product_options
 from . import transfer_accounts
+from . import notifications
+from . import banners
 from . import database
 from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
@@ -221,6 +223,7 @@ def catalog():
         products = [dict(r) for r in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1 AND price_approved=1 AND price_halalas>0 ORDER BY sort')]
         zones = [dict(r) for r in conn.execute('SELECT * FROM zones WHERE enabled=1 ORDER BY city,district')]
         accounts=transfer_accounts.available(conn,cfg)
+        banner_items=banners.public(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
         cfg_options['variants'] = [v for v in cfg_options['variants'] if v['enabled']]
@@ -240,7 +243,7 @@ def catalog():
         'promo_enabled':cfg.get('storefront_promo_enabled')=='1' and bool(cfg.get('storefront_promo_title', '').strip()),
     }
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
-    return {'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
+    return {'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
@@ -408,6 +411,7 @@ async def checkout(request: Request, order: Checkout):
         if order.request_key:conn.execute('INSERT INTO checkout_requests(request_key,fingerprint,order_id) VALUES (?,?,?)',(order.request_key,fingerprint,oid))
         product_options.save_reservations(conn, oid, lines)
         order_event(conn, oid, 'order_created', '', 'new', f'طريقة الطلب: {order.method}')
+        if order.method in ('whatsapp','bank'):notifications.enqueue(conn,oid)
     payment_url=None
     if order.method=='moyasar':
         # Hosted invoice: credentials remain server-side; never accept amount from client.
@@ -1132,3 +1136,86 @@ def order_history(oid:str, _:bool=Depends(auth)):
 def health():
     return {'ok':True,'service':'leafreef'}
 
+
+
+@app.get('/api/admin/banners')
+def banner_list(_: bool=Depends(auth)):
+    with db() as conn:
+        return banners.read(conn)
+
+
+@app.post('/api/admin/banners')
+def banner_create(payload: banners.Edit, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc=banners.checked(conn,payload.revision)
+        if len(doc['items'])>=banners.LIMIT:raise HTTPException(409,'الحد الأقصى ستة بنرات')
+        item={**payload.model_dump(exclude={'revision'}),'id':uuid.uuid4().hex,'image':''}
+        item.update(title=item['title'].strip(),text=item['text'].strip(),alt=item['alt'].strip())
+        if not item['title']:raise HTTPException(400,'اكتب عنوان البنر')
+        # New banners remain drafts until an image is uploaded and explicitly shown.
+        item['enabled']=False
+        doc['items'].append(item)
+        audit(conn,'banner_created',item['id'],None,item)
+        return banners.save(conn,doc)
+
+
+@app.put('/api/admin/banners/{bid}')
+def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc=banners.checked(conn,payload.revision);item=banners.find(doc,bid);old=dict(item)
+        values=payload.model_dump(exclude={'revision'})
+        for key in ('title','text','alt'):values[key]=values[key].strip()
+        if not values['title']:raise HTTPException(400,'اكتب عنوان البنر')
+        if values['enabled'] and not item['image']:raise HTTPException(400,'ارفع صورة قبل إظهار البنر')
+        item.update(values)
+        audit(conn,'banner_updated',bid,old,item)
+        return banners.save(conn,doc)
+
+
+@app.post('/api/admin/banners/{bid}/image')
+async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: bool=Depends(auth)):
+    with db() as conn:
+        banners.find(banners.checked(conn,revision),bid)
+    if image.content_type not in ('image/jpeg','image/png','image/webp'):
+        raise HTTPException(415,'اختر صورة JPG أو PNG أو WEBP')
+    raw=await image.read(MAX_UPLOAD_BYTES+1)
+    await image.close()
+    if not raw or len(raw)>MAX_UPLOAD_BYTES:raise HTTPException(413,'حجم الصورة الأقصى 3 ميجابايت')
+    file_path=None
+    try:
+        with Image.open(BytesIO(raw)) as im:im.verify()
+        with Image.open(BytesIO(raw)) as im:
+            if im.width*im.height>8_000_000:raise HTTPException(413,'أبعاد الصورة كبيرة جدًا')
+            oriented=ImageOps.exif_transpose(im)
+            oriented.thumbnail((1600,1600))
+            rgba=oriented.convert('RGBA');cleaned=Image.new('RGB',rgba.size,'white')
+            cleaned.paste(rgba,mask=rgba.getchannel('A'))
+            filename=uuid.uuid4().hex+'.webp'
+            MEDIA_PATH.mkdir(parents=True,exist_ok=True);file_path=MEDIA_PATH/filename
+            cleaned.save(file_path,format='WEBP',quality=85,method=4)
+    except (UnidentifiedImageError,OSError,ValueError,Image.DecompressionBombError):
+        if file_path:file_path.unlink(missing_ok=True)
+        raise HTTPException(415,'ملف الصورة غير صالح') from None
+    try:
+        with db() as conn:
+            database.begin_write(conn)
+            doc=banners.checked(conn,revision);item=banners.find(doc,bid);old=dict(item)
+            item['image']='/media/'+filename
+            audit(conn,'banner_image_updated',bid,old,item)
+            result=banners.save(conn,doc)
+    except BaseException:
+        file_path.unlink(missing_ok=True)
+        raise
+    # Retain previous files: they may appear in backup snapshots.
+    return result
+
+
+@app.get('/api/admin/notifications/whatsapp')
+def whatsapp_notification_status(_: bool=Depends(auth)):
+    with db() as conn:
+        try:
+            notifications.Settings.load();configured=True
+        except ValueError:configured=False
+        return {'enabled':notifications.enabled(),'configured':configured,'items':notifications.summary(conn)}

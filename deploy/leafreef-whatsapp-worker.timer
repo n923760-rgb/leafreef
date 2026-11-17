@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Leaf reef WhatsApp batch after the preceding batch exits
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=60s
+RandomizedDelaySec=5s
+Unit=leafreef-whatsapp-worker.service
+
+[Install]
+WantedBy=timers.target
