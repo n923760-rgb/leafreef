@@ -50,7 +50,7 @@ def test_location_rejects_unapproved_links(client,url):
 def test_retry_without_location_keeps_pre_update_fingerprint(client):
     zone=enable(client);payload={**order(zone),'request_key':'c'*32}
     saved=client.post('/api/checkout',json=payload).json()
-    old=m.Checkout(**payload).model_dump(exclude={'request_key','location_url'})
+    old=m.Checkout(**payload).model_dump(exclude={'request_key','location_url','coupon_code','expected_total_halalas'})
     expected=hashlib.sha256(json.dumps(old,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     with m.db() as conn:
         assert conn.execute('SELECT fingerprint FROM checkout_requests WHERE request_key=?',('c'*32,)).fetchone()['fingerprint']==expected

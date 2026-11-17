@@ -19,6 +19,7 @@ import httpx
 from . import options as product_options
 from . import transfer_accounts
 from . import notifications
+from . import coupons
 from . import banners
 from . import database
 from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
@@ -241,6 +242,10 @@ def catalog():
         'promo_title':cfg.get('storefront_promo_title', '').strip(),
         'promo_text':cfg.get('storefront_promo_text', '').strip(),
         'promo_enabled':cfg.get('storefront_promo_enabled')=='1' and bool(cfg.get('storefront_promo_title', '').strip()),
+        'about':cfg.get('storefront_about','').strip(),
+        'delivery_policy':cfg.get('storefront_delivery_policy','').strip(),
+        'returns_policy':cfg.get('storefront_returns_policy','').strip(),
+        'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if any(p['id']==pid for p in products)],
     }
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
@@ -251,7 +256,8 @@ def catalog():
             'moyasar_active':DB_BACKEND!='postgres-manual' and cfg['moyasar_active']=='1' and bool(PAYMENT_KEY) and bool(PUBLIC_URL) and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS),
             'moyasar_test_mode':PAYMENT_KEY.startswith('sk_test_'),
             'bank_details':{'name':accounts[0]['name'],'iban':accounts[0]['reference'],'owner':accounts[0]['owner']} if active and cfg['bank_active']=='1' and accounts and accounts[0]['kind']=='bank' else None,
-            'shipping_note':cfg['shipping_note']}
+            'shipping_note':'رسوم التوصيل حسب المدينة' if cfg['shipping_note']=='رسوم التوصيل حسب الحي' else cfg['shipping_note'],
+            'contact_url':'https://wa.me/'+cfg['whatsapp'] if cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']) else None}
 
 
 class Line(BaseModel):
@@ -272,7 +278,14 @@ class Checkout(BaseModel):
     method: Literal['whatsapp','bank','moyasar']
     transfer_account_id: str | None = Field(default=None,max_length=40)
     request_key: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
+    coupon_code: str = Field(default='', max_length=32)
+    expected_total_halalas: int | None = Field(default=None, ge=0, strict=True)
     items: list[Line] = Field(min_length=1, max_length=35)
+
+    @field_validator('coupon_code')
+    @classmethod
+    def coupon_value(cls, value):
+        return coupons.normalize(value)
 
     @field_validator('customer', 'address')
     @classmethod
@@ -356,6 +369,79 @@ async def moyasar_call(method, path, data=None):
         raise HTTPException(502, 'تعذر الاتصال بمزود الدفع؛ لم يتم تأكيد الدفع')
 
 
+class CartQuote(BaseModel):
+    items: list[Line] = Field(min_length=1, max_length=35)
+    zone_id: str = Field(max_length=80)
+    coupon_code: str = Field(default='', max_length=32)
+
+    @field_validator('coupon_code')
+    @classmethod
+    def coupon_value(cls, value):
+        return coupons.normalize(value)
+
+
+@app.post('/api/checkout/quote')
+def checkout_quote(request: Request, payload: CartQuote):
+    throttle(request)
+    if len({(x.id,x.variant_id,tuple(x.modifier_ids)) for x in payload.items}) != len(payload.items):
+        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+    with db() as conn:
+        cfg=config(conn)
+        if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
+        zone=conn.execute('SELECT * FROM zones WHERE id=? AND enabled=1',(payload.zone_id,)).fetchone()
+        if not zone:raise HTTPException(400,'اختر منطقة توصيل متاحة')
+        archived=archived_category_ids(conn);subtotal=0;demand={}
+        for line in payload.items:
+            p=conn.execute('SELECT p.* FROM products p JOIN categories c ON c.id=p.cat WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1',(line.id,)).fetchone()
+            if not p or p['cat'] in archived or p['price_halalas'] is None or p['price_halalas']<=0 or not p['price_approved']:
+                raise HTTPException(409,'هناك منتج غير متاح أو لم يحدد سعره')
+            _,variant,mods=product_options.resolve(p,line.variant_id,line.modifier_ids)
+            price=variant['price_halalas']+sum(m['extra_halalas'] for m in mods)
+            if line.expected_unit_halalas is not None and line.expected_unit_halalas!=price:
+                raise HTTPException(409,{'code':'price_changed','message':'تغير السعر؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
+            key=(line.id,line.variant_id);demand[key]=demand.get(key,0)+line.quantity
+            if variant['stock'] is not None and demand[key]>variant['stock']:raise HTTPException(409,'الكمية المطلوبة غير متوفرة')
+            subtotal+=price*line.quantity
+        if subtotal<int(cfg['minimum_halalas']):raise HTTPException(409,'الطلب أقل من الحد الأدنى')
+        values=coupons.quote(conn,payload.coupon_code,subtotal,zone['fee_halalas'])
+        # Do not expose internal coupon IDs or the private coupon document.
+        if values['coupon']:values['coupon'].pop('id')
+        return values
+
+
+@app.get('/api/admin/coupons')
+def coupon_list(_:bool=Depends(auth)):
+    with db() as conn:return coupons.admin(conn)
+
+
+@app.post('/api/admin/coupons')
+def coupon_create(payload:coupons.Edit,_:bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc=coupons.checked(conn,payload.revision)
+        if len(doc['items'])>=coupons.LIMIT:raise HTTPException(409,'الحد الأقصى 100 كود؛ عطّل الأكواد القديمة')
+        if any(x['code']==payload.code for x in doc['items']):raise HTTPException(409,'كود الخصم موجود بالفعل')
+        item={'id':uuid.uuid4().hex,**payload.model_dump(mode='json',exclude={'revision'})}
+        doc['items'].append(item)
+        audit(conn,'coupon_created',item['id'],None,item)
+        return coupons.save(conn,doc)
+
+
+@app.put('/api/admin/coupons/{cid}')
+def coupon_update(cid:str,payload:coupons.Edit,_:bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc=coupons.checked(conn,payload.revision)
+        item=next((x for x in doc['items'] if x['id']==cid),None)
+        if item is None:raise HTTPException(404,'الكود غير موجود')
+        if payload.code!=item['code']:raise HTTPException(409,'رمز الكود ثابت؛ عطّله وأنشئ كودًا آخر')
+        before=dict(item);item.update(payload.model_dump(mode='json',exclude={'revision'}))
+        if payload.maximum_uses is not None and payload.maximum_uses<coupons.used(conn,cid):
+            raise HTTPException(409,'حد الاستخدام أقل من الاستخدامات المسجلة')
+        audit(conn,'coupon_updated',cid,before,item)
+        return coupons.save(conn,doc)
+
+
 @app.post('/api/checkout')
 async def checkout(request: Request, order: Checkout):
     throttle(request)
@@ -368,6 +454,8 @@ async def checkout(request: Request, order: Checkout):
         cfg = config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1': raise HTTPException(409, 'الطلبات لم تُفعّل بعد')
         fingerprint_data=order.model_dump(exclude={'request_key'})
+        if not order.coupon_code:fingerprint_data.pop('coupon_code')
+        if order.expected_total_halalas is None:fingerprint_data.pop('expected_total_halalas')
         if not order.location_url:fingerprint_data.pop('location_url')  # Preserve old retry fingerprints.
         fingerprint=hashlib.sha256(json.dumps(fingerprint_data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
         if order.request_key:
@@ -395,14 +483,17 @@ async def checkout(request: Request, order: Checkout):
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
         if subtotal < int(cfg['minimum_halalas']): raise HTTPException(409,'الطلب أقل من الحد الأدنى')
-        total = subtotal + z['fee_halalas']
+        amounts = coupons.quote(conn, order.coupon_code, subtotal, z['fee_halalas'])
+        total = amounts['total']
+        if order.expected_total_halalas is not None and order.expected_total_halalas != total:
+            raise HTTPException(409, {'code':'quote_changed','message':'تغير إجمالي الطلب؛ أعد تطبيق الكود وراجع المبلغ قبل الإرسال'})
         oid=uuid.uuid4().hex[:12].upper()
         token=secrets.token_urlsafe(25)
         invtoken=secrets.token_urlsafe(26) if order.method=='moyasar' else None
         status='awaiting_payment' if order.method=='moyasar' else ('awaiting_transfer' if order.method=='bank' else 'awaiting_confirmation')
         conn.execute('''INSERT INTO orders (id,token,created,customer,phone,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                     (oid,token,utc_now(),order.customer.strip(),order.phone,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,z['fee_halalas'],total,order.method,status,invtoken))
+                     (oid,token,utc_now(),order.customer.strip(),order.phone,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,amounts['shipping'],total,order.method,status,invtoken))
         review_minutes=int(cfg.get('pending_review_minutes','0'))
         if review_minutes:
             due=(datetime.now(timezone.utc)+timedelta(minutes=review_minutes)).isoformat()
@@ -411,6 +502,7 @@ async def checkout(request: Request, order: Checkout):
         if order.request_key:conn.execute('INSERT INTO checkout_requests(request_key,fingerprint,order_id) VALUES (?,?,?)',(order.request_key,fingerprint,oid))
         product_options.save_reservations(conn, oid, lines)
         order_event(conn, oid, 'order_created', '', 'new', f'طريقة الطلب: {order.method}')
+        coupons.record(conn, oid, amounts)
         if order.method in ('whatsapp','bank'):notifications.enqueue(conn,oid)
     payment_url=None
     if order.method=='moyasar':
@@ -494,6 +586,7 @@ async def public_order(oid: str, token: str):
     result=order_payload(row); result['status']=status
     with db() as conn:
         result['whatsapp_url']=order_whatsapp_url(config(conn), row['id'])
+        result['discount']=coupons.order_discount(conn,row['id'])
     if row['method']=='moyasar' and status not in ('paid','test_paid','refunded','expired','canceled') and row['invoice_url'] and row['invoice_url'].startswith('https://'):
         result['payment_url']=row['invoice_url']
     return result
@@ -514,6 +607,9 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
 def admin_data(_: bool=Depends(auth)):
     with db() as conn:
         archived=archived_category_ids(conn)
+        orders=[dict(r) for r in conn.execute("SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id ORDER BY o.created DESC LIMIT 250")]
+        discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
+        for saved in orders:saved['discount']=discounts.get(saved['id'])
         return {'config':config(conn), 'launch_gate_open':ALLOW_CHECKOUT,
                 'transfer_accounts':transfer_accounts.list_accounts(conn),
                 'categories':[{**dict(r),'archived':r['id'] in archived} for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],
@@ -521,9 +617,7 @@ def admin_data(_: bool=Depends(auth)):
                 'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
                 'zones':[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')],
                 'cities':[dict(r) for r in conn.execute("SELECT * FROM zones WHERE district='' ORDER BY city")],
-                'orders':[dict(r) for r in conn.execute('''SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city
-                           FROM orders o LEFT JOIN zones z ON z.id=o.zone_id
-                           ORDER BY o.created DESC LIMIT 250''')]}
+                'orders':orders}
 
 
 class AdminConfig(BaseModel):
@@ -535,6 +629,11 @@ class AdminConfig(BaseModel):
     storefront_promo_title: str = Field(default='', max_length=90)
     storefront_promo_text: str = Field(default='', max_length=220)
     storefront_promo_enabled: bool = False
+    storefront_about: str = Field(default='', max_length=300)
+    storefront_delivery_policy: str = Field(default='', max_length=1000)
+    storefront_returns_policy: str = Field(default='', max_length=1000)
+    shipping_note: str | None = Field(default=None, max_length=160)
+    storefront_featured_ids: list[str] = Field(default_factory=list, max_length=6)
     shop_active: bool
     whatsapp: str = Field(default='',max_length=20)
     whatsapp_active: bool
@@ -562,18 +661,25 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
             if not conn.execute('SELECT 1 FROM transfer_accounts WHERE enabled=1').fetchone():raise HTTPException(400,'أضف حساب تحويل مفعّلًا أولًا')
     if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم')
     values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':payload.bank_iban.replace(' ','')}
+    if values.get('shipping_note') is None:values.pop('shipping_note',None)
     if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
     storefront_keys = (
         'announcement_text', 'announcement_enabled',
         'storefront_headline', 'storefront_subtitle', 'storefront_footnote',
         'storefront_promo_title', 'storefront_promo_text', 'storefront_promo_enabled',
+        'storefront_about', 'storefront_featured_ids', 'storefront_delivery_policy', 'storefront_returns_policy',
     )
     for key in storefront_keys:
         if key not in payload.model_fields_set: values.pop(key,None)
     for key in ('announcement_text','storefront_headline','storefront_subtitle',
-                'storefront_footnote','storefront_promo_title','storefront_promo_text'):
+                'storefront_footnote','storefront_promo_title','storefront_promo_text','storefront_about','storefront_delivery_policy','storefront_returns_policy','shipping_note'):
         if key in values: values[key]=values[key].strip()
     with db() as conn:
+        if 'storefront_featured_ids' in values:
+            ids=values['storefront_featured_ids']
+            if len(set(ids))!=len(ids) or any(not conn.execute('SELECT 1 FROM products WHERE id=?',(pid,)).fetchone() for pid in ids):
+                raise HTTPException(400,'اختر حتى ستة منتجات موجودة دون تكرار')
+            values['storefront_featured_ids']=json.dumps(ids)
         for k,v in values.items(): conn.execute('INSERT INTO config(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(k,'1' if v is True else '0' if v is False else str(v)))
         transfer_accounts.migrate_legacy(conn)
     return {'ok':True}

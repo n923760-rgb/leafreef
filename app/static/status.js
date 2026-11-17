@@ -18,6 +18,8 @@ async function refreshStatus(){
   if(['whatsapp','bank'].includes(o.method)&&o.fulfilment==='delivered'&&!['paid','refunded'].includes(o.status))el('status').textContent='تم إنهاء الطلب بالتنسيق مع المتجر';
   el('orderSubtotal').textContent=Number.isSafeInteger(o.subtotal)?money(o.subtotal):'غير متاح';
   el('orderShipping').textContent=Number.isSafeInteger(o.shipping)?money(o.shipping):'غير متاح';
+  const discount=o.discount;el('orderDiscountRow').hidden=!discount;
+  if(discount){el('orderDiscountLabel').textContent=discount.kind==='free_shipping'?'توصيل مجاني · '+discount.code:'خصم الكود '+discount.code;el('orderDiscount').textContent='− '+money(discount.discount_halalas+discount.shipping_discount_halalas);el('orderShipping').textContent=money(discount.original_shipping);}
   const manual=['whatsapp','bank'].includes(o.method);
   el('fulfilmentHeading').hidden=manual;el('paymentHeading').hidden=manual;
   if(manual&&o.fulfilment==='new')el('fulfilment').textContent='سنتواصل معك لتنسيق طلبك';
