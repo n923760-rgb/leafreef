@@ -89,7 +89,7 @@ def test_online_backup_and_isolated_restore(client,tmp_path,monkeypatch):
         pgid=compose('ps','-q','postgres').decode().strip()
         deadline=time.monotonic()+60
         while True:
-            try:b.call('exec',pgid,'pg_isready','-U','leafreef_preview','-d','leafreef_preview',timeout=5);break
+            try:b.call('exec',pgid,'pg_isready','-h','127.0.0.1','-U','leafreef_preview','-d','leafreef_preview',timeout=5);break
             except b.BackupError:
                 assert time.monotonic()<deadline
                 time.sleep(.5)
