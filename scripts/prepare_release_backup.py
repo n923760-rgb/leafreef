@@ -19,6 +19,16 @@ TARGET = 'f467b0fbc796fb73fca5daa920b0f3f82fdfa68d'
 CURRENT_IMAGE = 'sha256:427a4988704c8c887e9e89fb1a62f637942d8c4bd29fb62d50d0a8175d559a68'
 TABLES = ('categories','products','zones','config','orders','order_events','audit_log',
           'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
+IMAGE_PROBE = """import hashlib,json,sys
+from pathlib import Path
+root=Path(sys.argv[1]);names=json.loads(sys.argv[2]);result={}
+for name in names:
+    path=root/name
+    assert path.is_file() and not path.is_symlink()
+    with path.open('rb') as source:
+        result[name]=hashlib.file_digest(source,'sha256').hexdigest()
+print(json.dumps(result))
+"""
 
 
 class BackupError(Exception):pass
@@ -239,8 +249,16 @@ def prepare(app_name,project,expected_image,output_root):
     for reference in expected['media']:
         require(bool(re.fullmatch(r'/media/[a-f0-9]{32}\.webp',reference)) and
             (destination/'media'/reference.split('/')[-1]).is_file(),'Snapshot references a missing uploaded image')
+    names=[reference.split('/')[-1] for reference in expected['media']]
+    source_hashes=json.loads(call('exec',app_id,'python','-B','-c',IMAGE_PROBE,media,json.dumps(names)))
+    require(source_hashes=={name:file_hash(destination/'media'/name) for name in names},
+        'Copied uploaded-image bytes differ from the live immutable files')
+    dump_digest=file_hash(dump)
     restored=restore_rehearsal(pg['Image'],dump,schema,expected,project)
-    require(inspect(app_id)['State']['Running'] is True,'Application stopped during preparation')
+    require(file_hash(dump)==dump_digest,'Archive changed during restore rehearsal')
+    current=inspect(app_name)
+    require(current['Id']==app_id and current['Image']==expected_image and current['State']['Running'] is True,
+        'Application identity changed during preparation')
     manifest={}
     for path in destination.rglob('*'):
         if path.is_file() and path.name!='INCOMPLETE':

@@ -1,13 +1,14 @@
 import json
+import hashlib
 import os
 from pathlib import Path
 import secrets
 import socket
 import subprocess
+import sys
 import time
 import uuid
 
-import httpx
 import pytest
 
 from scripts import prepare_release_backup as b
@@ -64,6 +65,16 @@ def test_cleanup_refuses_unowned_container(monkeypatch,tmp_path):
     assert not any(args[0]=='rm' for args in calls)
 
 
+def test_image_fingerprint_checks_copied_bytes_and_rejects_symlinks(tmp_path):
+    name='a'*32+'.webp';image=tmp_path/name;image.write_bytes(b'synthetic-image-bytes')
+    def run():
+        return subprocess.run([sys.executable,'-B','-c',b.IMAGE_PROBE,str(tmp_path),json.dumps([name])],capture_output=True,text=True)
+    result=run();assert result.returncode==0
+    assert json.loads(result.stdout)=={name:hashlib.sha256(b'synthetic-image-bytes').hexdigest()}
+    image.unlink();image.symlink_to(tmp_path/'not-a-real-photo')
+    assert run().returncode!=0
+
+
 @pytest.mark.skipif(os.getenv('LEAFREEF_BACKUP_CONTAINER_TEST')!='1',reason='Requires explicitly enabled disposable Docker runner')
 def test_online_backup_and_isolated_restore(client,tmp_path,monkeypatch):
     project='leafreef-backup-ci-'+uuid.uuid4().hex[:16]
@@ -93,6 +104,9 @@ def test_online_backup_and_isolated_restore(client,tmp_path,monkeypatch):
             except b.BackupError:
                 assert time.monotonic()<deadline
                 time.sleep(.5)
+        filename='d'*32+'.webp'
+        with m.db() as conn:
+            conn.execute('UPDATE products SET image=? WHERE id=?',('/media/'+filename,'BAS-ONI-150'))
         sql=tmp_path/'source.sql';export_postgres(m.DB_PATH,sql,schema)
         compose('exec','-T','postgres','psql','-U','leafreef_preview','-d','leafreef_preview','--set=ON_ERROR_STOP=1',data=sql.read_bytes())
         compose('exec','-T','postgres','psql','-U','leafreef_preview','-d','leafreef_preview','--set=ON_ERROR_STOP=1',data=runtime_sql(schema,app_password).encode())
@@ -102,11 +116,10 @@ def test_online_backup_and_isolated_restore(client,tmp_path,monkeypatch):
         while b.inspect(appid)['State'].get('Health',{}).get('Status')!='healthy':
             assert time.monotonic()<deadline
             time.sleep(.5)
-        with httpx.Client(base_url=f'http://127.0.0.1:{port}',auth=AUTH,trust_env=False) as api:
-            from PIL import Image
-            from io import BytesIO
-            data=BytesIO();Image.new('RGB',(50,50),'green').save(data,'PNG')
-            api.post('/api/admin/products/BAS-ONI-150/image',files={'image':('qa.png',data.getvalue(),'image/png')}).raise_for_status()
+        # Seed synthetic image bytes without publishing the internal test network.
+        b.call('exec',appid,'python','-B','-c',
+            "from pathlib import Path;from PIL import Image;path=Path('/srv/app/data/media');"
+            "path.mkdir(exist_ok=True);Image.new('RGB',(50,50),'green').save(path/'"+filename+"','WEBP')")
         app_before=b.inspect(appid)
         real_call=b.call;inserted=False
         def concurrent_write(*args,**kwargs):
