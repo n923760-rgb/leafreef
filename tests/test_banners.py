@@ -87,3 +87,19 @@ def test_checkout_throttle_remains_active(client):
     with pytest.raises(HTTPException) as error:
         m.throttle(Request({'type':'http','client':('synthetic',1)}))
     assert error.value.status_code==429
+
+
+def test_hidden_banner_survives_offline_archive(client,tmp_path):
+    from scripts.data_archive import backup, restore
+    import sqlite3
+    import json
+    doc=client.post('/api/admin/banners',auth=AUTH,json=values(client)).json();bid=doc['items'][0]['id']
+    doc=client.post('/api/admin/banners/'+bid+'/image',auth=AUTH,params={'revision':doc['revision']},files={'image':('a.png',png(),'image/png')}).json()
+    path=doc['items'][0]['image'].removeprefix('/')
+    archive=tmp_path/'backup.zip';destination=tmp_path/'restored'
+    backup(m.DB_PATH,m.MEDIA_PATH,archive)
+    restore(archive,destination)
+    assert (destination/path).read_bytes()==(m.MEDIA_PATH/path.split('/')[-1]).read_bytes()
+    with sqlite3.connect(destination/'leafreef.db') as conn:
+        saved=json.loads(conn.execute('SELECT value FROM config WHERE key=?',(m.banners.KEY,)).fetchone()[0])
+    assert saved==doc['items'] and not saved[0]['enabled']

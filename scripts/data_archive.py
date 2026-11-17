@@ -39,7 +39,22 @@ def check_database(path):
         if not {'products', 'categories', 'orders', 'config'}.issubset(tables):
             raise ArchiveError('Not a Leaf reef database')
         refs = set()
-        for (image,) in conn.execute('SELECT image FROM products WHERE image IS NOT NULL'):
+        # Hidden banners still own their images and must survive a restore.
+        row = conn.execute("SELECT value FROM config WHERE key='storefront_banners_v1'").fetchone()
+        banner_images = []
+        if row:
+            try:
+                items = json.loads(row[0])
+                if not isinstance(items, list) or len(items) > 6:
+                    raise ValueError()
+                for item in items:
+                    image = item['image']
+                    if image and not re.fullmatch(r'/media/[a-f0-9]{32}\.webp', image):
+                        raise ValueError()
+                    banner_images.append((image,))
+            except (ValueError, KeyError, TypeError):
+                raise ArchiveError('Invalid banner image reference') from None
+        for (image,) in [*conn.execute('SELECT image FROM products WHERE image IS NOT NULL'), *banner_images]:
             if not isinstance(image, str):
                 raise ArchiveError('Invalid product image reference')
             if image.startswith('/media/'):
