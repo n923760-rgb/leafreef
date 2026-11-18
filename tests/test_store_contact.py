@@ -66,6 +66,7 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
         'promo_title': 'خصم <script>اختبار</script>',
         'promo_text': 'عرض هذا الأسبوع',
         'promo_enabled': True,
+        'about': '', 'featured_ids': [], 'delivery_policy': '', 'returns_policy': '',
     }
 
     assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
