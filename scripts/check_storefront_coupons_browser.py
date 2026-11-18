@@ -62,11 +62,31 @@ def main():
                         expect(store.locator('#featuredProducts article')).to_have_count(1)
                         expect(store.locator('#landingAbout')).to_have_text('خضار مجهّزة لوصفاتك')
                         assert store.locator('h1').count()==1
+                        expect(store.locator('.landingHero a')).to_have_count(1)
+                        expect(store.locator('.landingHero img')).to_have_count(1)
+                        expect(store.locator('#deliveryCities')).not_to_be_visible()
+                        expect(store.locator('#search')).to_be_in_viewport()
+                        if width<=390:
+                            search_box=store.locator('#search').bounding_box()
+                            assert search_box and search_box['y']+search_box['height']<=450, f'Search too far from top at {width}px'
+                        assert store.locator('#featuredSection').bounding_box()['y']>store.locator('#productsGrid').bounding_box()['y']
                         assert store.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Store overflow {width}'
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
+                    store.locator('.landingShop').click()
+                    expect(store).to_have_url(base+'/#catalogStart')
+                    expect(store.locator('#search')).to_be_in_viewport()
+                    store.locator('#deliveryOverview summary').click()
+                    expect(store.locator('#deliveryCities')).to_contain_text('خميس مشيط')
+                    expect(store.locator('#deliveryCities')).to_be_visible()
+                    store.locator('#deliveryOverview summary').click()
+                    store.goto(base)
+                    expect(store.locator('#productsGrid article')).to_have_count(1)
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
                     store.screenshot(path=str(out/'landing-mobile.png'),full_page=True)
+                    store.set_viewport_size({'width':1280,'height':900})
+                    store.screenshot(path=str(out/'landing-desktop.png'))
+                    store.set_viewport_size({'width':390,'height':850})
                     store.locator('#productsGrid button[data-delta="1"]').click()
                     store.locator('#productsGrid button[data-delta="1"]').click()
                     store.locator('#openCart').click();store.locator('#basketCity').select_option(zones[0])
