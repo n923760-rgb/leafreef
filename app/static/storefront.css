@@ -1,30 +1,41 @@
 /* Compact storefront introduction above the catalogue. */
 .landingHero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 31%);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
   align-items: center;
   gap: clamp(12px, 4vw, 40px);
   padding: clamp(14px, 3vw, 32px);
   margin: 10px 0 16px;
   border-radius: 22px;
-  background: #edf3e8;
+  border: 1px solid #dfe8d9;
+  background: linear-gradient(130deg, #edf4e9, #f6f8f1);
   color: #24492f;
 }
 .landingCopy { min-width: 0; overflow-wrap: anywhere; }
 .landingHero h1 {
   margin: 0 0 4px;
   font-size: clamp(24px, 4vw, 43px);
-  line-height: 1.24;
+  line-height: 1.22;
+  color: #20462f;
 }
 .landingSubtitle { margin: 0 0 12px; font-weight: 700; }
 .landingCopy #landingAbout { margin: 0 0 12px; line-height: 1.55; }
-.landingShop { display: inline-flex; align-items: center; min-height: 44px; }
+.landingShop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 20px;
+  border-radius: 12px;
+}
+.landingShop:focus-visible { outline: 2px solid #24492f; outline-offset: 3px; }
 .landingPhoto {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  max-height: 208px;
-  object-fit: cover;
+  max-height: 198px;
+  object-fit: contain;
+  background: #fff;
   border-radius: 15px;
 }
 .catalogAnchor { scroll-margin-top: 16px; }
@@ -50,11 +61,14 @@
   color: #43573e;
 }
 .storeFooter a { font-size: 14px; color: #3e6946; }
+.storePage { padding-bottom: 0; }
+.storePage .simpleMain { padding-bottom: 100px; }
+.storePage:has(#basketBar[hidden]) .simpleMain { padding-bottom: 24px; }
 @media (max-width: 640px) {
   .landingHero { border-radius: 16px; margin-block: 6px 10px; }
   .landingSubtitle, .landingCopy #landingAbout { font-size: 14px; }
   .storePage .simpleHeader { min-height: 76px; }
-  .storePage .simpleBrand img { height: 62px; }
+  .storePage .simpleBrand img { height: 62px; object-fit: contain; }
 }
 
 .couponBox{border:1px solid #dce5d7;border-radius:12px;padding:12px;margin-bottom:18px}.couponBox summary{cursor:pointer;font-weight:700}.couponEntry{display:flex;align-items:stretch;gap:8px}.couponEntry input{min-width:0;flex:1;margin:0;border:1px solid #d4dfcf;border-radius:10px;padding:10px 12px;background:#fff;color:#213c32}.couponEntry button{flex-shrink:0}.couponSaving{color:#2d6b3e}.couponList{display:grid;gap:8px;margin-bottom:18px}.couponListItem{text-align:start;white-space:normal;overflow-wrap:anywhere}.featuredProductChoices{max-height:250px;overflow:auto}.couponBox [hidden],.couponSaving[hidden]{display:none!important}#couponFields{min-width:0;border:1px solid #dce5d7;border-radius:10px;padding:14px}#couponCode{text-transform:uppercase}
