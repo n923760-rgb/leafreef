@@ -1,6 +1,7 @@
 """Leaf reef store MVP. Server decides every price, total and payment state."""
 import hmac
 import hashlib
+from html import escape
 import json
 from io import BytesIO
 import os
@@ -24,7 +25,7 @@ from . import banners
 from . import database
 from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.security import HTTPBasic
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -177,13 +178,64 @@ async def security_headers(req: Request, call_next):
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Referrer-Policy'] = 'no-referrer' if req.url.path == '/status' else 'strict-origin-when-cross-origin'
     resp.headers['X-Frame-Options'] = 'DENY'
+    if req.url.path.startswith(('/admin', '/api/')) or req.url.path in {'/status', '/static/status.html', '/static/admin.html', '/static/index.html'}:
+        resp.headers['X-Robots-Tag'] = 'noindex'
     resp.headers['Cache-Control'] = 'no-store' if req.url.path == '/status' or req.url.path.startswith('/api/') or req.url.path.startswith('/admin') else 'public, max-age=300'
     return resp
 
 
+def storefront_url():
+    """Use the configured storefront origin rather than a request header."""
+    try:
+        public = urlsplit(PUBLIC_URL)
+        if (public.scheme == 'https' and public.hostname and not public.username
+                and not public.password and not public.path and not public.query and not public.fragment):
+            return public.geturl() + '/'
+    except ValueError:
+        pass
+    return ''
+
+
 @app.get('/')
 def home():
-    return FileResponse(ROOT/'static/index.html')
+    url = storefront_url()
+    metadata = []
+    if url:
+        canonical = escape(url, quote=True)
+        image = f'{canonical}static/assets/storefront-share.jpg'
+        metadata = [
+            f'<link rel="canonical" href="{canonical}">',
+            f'<meta property="og:url" content="{canonical}">',
+            f'<meta property="og:image" content="{image}">',
+            '<meta property="og:image:alt" content="ليف ريف، مكسات خضار جاهزة للطبخ">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        metadata.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/index.html').read_text(encoding='utf-8')
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(metadata), 1))
+
+
+@app.get('/robots.txt')
+def robots():
+    url = storefront_url()
+    text = 'User-agent: *\nAllow: /\n'
+    if url and ALLOW_CHECKOUT:
+        text += f'Sitemap: {url}sitemap.xml\n'
+    return PlainTextResponse(text)
+
+
+@app.get('/sitemap.xml')
+def sitemap():
+    url = storefront_url()
+    if not url or not ALLOW_CHECKOUT:
+        raise HTTPException(404)
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f'<url><loc>{escape(url)}</loc></url></urlset>',
+        media_type='application/xml',
+    )
 
 
 @app.get('/admin')
