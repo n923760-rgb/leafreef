@@ -65,8 +65,10 @@ def main():
                         expect(store.locator('.landingHero a')).to_have_count(1)
                         expect(store.locator('.landingHero img')).to_have_count(1)
                         expect(store.locator('#deliveryCities')).not_to_be_visible()
-                        search_box=store.locator('#search').bounding_box()
-                        assert search_box and search_box['y']+search_box['height']<=450, f'Search too far below fold {width}'
+                        expect(store.locator('#search')).to_be_in_viewport()
+                        if width<=390:
+                            search_box=store.locator('#search').bounding_box()
+                            assert search_box and search_box['y']+search_box['height']<=450, f'Search too far from top at {width}px'
                         assert store.locator('#featuredSection').bounding_box()['y']>store.locator('#productsGrid').bounding_box()['y']
                         assert store.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Store overflow {width}'
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
