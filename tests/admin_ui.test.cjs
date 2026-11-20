@@ -301,3 +301,59 @@ test('copy action reports browser permission failures without claiming success',
   assert.match(status[0][0],/تعذر نسخ الكشف/);
   assert.equal(status[0][1],true);
 });
+
+
+test('catalog duplicate review flags identical name, category and weight without deleting or blocking',()=>{
+ const products=[
+  {id:'a',cat:'cut',name:'بصل أحمر مقطع',weight:150,unit:'جم'},
+  {id:'b',cat:'cut',name:'بصل  أَحمر   مقطع',weight:150,unit:'جم'},
+  {id:'c',cat:'cut',name:'بصل أحمر مقطع',weight:500,unit:'جم'},
+  {id:'d',cat:'mix',name:'بصل أحمر مقطع',weight:150,unit:'جم'},
+  {id:'e',cat:'cut',name:'بصل أحمر مقطع',weight:150,unit:'جم',archived:1}
+ ];
+ c.sampleProducts=products;
+ const ids=Array.from(vm.runInContext("catalogDuplicateMatches(sampleProducts,{id:'new',name:'بصل أحمر مقطع',cat:'cut',unit:'جم',weight:150})",c),x=>x.id);
+ assert.deepEqual(ids,['a','b','e']);
+ const own=Array.from(vm.runInContext("catalogDuplicateMatches(sampleProducts,{id:'a',name:'بصل أحمر مقطع',cat:'cut',unit:'جم',weight:150})",c),x=>x.id);
+ assert.deepEqual(own,['b','e']);
+ assert.equal(vm.runInContext("catalogDuplicateCount(sampleProducts)",c),1);
+});
+test('catalog duplicate review ignores different packages, different sections and archived rows in summary',()=>{
+ c.sampleProducts=[{id:'a',cat:'cut',name:'ثوم مفروم',weight:50,unit:'جم'},
+ {id:'b',cat:'cut',name:'ثوم مفروم',weight:100,unit:'جم'},
+ {id:'c',cat:'basics',name:'ثوم مفروم',weight:50,unit:'جم'},
+ {id:'d',cat:'cut',name:'ثوم مفروم',weight:50,unit:'جم',archived:true}];
+ assert.equal(vm.runInContext('catalogDuplicateCount(sampleProducts)',c),0);
+ assert.equal(vm.runInContext("catalogDuplicateMatches(sampleProducts,{name:'ثوم مفروم',cat:'cut',unit:'جم',weight:50,id:'a'}).length",c),1);
+ assert.equal(vm.runInContext("catalogDuplicateMatches(sampleProducts,{name:'ثوم مفروم',cat:'cut',unit:'جم',weight:150,id:null}).length",c),0);
+});
+test('product duplicate warning is read-only and follows the edited weight/category',()=>{
+ const nodes=new Map();
+ const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{value:'',hidden:true,textContent:''});return nodes.get(id)}};
+ const ctx=vm.createContext({document});
+ vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;')),ctx);
+ vm.runInContext('let data=null,editingId=null;',ctx);
+ const begin=s.indexOf('function drawProductDuplicateWarning()'),end=s.indexOf('function openProduct(',begin);
+ assert.ok(begin>0&&end>begin);
+ vm.runInContext(s.slice(begin,end),ctx);
+ ctx.products=[{id:'existing',name:'بصل مقطع',cat:'cut',weight:150,unit:'جم'}];
+ vm.runInContext('data={products};',ctx);
+ document.getElementById('editProductName').value='بَصل مقطع';
+ document.getElementById('editProductCat').value='cut';
+ document.getElementById('editProductWeight').value='150';
+ document.getElementById('editProductUnit').value='جم';
+ vm.runInContext('drawProductDuplicateWarning()',ctx);
+ assert.equal(document.getElementById('productDuplicateWarning').hidden,false);
+ assert.match(document.getElementById('productDuplicateWarning').textContent,/existing/);
+ document.getElementById('editProductWeight').value='500';
+ vm.runInContext('drawProductDuplicateWarning()',ctx);
+ assert.equal(document.getElementById('productDuplicateWarning').hidden,true);
+});
+test('admin duplicate signal is a single plain text status and keeps the existing editor',()=>{
+ const doc=fs.readFileSync(path.join(__dirname,'../app/static/admin.html'),'utf8');
+ assert.equal((doc.match(/id="productDuplicateWarning"/g)||[]).length,1);
+ assert.match(doc,/id="productDuplicateWarning"[^>]*role="status"[^>]*hidden/);
+ assert.equal((doc.match(/id="productEditor"/g)||[]).length,1);
+ assert.match(s,/target\.textContent=matches\.length/);
+ assert.doesNotMatch(s,/target\.innerHTML=matches\.length/);
+});

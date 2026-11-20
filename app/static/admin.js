@@ -31,7 +31,26 @@ function changeWeightUnit(input,unit){
   weightLimits(input,unit);
 }
 function productDescriptionDraft(name,weight,unit){const title=String(name).trim();if(title.length<2)throw Error('أدخل اسم المنتج أولًا');return title+'. '+(unit==='بوكس'?'العبوة الأساسية: ':'وزن العبوة الأساسية: ')+formatWeight(weight,unit)+'.';}
-function catalogContentSummary(categories,products){const active=categories.filter(c=>!c.archived&&c.enabled!==0),ids=new Set(active.map(c=>c.id)),visible=products.filter(p=>!p.archived&&p.enabled&&p.price_approved&&p.price_halalas>0&&ids.has(p.cat));return {missingDescriptions:visible.filter(p=>!String(p.description||'').trim()).length,missingPhotos:visible.filter(p=>!p.image).length,emptyCategories:active.filter(c=>!visible.some(p=>p.cat===c.id)).length};}
+
+function catalogNameKey(value){
+  return String(value??'').normalize('NFKC').replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');
+}
+function catalogDuplicateMatches(products,draft){
+  if(!draft?.name||!draft?.cat||!draft?.unit||!Number.isInteger(draft.weight)||draft.weight<1)return [];
+  const name=catalogNameKey(draft.name);
+  if(!name)return [];
+  return products.filter(p=>p.id!==draft.id&&p.cat===draft.cat&&p.unit===draft.unit&&p.weight===draft.weight&&catalogNameKey(p.name)===name);
+}
+function catalogDuplicateCount(products){
+  const groups=new Map();
+  for(const p of products){
+    if(p.archived||!p.name||!p.cat||!p.unit||!Number.isInteger(p.weight)||p.weight<1)continue;
+    const key=JSON.stringify([p.cat,p.unit,p.weight,catalogNameKey(p.name)]);
+    groups.set(key,(groups.get(key)||0)+1);
+  }
+  return [...groups.values()].reduce((total,n)=>total+Math.max(0,n-1),0);
+}
+function catalogContentSummary(categories,products){const active=categories.filter(c=>!c.archived&&c.enabled!==0),ids=new Set(active.map(c=>c.id)),visible=products.filter(p=>!p.archived&&p.enabled&&p.price_approved&&p.price_halalas>0&&ids.has(p.cat));return {missingDescriptions:visible.filter(p=>!String(p.description||'').trim()).length,missingPhotos:visible.filter(p=>!p.image).length,emptyCategories:active.filter(c=>!visible.some(p=>p.cat===c.id)).length,duplicateProducts:catalogDuplicateCount(products.filter(p=>categories.some(c=>c.id===p.cat&&!c.archived)))};}
 function inventoryStatus(p){
   const o=p.options||{},entries=[{name:'العبوة الأساسية',stock:o.stock},...(o.variants||[]).filter(v=>v.enabled)];
   return entries.filter(v=>Number.isInteger(v.stock)&&v.stock>=0&&v.stock<=5).map(v=>({name:v.name,stock:v.stock,empty:v.stock===0}));
@@ -172,6 +191,17 @@ function drawProducts(){
     <td><div class="productControl">${p.archived?'<button class="button secondary productRestore">استعادة</button>':`<button class="button secondary productSave" ${quickProductDrafts.has(p.id)?'':'disabled'}>حفظ السعر والتوفر</button><button type="button" class="textButton productDiscard" aria-label="إلغاء تعديل ${esc(p.name)}" ${quickProductDrafts.has(p.id)?'':'hidden'}>إلغاء التعديل</button><button class="button secondary productEdit">تعديل التفاصيل</button><details class="rowMore"><summary>المزيد</summary><button class="button outline productDuplicate">نسخ المنتج</button><button type="button" class="button outline productDelete">حذف المنتج</button></details>`}</div></td></tr>`).join(''):'<tr><td colspan="5">لا توجد منتجات تطابق التصفية.</td></tr>';
   document.querySelectorAll('#productsRows tr[data-pid]').forEach(updateQuickProductRow);updateQuickEditsBanner();
 }
+
+function drawProductDuplicateWarning(){
+  const target=$('productDuplicateWarning');
+  if(!target||!data)return;
+  let weight;
+  try{weight=weightValue($('editProductWeight').value,$('editProductUnit').value);}catch{target.hidden=true;target.textContent='';return;}
+  const draft={id:editingId,name:$('editProductName').value,cat:$('editProductCat').value,weight,unit:$('editProductUnit').value==='بوكس'?'بوكس':'جم'};
+  const matches=catalogDuplicateMatches(data.products||[],draft);
+  target.hidden=!matches.length;
+  target.textContent=matches.length?'تنبيه: يوجد منتج مشابه بنفس الاسم والقسم والوزن: '+matches.slice(0,3).map(p=>p.name+' ('+p.id+')'+(p.archived?' — مؤرشف':'')).join('، ')+(matches.length>3?'، وغيرها':'')+'. راجع الموجود أو استعد المؤرشف بدل إضافة نسخة. التنبيه لا يمنع الحفظ.':'';
+}
 function openProduct(id=null){
   if(id&&quickProductDrafts.has(id))return message('احفظ تعديل السعر والتوفر أو ألغِه من بطاقة المنتج قبل فتح التفاصيل.',true);
   const p=id?data.products.find(x=>x.id===id):{id:null,name:'',cat:data.categories.find(c=>!c.archived)?.id||'',weight:150,unit:'جم',price_halalas:null,description:'',emoji:'🥬',enabled:false,sort:data.products.length};if(!p)return;
@@ -196,6 +226,7 @@ function openProduct(id=null){
   $('editProductImage').value='';
   $('editCurrentImage').innerHTML=p.image?`<img src="${esc(p.image)}" alt="الصورة الحالية"><span>الصورة الحالية — يمكنك اختيار صورة بديلة</span>`:'لا توجد صورة حالية';
   loadProductOptions(p);
+  drawProductDuplicateWarning();
   $('saveProductDetails').textContent=id?'حفظ التعديلات':'حفظ المنتج';
   document.querySelectorAll('#productEditor .editorExtras').forEach(el=>el.open=false);
   $('productEditor').showModal();$('editProductName').focus();
@@ -373,7 +404,7 @@ function drawAudit(){
     return `<tr><td>${esc(a.created.slice(0,16).replace('T',' '))}</td><td>${esc(labels[a.action]||a.action)}</td><td>${esc(a.target)}</td><td>${esc(change)}</td></tr>`;
   }).join('')||'<tr><td colspan="4">لا توجد تغييرات مسجلة بعد.</td></tr>';
 }
-function drawConfig(){const content=catalogContentSummary(data.categories||[],data.products||[]);$('contentReadiness').textContent=content.missingDescriptions+' منتجات تحتاج وصفًا · '+content.missingPhotos+' تحتاج صورة · '+content.emptyCategories+' أقسام ظاهرة فارغة';const c=data.config;for(const key of ['storefront_delivery_policy','storefront_returns_policy','shipping_note'])if($('cfg-'+key))$('cfg-'+key).value=c[key]||'';if($('cfg-storefront_about'))$('cfg-storefront_about').value=c.storefront_about||'';if($('featuredProductChoices')){let selected=[];try{selected=JSON.parse(c.storefront_featured_ids||'[]');}catch{}$('featuredProductChoices').innerHTML=(data.products||[]).filter(p=>!p.archived).map(p=>`<label class="inlineOption"><input type="checkbox" name="featuredProduct" id="cfg-featured-${esc(p.id)}" value="${esc(p.id)}" ${selected.includes(p.id)?'checked':''}> ${esc(p.name)}</label>`).join('');}for(const [key,fallback] of Object.entries({storefront_headline:'جاهزة لوصفاتك',storefront_subtitle:'خضار وفواكه مجهّزة',storefront_footnote:'الصور توضيحية · تعليمات الحفظ على العبوة',storefront_promo_title:'',storefront_promo_text:''}))$('cfg-'+key).value=c[key]||fallback;$('cfg-storefront_promo_enabled').checked=c.storefront_promo_enabled==='1';$('storefrontCopyPreview').hidden=true;$('cfg-announcement_text').value=c.announcement_text||'';$('cfg-announcement_enabled').checked=c.announcement_enabled==='1';$('cfg-reviewMinutes').value=Number(c.pending_review_minutes)||0;['whatsapp'].forEach(k=>$('cfg-'+k).value=c[k]||'');$('cfg-minimum').value=money(Number(c.minimum_halalas)||0);['shop_active','whatsapp_active','bank_active','moyasar_active'].forEach(k=>$('cfg-'+k).checked=c[k]==='1');
+function drawConfig(){const content=catalogContentSummary(data.categories||[],data.products||[]);$('contentReadiness').textContent=content.missingDescriptions+' منتجات تحتاج وصفًا · '+content.missingPhotos+' تحتاج صورة · '+content.emptyCategories+' أقسام ظاهرة فارغة'+(content.duplicateProducts?' · '+content.duplicateProducts+' نسخ منتجات محتملة التكرار':'');const c=data.config;for(const key of ['storefront_delivery_policy','storefront_returns_policy','shipping_note'])if($('cfg-'+key))$('cfg-'+key).value=c[key]||'';if($('cfg-storefront_about'))$('cfg-storefront_about').value=c.storefront_about||'';if($('featuredProductChoices')){let selected=[];try{selected=JSON.parse(c.storefront_featured_ids||'[]');}catch{}$('featuredProductChoices').innerHTML=(data.products||[]).filter(p=>!p.archived).map(p=>`<label class="inlineOption"><input type="checkbox" name="featuredProduct" id="cfg-featured-${esc(p.id)}" value="${esc(p.id)}" ${selected.includes(p.id)?'checked':''}> ${esc(p.name)}</label>`).join('');}for(const [key,fallback] of Object.entries({storefront_headline:'جاهزة لوصفاتك',storefront_subtitle:'خضار وفواكه مجهّزة',storefront_footnote:'الصور توضيحية · تعليمات الحفظ على العبوة',storefront_promo_title:'',storefront_promo_text:''}))$('cfg-'+key).value=c[key]||fallback;$('cfg-storefront_promo_enabled').checked=c.storefront_promo_enabled==='1';$('storefrontCopyPreview').hidden=true;$('cfg-announcement_text').value=c.announcement_text||'';$('cfg-announcement_enabled').checked=c.announcement_enabled==='1';$('cfg-reviewMinutes').value=Number(c.pending_review_minutes)||0;['whatsapp'].forEach(k=>$('cfg-'+k).value=c[k]||'');$('cfg-minimum').value=money(Number(c.minimum_halalas)||0);['shop_active','whatsapp_active','bank_active','moyasar_active'].forEach(k=>$('cfg-'+k).checked=c[k]==='1');
   $('cfg-shop_active').disabled=!data.launch_gate_open;
   $('launchGateNote').textContent=data.launch_gate_open?'بوابة استقبال الطلبات متاحة تقنيًا، لكن لا تفتح المتجر قبل اعتماد الأسعار والتوصيل والدفع.':'استقبال الطلبات مقفل من إعدادات الخادم. تبقى لوحة الإدارة قابلة للتجربة وإدخال الأسعار دون بيع فعلي.';
 }
@@ -649,7 +680,7 @@ for(const [id,key,saveId] of [['productEditor','product','saveProductDetails'],[
  $(id).addEventListener('close',()=>{editState[key]=false;});
 }
 for(const event of ['input','change']){
- $('editProductForm').addEventListener(event,()=>{editState.product=true;$('productSaveState').textContent='تعديلات غير محفوظة';});
+ $('editProductForm').addEventListener(event,e=>{editState.product=true;$('productSaveState').textContent='تعديلات غير محفوظة';if(['editProductName','editProductCat','editProductWeight','editProductUnit'].includes(e.target.id))drawProductDuplicateWarning();});
  $('transferAccountForm').addEventListener(event,()=>editState.transfer=true);
  $('categoryForm').addEventListener(event,()=>editState.category=true);
  $('panel-settings').addEventListener(event,e=>{if(e.target.id.startsWith('cfg-')){editState.settings=true;$('settingsSaveState').textContent='تعديلات غير محفوظة';}});
