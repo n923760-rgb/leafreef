@@ -432,11 +432,17 @@ class CartQuote(BaseModel):
         return coupons.normalize(value)
 
 
+def reject_duplicate_cart_lines(items):
+    """Keep checkout and quote on exactly the same duplicate-line rule."""
+    identities={(x.id,x.variant_id,tuple(x.modifier_ids)) for x in items}
+    if len(identities) != len(items):
+        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+
+
 @app.post('/api/checkout/quote')
 def checkout_quote(request: Request, payload: CartQuote):
     throttle(request)
-    if len({(x.id,x.variant_id,tuple(x.modifier_ids)) for x in payload.items}) != len(payload.items):
-        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+    reject_duplicate_cart_lines(payload.items)
     with db() as conn:
         cfg=config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
@@ -499,8 +505,7 @@ async def checkout(request: Request, order: Checkout):
     throttle(request)
     if DB_BACKEND=='postgres-manual' and order.method=='moyasar':
         raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية')
-    if len({(x.id,x.variant_id,tuple(x.modifier_ids)) for x in order.items}) != len(order.items):
-        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+    reject_duplicate_cart_lines(order.items)
     with db() as conn:
         database.begin_write(conn)
         cfg = config(conn)
