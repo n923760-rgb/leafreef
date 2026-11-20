@@ -27,6 +27,8 @@ function choiceKey(pid,vid='default',mid=''){return vid==='default'&&!mid?pid:[p
 function toProduct(id){return app.catalog?.products.find(p=>p.id===decodeKey(id).pid);}
 function opts(p){return {stock:null,variants:[],modifiers:[],...(p.options||{})};}
 function hasOptions(p){const o=opts(p);return o.variants.some(v=>v.enabled)||o.modifiers.some(m=>m.enabled);}
+function availablePackages(p){const o=opts(p);return [{id:'default',stock:o.stock},...o.variants.filter(v=>v.enabled)];}
+function firstAvailablePackage(p){return availablePackages(p).find(v=>v.stock!==0)||null;}
 function resolveChoice(key){
   const {pid,vid,mid}=decodeKey(key),p=toProduct(pid);if(!p||!p.enabled)return null;
   const o=opts(p),v=vid==='default'?{id:'default',name:'العبوة الأساسية',weight:p.weight,price_halalas:p.price_halalas,stock:o.stock}:o.variants.find(v=>v.id===vid&&v.enabled);
@@ -63,7 +65,7 @@ async function copyProductLink(id){
     toast('تم نسخ رابط المنتج');
   }catch{toast('تعذر نسخ الرابط من المتصفح');}
 }
-function qtyUI(p){if(!p.product_id&&hasOptions(p))return `<button class="addBtn" data-product="${esc(p.id)}">${opts(p).variants.some(v=>v.enabled)?'اختر العبوة':'اختر التجهيز'}</button>`;const qty=Number(storedQty(p.id)||0);if(!qty&&(p.stock===0||(!p.product_id&&opts(p).stock===0)))return '<button class="addBtn" disabled>نفدت الكمية</button>';return qty?`<div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b><button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1">+</button></div>`:`<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`}
+function qtyUI(p){if(!p.product_id&&hasOptions(p)){if(!firstAvailablePackage(p))return '<button class="addBtn" disabled>نفدت الكمية</button>';return `<button class="addBtn" data-product="${esc(p.id)}">${opts(p).variants.some(v=>v.enabled)?'اختر العبوة':'اختر التجهيز'}</button>`;}const qty=Number(storedQty(p.id)||0);if(!qty&&(p.stock===0||(!p.product_id&&opts(p).stock===0)))return '<button class="addBtn" disabled>نفدت الكمية</button>';return qty?`<div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b><button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1">+</button></div>`:`<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`}
 function categoryUI(){if(app.category!=='all'&&!app.catalog.categories.some(c=>c.id===app.category))app.category='all';const cats=[{id:'all',name:'جميع المنتجات'},...app.catalog.categories];$('categories').innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${c.id==='all'?'':`<span aria-hidden="true">${esc(c.emoji||'🌿')} </span>`}${esc(c.name)}</button>`).join('');}
 function weightLabel(weight,unit){return unit==='بوكس'?weight+' بوكس':weight>=1000?new Intl.NumberFormat('ar-SA',{maximumFractionDigits:3}).format(weight/1000)+' كجم':weight+' جم';}
 function productUI(){const c=selectedCat();$('categoryTitle').textContent=c?c.name:'جميع المنتجات';$('categoryNote').textContent=c?c.description:'منتجات مجهزة بأوزان مناسبة للاستخدام';const q=normalizeSearch(app.query);const ps=app.catalog.products.filter(p=>(app.category==='all'||p.cat===app.category)&&(!q||normalizeSearch(p.name+' '+(p.description||'')+' '+p.id).includes(q)));$('resultCount').textContent='';$('productsGrid').innerHTML=ps.length?ps.map(p=>{const ok=app.catalog.shop_active&&p.enabled&&p.price_halalas>0;return `<article class="product"><button type="button" class="pImage" data-product="${esc(p.id)}" aria-label="تفاصيل ${esc(p.name)}">${p.image?`<img src="${esc(p.image)}" loading="lazy" alt="${esc(p.name)}">`:`<span class="pEmoji">${esc(p.emoji)}</span>`}</button><div class="productBody"><h4><button class="productName" data-product="${esc(p.id)}">${esc(p.name)}</button></h4><p class="weightLabel">${weightLabel(p.weight,p.unit)} / عبوة</p><div class="pBottom"><span class="price">${catalogPriceMarkup(p)}</span>${ok?qtyUI(p):''}</div></div></article>`}).join(''):(app.category!=='all'&&!q?'<div class="emptyState"><strong>لا توجد منتجات متاحة في هذا القسم حاليًا</strong><button class="button secondary" id="resetFilters">عرض جميع المنتجات</button></div>':app.catalog.products.length?'<div class="emptyState"><strong>لم نجد منتجات مطابقة</strong><p>جرّب اسمًا آخر أو استعرض جميع المنتجات.</p><button class="button secondary" id="resetFilters">عرض جميع المنتجات</button></div>':'<div class="emptyState"><strong>لا توجد منتجات متاحة حاليًا</strong><p>ستظهر المنتجات هنا عند إتاحتها من المتجر.</p></div>')}
@@ -148,8 +150,16 @@ function setCheckoutStep(delivery){
 function showCart(){if(!app.catalog)return;cartReturnFocus=document.activeElement;cartBackground=[...document.body.children].filter(el=>el.id!=='cartOverlay'&&el.id!=='toast'&&!el.inert);cartBackground.forEach(el=>el.inert=true);setCheckoutStep(false);cartUI();$('cartOverlay').hidden=false;$('cartOverlay').classList.add('open');document.body.style.overflow='hidden';$('closeCart').focus();}
 function closeCart(){$('cartOverlay').classList.remove('open');$('cartOverlay').hidden=true;document.body.style.overflow='';cartBackground.forEach(el=>el.inert=false);cartBackground=[];cartReturnFocus?.focus();}
 function showProduct(id){const p=toProduct(id);if(!p)return;
-  if(app.selection?.pid!==p.id)app.selection={pid:p.id,vid:'default',mid:''};
-  const o=opts(p),sel=app.selection,variants=o.variants.filter(v=>v.enabled),modifiers=o.modifiers.filter(m=>m.enabled&&(!m.variant_ids?.length||m.variant_ids.includes(sel.vid)));
+  const openingNewProduct=app.selection?.pid!==p.id;
+  if(openingNewProduct)app.selection={pid:p.id,vid:'default',mid:''};
+  const o=opts(p),sel=app.selection,variants=o.variants.filter(v=>v.enabled);
+  // Choose an available package only on first opening; never override a deliberate selection
+  // or an existing cart choice when stock changes while a product dialog is already open.
+  if(openingNewProduct&&!cartEditingKey&&o.stock===0){
+    const next=firstAvailablePackage(p);
+    if(next){sel.vid=next.id;sel.mid='';}
+  }
+  const modifiers=o.modifiers.filter(m=>m.enabled&&(!m.variant_ids?.length||m.variant_ids.includes(sel.vid)));
   if(!modifiers.some(m=>m.id===sel.mid))sel.mid=modifiers[0]?.id||'';
   const key=choiceKey(p.id,sel.vid,sel.mid),selected=resolveChoice(key),ok=app.catalog.shop_active&&selected&&selected.price_halalas>0;
   const variantChoices=[{id:'default',name:'العبوة الأساسية',weight:p.weight,price_halalas:p.price_halalas,stock:o.stock},...variants];
