@@ -142,3 +142,46 @@ test('explicit owner label is retained and existing basket choices are not silen
  assert.equal(run('storedQty("onion")'),1);
  assert.equal(run('subtotal()'),550);
 });
+
+
+test('opening product chooses an in-stock enabled package when the base is sold out',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.products[0].options={stock:0,variants:[{id:'closed',name:'مغلقة',enabled:false,stock:4,weight:500,price_halalas:900},{id:'large',name:'كبيرة',enabled:true,stock:2,weight:500,price_halalas:1200}],modifiers:[{id:'sliced',name:'شرائح',enabled:true,extra_halalas:100,variant_ids:['large']}]};showProduct('onion')");
+ assert.equal(run('app.selection.vid'),'large');
+ assert.equal(run('app.selection.mid'),'sliced');
+ const html=node('customerProductContent').innerHTML;
+ assert.match(html,/value="large" checked/);
+ assert.ok(html.includes(run('money(1300)')));
+ run("updateQty(choiceKey(app.selection.pid,app.selection.vid,app.selection.mid),1)");
+ assert.equal(run('subtotal()'),1300);
+ assert.equal(run('storedQty("onion|large|sliced")'),1);
+});
+test('all tracked packages sold out disables add button on catalog card',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.products[0].options={stock:0,variants:[{id:'large',name:'كبيرة',enabled:true,weight:500,price_halalas:1200,stock:0}],modifiers:[]};productUI();showProduct('onion')");
+ assert.match(node('productsGrid').innerHTML,/disabled>نفدت الكمية/);
+ assert.doesNotMatch(node('productsGrid').innerHTML,/data-product="onion"[^>]*>اختر العبوة/);
+ assert.equal(run('app.selection.vid'),'default');
+ assert.doesNotMatch(node('customerProductContent').innerHTML,/data-delta="1"/);
+});
+test('cart editing preserves the original sold-out package for explicit customer action',async()=>{
+ const {run}=await fixture();
+ run("app.catalog.products[0].options={stock:2,variants:[{id:'large',name:'كبيرة',enabled:true,weight:500,price_halalas:1200,stock:2}],modifiers:[]};updateQty('onion',1)");
+ run("app.catalog.products[0].options.stock=0;editCartChoice('onion')");
+ assert.equal(run('app.selection.vid'),'default');
+ assert.equal(run('storedQty("onion")'),1);
+ assert.equal(run('storedQty("onion|large|")'),0);
+});
+test('a currently selected package going out of stock falls back only outside cart edit',async()=>{
+ const {run}=await fixture();
+ run("app.catalog.products[0].options={stock:5,variants:[{id:'large',name:'كبيرة',enabled:true,weight:500,price_halalas:1200,stock:1}],modifiers:[]};app.selection={pid:'onion',vid:'large',mid:''};showProduct('onion')");
+ assert.equal(run('app.selection.vid'),'large');
+ run("app.catalog.products[0].options.variants[0].stock=0;showProduct('onion')");
+ assert.equal(run('app.selection.vid'),'default');
+});
+test('untracked stock is not treated as sold out when options exist',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.products[0].options={stock:null,variants:[{id:'large',name:'كبيرة',enabled:true,weight:500,price_halalas:1200,stock:0}],modifiers:[]};productUI();showProduct('onion')");
+ assert.equal(run('app.selection.vid'),'default');
+ assert.match(node('productsGrid').innerHTML,/اختر العبوة/);
+});
