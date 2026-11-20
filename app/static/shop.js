@@ -118,13 +118,14 @@ function setCheckoutStep(delivery){
 function showCart(){if(!app.catalog)return;cartReturnFocus=document.activeElement;cartBackground=[...document.body.children].filter(el=>el.id!=='cartOverlay'&&el.id!=='toast'&&!el.inert);cartBackground.forEach(el=>el.inert=true);setCheckoutStep(false);cartUI();$('cartOverlay').hidden=false;$('cartOverlay').classList.add('open');document.body.style.overflow='hidden';$('closeCart').focus();}
 function closeCart(){$('cartOverlay').classList.remove('open');$('cartOverlay').hidden=true;document.body.style.overflow='';cartBackground.forEach(el=>el.inert=false);cartBackground=[];cartReturnFocus?.focus();}
 function showProduct(id){const p=toProduct(id);if(!p)return;
-  if(app.selection?.pid!==p.id)app.selection={pid:p.id,vid:'default',mid:''};
+  const openingNewProduct=app.selection?.pid!==p.id;
+  if(openingNewProduct)app.selection={pid:p.id,vid:'default',mid:''};
   const o=opts(p),sel=app.selection,variants=o.variants.filter(v=>v.enabled);
-  // Keep the customer-facing selection on an available package if the previous one sold out.
-  // Cart edits retain their original variant until the customer explicitly changes it.
-  if(!cartEditingKey){
-    const current=availablePackages(p).find(v=>v.id===sel.vid);
-    if(!current||current.stock===0){const next=firstAvailablePackage(p);if(next){sel.vid=next.id;sel.mid='';}}
+  // Choose an available package only on first opening; never override a deliberate selection
+  // or an existing cart choice when stock changes while a product dialog is already open.
+  if(openingNewProduct&&!cartEditingKey&&o.stock===0){
+    const next=firstAvailablePackage(p);
+    if(next){sel.vid=next.id;sel.mid='';}
   }
   const modifiers=o.modifiers.filter(m=>m.enabled&&(!m.variant_ids?.length||m.variant_ids.includes(sel.vid)));
   if(!modifiers.some(m=>m.id===sel.mid))sel.mid=modifiers[0]?.id||'';
