@@ -172,12 +172,14 @@ test('cart editing preserves the original sold-out package for explicit customer
  assert.equal(run('storedQty("onion")'),1);
  assert.equal(run('storedQty("onion|large|")'),0);
 });
-test('a currently selected package going out of stock falls back only outside cart edit',async()=>{
- const {run}=await fixture();
+test('an explicitly selected package remains selected if its stock changes during browsing',async()=>{
+ const {node,run}=await fixture();
  run("app.catalog.products[0].options={stock:5,variants:[{id:'large',name:'كبيرة',enabled:true,weight:500,price_halalas:1200,stock:1}],modifiers:[]};app.selection={pid:'onion',vid:'large',mid:''};showProduct('onion')");
  assert.equal(run('app.selection.vid'),'large');
  run("app.catalog.products[0].options.variants[0].stock=0;showProduct('onion')");
- assert.equal(run('app.selection.vid'),'default');
+ assert.equal(run('app.selection.vid'),'large');
+ assert.match(node('customerProductContent').innerHTML,/value="large" checked disabled/);
+ assert.doesNotMatch(node('customerProductContent').innerHTML,/data-delta="1"/);
 });
 test('untracked stock is not treated as sold out when options exist',async()=>{
  const {node,run}=await fixture();
