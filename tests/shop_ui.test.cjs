@@ -168,3 +168,31 @@ test('copy product link encodes the identifier and does not expose customer data
   await run("copyProductLink('missing')");
   assert.equal(copied.length,1);
 });
+
+test('catalog card displays lowest purchasable authored preparation price',async()=>{
+  const {node,run}=await fixture();
+  run("app.catalog.products[0].options={modifiers:[{id:'off',name:'مخفي',enabled:false,extra_halalas:0},{id:'dice',name:'مكعبات',enabled:true,extra_halalas:150},{id:'slice',name:'شرائح',enabled:true,extra_halalas:100}]};productUI()");
+  const html=node('productsGrid').innerHTML;
+  assert.match(html,/يبدأ من/);
+  assert.ok(html.includes(run('money(650)')));
+  assert.ok(!html.includes(run('money(550)')));
+  assert.equal(run('catalogPriceInfo(app.catalog.products[0]).price'),650);
+});
+test('catalog excludes unavailable packages and incompatible preparations from starting price',async()=>{
+  const {run}=await fixture();
+  run("app.catalog.products[0].options={stock:0,variants:[{id:'large',weight:500,price_halalas:1100,stock:2,enabled:true},{id:'disabled',price_halalas:100,stock:3,enabled:false}],modifiers:[{id:'defaultOnly',enabled:true,extra_halalas:0,variant_ids:['default']},{id:'largeCut',enabled:true,extra_halalas:100,variant_ids:['large']}]};");
+  assert.equal(run('catalogPriceInfo(app.catalog.products[0]).price'),1200);
+  assert.equal(run('catalogPriceInfo(app.catalog.products[0]).variable'),false);
+});
+test('products without active options retain their original card price',async()=>{
+  const {node,run}=await fixture();
+  run('app.catalog.products[0].options={stock:null,modifiers:[{id:"off",enabled:false,extra_halalas:0}],variants:[]};productUI()');
+  const html=node('productsGrid').innerHTML;
+  assert.ok(html.includes(run('money(550)')));
+  assert.doesNotMatch(html,/يبدأ من/);
+});
+test('product card prices are not affected by out-of-stock upsell or disabled variants',async()=>{
+  const {run}=await fixture();
+  run("app.catalog.products[0].options={stock:5,variants:[{id:'empty',price_halalas:100,stock:0,enabled:true},{id:'disabled',price_halalas:1,stock:3,enabled:false}],modifiers:[]};");
+  assert.equal(run('catalogPriceInfo(app.catalog.products[0]).price'),550);
+});
