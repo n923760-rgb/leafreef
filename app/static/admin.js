@@ -55,6 +55,19 @@ function preparationSummary(orders){
   }
   return {rows:[...groups.values()],orderCount,invalid};
 }
+
+function preparationCopyText(report,copiedAt=''){
+  if(!report||report.invalid||!Array.isArray(report.rows)||!report.rows.length)return '';
+  const oneLine=value=>String(value??'').replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim();
+  return [
+    'Leaf reef — كشف تجهيز داخلي',
+    ...(copiedAt?['وقت النسخ: '+oneLine(copiedAt)]:[]),
+    'الطلبات المفتوحة المختارة: '+report.orderCount,
+    'بنود التجهيز: '+report.rows.length,
+    ...report.rows.map((x,i)=>(i+1)+'. '+oneLine(x.name)+' — '+oneLine(formatWeight(x.weight,x.unit))+(x.variant?' — '+oneLine(x.variant):'')+(x.modifiers?' — '+oneLine(x.modifiers):'')+' × '+x.quantity+' عبوة'),
+    'تنبيه: هذا كشف من الطلبات المحمّلة حاليًا، وليس سجلًا نهائيًا لكل الطلبات. حدّث الطلبات وراجع الاستثناءات قبل التجهيز.'
+  ].join('\n');
+}
 function orderNeedsReview(o,now=Date.now()){
  if(!['new','accepted'].includes(o.fulfilment_status))return false;
  if(['payment_setup_failed','expired','canceled','refunded'].includes(o.payment_status))return true;
@@ -603,8 +616,26 @@ $('applyBulkProducts').onclick=async()=>{if(quickProductDrafts.size||quickProduc
 function drawPreparation(){
   const report=preparationSummary((data.orders||[]).filter(o=>!preparationExcluded.has(o.id)));
   $('preparationSummary').textContent=report.orderCount+' طلب مفتوح مختار من أحدث '+data.orders.length+' طلبًا محمّلًا'+(report.invalid?' — توجد بيانات غير مكتملة؛ راجع تفاصيل الطلبات.':'');
+  $('copyPreparationReport').disabled=!report.rows.length||!!report.invalid;
   $('preparationRows').innerHTML=report.rows.length?report.rows.map(x=>`<tr><td>${esc(x.name)}<small class="miniLine">${esc([x.variant,x.modifiers].filter(Boolean).join(' · '))}</small></td><td>${esc(formatWeight(x.weight,x.unit))}</td><td><strong>${x.quantity}</strong></td></tr>`).join(''):'<tr><td colspan="3">لا توجد أصناف للتجهيز حاليًا.</td></tr>';
 }
+
+async function copyCurrentPreparationReport(){
+  const button=$('copyPreparationReport');
+  if(button.disabled)return;
+  const report=preparationSummary((data.orders||[]).filter(o=>!preparationExcluded.has(o.id)));
+  const content=preparationCopyText(report,new Date().toLocaleString('ar-SA'));
+  if(!content){message('لا يمكن نسخ الكشف قبل مراجعة البيانات الناقصة أو إضافة أصناف للتجهيز.',true);drawPreparation();return;}
+  button.disabled=true;
+  try{
+    if(typeof navigator==='undefined'||!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(content);
+    message('نُسخ كشف التجهيز بالأصناف والكميات فقط، دون بيانات العملاء.');
+  }catch{
+    message('تعذر نسخ الكشف. افتح لوحة الإدارة عبر HTTPS ومنح المتصفح إذن النسخ.',true);
+  }finally{drawPreparation();}
+}
+$('copyPreparationReport').onclick=copyCurrentPreparationReport;
 $('refreshOrders').onclick=async()=>{const b=$('refreshOrders');b.disabled=true;try{await reload();message('حُدّثت الطلبات وكشف التجهيز')}catch(e){message(e.message,true)}finally{b.disabled=false;}};
 
 async function refreshAfterSave(label){try{await reload();message(label);}catch{message(label+'، لكن تعذر تحديث العرض. حدّث الصفحة لعرض البيانات المحفوظة.',true);}}
