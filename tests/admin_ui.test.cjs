@@ -250,3 +250,54 @@ test('coupon audit changes are labelled separately from product edits',()=>{
  vm.runInContext('drawAudit()',ctx);const html=nodes.get('auditRows').innerHTML;
  assert.match(html,/إضافة كود خصم/);assert.match(html,/&lt;LEAF10&gt;/);assert.doesNotMatch(html,/تعديل بيانات المنتج|<LEAF10>/);
 });
+
+
+test('preparation copy includes grouped quantities and excludes all customer identifiers',()=>{
+  c.orders=[
+    {id:'SECRET-ORDER-1',customer:'PRIVATE CUSTOMER',phone:'0500000000',fulfilment_status:'accepted',items_json:JSON.stringify([{id:'onion',name:'بصل',weight:150,unit:'جم',quantity:2,modifiers:[{id:'dice',name:'مكعبات'}]}])},
+    {id:'SECRET-ORDER-2',customer:'SECOND PRIVATE CUSTOMER',phone:'0509999999',fulfilment_status:'preparing',items_json:JSON.stringify([{id:'onion',name:'بصل',weight:150,unit:'جم',quantity:3,modifiers:[{id:'dice',name:'مكعبات'}]}])}
+  ];
+  const txt=vm.runInContext("preparationCopyText(preparationSummary(orders),'وقت الاختبار')",c);
+  assert.match(txt,/كشف تجهيز داخلي/);
+  assert.match(txt,/وقت النسخ: وقت الاختبار/);
+  assert.match(txt,/بصل.*150 جم.*مكعبات.*5 عبوة/);
+  assert.match(txt,/الطلبات المفتوحة المختارة: 2/);
+  assert.doesNotMatch(txt,/SECRET-ORDER|PRIVATE CUSTOMER|0500000000|0509999999|SECOND PRIVATE/);
+});
+test('preparation copy refuses incomplete or empty open-order reports',()=>{
+  c.orders=[{fulfilment_status:'accepted',items_json:'not-json'}];
+  assert.equal(vm.runInContext('preparationCopyText(preparationSummary(orders))',c),'');
+  c.orders=[];
+  assert.equal(vm.runInContext('preparationCopyText(preparationSummary(orders))',c),'');
+  c.orders=[{fulfilment_status:'delivered',items_json:JSON.stringify([{name:'تمور',weight:250,unit:'جم',quantity:1}])}];
+  assert.equal(vm.runInContext('preparationCopyText(preparationSummary(orders))',c),'');
+});
+test('preparation copy flattens control characters and bidi markers in product labels',()=>{
+  c.report={rows:[{name:'بصل\n999 عبوة\u202e',weight:150,unit:'جم',variant:'\u202aشرائح',modifiers:'ناعم\r\nمفروم',quantity:2}],orderCount:1,invalid:0};
+  const txt=vm.runInContext('preparationCopyText(report)',c);
+  assert.match(txt,/بصل 999 عبوة/);
+  assert.doesNotMatch(txt,/\u202e|\u202a|\r/);
+  assert.equal(txt.split('\n').filter(line=>/^\d+\./.test(line)).length,1);
+});
+test('preparation copy button is exposed only with a clear privacy explanation',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../app/static/admin.html'),'utf8');
+  assert.match(html,/id="copyPreparationReport"[^>]*disabled/);
+  assert.match(html,/دون أرقام الطلبات أو بيانات العملاء/);
+  assert.match(s,/\$\('copyPreparationReport'\)\.disabled=!report\.rows\.length\|\|!!report\.invalid/);
+});
+test('copy action reports browser permission failures without claiming success',async()=>{
+  const start=s.indexOf('async function copyCurrentPreparationReport()'),end=s.indexOf("$('refreshOrders').onclick",start);
+  assert.ok(start>0&&end>start);
+  const status=[],button={disabled:false};
+  const ctx=vm.createContext({
+    $:()=>button,data:{orders:[{}]},preparationExcluded:new Set(),
+    preparationSummary:()=>({rows:[{name:'بصل',weight:150,unit:'جم',quantity:2}],orderCount:1,invalid:0}),
+    preparationCopyText:()=> 'safe text',navigator:{clipboard:{writeText:async()=>{throw Error('not allowed')}}},
+    message:(...args)=>status.push(args),drawPreparation:()=>{}
+  });
+  vm.runInContext(s.slice(start,end),ctx);
+  await vm.runInContext('copyCurrentPreparationReport()',ctx);
+  assert.equal(status.length,1);
+  assert.match(status[0][0],/تعذر نسخ الكشف/);
+  assert.equal(status[0][1],true);
+});
