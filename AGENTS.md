@@ -1,7 +1,7 @@
 # Engineering Instructions for Leaf reef
 
 1. Never deploy to production, enable live payment keys, enable checkout, alter DNS, or modify VPS without the owner's explicit authorization.
-2. Treat this repository and current data schema as source of truth. Maintain backward-compatible SQLite migrations or document manual migrations with tested backups.
+2. The most recently verified manual-order runtime is PostgreSQL 17; SQLite remains for local development/tests. Inspect the actual VPS runtime and live schema before any migration. Preserve historical orders and run independent PostgreSQL checks plus tested backup/restore before owner-approved schema changes. Never treat seed.json as a replacement for production data.
 3. All money amounts are integer halalas. Server recomputes all checkout totals and payment states, never accept amounts from browsers.
 4. The approved customer-facing catalog target has seven sections: savings boxes/offers, prepared cut vegetables, hollowed vegetables for stuffing, cooking mixes, leafy greens/herbs, ready-to-eat fruit, and dates/nuts. The seed has eight legacy categories and live data may include custom ones. Inventory the actual database before proposing a non-destructive mapping; never silently delete, merge, rename, or reassign live categories/products. Do not add unprepared whole-produce categories without owner approval.
 5. Do not log secrets, full customer PII, or credit card data. No payment-provider secrets in frontend/repository.
