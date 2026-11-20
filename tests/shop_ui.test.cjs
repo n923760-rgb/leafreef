@@ -142,3 +142,29 @@ test('explicit owner label is retained and existing basket choices are not silen
  assert.equal(run('storedQty("onion")'),1);
  assert.equal(run('subtotal()'),550);
 });
+
+
+test('shared product link opens only an existing catalog product',async()=>{
+  const location={origin:'https://leafreef.shop',href:'https://leafreef.shop/?product=onion'};
+  const {node,run}=await fixture({location});
+  assert.equal(node('customerProduct').open,true);
+  assert.match(node('customerProductContent').innerHTML,/نسخ رابط المنتج/);
+  assert.match(node('customerProductContent').innerHTML,/بصل/);
+  run("app.catalog.products[0].id='<script>';showProduct('<script>')");
+  assert.match(node('customerProductContent').innerHTML,/data-copy-product="&lt;script&gt;"/);
+  assert.doesNotMatch(node('customerProductContent').innerHTML,/data-copy-product="<script>"/);
+});
+test('invalid shared product link is ignored without opening a dialog',async()=>{
+  const {node}=await fixture({location:{origin:'https://leafreef.shop',href:'https://leafreef.shop/?product=missing'}});
+  assert.equal(node('customerProduct').open,false);
+});
+test('copy product link encodes the identifier and does not expose customer data',async()=>{
+  const copied=[];
+  const location={origin:'https://leafreef.shop',href:'https://leafreef.shop/'};
+  const {node,run}=await fixture({location,navigator:{clipboard:{writeText:async value=>copied.push(value)}}});
+  await run("copyProductLink('onion')");
+  assert.deepEqual(copied,['https://leafreef.shop/?product=onion']);
+  assert.match(node('toast').textContent,/تم نسخ رابط المنتج/);
+  await run("copyProductLink('missing')");
+  assert.equal(copied.length,1);
+});
