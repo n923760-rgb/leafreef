@@ -1,0 +1,47 @@
+"""Regression checks for shared config documents and bounded image uploads."""
+import asyncio
+from io import BytesIO
+import hashlib
+
+from PIL import Image
+from starlette.datastructures import Headers
+from fastapi import UploadFile, HTTPException
+import pytest
+
+from app import config_documents, coupons, banners, media_upload
+
+
+def test_shared_config_reader_preserves_key_scoping_and_revision(client):
+    from app import main as m
+    with m.db() as conn:
+        first = config_documents.read(conn, coupons.KEY)
+        second = config_documents.read(conn, banners.KEY)
+        assert first == coupons.read(conn)
+        assert second == banners.read(conn)
+        assert first['items'] == second['items'] == []
+        assert first['revision'] == hashlib.sha256(b'[]').hexdigest()
+    # No reads changed any config or accidentally made coupon and banner keys equal.
+    assert coupons.KEY != banners.KEY
+
+
+@pytest.mark.parametrize('max_side', [1200, 1600])
+def test_shared_upload_preserves_product_and_banner_resolution(tmp_path, max_side):
+    data = BytesIO()
+    Image.new('RGBA', (1800, 400), (255, 0, 0, 0)).save(data, format='PNG')
+    upload = UploadFile(file=BytesIO(data.getvalue()), headers=Headers({'content-type': 'image/png'}))
+    url, path = asyncio.run(media_upload.save_webp(upload, tmp_path, 3*1024*1024, max_side=max_side))
+    assert url == '/media/' + path.name
+    assert path.parent == tmp_path and path.suffix == '.webp'
+    with Image.open(path) as result:
+        assert result.width == max_side
+        assert result.height < max_side
+        assert result.mode == 'RGB'
+        assert all(color >= 245 for color in result.getpixel((0, 0)))
+
+
+def test_shared_upload_rejects_unknown_format_without_files(tmp_path):
+    upload = UploadFile(file=BytesIO(b'<svg/>'), headers=Headers({'content-type':'image/svg+xml'}))
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(media_upload.save_webp(upload, tmp_path, 3*1024*1024, max_side=1200))
+    assert exc.value.status_code == 415
+    assert not list(tmp_path.glob('*.webp'))
