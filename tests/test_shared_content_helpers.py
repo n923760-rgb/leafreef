@@ -9,6 +9,7 @@ from fastapi import UploadFile, HTTPException
 import pytest
 
 from app import config_documents, coupons, banners, media_upload
+from test_checkout import client
 
 
 def test_shared_config_reader_preserves_key_scoping_and_revision(client):
