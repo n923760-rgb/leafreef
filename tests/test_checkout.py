@@ -398,3 +398,28 @@ def test_complete_manual_preserves_payment_and_closes_once(client):
     with m.db() as conn:
         conn.execute("UPDATE orders SET method='moyasar',fulfilment_status='new' WHERE id=?",(other,))
     assert client.post(f'/api/admin/orders/{other}/complete-manual',auth=AUTH).status_code==409
+
+
+def test_quote_and_checkout_share_duplicate_line_rejection(client):
+    """Quote and actual checkout must reject identical lines before stock writes."""
+    zone = enable(client)
+    payload = order(zone)
+    payload['items'].append(dict(payload['items'][0]))
+    checkout = client.post('/api/checkout', json=payload)
+    assert checkout.status_code == 400
+    assert checkout.json()['detail'] == 'يوجد منتج مكرر في السلة'
+    quote = client.post('/api/checkout/quote', json={
+        'zone_id': zone, 'items': payload['items'], 'coupon_code': ''
+    })
+    assert quote.status_code == 400
+    assert quote.json()['detail'] == checkout.json()['detail']
+    with m.db() as conn:
+        assert conn.execute('SELECT count(*) FROM orders').fetchone()[0] == 0
+
+
+def test_cart_uniqueness_guard_keeps_distinct_author_preparation_choices():
+    """Different owner-authored preparations are distinct lines, not duplicates."""
+    from types import SimpleNamespace as Line
+    a = Line(id='BAS-ONI-150', variant_id='default', modifier_ids=['sliced'])
+    b = Line(id='BAS-ONI-150', variant_id='default', modifier_ids=['cubes'])
+    assert m.reject_duplicate_cart_lines([a, b]) is None
