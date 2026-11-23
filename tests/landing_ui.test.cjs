@@ -10,3 +10,13 @@ test('owner introduction and policy text remain literal, featured names escape H
  const {node,render}=fixture();render({cities:[],products:[{id:'onion',name:'<script>x</script>',image:'/static/test.webp',price_halalas:550}],storefront:{about:'<b>نبذة</b>',featured_ids:['onion'],returns_policy:'<img onerror=x>'}});
  assert.equal(node('landingAbout').textContent,'<b>نبذة</b>');assert.equal(node('landingAbout').hidden,false);assert.equal(node('returnsPolicyText').textContent,'<img onerror=x>');assert.equal(node('storePolicies').hidden,false);assert.equal(node('deliveryPolicy').hidden,true);assert.match(node('featuredProducts').innerHTML,/&lt;script&gt;/);assert.doesNotMatch(node('featuredProducts').innerHTML,/<script>/);
 });
+
+
+test('featured card uses the same option-aware price as the main catalog',()=>{
+  const {node,render}=fixture();
+  render({cities:[],products:[{id:'onion',name:'بصل',weight:150,unit:'جم',image:null,price_halalas:550,options:{stock:2,variants:[],modifiers:[{id:'dice',enabled:true,extra_halalas:100},{id:'slice',enabled:true,extra_halalas:150}]}}],storefront:{featured_ids:['onion']}});
+  const html=node('featuredProducts').innerHTML;
+  assert.match(html,/يبدأ من/);
+  assert.match(html,/6[.,]50|٦[٫,.]٥٠/);
+  assert.doesNotMatch(html,/5[.,]50|٥[٫,.]٥٠/);
+});

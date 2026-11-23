@@ -3,13 +3,12 @@ import hmac
 import hashlib
 from html import escape
 import json
-from io import BytesIO
 import os
 import re
 import secrets
 import time
 import uuid
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image
 from contextlib import contextmanager, asynccontextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -22,6 +21,7 @@ from . import transfer_accounts
 from . import notifications
 from . import coupons
 from . import banners
+from . import media_upload
 from . import database
 from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
@@ -432,11 +432,17 @@ class CartQuote(BaseModel):
         return coupons.normalize(value)
 
 
+def reject_duplicate_cart_lines(items):
+    """Keep checkout and quote on exactly the same duplicate-line rule."""
+    identities={(x.id,x.variant_id,tuple(x.modifier_ids)) for x in items}
+    if len(identities) != len(items):
+        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+
+
 @app.post('/api/checkout/quote')
 def checkout_quote(request: Request, payload: CartQuote):
     throttle(request)
-    if len({(x.id,x.variant_id,tuple(x.modifier_ids)) for x in payload.items}) != len(payload.items):
-        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+    reject_duplicate_cart_lines(payload.items)
     with db() as conn:
         cfg=config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
@@ -499,8 +505,7 @@ async def checkout(request: Request, order: Checkout):
     throttle(request)
     if DB_BACKEND=='postgres-manual' and order.method=='moyasar':
         raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية')
-    if len({(x.id,x.variant_id,tuple(x.modifier_ids)) for x in order.items}) != len(order.items):
-        raise HTTPException(400, 'يوجد منتج مكرر في السلة')
+    reject_duplicate_cart_lines(order.items)
     with db() as conn:
         database.begin_write(conn)
         cfg = config(conn)
@@ -1041,28 +1046,8 @@ async def upload_product_image(product_id:str, image:UploadFile=File(...), _:boo
     with db() as conn:
         old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
     if not old:raise HTTPException(404)
-    if image.content_type not in ('image/jpeg','image/png','image/webp'):
-        raise HTTPException(415,'اختر صورة JPG أو PNG أو WEBP')
-    raw=await image.read(MAX_UPLOAD_BYTES+1)
-    await image.close()
-    if not raw or len(raw)>MAX_UPLOAD_BYTES:raise HTTPException(413,'حجم الصورة الأقصى 3 ميجابايت')
-    try:
-        with Image.open(BytesIO(raw)) as im:
-            im.verify()
-        with Image.open(BytesIO(raw)) as im:
-            if im.width*im.height>8_000_000:raise HTTPException(413,'أبعاد الصورة كبيرة جدًا')
-            oriented=ImageOps.exif_transpose(im)
-            oriented.thumbnail((1200,1200))
-            # Composite alpha explicitly so transparent pack shots stay white.
-            rgba=oriented.convert('RGBA')
-            cleaned=Image.new('RGB',rgba.size,'white')
-            cleaned.paste(rgba,mask=rgba.getchannel('A'))
-            filename=uuid.uuid4().hex+'.webp'
-            MEDIA_PATH.mkdir(parents=True,exist_ok=True)
-            file_path=MEDIA_PATH/filename
-            cleaned.save(file_path,format='WEBP',quality=85,method=4)
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
-        raise HTTPException(415,'ملف الصورة غير صالح')
+    image_url, file_path = await media_upload.save_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1200)
+    filename = file_path.name
     with db() as conn:
         # Update only if still active; remove unused file if product archived concurrently.
         cur=conn.execute('UPDATE products SET image=?, updated_at=? WHERE id=? AND archived=0',('/media/'+filename,utc_now(),product_id))
@@ -1336,26 +1321,8 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
 async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: bool=Depends(auth)):
     with db() as conn:
         banners.find(banners.checked(conn,revision),bid)
-    if image.content_type not in ('image/jpeg','image/png','image/webp'):
-        raise HTTPException(415,'اختر صورة JPG أو PNG أو WEBP')
-    raw=await image.read(MAX_UPLOAD_BYTES+1)
-    await image.close()
-    if not raw or len(raw)>MAX_UPLOAD_BYTES:raise HTTPException(413,'حجم الصورة الأقصى 3 ميجابايت')
-    file_path=None
-    try:
-        with Image.open(BytesIO(raw)) as im:im.verify()
-        with Image.open(BytesIO(raw)) as im:
-            if im.width*im.height>8_000_000:raise HTTPException(413,'أبعاد الصورة كبيرة جدًا')
-            oriented=ImageOps.exif_transpose(im)
-            oriented.thumbnail((1600,1600))
-            rgba=oriented.convert('RGBA');cleaned=Image.new('RGB',rgba.size,'white')
-            cleaned.paste(rgba,mask=rgba.getchannel('A'))
-            filename=uuid.uuid4().hex+'.webp'
-            MEDIA_PATH.mkdir(parents=True,exist_ok=True);file_path=MEDIA_PATH/filename
-            cleaned.save(file_path,format='WEBP',quality=85,method=4)
-    except (UnidentifiedImageError,OSError,ValueError,Image.DecompressionBombError):
-        if file_path:file_path.unlink(missing_ok=True)
-        raise HTTPException(415,'ملف الصورة غير صالح') from None
+    image_url, file_path = await media_upload.save_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1600)
+    filename = file_path.name
     try:
         with db() as conn:
             database.begin_write(conn)

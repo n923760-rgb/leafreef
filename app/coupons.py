@@ -5,13 +5,13 @@ SQLite BEGIN IMMEDIATE / PostgreSQL advisory locks serialize capacity checks.
 Quoting does not reserve usage; successful order creation consumes one use.
 Cancellation never silently resets usage. Disable codes instead of deleting them.
 """
-import hashlib
 import json
 import re
 from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import HTTPException
+from . import config_documents
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 KEY = 'discount_codes_v1'
@@ -63,9 +63,7 @@ class Edit(BaseModel):
 
 
 def read(conn):
-    row = conn.execute('SELECT value FROM config WHERE key=?', (KEY,)).fetchone()
-    raw = row['value'] if row else '[]'
-    return {'revision': hashlib.sha256(raw.encode()).hexdigest(), 'items': json.loads(raw)}
+    return config_documents.read(conn, KEY)
 
 
 def checked(conn, revision):

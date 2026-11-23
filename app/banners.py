@@ -1,9 +1,9 @@
 """Bounded banner documents in existing config storage; no schema migration."""
-import hashlib
 import json
 import re
 
 from fastapi import HTTPException
+from . import config_documents
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -23,9 +23,7 @@ class Edit(BaseModel):
 
 
 def read(conn):
-    row = conn.execute('SELECT value FROM config WHERE key=?', (KEY,)).fetchone()
-    raw = row['value'] if row else '[]'
-    return {'revision': hashlib.sha256(raw.encode()).hexdigest(), 'items': json.loads(raw)}
+    return config_documents.read(conn, KEY)
 
 
 def checked(conn, revision):
