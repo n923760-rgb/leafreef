@@ -92,7 +92,7 @@ def main():
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
                     expect(page.locator('#announcementTrack > span')).to_have_count(1)
                     expect(page.locator('#announcementCopy')).to_have_count(0)
-                    expect(page.locator('#storeHeadline')).to_contain_text('جاهزة لوصفاتك')
+                    expect(page.locator('#storeHeadline')).to_contain_text('خضار مقطّعة، جاهزة للطبخ')
                     assert page.locator('#announcementTrack').evaluate('e=>e.getAnimations().length')>0
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')

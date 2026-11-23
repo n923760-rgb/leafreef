@@ -5,6 +5,10 @@ function renderLanding(catalog){
   node('landingAbout').textContent=about;
   node('landingAbout').hidden=!about;
   const cities=catalog.cities??catalog.zones??[];
+  const deliveryCities=[...new Set(cities.map(({city})=>city).filter(Boolean))];
+  const heroDelivery=node('heroDelivery');
+  heroDelivery.textContent=deliveryCities.length?'التوصيل في '+new Intl.ListFormat('ar-SA').format(deliveryCities):'';
+  heroDelivery.hidden=!deliveryCities.length;
   node('deliveryOverview').hidden=!cities.length;
   node('deliveryCities').innerHTML=cities.map(c=>
     `<li><span>${esc(c.city)}</span><strong>${esc(money(c.fee_halalas))}</strong></li>`).join('');

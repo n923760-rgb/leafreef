@@ -188,8 +188,8 @@ async function init(){$('productsGrid').setAttribute('aria-busy','true');try{con
   if(typeof renderLanding==='function')renderLanding(app.catalog);
   if(typeof renderBanners==='function')renderBanners(app.catalog.banners,$('storeBanners'));
   const copy=app.catalog.storefront||{};
-  $('storeHeadline').textContent=copy.headline||'جاهزة لوصفاتك';
-  $('storeSubtitle').textContent=copy.subtitle||'خضار وفواكه مجهّزة';
+  $('storeHeadline').textContent=copy.headline||'خضار مقطّعة، جاهزة للطبخ';
+  $('storeSubtitle').textContent=copy.subtitle||'وفّر وقت التقطيع. اختر خضارك ومكساتك للطبخ.';
   $('storeFootnote').textContent=copy.footnote||'الصور توضيحية · تعليمات الحفظ على العبوة';
   $('storePromoTitle').textContent=copy.promo_title||'';
   $('storePromoText').textContent=copy.promo_text||'';
