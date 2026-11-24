@@ -79,7 +79,10 @@ def main():
                     expect(store.locator('#landingMinimum')).to_have_text('الطلب دون حد أدنى')
                     store.set_viewport_size({'width':390,'height':480})
                     back=store.locator('#backToProducts')
-                    back.scroll_into_view_if_needed()
+                    # Simulate a long catalog with the single product in this fixture.
+                    store.locator('#productsGrid').evaluate("grid => grid.style.minHeight = '100vh'")
+                    store.evaluate("window.scrollTo({top: document.body.scrollHeight, behavior: 'instant'})")
+                    expect(back).to_be_in_viewport()
                     expect(store.locator('#search')).not_to_be_in_viewport()
                     back.click()
                     expect(store.locator('#search')).to_be_in_viewport()
