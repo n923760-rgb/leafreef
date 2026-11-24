@@ -130,7 +130,10 @@ def main(webkit=False):
                     for width in (320,390,768,1280):
                         store.set_viewport_size({'width':width,'height':900});store.goto(base)
                         expect(store.locator('#featuredProducts article')).to_have_count(1)
-                        expect(store.locator('#landingAbout')).to_have_text('خضار مجهّزة لوصفاتك')
+                        footer=store.locator('.storeFooter')
+                        expect(footer.locator('#landingAbout')).to_have_text('خضار مجهّزة لوصفاتك')
+                        expect(footer.locator('ol li')).to_have_count(3)
+                        expect(footer).to_contain_text('كيف أطلب؟')
                         assert store.locator('h1').count()==1
                         expect(store.locator('.landingHero a, .landingHero button')).to_have_count(0)
                         expect(store.locator('.landingHero img')).to_have_count(1)
@@ -205,6 +208,7 @@ def main(webkit=False):
                     page.locator('#storefrontContentSettings > summary').click()
                     page.locator('#cfg-storefront_headline').fill('خضار جاهزة لطبختك')
                     page.locator('#cfg-storefront_subtitle').fill('اختيارك من المكسات')
+                    page.locator('#cfg-storefront_about').fill('نبذة محدثة من لوحة الإدارة')
                     page.locator('#previewStorefrontCopy').click()
                     expect(page.locator('#storefrontCopyPreview')).to_contain_text('خضار جاهزة لطبختك')
                     page.once('dialog',lambda dialog:dialog.accept())
@@ -214,6 +218,7 @@ def main(webkit=False):
                     store.goto(base)
                     expect(store.locator('#storeHeadline')).to_have_text('خضار جاهزة لطبختك')
                     expect(store.locator('#storeSubtitle')).to_have_text('اختيارك من المكسات')
+                    expect(store.locator('.storeFooter #landingAbout')).to_have_text('نبذة محدثة من لوحة الإدارة')
                     assert not errors,errors
                     browser.close()
             print('PASS: landing and admin at 320/390/768/1280, real coupon creation, invalid code, city invalidation, free shipping, removal, discounted order and tracking')

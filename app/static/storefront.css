@@ -35,7 +35,6 @@
   height: 100%;
   object-fit: contain;
 }
-.landingAbout { margin-block: 24px 8px; line-height: 1.7; overflow-wrap: anywhere; }
 .catalogAnchor { scroll-margin-top: 16px; }
 #catalogStart:focus { outline: none; }
 #backToProducts { -webkit-tap-highlight-color: transparent; }
@@ -46,15 +45,45 @@
 .featuredSection h2 { font-size: 22px; color: #24492f; }
 .featuredSection h3 { font-size: 16px; margin: 6px 0; }
 .storeFooter {
+  margin-block-start: 28px;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid #e2e9dd;
+  border-radius: 20px;
+  background: #f0f5eb;
+  color: #334b37;
+}
+.storeFooterInfo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 36px;
+}
+.storeFooter h2 { margin: 0 0 6px; font-size: 19px; color: #173f32; }
+.storeFooterInfo p,
+.storeFooterInfo ol { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+.storeFooterInfo p { white-space: pre-line; }
+.storeFooterInfo ol { padding-inline-start: 1.4em; }
+.storeFooterMeta {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 12px 18px;
-  padding: 16px 0;
-  border-top: 1px solid #e2e9dd;
-  color: #43573e;
+  gap: 8px 16px;
+  margin-block-start: 16px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid #dce6d6;
 }
-.storeFooter a { font-size: 14px; color: #3e6946; }
+.storeFooterMeta .simpleFootnote { margin: 0; text-align: start; }
+.storeFooterMeta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #3e6946;
+}
+@media (max-width: 640px) {
+  .storeFooterInfo { grid-template-columns: minmax(0, 1fr); }
+}
 .storePage { padding-bottom: 0; }
 .storePage .simpleMain { padding-bottom: 100px; }
 .storePage:has(#basketBar[hidden]) .simpleMain { padding-bottom: 24px; }
@@ -99,4 +128,4 @@
 .couponBox{border:1px solid #dce5d7;border-radius:12px;padding:12px;margin-bottom:18px}.couponBox summary{cursor:pointer;font-weight:700}.couponEntry{display:flex;align-items:stretch;gap:8px}.couponEntry input{min-width:0;flex:1;margin:0;border:1px solid #d4dfcf;border-radius:10px;padding:10px 12px;background:#fff;color:#213c32}.couponEntry button{flex-shrink:0}.couponSaving{color:#2d6b3e}.couponList{display:grid;gap:8px;margin-bottom:18px}.couponListItem{text-align:start;white-space:normal;overflow-wrap:anywhere}.featuredProductChoices{max-height:250px;overflow:auto}.couponBox [hidden],.couponSaving[hidden]{display:none!important}#couponFields{min-width:0;border:1px solid #dce5d7;border-radius:10px;padding:14px}#couponCode{text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){html:focus-within{scroll-behavior:smooth}}
 
-.storePolicies{padding:4px 0 20px}.storePolicies details{border-block-start:1px solid #e2e9dd;padding:16px 0}.storePolicies summary{font-weight:700;cursor:pointer}.storePolicies p{white-space:pre-line;line-height:1.9;overflow-wrap:anywhere}
+.storePolicies{margin-block-start:16px}.storePolicies details{border-block-start:1px solid #dce6d6;padding-block:10px}.storePolicies summary{font-weight:700;cursor:pointer}.storePolicies p{white-space:pre-line;line-height:1.9;overflow-wrap:anywhere}
