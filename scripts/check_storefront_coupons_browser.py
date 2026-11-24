@@ -83,10 +83,12 @@ def main():
                     store.locator('#productsGrid').evaluate("grid => grid.style.minHeight = '100vh'")
                     store.evaluate("window.scrollTo({top: document.body.scrollHeight, behavior: 'instant'})")
                     expect(back).to_be_in_viewport()
-                    expect(store.locator('#search')).not_to_be_in_viewport()
+                    catalog_start=store.locator('#catalogStart')
+                    assert catalog_start.bounding_box()['y'] < 0
                     back.click()
                     expect(store.locator('#search')).to_be_in_viewport()
-                    expect(store.locator('#catalogStart')).to_be_focused()
+                    expect(catalog_start).to_be_focused()
+                    assert 0 <= catalog_start.bounding_box()['y'] <= 24
                     assert store.locator('#catalogStart').evaluate("node => getComputedStyle(node).outlineStyle") == 'none'
                     store.set_viewport_size({'width':390,'height':850})
                     store.goto(base)
