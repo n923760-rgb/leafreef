@@ -11,6 +11,18 @@ async function fixture(overrides={}){
   vm.runInContext(code,context);await new Promise(r=>setImmediate(r));
   return {node,run:s=>vm.runInContext(s,context)};
 }
+test('basket delivery note appears with a city and omits generic fee text',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.shipping_note='نؤكد الموعد بعد مراجعة الطلب';calcUI()");
+ assert.equal(node('basketDeliveryNote').hidden,true);
+ node('basketCity').value='zone';
+ run('calcUI()');
+ assert.equal(node('basketDeliveryNote').textContent,'نؤكد الموعد بعد مراجعة الطلب');
+ assert.equal(node('basketDeliveryNote').hidden,false);
+ run("app.catalog.shipping_note='  رسوم التوصيل حسب المدينة  ';calcUI()");
+ assert.equal(node('basketDeliveryNote').hidden,true);
+ assert.equal(node('basketDeliveryNote').textContent,'');
+});
 test('quantity and shipping totals use integer halalas',async()=>{const {node,run}=await fixture();run("updateQty('onion',1);updateQty('onion',1)");assert.equal(run('subtotal()'),1100);node('basketCity').value='zone';run('calcUI()');assert.equal(run('deliveryFee()'),1000);assert.match(node('grandTotal').textContent,/٢١/);});
 test('empty basket and minimum order gate continuation',async()=>{const {node,run}=await fixture();assert.equal(node('continueCheckout').disabled,true);run("app.catalog.minimum_halalas=1000;updateQty('onion',1)");assert.equal(node('continueCheckout').disabled,true);run("updateQty('onion',1)");assert.equal(node('continueCheckout').disabled,false);});
 test('closed store cannot add or continue',async()=>{const {node,run}=await fixture();run("app.catalog.shop_active=false;updateQty('onion',1);calcUI()");assert.equal(run('count()'),0);assert.equal(node('continueCheckout').disabled,true);});

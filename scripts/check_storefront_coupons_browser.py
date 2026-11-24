@@ -40,7 +40,11 @@ def check_webkit_checkout(pw, base, api, zones):
         store.locator('#mobileOpenCart').tap()
 
         city = store.locator('#basketCity')
+        note = store.locator('#basketDeliveryNote')
+        expect(note).to_be_hidden()
         city.select_option(zones[0])
+        expect(note).to_have_text('نؤكد موعد التوصيل بعد مراجعة الطلب')
+        expect(note).to_be_visible()
         expect(store.locator('#basketShipping')).to_have_text(re.compile(r'[١1][٠0]'))
         city.select_option(zones[1])
         expect(store.locator('#basketShipping')).to_have_text(re.compile(r'[١1][٥5]'))
@@ -107,6 +111,8 @@ def main(webkit=False):
                 config={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,
                         'moyasar_active':False,'minimum_halalas':5000 if webkit else 0,'storefront_about':'خضار مجهّزة لوصفاتك',
                         'storefront_featured_ids':['BAS-ONI-150']}
+                if webkit:
+                    config['shipping_note']='نؤكد موعد التوصيل بعد مراجعة الطلب'
                 assert api.put('/api/admin/config',json=config).status_code==200
                 with sync_playwright() as pw:
                     if webkit:
@@ -183,6 +189,7 @@ def main(webkit=False):
                     store.locator('#openCart').click()
                     expect(contact).to_be_hidden()
                     store.locator('#basketCity').select_option(zones[0])
+                    expect(store.locator('#basketDeliveryNote')).to_be_hidden()
                     store.locator('.couponBox summary').click();store.locator('#couponInput').fill('WRONG')
                     store.locator('#applyCoupon').click();expect(store.locator('#couponMessage')).to_contain_text('غير صالح')
                     expect(store.locator('#basketDiscountRow')).to_be_hidden()
