@@ -1,18 +1,21 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const shop=fs.readFileSync(path.join(__dirname,'../app/static/shop.js'),'utf8');
 const script=shop.slice(0,shop.indexOf('const app='))+fs.readFileSync(path.join(__dirname,'../app/static/landing.js'),'utf8');
-function fixture(){const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:'',hidden:false});return nodes.get(id);};const context=vm.createContext({Intl,document:{getElementById:node},weightLabel:()=> '150 جم'});vm.runInContext(script,context);return {node,render:data=>{context.catalog=data;vm.runInContext('renderLanding(catalog)',context);}};}
-test('delivery summary uses the configured minimum and hides blank owner policies',()=>{
- const {node,render}=fixture();render({cities:[{city:'أبها',fee_halalas:1200}],minimum_halalas:5000,shipping_note:'ملاحظة المالك',products:[],storefront:{}});
+function fixture(){const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:'',hidden:false,removeAttribute(name){delete this[name];}});return nodes.get(id);};const context=vm.createContext({Intl,document:{getElementById:node},weightLabel:()=> '150 جم'});vm.runInContext(script,context);return {node,render:data=>{context.catalog=data;vm.runInContext('renderLanding(catalog)',context);}};}
+test('floating contact follows the configured WhatsApp link and hides blank owner policies',()=>{
+ const {node,render}=fixture();render({contact_url:'https://wa.me/966500000000',products:[],storefront:{}});
  assert.equal(node('landingMedia').hidden,true);
- assert.equal(node('deliveryOverview').hidden,false);
- assert.match(node('landingMinimum').textContent,/الحد الأدنى للطلب ٥٠/);assert.equal(node('landingAbout').hidden,true);assert.equal(node('storePolicies').hidden,true);assert.equal(node('featuredSection').hidden,true);
+ assert.equal(node('storeContact').hidden,false);
+ assert.equal(node('storeContact').href,'https://wa.me/966500000000');
+ render({products:[],storefront:{}});
+ assert.equal(node('storeContact').hidden,true);
+ assert.equal(node('storeContact').href,undefined);
+ assert.equal(node('landingAbout').hidden,true);assert.equal(node('storePolicies').hidden,true);assert.equal(node('featuredSection').hidden,true);
 });
 test('owner introduction and policy text remain literal, featured names escape HTML',()=>{
  const {node,render}=fixture();render({cities:[],products:[{id:'onion',name:'<script>x</script>',image:'/static/test.webp',price_halalas:550}],storefront:{about:'<b>نبذة</b>',featured_ids:['onion'],returns_policy:'<img onerror=x>'}});
  assert.equal(node('landingMedia').hidden,false);
  assert.match(node('landingMedia').innerHTML,/src="\/static\/test.webp" alt="&lt;script&gt;/);
- assert.equal(node('deliveryOverview').hidden,true);
  assert.equal(node('landingAbout').textContent,'<b>نبذة</b>');assert.equal(node('landingAbout').hidden,false);assert.equal(node('returnsPolicyText').textContent,'<img onerror=x>');assert.equal(node('storePolicies').hidden,false);assert.equal(node('deliveryPolicy').hidden,true);assert.match(node('featuredProducts').innerHTML,/&lt;script&gt;/);assert.doesNotMatch(node('featuredProducts').innerHTML,/<script>/);
 });
 

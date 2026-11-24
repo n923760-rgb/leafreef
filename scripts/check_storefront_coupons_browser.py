@@ -1,5 +1,7 @@
 """Synthetic mobile landing/admin/coupon journey; no VPS or provider access."""
+import argparse
 import os
+import re
 from pathlib import Path
 import secrets
 import socket
@@ -12,7 +14,72 @@ import httpx
 from playwright.sync_api import expect, sync_playwright
 
 
-def main():
+def check_webkit_checkout(pw, base, api, zones):
+    browser = pw.webkit.launch()
+    try:
+        context = browser.new_context(**pw.devices['iPhone 13'])
+        store = context.new_page()
+        errors = []
+        store.on('pageerror', lambda error: errors.append(str(error)))
+        store.goto(base)
+
+        contact = store.locator('#storeContact')
+        expect(contact).to_be_in_viewport()
+        expect(contact).to_have_attribute('href', 'https://wa.me/966500000000')
+        store.locator('#productsGrid button[data-delta="1"]').tap()
+        basket_bar = store.locator('#basketBar')
+        expect(basket_bar).to_be_visible()
+        contact_box = contact.bounding_box()
+        assert contact_box['y'] + contact_box['height'] < basket_bar.bounding_box()['y']
+        store.locator('#mobileOpenCart').tap()
+        expect(contact).to_be_hidden()
+        expect(store.locator('#continueCheckout')).to_be_disabled()
+        expect(store.locator('#minimumNote')).to_contain_text('الحد الأدنى للطلب')
+        store.locator('#closeCart').tap()
+        store.locator('#productsGrid button[data-delta="1"]').tap()
+        store.locator('#mobileOpenCart').tap()
+
+        city = store.locator('#basketCity')
+        city.select_option(zones[0])
+        expect(store.locator('#basketShipping')).to_have_text(re.compile(r'[١1][٠0]'))
+        city.select_option(zones[1])
+        expect(store.locator('#basketShipping')).to_have_text(re.compile(r'[١1][٥5]'))
+        expect(store.locator('#basketGrandTotal')).to_have_text(re.compile(r'[٦6][٥5]'))
+        store.locator('#continueCheckout').tap()
+        store.locator('#customer').fill('عميل اصطناعي')
+        store.locator('#phone').fill('0500000000')
+
+        checkout_url = base + '/api/checkout'
+        first_requests = []
+
+        def drop_response_after_save(route):
+            first_requests.append(route.request.post_data_json)
+            response = route.fetch()
+            assert response.ok, f'Initial checkout failed with HTTP {response.status}'
+            route.abort()
+
+        store.route(checkout_url, drop_response_after_save, times=1)
+        store.locator('#submitOrder').tap()
+        expect(store.locator('#checkoutError')).to_be_visible()
+        assert len(first_requests) == 1 and first_requests[0]['request_key']
+        orders = api.get('/api/admin/data').json()['orders']
+        assert len(orders) == 1 and orders[0]['total'] == 6500
+
+        with store.expect_request(lambda request: request.url == checkout_url
+                                  and request.method == 'POST') as retry:
+            store.locator('#submitOrder').tap()
+        assert retry.value.post_data_json['request_key'] == first_requests[0]['request_key']
+        store.wait_for_url('**/status?**')
+        expect(store.locator('#statusError')).to_be_hidden()
+        assert store.evaluate("new URLSearchParams(location.search).get('ref')") == orders[0]['id']
+        assert len(api.get('/api/admin/data').json()['orders']) == 1
+        assert not errors, errors
+    finally:
+        browser.close()
+    print('PASS: iPhone 13 WebKit checkout, WhatsApp placement, minimum, city totals, lost-response retry and tracking')
+
+
+def main(webkit=False):
     with tempfile.TemporaryDirectory(prefix='leafreef-coupon-browser-') as folder:
         with socket.socket() as probe:
             probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
@@ -32,16 +99,19 @@ def main():
                     except httpx.RequestError:pass
                     assert server.poll() is None;time.sleep(.1)
                 else:raise AssertionError('Synthetic server unavailable')
-                assert api.put('/api/admin/products/BAS-ONI-150',json={'enabled':True,'price_halalas':550}).status_code==200
+                assert api.put('/api/admin/products/BAS-ONI-150',json={'enabled':True,'price_halalas':2500 if webkit else 550}).status_code==200
                 zones=[]
                 for city,fee in [('أبها',1000),('خميس مشيط',1500)]:
                     response=api.post('/api/admin/cities',json={'city':city,'district':'','fee_halalas':fee,'enabled':True})
                     assert response.status_code==200;zones.append(response.json()['id'])
                 config={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,
-                        'moyasar_active':False,'minimum_halalas':0,'storefront_about':'خضار مجهّزة لوصفاتك',
+                        'moyasar_active':False,'minimum_halalas':5000 if webkit else 0,'storefront_about':'خضار مجهّزة لوصفاتك',
                         'storefront_featured_ids':['BAS-ONI-150']}
                 assert api.put('/api/admin/config',json=config).status_code==200
                 with sync_playwright() as pw:
+                    if webkit:
+                        check_webkit_checkout(pw, base, api, zones)
+                        return
                     browser=pw.chromium.launch(executable_path=os.getenv('LEAFREEF_BROWSER_EXECUTABLE'))
                     context=browser.new_context(http_credentials={'username':'qa','password':password,'origin':base})
                     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
@@ -64,8 +134,12 @@ def main():
                         assert store.locator('h1').count()==1
                         expect(store.locator('.landingHero a, .landingHero button')).to_have_count(0)
                         expect(store.locator('.landingHero img')).to_have_count(1)
-                        expect(store.locator('#deliveryOverview')).to_contain_text('رسوم التوصيل حسب المدينة')
-                        expect(store.locator('#deliveryOverview')).not_to_contain_text('خميس مشيط')
+                        expect(store.locator('#deliveryOverview')).to_have_count(0)
+                        contact=store.locator('#storeContact')
+                        expect(contact).to_be_in_viewport()
+                        expect(contact).to_have_attribute('href','https://wa.me/966500000000')
+                        assert contact.evaluate("node => getComputedStyle(node).position") == 'fixed'
+                        assert contact.bounding_box()['height'] >= 44
                         assert store.locator('.simpleBrand img').bounding_box()['height'] >= 82
                         expect(store.locator('#search')).to_be_in_viewport()
                         if width<=390:
@@ -76,7 +150,6 @@ def main():
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
                     expect(store.locator('#search')).to_be_in_viewport()
-                    expect(store.locator('#landingMinimum')).to_have_text('الطلب دون حد أدنى')
                     store.set_viewport_size({'width':390,'height':480})
                     back=store.locator('#backToProducts')
                     # Simulate a long catalog with the single product in this fixture.
@@ -100,7 +173,13 @@ def main():
                     store.set_viewport_size({'width':390,'height':850})
                     store.locator('#productsGrid button[data-delta="1"]').click()
                     store.locator('#productsGrid button[data-delta="1"]').click()
-                    store.locator('#openCart').click();store.locator('#basketCity').select_option(zones[0])
+                    basket_bar=store.locator('#basketBar')
+                    expect(basket_bar).to_be_visible()
+                    contact_box=contact.bounding_box()
+                    assert contact_box['y'] + contact_box['height'] < basket_bar.bounding_box()['y']
+                    store.locator('#openCart').click()
+                    expect(contact).to_be_hidden()
+                    store.locator('#basketCity').select_option(zones[0])
                     store.locator('.couponBox summary').click();store.locator('#couponInput').fill('WRONG')
                     store.locator('#applyCoupon').click();expect(store.locator('#couponMessage')).to_contain_text('غير صالح')
                     expect(store.locator('#basketDiscountRow')).to_be_hidden()
@@ -144,4 +223,7 @@ def main():
             except subprocess.TimeoutExpired:server.kill();server.wait(timeout=5)
 
 
-if __name__=='__main__':main()
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--webkit', action='store_true', help='Run the iPhone-emulated checkout journey')
+    main(webkit=parser.parse_args().webkit)

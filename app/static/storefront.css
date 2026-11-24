@@ -45,14 +45,6 @@
 .landingSectionHeading a { font-size: 13px; color: #3b6845; }
 .featuredSection h2 { font-size: 22px; color: #24492f; }
 .featuredSection h3 { font-size: 16px; margin: 6px 0; }
-.deliveryOverview {
-  margin-block: 24px 12px;
-  padding-block-start: 12px;
-  border-block-start: 1px solid #e2e9dd;
-  color: #43573e;
-}
-.deliveryOverview h2 { margin: 0 0 4px; font-size: 16px; }
-.deliveryOverview p { margin: 0; line-height: 1.7; }
 .storeFooter {
   display: flex;
   justify-content: space-between;
@@ -66,6 +58,35 @@
 .storePage { padding-bottom: 0; }
 .storePage .simpleMain { padding-bottom: 100px; }
 .storePage:has(#basketBar[hidden]) .simpleMain { padding-bottom: 24px; }
+.floatingContact {
+  position: fixed;
+  z-index: 24;
+  inset-inline-end: max(calc(16px + env(safe-area-inset-left)), calc((100% - 790px) / 2));
+  inset-block-end: calc(16px + env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #176a44;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 3px 12px #173f3233;
+}
+.floatingContact:hover { background: #125536; }
+.storePage:has(#basketBar:not([hidden])) .floatingContact {
+  inset-block-end: calc(96px + env(safe-area-inset-bottom));
+}
+.storePage:has(#storeContact:not([hidden])) .simpleMain {
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.storePage:has(#storeContact:not([hidden])):has(#basketBar:not([hidden])) .simpleMain {
+  padding-bottom: calc(160px + env(safe-area-inset-bottom));
+}
+.storePage:has(#cartOverlay:not([hidden])) .floatingContact,
+.storePage:has(#customerProduct[open]) .floatingContact { display: none; }
 .storePage .simpleBrand { flex-basis: 180px; }
 .storePage .simpleBrand img { width: 100%; height: 108px; object-fit: contain; }
 @media (max-width: 640px) {
