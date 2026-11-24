@@ -64,8 +64,12 @@ def main():
                         assert store.locator('h1').count()==1
                         expect(store.locator('.landingHero a, .landingHero button')).to_have_count(0)
                         expect(store.locator('.landingHero img')).to_have_count(1)
-                        expect(store.locator('#deliveryOverview')).to_contain_text('رسوم التوصيل حسب المدينة')
-                        expect(store.locator('#deliveryOverview')).not_to_contain_text('خميس مشيط')
+                        expect(store.locator('#deliveryOverview')).to_have_count(0)
+                        contact=store.locator('#storeContact')
+                        expect(contact).to_be_in_viewport()
+                        expect(contact).to_have_attribute('href','https://wa.me/966500000000')
+                        assert contact.evaluate("node => getComputedStyle(node).position") == 'fixed'
+                        assert contact.bounding_box()['height'] >= 44
                         assert store.locator('.simpleBrand img').bounding_box()['height'] >= 82
                         expect(store.locator('#search')).to_be_in_viewport()
                         if width<=390:
@@ -76,7 +80,6 @@ def main():
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
                     expect(store.locator('#search')).to_be_in_viewport()
-                    expect(store.locator('#landingMinimum')).to_have_text('الطلب دون حد أدنى')
                     store.set_viewport_size({'width':390,'height':480})
                     back=store.locator('#backToProducts')
                     # Simulate a long catalog with the single product in this fixture.
@@ -100,7 +103,13 @@ def main():
                     store.set_viewport_size({'width':390,'height':850})
                     store.locator('#productsGrid button[data-delta="1"]').click()
                     store.locator('#productsGrid button[data-delta="1"]').click()
-                    store.locator('#openCart').click();store.locator('#basketCity').select_option(zones[0])
+                    basket_bar=store.locator('#basketBar')
+                    expect(basket_bar).to_be_visible()
+                    contact_box=contact.bounding_box()
+                    assert contact_box['y'] + contact_box['height'] < basket_bar.bounding_box()['y']
+                    store.locator('#openCart').click()
+                    expect(contact).to_be_hidden()
+                    store.locator('#basketCity').select_option(zones[0])
                     store.locator('.couponBox summary').click();store.locator('#couponInput').fill('WRONG')
                     store.locator('#applyCoupon').click();expect(store.locator('#couponMessage')).to_contain_text('غير صالح')
                     expect(store.locator('#basketDiscountRow')).to_be_hidden()
