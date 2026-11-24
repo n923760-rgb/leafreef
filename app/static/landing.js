@@ -1,6 +1,12 @@
 'use strict';
 function renderLanding(catalog){
   const node=id=>document.getElementById(id),copy=catalog.storefront||{};
+  const media = node('landingMedia');
+  const photographedProduct = catalog.products.find(product => product.image);
+  media.hidden = !photographedProduct;
+  media.innerHTML = photographedProduct
+    ? `<img class="landingPhoto" src="${esc(photographedProduct.image)}" alt="${esc(photographedProduct.name)}" fetchpriority="high">`
+    : '';
   const about=copy.about||'';
   node('landingAbout').textContent=about;
   node('landingAbout').hidden=!about;
