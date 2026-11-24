@@ -62,19 +62,17 @@ def main():
                         expect(store.locator('#featuredProducts article')).to_have_count(1)
                         expect(store.locator('#landingAbout')).to_have_text('خضار مجهّزة لوصفاتك')
                         assert store.locator('h1').count()==1
-                        expect(store.locator('.landingHero a')).to_have_count(1)
+                        expect(store.locator('.landingHero a, .landingHero button')).to_have_count(0)
                         expect(store.locator('.landingHero img')).to_have_count(1)
                         expect(store.locator('#deliveryCities')).not_to_be_visible()
                         expect(store.locator('#search')).to_be_in_viewport()
                         if width<=390:
                             search_box=store.locator('#search').bounding_box()
-                            assert search_box and search_box['y']+search_box['height']<=450, f'Search too far from top at {width}px'
+                            assert search_box and search_box['y']+search_box['height']<=375, f'Search too far from top at {width}px'
                         assert store.locator('#featuredSection').bounding_box()['y']>store.locator('#productsGrid').bounding_box()['y']
                         assert store.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Store overflow {width}'
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
-                    store.locator('.landingShop').click()
-                    expect(store).to_have_url(base+'/#catalogStart')
                     expect(store.locator('#search')).to_be_in_viewport()
                     store.locator('#deliveryOverview summary').click()
                     expect(store.locator('#deliveryCities')).to_contain_text('خميس مشيط')
@@ -112,6 +110,18 @@ def main():
                     orders=api.get('/api/admin/data').json()['orders'];assert len(orders)==1
                     assert orders[0]['total']==2490 and orders[0]['discount']['discount_halalas']==110
                     assert orders[0]['payment_status']=='awaiting_confirmation'
+                    page.locator('#storefrontContentSettings > summary').click()
+                    page.locator('#cfg-storefront_headline').fill('خضار جاهزة لطبختك')
+                    page.locator('#cfg-storefront_subtitle').fill('اختيارك من المكسات')
+                    page.locator('#previewStorefrontCopy').click()
+                    expect(page.locator('#storefrontCopyPreview')).to_contain_text('خضار جاهزة لطبختك')
+                    page.once('dialog',lambda dialog:dialog.accept())
+                    with page.expect_response(lambda response: response.url==base+'/api/admin/config' and response.request.method=='PUT') as saved:
+                        page.locator('#saveSettings').click()
+                    assert saved.value.ok
+                    store.goto(base)
+                    expect(store.locator('#storeHeadline')).to_have_text('خضار جاهزة لطبختك')
+                    expect(store.locator('#storeSubtitle')).to_have_text('اختيارك من المكسات')
                     assert not errors,errors
                     browser.close()
             print('PASS: landing and admin at 320/390/768/1280, real coupon creation, invalid code, city invalidation, free shipping, removal, discounted order and tracking')

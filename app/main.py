@@ -288,8 +288,8 @@ def catalog():
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     # Public storefront copy is owner-editable; defaults retain the prior display.
     storefront = {
-        'headline':cfg.get('storefront_headline', '').strip() or 'جاهزة لوصفاتك',
-        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'خضار وفواكه مجهّزة',
+        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، جاهزة للطبخ',
+        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'وفّر وقت التقطيع.',
         'footnote':cfg.get('storefront_footnote', '').strip() or 'الصور توضيحية · تعليمات الحفظ على العبوة',
         'promo_title':cfg.get('storefront_promo_title', '').strip(),
         'promo_text':cfg.get('storefront_promo_text', '').strip(),

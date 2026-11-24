@@ -64,6 +64,11 @@ def main():
                         page.evaluate('document.fonts.ready')
                         assert page.evaluate("document.fonts.check('400 16px Leafreef')")
                         expect(page.locator('.product')).to_have_count(4)
+                        expect(page.locator('#categories [data-category]')).to_have_count(2)
+                        expect(page.locator('#landingMedia img')).to_be_visible()
+                        assert page.locator('#landingMedia img').get_attribute('src') == page.locator('.pImage img').first.get_attribute('src')
+                        page.locator('#landingMedia img').evaluate('img=>img.decode()')
+                        expect(page.locator('#search')).to_be_in_viewport()
                         expect(page.locator('#announcementTrack > span')).to_have_count(1)
                         assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر'
                         page.locator('.pImage img').evaluate_all('(imgs)=>Promise.all(imgs.map(i=>i.decode()))')
@@ -92,7 +97,7 @@ def main():
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
                     expect(page.locator('#announcementTrack > span')).to_have_count(1)
                     expect(page.locator('#announcementCopy')).to_have_count(0)
-                    expect(page.locator('#storeHeadline')).to_contain_text('جاهزة لوصفاتك')
+                    expect(page.locator('#storeHeadline')).to_contain_text('خضار مقطّعة، جاهزة للطبخ')
                     assert page.locator('#announcementTrack').evaluate('e=>e.getAnimations().length')>0
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')
