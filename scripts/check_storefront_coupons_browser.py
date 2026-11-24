@@ -110,8 +110,7 @@ def main():
                     orders=api.get('/api/admin/data').json()['orders'];assert len(orders)==1
                     assert orders[0]['total']==2490 and orders[0]['discount']['discount_halalas']==110
                     assert orders[0]['payment_status']=='awaiting_confirmation'
-                    copy_settings=page.locator('details').filter(has=page.locator('#cfg-storefront_headline'))
-                    copy_settings.locator('summary').click()
+                    page.locator('#storefrontContentSettings > summary').click()
                     page.locator('#cfg-storefront_headline').fill('خضار جاهزة لطبختك')
                     page.locator('#cfg-storefront_subtitle').fill('اختيارك من المكسات')
                     page.locator('#previewStorefrontCopy').click()
