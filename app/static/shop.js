@@ -202,6 +202,14 @@ async function init(){$('productsGrid').setAttribute('aria-busy','true');try{con
   $('storePromo').hidden=!(copy.promo_enabled&&copy.promo_title?.trim());
   const announcement=$('storeAnnouncement');if(announcement){$('announcementText').textContent=app.catalog.announcement||'';announcement.hidden=!$('announcementText').textContent.trim();}categoryUI();productUI();setupForm();cartUI();openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
 $('categories').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;app.category=b.dataset.category;document.querySelectorAll('#categories button').forEach(el=>{const active=el.dataset.category===app.category;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});productUI();b.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});$('categoryTitle').scrollIntoView({block:'start',behavior:'auto'});});
+document.addEventListener('click', event => {
+  if (!event.target.closest('#backToProducts')) return;
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const catalogStart = $('catalogStart');
+  catalogStart.focus({preventScroll: true});
+  catalogStart.scrollIntoView({block: 'start', behavior: 'instant'});
+});
 document.addEventListener('click',e=>{const share=e.target.closest('[data-copy-product]');if(share){copyProductLink(share.dataset.copyProduct);return;}if(e.target.id==='saveCartChoice'){saveCartChoice();return;}const edit=e.target.closest('[data-edit-choice]');if(edit){editCartChoice(edit.dataset.editChoice);return;}if(e.target.id==='resetFilters'){app.category='all';app.query='';$('search').value='';categoryUI();productUI();$('search').focus();return;}const detail=e.target.closest('[data-product]');if(detail){app.selection=null;showProduct(detail.dataset.product);}const remove=e.target.closest('[data-remove]');if(remove){delete app.cart[remove.dataset.remove];saveCart();cartUI();productUI();}if(e.target.id==='acceptCartPrices'){for(const x of cartItems())app.cart[x.p.id]={qty:x.qty,unit_halalas:x.p.price_halalas};saveCart();cartUI();}const btn=e.target.closest('button[data-delta]');if(btn)updateQty(btn.dataset.id,Number(btn.dataset.delta));});
 $('search').addEventListener('input',e=>{app.query=e.target.value;productUI();});$('basketCity').addEventListener('change',calcUI);
 $('openCart').onclick=showCart;$('mobileOpenCart').onclick=showCart;$('closeCart').onclick=closeCart;$('closeShade').onclick=closeCart;$('submitOrder').onclick=checkout;init();

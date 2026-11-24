@@ -64,7 +64,9 @@ def main():
                         assert store.locator('h1').count()==1
                         expect(store.locator('.landingHero a, .landingHero button')).to_have_count(0)
                         expect(store.locator('.landingHero img')).to_have_count(1)
-                        expect(store.locator('#deliveryCities')).not_to_be_visible()
+                        expect(store.locator('#deliveryOverview')).to_contain_text('رسوم التوصيل حسب المدينة')
+                        expect(store.locator('#deliveryOverview')).not_to_contain_text('خميس مشيط')
+                        assert store.locator('.simpleBrand img').bounding_box()['height'] >= 82
                         expect(store.locator('#search')).to_be_in_viewport()
                         if width<=390:
                             search_box=store.locator('#search').bounding_box()
@@ -74,10 +76,21 @@ def main():
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
                     expect(store.locator('#search')).to_be_in_viewport()
-                    store.locator('#deliveryOverview summary').click()
-                    expect(store.locator('#deliveryCities')).to_contain_text('خميس مشيط')
-                    expect(store.locator('#deliveryCities')).to_be_visible()
-                    store.locator('#deliveryOverview summary').click()
+                    expect(store.locator('#landingMinimum')).to_have_text('الطلب دون حد أدنى')
+                    store.set_viewport_size({'width':390,'height':480})
+                    back=store.locator('#backToProducts')
+                    # Simulate a long catalog with the single product in this fixture.
+                    store.locator('#productsGrid').evaluate("grid => grid.style.minHeight = '100vh'")
+                    store.evaluate("window.scrollTo({top: document.body.scrollHeight, behavior: 'instant'})")
+                    expect(back).to_be_in_viewport()
+                    catalog_start=store.locator('#catalogStart')
+                    assert catalog_start.bounding_box()['y'] < 0
+                    back.click()
+                    expect(store.locator('#search')).to_be_in_viewport()
+                    expect(catalog_start).to_be_focused()
+                    assert 0 <= catalog_start.bounding_box()['y'] <= 24
+                    assert store.locator('#catalogStart').evaluate("node => getComputedStyle(node).outlineStyle") == 'none'
+                    store.set_viewport_size({'width':390,'height':850})
                     store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
