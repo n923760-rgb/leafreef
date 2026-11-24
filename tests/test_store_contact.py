@@ -42,7 +42,7 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
                  bank_active=False, moyasar_active=False, minimum_halalas=0)
     defaults = client.get('/api/catalog').json()['storefront']
     assert defaults['headline'] == 'خضار مقطّعة، جاهزة للطبخ'
-    assert defaults['subtitle'] == 'وفّر وقت التقطيع. اختر خضارك ومكساتك للطبخ.'
+    assert defaults['subtitle'] == 'وفّر وقت التقطيع.'
     assert not defaults['promo_enabled']
 
     content = {

@@ -1,10 +1,10 @@
-/* Storefront introduction and product navigation. */
+/* Compact storefront introduction. */
 .landingHero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(34%, 214px);
+  grid-template-columns: minmax(0, 1fr) min(30%, 156px);
   align-items: center;
   gap: clamp(12px, 3vw, 36px);
-  padding: clamp(14px, 2.6vw, 28px);
+  padding: clamp(12px, 2vw, 20px);
   margin-block: 8px 14px;
   border-radius: 20px;
   background: #173f32;
@@ -18,30 +18,17 @@
   color: inherit;
 }
 .landingSubtitle {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: clamp(14px, 2vw, 19px);
   line-height: 1.45;
 }
 .heroDelivery {
-  margin: 0 0 10px;
+  margin: 0;
+  margin-block-start: 5px;
   color: #d6e8d6;
   font-size: clamp(13px, 1.6vw, 16px);
   line-height: 1.4;
 }
-.landingHero .landingShop {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: #f5e5c1;
-  color: #173f32;
-}
-.landingHero .landingShop:hover { background: #f9efd9; }
-.landingShop:focus-visible { outline: 2px solid #fffdf7; outline-offset: 3px; }
 .landingMedia {
   aspect-ratio: 1;
   overflow: hidden;
