@@ -149,6 +149,18 @@ def main(webkit=False):
                         expect(contact).to_have_attribute('href','https://wa.me/966500000000')
                         assert contact.evaluate("node => getComputedStyle(node).position") == 'fixed'
                         assert contact.bounding_box()['height'] >= 44
+                        cart=store.get_by_role('button',name='فتح سلة المشتريات')
+                        expect(cart.locator('.basketIcon')).to_have_attribute('aria-hidden','true')
+                        expect(store.locator('.searchGlyph')).to_be_visible()
+                        assert cart.bounding_box()['height'] >= 44
+                        assert store.locator('.landingHero').evaluate(
+                            "node => getComputedStyle(node).backgroundImage.startsWith('linear-gradient')"
+                        )
+                        store.locator('#search').focus()
+                        assert store.locator('.searchBox').evaluate(
+                            "node => getComputedStyle(node).outlineStyle === 'solid'"
+                        )
+                        store.locator('#search').blur()
                         assert store.locator('.simpleBrand img').bounding_box()['height'] >= 82
                         expect(store.locator('#search')).to_be_in_viewport()
                         if width<=390:
