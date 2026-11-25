@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const shop=fs.readFileSync(path.join(__dirname,'../app/static/shop.js'),'utf8');
 const script=shop.slice(0,shop.indexOf('const app='))+fs.readFileSync(path.join(__dirname,'../app/static/landing.js'),'utf8');
-function fixture(){const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:'',hidden:false,removeAttribute(name){delete this[name];}});return nodes.get(id);};const context=vm.createContext({Intl,document:{getElementById:node},weightLabel:()=> '150 جم'});vm.runInContext(script,context);return {node,render:data=>{context.catalog=data;vm.runInContext('renderLanding(catalog)',context);}};}
+function fixture(){const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:'',hidden:false,removeAttribute(name){delete this[name];}});return nodes.get(id);};const context=vm.createContext({Intl,document:{getElementById:node}});vm.runInContext(script,context);return {node,render:data=>{context.catalog=data;vm.runInContext('renderLanding(catalog)',context);}};}
 test('floating contact follows the configured WhatsApp link and hides blank owner policies',()=>{
  const {node,render}=fixture();render({contact_url:'https://wa.me/966500000000',products:[],storefront:{}});
  assert.equal(node('landingMedia').hidden,true);
@@ -27,4 +27,24 @@ test('featured card uses the same option-aware price as the main catalog',()=>{
   assert.match(html,/يبدأ من/);
   assert.match(html,/6[.,]50|٦[٫,.]٥٠/);
   assert.doesNotMatch(html,/5[.,]50|٥[٫,.]٥٠/);
+});
+
+
+test('footer restores defaults and removes an account link after clearing',()=>{
+  const {node,render}=fixture();
+  render({products:[],storefront:{about_title:'نبذة',order_title:'خطوات طلبك',
+    order_steps:['<b>اختر العبوة</b>'],social:{tiktok:'https://www.tiktok.com/@leafreef-test'}}});
+  assert.equal(node('storeAboutHeading').textContent,'نبذة');
+  assert.equal(node('storeOrderHeading').textContent,'خطوات طلبك');
+  assert.equal(node('defaultOrderSteps').hidden,true);
+  assert.equal(node('customOrderSteps').innerHTML,'<li>&lt;b&gt;اختر العبوة&lt;/b&gt;</li>');
+  assert.equal(node('storeSocial').hidden,false);
+  assert.equal(node('storeSocial-tiktok').href,'https://www.tiktok.com/@leafreef-test');
+  assert.equal(node('storeSocial-instagram').hidden,true);
+  render({products:[],storefront:{}});
+  assert.equal(node('storeOrderHeading').textContent,'كيف أطلب؟');
+  assert.equal(node('defaultOrderSteps').hidden,false);
+  assert.equal(node('customOrderSteps').hidden,true);
+  assert.equal(node('storeSocial').hidden,true);
+  assert.equal(node('storeSocial-tiktok').href,undefined);
 });
