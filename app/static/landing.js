@@ -9,9 +9,25 @@ function renderLanding(catalog){
     : '';
   node('landingAbout').textContent = copy.about?.trim()
     || 'ليف ريف متجر للخضار المقطّعة وخلطات الطبخ الجاهزة. اختر العبوة وطريقة التجهيز المتاحة حسب وصفتك.';
+  node('storeAboutHeading').textContent=copy.about_title||'عن ليف ريف';
+  node('storeOrderHeading').textContent=copy.order_title||'كيف أطلب؟';
+  const steps=copy.order_steps||[];
+  node('defaultOrderSteps').hidden=steps.length>0;
+  node('customOrderSteps').hidden=!steps.length;
+  node('customOrderSteps').innerHTML=steps.map(step=>`<li>${esc(step)}</li>`).join('');
+  const social=copy.social||{};
+  for(const platform of ['tiktok','instagram','snapchat']){
+    const link=node('storeSocial-'+platform);
+    if(social[platform])link.href=social[platform];
+    else link.removeAttribute('href');
+    link.hidden=!social[platform];
+  }
+  node('storeSocial').hidden=!Object.keys(social).length;
   const ids=copy.featured_ids||[],selected=ids.map(id=>catalog.products.find(p=>p.id===id)).filter(Boolean);
   node('featuredSection').hidden=!selected.length;
-  node('featuredProducts').innerHTML=selected.map(p=>`<article class="product"><button type="button" class="pImage" data-product="${esc(p.id)}" aria-label="تفاصيل ${esc(p.name)}">${p.image?`<img src="${esc(p.image)}" loading="lazy" alt="${esc(p.name)}">`:`<span class="pEmoji" aria-hidden="true">${esc(p.emoji||'🌿')}</span>`}</button><div class="productBody"><h3><button class="productName" type="button" data-product="${esc(p.id)}">${esc(p.name)}</button></h3><p class="weightLabel">${weightLabel(p.weight,p.unit)} / عبوة</p><div class="pBottom"><span class="price">${catalogPriceMarkup(p)}</span><button class="addBtn" type="button" data-product="${esc(p.id)}">عرض المنتج</button></div></div></article>`).join('');
+  node('featuredProducts').innerHTML=selected.map(p=>renderProductCard(p,
+    `<button class="addBtn" type="button" data-product="${esc(p.id)}" aria-label="عرض ${esc(p.name)}">عرض المنتج</button>`
+  )).join('');
   node('storePolicies').hidden=!copy.delivery_policy&&!copy.returns_policy;
   for(const [key,id] of [['delivery_policy','deliveryPolicy'],['returns_policy','returnsPolicy']]){node(id).hidden=!copy[key];node(id+'Text').textContent=copy[key]||'';}
   const contact = node('storeContact');

@@ -295,6 +295,13 @@ def catalog():
         'promo_text':cfg.get('storefront_promo_text', '').strip(),
         'promo_enabled':cfg.get('storefront_promo_enabled')=='1' and bool(cfg.get('storefront_promo_title', '').strip()),
         'about':cfg.get('storefront_about','').strip(),
+        'about_title':cfg.get('storefront_about_title','').strip(),
+        'order_title':cfg.get('storefront_order_title','').strip(),
+        'order_steps':cfg.get('storefront_order_steps','').splitlines(),
+        'social':{
+            platform: url for platform in SOCIAL_PLATFORMS
+            if (url := cfg.get(f'storefront_{platform}_url','')) and valid_social_url(platform, url)
+        },
         'delivery_policy':cfg.get('storefront_delivery_policy','').strip(),
         'returns_policy':cfg.get('storefront_returns_policy','').strip(),
         'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if any(p['id']==pid for p in products)],
@@ -677,6 +684,22 @@ def admin_data(_: bool=Depends(auth)):
                 'orders':orders}
 
 
+SOCIAL_PLATFORMS = {'tiktok': 'تيك توك', 'instagram': 'إنستغرام', 'snapchat': 'سناب شات'}
+
+
+def valid_social_url(platform, url):
+    if not url:
+        return True
+    if any(character.isspace() or ord(character) < 32 for character in url) or '\\' in url:
+        return False
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return False
+    domain = f'{platform}.com'
+    return parsed.scheme == 'https' and parsed.netloc.lower() in (domain, f'www.{domain}')
+
+
 class AdminConfig(BaseModel):
     announcement_text: str = Field(default='', max_length=180)
     announcement_enabled: bool = False
@@ -687,6 +710,12 @@ class AdminConfig(BaseModel):
     storefront_promo_text: str = Field(default='', max_length=220)
     storefront_promo_enabled: bool = False
     storefront_about: str = Field(default='', max_length=300)
+    storefront_about_title: str = Field(default='', max_length=60)
+    storefront_order_title: str = Field(default='', max_length=60)
+    storefront_order_steps: str = Field(default='', max_length=420)
+    storefront_tiktok_url: str = Field(default='', max_length=500)
+    storefront_instagram_url: str = Field(default='', max_length=500)
+    storefront_snapchat_url: str = Field(default='', max_length=500)
     storefront_delivery_policy: str = Field(default='', max_length=1000)
     storefront_returns_policy: str = Field(default='', max_length=1000)
     shipping_note: str | None = Field(default=None, max_length=160)
@@ -725,12 +754,27 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
         'storefront_headline', 'storefront_subtitle', 'storefront_footnote',
         'storefront_promo_title', 'storefront_promo_text', 'storefront_promo_enabled',
         'storefront_about', 'storefront_featured_ids', 'storefront_delivery_policy', 'storefront_returns_policy',
+        'storefront_about_title', 'storefront_order_title', 'storefront_order_steps',
+        *(f'storefront_{platform}_url' for platform in SOCIAL_PLATFORMS),
     )
     for key in storefront_keys:
         if key not in payload.model_fields_set: values.pop(key,None)
     for key in ('announcement_text','storefront_headline','storefront_subtitle',
                 'storefront_footnote','storefront_promo_title','storefront_promo_text','storefront_about','storefront_delivery_policy','storefront_returns_policy','shipping_note'):
         if key in values: values[key]=values[key].strip()
+    for key in ('storefront_about_title', 'storefront_order_title'):
+        if key in values:
+            values[key] = values[key].strip()
+    if 'storefront_order_steps' in values:
+        steps = [line.strip() for line in values['storefront_order_steps'].splitlines() if line.strip()]
+        values['storefront_order_steps'] = '\n'.join(steps)
+    for platform, name in SOCIAL_PLATFORMS.items():
+        key = f'storefront_{platform}_url'
+        if key in values:
+            url = values[key].strip()
+            if not valid_social_url(platform, url):
+                raise HTTPException(400, f'أدخل رابط {name} كاملًا يبدأ بـ https:// ومن نطاق المنصة')
+            values[key] = url
     with db() as conn:
         if 'storefront_featured_ids' in values:
             ids=values['storefront_featured_ids']

@@ -67,6 +67,7 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
         'promo_text': 'عرض هذا الأسبوع',
         'promo_enabled': True,
         'about': '', 'featured_ids': [], 'delivery_policy': '', 'returns_policy': '',
+        'about_title': '', 'order_title': '', 'order_steps': [], 'social': {},
     }
 
     assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
@@ -93,3 +94,42 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
     admin = client.get('/api/admin/data', auth=AUTH).json()
     assert admin['config']['storefront_headline'] == 'ليف ريف اليوم'
     assert admin['config']['storefront_promo_enabled'] == '1'
+
+
+def test_footer_links_are_validated_and_can_be_cleared(client):
+    basic = dict(shop_active=False, whatsapp_active=False, bank_active=False,
+                 moyasar_active=False, minimum_halalas=0)
+    settings = {
+        **basic,
+        'storefront_about_title': ' من نحن ',
+        'storefront_order_title': ' خطوات الطلب ',
+        'storefront_order_steps': ' اختر العبوة\n\n أرسل الطلب ',
+        'storefront_tiktok_url': ' https://www.tiktok.com/@leafreef-test ',
+        'storefront_instagram_url': 'https://instagram.com/leafreef-test/',
+    }
+    assert client.put('/api/admin/config', json=settings).status_code == 401
+    assert client.put('/api/admin/config', auth=AUTH, json=settings).status_code == 200
+    catalog = client.get('/api/catalog').json()['storefront']
+    assert catalog['about_title'] == 'من نحن'
+    assert catalog['order_title'] == 'خطوات الطلب'
+    assert catalog['order_steps'] == ['اختر العبوة', 'أرسل الطلب']
+    assert catalog['social'] == {
+        'tiktok': 'https://www.tiktok.com/@leafreef-test',
+        'instagram': 'https://instagram.com/leafreef-test/',
+    }
+
+    for url in ('http://tiktok.com/@test', 'https://tiktok.com.example.org/@test',
+                'https://tiktok.com@other.example/@test', 'javascript:alert(1)',
+                'https://tiktok.com:443/@test', 'https://tiktok.com/with space',
+                'https://instagram.com/leafreef-test', 'https://[tiktok.com'):
+        response = client.put('/api/admin/config', auth=AUTH,
+                              json={**basic, 'storefront_tiktok_url': url})
+        assert response.status_code == 400, response.text
+
+    assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
+    assert client.get('/api/catalog').json()['storefront'] == catalog
+    cleared = {**basic, 'storefront_tiktok_url': '', 'storefront_order_steps': ' \n '}
+    assert client.put('/api/admin/config', auth=AUTH, json=cleared).status_code == 200
+    catalog = client.get('/api/catalog').json()['storefront']
+    assert catalog['social'] == {'instagram': 'https://instagram.com/leafreef-test/'}
+    assert catalog['order_steps'] == []
