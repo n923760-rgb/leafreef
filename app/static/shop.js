@@ -214,6 +214,24 @@ async function checkoutAttemptKey(payload){
   return key;
 }
 async function checkout(){if(couponState.busy)return readErrors('انتظر التحقق من كود الخصم');currentCoupon();if(!app.catalog.shop_active)return readErrors('المتجر غير مفعّل بعد');const lines=cartItems();const selectedMethod=document.querySelector('input[name=paymentMethod]:checked')?.value;const [method,accountId]=String(selectedMethod||'').split(':');if(!lines.length)return readErrors('أضف منتجات أولًا');if(cartBlocked())return readErrors('راجع الخيارات والكميات والأسعار في السلة أولًا');if(!method)return readErrors('اختر طريقة إتمام الطلب');if(deliveryFee()===null){setCheckoutStep(false);$('basketCity').focus();return toast('اختر مدينة التوصيل من السلة');}for(const id of ['customer','phone']){if(!$(id).reportValidity())return;}if(method==='moyasar'&&$('address').value.trim().length<5){$('optionalDelivery').open=true;return readErrors('أكمل عنوان التوصيل للدفع الإلكتروني');}if($('locationUrl').value.trim()){$('optionalDelivery').open=true;if(!$('locationUrl').reportValidity())return;}$('checkoutError').classList.add('hidden');const payload={items:lines.map(x=>({id:x.p.product_id,variant_id:x.p.variant_id,modifier_ids:x.p.modifier_ids,quantity:x.qty,expected_unit_halalas:x.p.price_halalas})),customer:$('customer').value.trim(),phone:$('phone').value.trim(),zone_id:$('basketCity').value,address:$('address').value.trim(),notes:$('notes').value.trim(),...($('locationUrl').value.trim()?{location_url:$('locationUrl').value.trim()}:{}),method,transfer_account_id:accountId||null};if(couponState.quote){payload.coupon_code=couponState.code;payload.expected_total_halalas=couponState.quote.total;}const btn=$('submitOrder');btn.disabled=true;btn.textContent='جاري إنشاء الطلب...';try{payload.request_key=await checkoutAttemptKey(payload);const res=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok){let detail=data.detail;if(detail?.code==='quote_changed'){clearCoupon(detail.message);setCheckoutStep(false);detail=detail.message;}if(detail?.code==='price_changed'){app.catalog=await(await fetch('/api/catalog',{cache:'no-store'})).json();setupForm();categoryUI();productUI();cartUI();setCheckoutStep(false);detail=detail.message;}if(Array.isArray(detail))detail='تحقق من الاسم والجوال والمدينة';throw Error(typeof detail==='string'?detail:'تعذر إتمام الطلب')};lastCheckoutAttempt=null;try{localStorage.removeItem('leafreef_checkout_attempt');}catch{}app.cart={};saveCart();const u=new URL('/status',location.origin);u.searchParams.set('ref',data.id);u.searchParams.set('token',data.token);if(data.payment_url){location.href=data.payment_url;return;}location.href=u.toString();}catch(e){readErrors(e.message);}finally{btn.disabled=false;btn.textContent='إرسال الطلب';calcUI();}}
+function renderAnnouncement(value){
+  const announcement=$('storeAnnouncement');
+  if(!announcement)return;
+  const text=(value||'').trim();
+  const code=text.match(/(?:^|\s)(?:كود(?:\s+(?:الخصم|خصم))?|رمز(?:\s+الخصم)?)(?:\s*[:：]\s*|\s+)([A-Z0-9_-]{3,32})(?![A-Z0-9_-])/i);
+  let markup=esc(text);
+  if(code){
+    const codeStart=code.index+code[0].length-code[1].length;
+    markup=esc(text.slice(0,codeStart))+
+      `<bdi class="announcementCode" dir="ltr">${esc(code[1])}</bdi>`+
+      esc(text.slice(codeStart+code[1].length));
+  }
+  $('announcementText').innerHTML=markup;
+  $('announcementCopy').innerHTML=markup;
+  $('announcementTrack').style.setProperty('--announcement-duration',`${Math.round(16+text.length/5)}s`);
+  announcement.hidden=!text;
+}
+
 async function init(){$('productsGrid').setAttribute('aria-busy','true');try{const res=await fetch('/api/catalog',{cache:'no-store'});if(!res.ok)throw Error();app.catalog=await res.json();
   if(typeof renderLanding==='function')renderLanding(app.catalog);
   if(typeof renderBanners==='function')renderBanners(app.catalog.banners,$('storeBanners'));
@@ -225,7 +243,7 @@ async function init(){$('productsGrid').setAttribute('aria-busy','true');try{con
   $('storePromoText').textContent=copy.promo_text||'';
   $('storePromoText').hidden=!copy.promo_text;
   $('storePromo').hidden=!(copy.promo_enabled&&copy.promo_title?.trim());
-  const announcement=$('storeAnnouncement');if(announcement){$('announcementText').textContent=app.catalog.announcement||'';announcement.hidden=!$('announcementText').textContent.trim();}categoryUI();productUI();setupForm();cartUI();openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
+  renderAnnouncement(app.catalog.announcement);categoryUI();productUI();setupForm();cartUI();openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
 $('categories').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;app.category=b.dataset.category;document.querySelectorAll('#categories button').forEach(el=>{const active=el.dataset.category===app.category;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});productUI();b.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});$('categoryTitle').scrollIntoView({block:'start',behavior:'auto'});});
 document.addEventListener('click', event => {
   if (!event.target.closest('#backToProducts')) return;
@@ -260,8 +278,7 @@ $('announcementPause')?.addEventListener('click',()=>{
  const b=$('announcementPause'),paused=b.getAttribute('aria-pressed')!=='true';
  b.setAttribute('aria-pressed',String(paused));
  b.setAttribute('aria-label',paused?'تشغيل حركة الإعلان':'إيقاف حركة الإعلان');
- b.textContent=paused?'تشغيل':'إيقاف';
- $('announcementTrack').style.animationPlayState=paused?'paused':'running';
+ $('storeAnnouncement').classList.toggle('announcementPaused',paused);
 });
 
 
