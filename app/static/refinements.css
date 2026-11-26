@@ -49,9 +49,6 @@ button,input,select,textarea{font-family:inherit}button{cursor:pointer}button:di
 
 .orderNoteState{color:#946116!important;grid-column:1/-1}.orderNoteState:empty{display:none}
 
-/* Owner-managed announcement: plain text, no animation or empty space. */
-.storeAnnouncement{background:#edf3e9;color:#294b32;text-align:center;padding:10px 20px;font-size:.875rem;line-height:1.7;overflow-wrap:anywhere;white-space:pre-line;border-bottom:1px solid #dce7d8}
-.storeAnnouncement[hidden]{display:none}
 .storePage .simpleMain{padding-bottom:100px}
 .storePage .topCategories{scrollbar-width:thin;scroll-padding-inline:16px}
 .storePage .simpleFootnote{margin-top:32px;line-height:1.7}
@@ -77,15 +74,90 @@ button,input,select,textarea{font-family:inherit}button{cursor:pointer}button:di
 .storePage .pImage{flex-basis:128px;width:128px;height:128px;border-radius:16px}
 @media(max-width:420px){.storePage .pImage{flex-basis:104px;width:104px;height:104px}.storePage .product{min-height:150px}.customerProduct{padding-inline:16px}}
 #resultCount,#productCount{display:none}
-/* One readable announcement floats gently without duplicated text. */
-.storeAnnouncement{display:flex;align-items:center;gap:12px;background:#245844;color:#fff;padding:7px 12px;text-align:start;white-space:normal;border-bottom:1px solid #ffffff22}
-.announcementWindow{flex:1;min-width:0;overflow:hidden}
-#announcementTrack{display:block;width:100%;min-width:0;animation:leafreefAnnouncement 6s ease-in-out infinite alternate;will-change:transform}
-#announcementTrack>span{display:block;text-align:center;white-space:normal;overflow-wrap:anywhere;padding-inline:16px;font-size:13px;line-height:1.8}
-#announcementPause{flex:none;border:1px solid #ffffff44;background:#ffffff0a;color:inherit;border-radius:9px;min-height:36px;padding:4px 10px;font-size:11px}
-@media(hover:hover) and (pointer:fine){.announcementWindow:hover #announcementTrack{animation-play-state:paused}}
-@keyframes leafreefAnnouncement{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
-@media(prefers-reduced-motion:reduce){#announcementTrack{animation:none;width:100%;min-width:0;will-change:auto}#announcementText{white-space:normal;padding-inline:4px}#announcementPause{display:none}}
+/* The second copy keeps the animation continuous and is hidden from assistive technology. */
+.storeAnnouncement {
+  color: #f7f6ee;
+  border-block-end: 1px solid #ffffff26;
+}
+.storeAnnouncement[hidden] { display: none; }
+.announcementInner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-inline-size: 1056px;
+  margin-inline: auto;
+  padding: 2px 14px;
+}
+.announcementWindow { flex: 1; min-inline-size: 0; overflow: hidden; direction: ltr; }
+#announcementTrack {
+  display: flex;
+  inline-size: max-content;
+  min-inline-size: 200%;
+  animation: leafreefTicker var(--announcement-duration, 16s) linear infinite;
+}
+.announcementMessage {
+  flex: 1 0 auto;
+  padding: 7px 24px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.8;
+  text-align: center;
+  white-space: nowrap;
+}
+.announcementCode {
+  display: inline-block;
+  margin-inline: 4px;
+  padding-inline: 8px;
+  border-radius: 7px;
+  background: #f3e5bb;
+  color: #173e30;
+  font-weight: 800;
+}
+#announcementPause {
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.announcementIcon {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 1px solid #ffffff4d;
+  border-radius: 9px;
+}
+.announcementIcon::before {
+  content: "";
+  inline-size: 9px;
+  block-size: 12px;
+  border-inline: 2px solid currentColor;
+}
+#announcementPause[aria-pressed="true"] .announcementIcon::before {
+  inline-size: 0;
+  block-size: 0;
+  border: 6px solid transparent;
+  border-inline-start-color: currentColor;
+  border-inline-end: 0;
+}
+@keyframes leafreefTicker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.announcementPaused #announcementTrack { animation: none; inline-size: 100%; min-inline-size: 0; }
+.announcementPaused #announcementText { flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; }
+.announcementPaused #announcementCopy { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #announcementTrack { animation: none; inline-size: 100%; min-inline-size: 0; }
+  #announcementText { flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; }
+  #announcementCopy, #announcementPause { display: none; }
+}
 
 .serviceArea strong{display:block;font-size:13px;color:#345b3e;font-weight:700}.serviceArea small{font-size:10px;line-height:1.7}
 @media(max-width:360px){.simpleHeader{gap:6px;padding-inline:12px}.simpleBrand{flex-basis:92px}.simpleBrand img{width:92px;height:72px}.serviceArea{display:block}.serviceArea strong{font-size:11px}.serviceArea small{font-size:9px}.headerCart{padding-inline:8px}}

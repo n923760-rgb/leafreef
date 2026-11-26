@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
 async function fixture(overrides={}){
   const nodes=new Map();
-  function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
+  function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{setProperty(name,value){this[name]=value}},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
   const catalog={shop_active:true,categories:[{id:'basics',name:'أساسيات',emoji:'🌱'}],products:[{id:'onion',name:'بصل',cat:'basics',price_halalas:550,enabled:true,unit:'جم',weight:150}],zones:[{id:'zone',fee_halalas:1000}],minimum_halalas:0};
   const context=vm.createContext({Intl,URL,console,clearTimeout(){},setTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{getElementById:node,addEventListener(){},activeElement:null,body:{style:{},children:[]},querySelector:()=>null},fetch:async()=>({ok:true,json:async()=>catalog}),...overrides});
   vm.runInContext(code,context);await new Promise(r=>setImmediate(r));
@@ -65,7 +65,18 @@ test('storefront layout keeps product search and category navigation unchanged',
  assert.ok(html.indexOf('id="storePromo"')<html.indexOf('id="search"'));
  assert.match(html,/id="categories"/);
 });
-test('announcement renders as plain text and empty text hides strip',async()=>{const {node,run}=await fixture();run("app.catalog.announcement='<img onerror=alert(1)> إعلان';");await run('init()');assert.equal(node('announcementText').textContent,'<img onerror=alert(1)> إعلان');assert.equal(node('storeAnnouncement').innerHTML,'');assert.equal(node('storeAnnouncement').hidden,false);run("app.catalog.announcement='';");await run('init()');assert.equal(node('storeAnnouncement').hidden,true);});
+test('announcement escapes owner text, highlights the coupon, and hides when empty',async()=>{
+ const {node,run}=await fixture();
+ run("renderAnnouncement('<img onerror=alert(1)> استخدم كود الخصم:LEAF10')");
+ const markup=node('announcementText').innerHTML;
+ assert.equal(markup,'&lt;img onerror=alert(1)&gt; استخدم كود الخصم:<bdi class="announcementCode" dir="ltr">LEAF10</bdi>');
+ assert.equal(node('announcementCopy').innerHTML,markup);
+ assert.equal(node('storeAnnouncement').hidden,false);
+ run("renderAnnouncement('خضار جاهزة للطبخ')");
+ assert.equal(node('announcementText').innerHTML,'خضار جاهزة للطبخ');
+ run("renderAnnouncement('  ')");
+ assert.equal(node('storeAnnouncement').hidden,true);
+});
 
 test('manual order reaches tracking without storing a duplicate contact message',async()=>{
  const location={origin:'https://store.example',href:''};let sessionWrites=0;let submitted;
@@ -95,7 +106,7 @@ test('catalog renders all supplied products and distinguishes filtered results',
 test('approved prices remain visible while checkout is closed and product count is hidden',async()=>{const {node,run}=await fixture();run('app.catalog.shop_active=false;productUI();showProduct("onion")');assert.ok(node('productsGrid').innerHTML.includes(run('money(550)')));assert.ok(node('customerProductContent').innerHTML.includes(run('money(550)')));assert.doesNotMatch(node('productsGrid').innerHTML,/data-delta/);assert.equal(node('resultCount').textContent,'');});
 test('city selection controls delivery and submit total without district text',async()=>{const {node,run}=await fixture();run("app.catalog.cities=[{id:'abha',city:'أبها',fee_halalas:1000}];setupForm();updateQty('onion',1)");node('basketCity').value='abha';run('calcUI()');assert.equal(node('shipping').textContent,run('money(1000)'));assert.equal(node('grandTotal').textContent,run('money(1550)'));assert.ok(node('submitOrder').textContent.includes(run('money(1550)')));assert.doesNotMatch(node('basketCity').innerHTML,/undefined|الحي/);});
 
-test('announcement is a single text node and brand copy describes prepared produce',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="announcementText"/g)||[]).length,1);assert.doesNotMatch(html,/announcementCopy/);assert.match(html,/خضار مقطّعة، جاهزة للطبخ/);assert.match(html,/وفّر وقت التقطيع./);});
+test('announcement exposes a single accessible copy and brand copy describes prepared produce',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="announcementText"/g)||[]).length,1);assert.match(html,/id="announcementCopy"[^>]+aria-hidden="true"/);assert.match(html,/خضار مقطّعة، جاهزة للطبخ/);assert.match(html,/وفّر وقت التقطيع./);});
 
 
 test('checkout labels required contact and collapses optional delivery details',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.match(html,/<input required[^>]*id="customer"/);assert.match(html,/<input required[^>]*id="phone"/);assert.match(html,/<select id="basketCity" required/);assert.doesNotMatch(html,/id="zone"/);assert.doesNotMatch(html,/<input required[^>]*id="address"/);assert.match(html,/<details[^>]*id="optionalDelivery"/);assert.doesNotMatch(html,/<details[^>]*id="optionalDelivery"[^>]* open/);});

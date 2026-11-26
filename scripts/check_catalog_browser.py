@@ -52,7 +52,7 @@ def main():
                     image.paste((60,130,75,255),(size[0]//4,size[1]//4,size[0]*3//4,size[1]*3//4))
                     stream=BytesIO();image.save(stream,format='PNG')
                     api.post(f'/api/admin/products/{pid}/image',files={'image':('qa.png',stream.getvalue(),'image/png')}).raise_for_status()
-                api.put('/api/admin/config',json={'shop_active':False,'whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000','announcement_text':'إعلان اختبار المتجر','announcement_enabled':True}).raise_for_status()
+                api.put('/api/admin/config',json={'shop_active':False,'whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000','announcement_text':'إعلان اختبار المتجر · استخدم كود الخصم: LEAF10','announcement_enabled':True}).raise_for_status()
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
@@ -69,8 +69,8 @@ def main():
                         assert page.locator('#landingMedia img').get_attribute('src') == page.locator('.pImage img').first.get_attribute('src')
                         page.locator('#landingMedia img').evaluate('img=>img.decode()')
                         expect(page.locator('#search')).to_be_in_viewport()
-                        expect(page.locator('#announcementTrack > span')).to_have_count(1)
-                        assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر'
+                        expect(page.locator('#announcementTrack > span')).to_have_count(2)
+                        assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر · استخدم كود الخصم: LEAF10'
                         page.locator('.pImage img').evaluate_all('(imgs)=>Promise.all(imgs.map(i=>i.decode()))')
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
                         for frame in page.locator('.pImage').all():
@@ -95,18 +95,34 @@ def main():
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
-                    expect(page.locator('#announcementTrack > span')).to_have_count(1)
-                    expect(page.locator('#announcementCopy')).to_have_count(0)
+                    expect(page.locator('#announcementTrack > span')).to_have_count(2)
+                    expect(page.locator('#announcementCopy')).to_have_attribute('aria-hidden','true')
+                    expect(page.locator('#announcementText bdi')).to_have_text('LEAF10')
+                    expect(page.locator('#announcementText bdi')).to_have_attribute('dir','ltr')
+                    assert page.locator('#announcementPause').bounding_box()['height'] >= 44
                     expect(page.locator('#storeHeadline')).to_contain_text('خضار مقطّعة، جاهزة للطبخ')
-                    assert page.locator('#announcementTrack').evaluate('e=>e.getAnimations().length')>0
+                    track = page.locator('#announcementTrack')
+                    assert track.evaluate('''async node => {
+                        const start = node.getBoundingClientRect().x;
+                        await new Promise(resolve => setTimeout(resolve, 150));
+                        const track = node.getBoundingClientRect();
+                        const window = node.parentElement.getBoundingClientRect();
+                        return track.x < start && track.left <= window.left + 1 &&
+                            track.right >= window.right - 1;
+                    }'''), 'Announcement should move horizontally'
+                    page.set_viewport_size({'width':320,'height':900})
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')
-                    assert page.locator('#announcementTrack').evaluate("e=>getComputedStyle(e).animationPlayState") == 'paused'
+                    assert page.locator('#announcementTrack').evaluate("e=>getComputedStyle(e).animationName") == 'none'
+                    expect(page.locator('#announcementCopy')).to_be_hidden()
+                    expect(page.locator('#announcementText bdi')).to_be_in_viewport()
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','false')
                     assert page.locator('#announcementTrack').evaluate("e=>getComputedStyle(e).animationPlayState") == 'running'
                     page.emulate_media(reduced_motion='reduce')
                     assert page.locator('#announcementTrack').evaluate("e=>getComputedStyle(e).animationName") == 'none'
+                    expect(page.locator('#announcementPause')).to_be_hidden()
+                    expect(page.locator('#announcementCopy')).to_be_hidden()
                     page.set_viewport_size({'width':390,'height':900})
                     page.goto(base+'/admin',wait_until='load')
                     page.locator('[data-panel="products"]').click()
