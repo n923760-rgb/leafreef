@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
+const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
 async function fixture(overrides={}){
   const nodes=new Map();
   function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{setProperty(name,value){this[name]=value}},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
