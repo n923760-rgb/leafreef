@@ -1,6 +1,5 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const money = n => n === null || n === undefined ? '' : (Number(n)/100).toFixed(2);
 function toHalalas(value,required=false){
   const txt=String(value??'').trim();
