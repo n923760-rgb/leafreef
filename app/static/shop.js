@@ -1,6 +1,6 @@
 'use strict';
 const $ = id=>document.getElementById(id);
-const money = n=>new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' ر.س';
+const money = formatCustomerMoney;
 function catalogPriceInfo(p){
   const o=p.options||{};
   const packages=[{id:'default',price_halalas:p.price_halalas,stock:o.stock},...(o.variants||[]).filter(v=>v.enabled)];
