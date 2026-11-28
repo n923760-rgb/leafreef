@@ -10,6 +10,7 @@ import pytest
 
 from app import config_documents, coupons, banners, media_upload
 from test_checkout import client
+from test_postgres_orders import pg_client, sqlite_client
 
 
 def test_shared_config_reader_preserves_key_scoping_and_revision(client):
@@ -46,3 +47,33 @@ def test_shared_upload_rejects_unknown_format_without_files(tmp_path):
         asyncio.run(media_upload.save_webp(upload, tmp_path, 3*1024*1024, max_side=1200))
     assert exc.value.status_code == 415
     assert not list(tmp_path.glob('*.webp'))
+
+
+def shared_config_write_scenario():
+    from app import main as m
+    key = 'qa_document'
+    other = 'qa_document_other'
+    items = [{'name': 'خضار 🌿', 'enabled': True}]
+    raw = '[{"name":"خضار 🌿","enabled":true}]'
+    with m.db() as conn:
+        config_documents.write_items(conn, key, items)
+        config_documents.write_items(conn, other, [])
+        assert conn.execute('SELECT value FROM config WHERE key=?', (key,)).fetchone()['value'] == raw
+        assert config_documents.read(conn, key) == {
+            'revision': hashlib.sha256(raw.encode()).hexdigest(), 'items': items,
+        }
+    with pytest.raises(RuntimeError, match='rollback probe'):
+        with m.db() as conn:
+            config_documents.write_items(conn, key, [{'name': 'changed'}])
+            raise RuntimeError('rollback probe')
+    with m.db() as conn:
+        assert config_documents.read(conn, key)['items'] == items
+        assert config_documents.read(conn, other)['items'] == []
+
+
+def test_shared_config_write_format_and_rollback(client):
+    shared_config_write_scenario()
+
+
+def test_shared_config_write_postgres(pg_client):
+    shared_config_write_scenario()

@@ -2,12 +2,10 @@
 import pytest
 from app import main as m
 from test_checkout import client, AUTH, enable, order
+from test_postgres_orders import pg_client, sqlite_client
 
 
-@pytest.mark.parametrize('case,status', [
-    ('zone', 400), ('product', 409), ('price', 409), ('minimum', 409),
-])
-def test_quote_and_checkout_share_eligibility_errors(client, case, status):
+def eligibility_scenario(client, case, status):
     zone = enable(client, 'whatsapp')
     body = order(zone, 'whatsapp')
     if case == 'zone':
@@ -28,7 +26,7 @@ def test_quote_and_checkout_share_eligibility_errors(client, case, status):
     assert client.get('/api/admin/data', auth=AUTH).json()['orders'] == []
 
 
-def test_quote_does_not_reserve_inventory_and_checkout_uses_same_price(client):
+def inventory_scenario(client):
     zone = enable(client, 'whatsapp')
     pid = 'BAS-ONI-150'
     response = client.put('/api/admin/products/'+pid, auth=AUTH, json={
@@ -48,3 +46,25 @@ def test_quote_does_not_reserve_inventory_and_checkout_uses_same_price(client):
     assert result.status_code == 200, result.text
     assert result.json()['total'] == preview.json()['total']
     assert stock() == 1
+
+
+@pytest.mark.parametrize('case,status', [
+    ('zone', 400), ('product', 409), ('price', 409), ('minimum', 409),
+])
+def test_quote_and_checkout_share_eligibility_errors(client, case, status):
+    eligibility_scenario(client, case, status)
+
+
+@pytest.mark.parametrize('case,status', [
+    ('zone', 400), ('product', 409), ('price', 409), ('minimum', 409),
+])
+def test_postgres_quote_and_checkout_share_eligibility_errors(pg_client, case, status):
+    eligibility_scenario(pg_client, case, status)
+
+
+def test_quote_does_not_reserve_inventory_and_checkout_uses_same_price(client):
+    inventory_scenario(client)
+
+
+def test_postgres_quote_does_not_reserve_inventory_and_checkout_uses_same_price(pg_client):
+    inventory_scenario(pg_client)
