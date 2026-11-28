@@ -1,4 +1,4 @@
-"""Bounded, thread-safe failed-login throttling for the single-worker runtime."""
+"""Bounded, thread-safe request budgets for the single-worker runtime."""
 from collections import deque
 import hmac
 import ipaddress
@@ -8,10 +8,10 @@ import threading
 import time
 
 
-class AdminLoginLimiter:
+class AttemptBudget:
     def __init__(self, *, limit=5, window=60, capacity=4096, clock=time.monotonic):
         if limit < 1 or window <= 0 or capacity < 1:
-            raise ValueError('Positive login limiter bounds are required')
+            raise ValueError('Positive attempt budget bounds are required')
         self.limit=limit
         self.window=window
         self.capacity=capacity
@@ -47,6 +47,20 @@ class AdminLoginLimiter:
                 self._failures[key]=failures
             if not valid:failures.append(now)
             return 0
+
+
+class AdminLoginLimiter(AttemptBudget):
+    """Only failed login attempts consume the shared budget algorithm."""
+
+
+class CheckoutLimiter(AttemptBudget):
+    """Every quote or checkout attempt consumes one slot, regardless of result."""
+
+    def __init__(self, *, limit=120, window=60, capacity=4096, clock=time.monotonic):
+        super().__init__(limit=limit, window=window, capacity=capacity, clock=clock)
+
+    def check(self, source):
+        return self.attempt(source, False)
 
 
 def validate_forwarded_allow_ips(value):

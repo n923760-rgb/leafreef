@@ -6,7 +6,6 @@ import json
 import os
 import re
 import secrets
-import time
 import uuid
 from PIL import Image
 from contextlib import contextmanager, asynccontextmanager
@@ -24,7 +23,7 @@ from . import coupons
 from . import banners
 from . import media_upload
 from . import database
-from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
+from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.security import HTTPBasic
@@ -384,17 +383,17 @@ class Checkout(BaseModel):
         return clean
 
 
-# Lightweight local rate limit for single-worker deployment; add reverse-proxy limits before public launch.
-_attempts = {}
+# Shared quote/checkout budget; bounded memory and synchronized across threads.
+# Still per-process: reverse-proxy protection is needed for distributed traffic.
+checkout_limiter = CheckoutLimiter()
 
 
 def throttle(request: Request):
-    now = time.monotonic()
-    ip = request.client.host if request.client else '?'
-    recent = [t for t in _attempts.get(ip, []) if now-t<60]
-    if len(recent) >= 120:
-        raise HTTPException(429, 'عدد محاولات كبير؛ حاول لاحقًا')
-    _attempts[ip] = (recent+[now])
+    source = request.client.host if request.client else 'unknown'
+    retry = checkout_limiter.check(source)
+    if retry:
+        raise HTTPException(429, 'عدد محاولات كبير؛ حاول لاحقًا',
+                            headers={'Retry-After': str(retry)})
 
 
 def order_event(conn, oid, event_type, previous, current, note=''):
