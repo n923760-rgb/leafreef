@@ -357,6 +357,6 @@ test('admin duplicate signal is a single plain text status and keeps the existin
  assert.equal((doc.match(/id="productDuplicateWarning"/g)||[]).length,1);
  assert.match(doc,/id="productDuplicateWarning"[^>]*role="status"[^>]*hidden/);
  assert.equal((doc.match(/id="productEditor"/g)||[]).length,1);
- assert.match(s,/target\.textContent=matches\.length/);
- assert.doesNotMatch(s,/target\.innerHTML=matches\.length/);
+ assert.match(productsSource,/target\.textContent=matches\.length/);
+ assert.doesNotMatch(productsSource,/target\.innerHTML=matches\.length/);
 });
