@@ -11,15 +11,15 @@ async function refreshStatus(){
   const response=await fetch('/api/orders/'+encodeURIComponent(ref)+'?token='+encodeURIComponent(token),{cache:'no-store'});
   if(!response.ok)throw Error();const o=await response.json();
   el('number').textContent='#'+o.id;el('status').textContent=paymentStates[o.status]||'الحالة قيد المراجعة';el('fulfilment').textContent=fulfilmentStates[o.fulfilment]||'حالة التجهيز غير متاحة';
-  const money=v=>new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v/100)+' ر.س';
+
   if(!Number.isSafeInteger(o.total)||o.total<0)throw Error();
   el('orderTitle').textContent=o.fulfilment==='new'?'استلمنا طلبك':'متابعة طلبك';
-  el('orderDetails').textContent=money(o.total);
+  el('orderDetails').textContent=formatCustomerMoney(o.total);
   if(['whatsapp','bank'].includes(o.method)&&o.fulfilment==='delivered'&&!['paid','refunded'].includes(o.status))el('status').textContent='تم إنهاء الطلب بالتنسيق مع المتجر';
-  el('orderSubtotal').textContent=Number.isSafeInteger(o.subtotal)?money(o.subtotal):'غير متاح';
-  el('orderShipping').textContent=Number.isSafeInteger(o.shipping)?money(o.shipping):'غير متاح';
+  el('orderSubtotal').textContent=Number.isSafeInteger(o.subtotal)?formatCustomerMoney(o.subtotal):'غير متاح';
+  el('orderShipping').textContent=Number.isSafeInteger(o.shipping)?formatCustomerMoney(o.shipping):'غير متاح';
   const discount=o.discount;el('orderDiscountRow').hidden=!discount;
-  if(discount){el('orderDiscountLabel').textContent=discount.kind==='free_shipping'?'توصيل مجاني · '+discount.code:'خصم الكود '+discount.code;el('orderDiscount').textContent='− '+money(discount.discount_halalas+discount.shipping_discount_halalas);el('orderShipping').textContent=money(discount.original_shipping);}
+  if(discount){el('orderDiscountLabel').textContent=discount.kind==='free_shipping'?'توصيل مجاني · '+discount.code:'خصم الكود '+discount.code;el('orderDiscount').textContent='− '+formatCustomerMoney(discount.discount_halalas+discount.shipping_discount_halalas);el('orderShipping').textContent=formatCustomerMoney(discount.original_shipping);}
   const manual=['whatsapp','bank'].includes(o.method);
   el('fulfilmentHeading').hidden=manual;el('paymentHeading').hidden=manual;
   if(manual&&o.fulfilment==='new')el('fulfilment').textContent='سنتواصل معك لتنسيق طلبك';
