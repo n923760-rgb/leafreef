@@ -5,6 +5,7 @@ const s=fs.readFileSync(path.join(__dirname,'../app/static/shared-ui.js'),'utf8'
 const ordersSource=fs.readFileSync(path.join(__dirname,'../app/static/admin-orders.js'),'utf8');
 const productsSource=fs.readFileSync(path.join(__dirname,'../app/static/admin-products.js'),'utf8');
 const categoriesSource=fs.readFileSync(path.join(__dirname,'../app/static/admin-categories.js'),'utf8');
+const settingsSource=fs.readFileSync(path.join(__dirname,'../app/static/admin-settings.js'),'utf8');
 const c=vm.createContext({document:{getElementById(){}}});
 vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;')),c);
 test('untracked stock and disabled options do not trigger low inventory',()=>{assert.equal(vm.runInContext("inventoryStatus({options:{stock:null,variants:[{name:'خيار',stock:0,enabled:false}]}}).length",c),0);});
@@ -102,26 +103,24 @@ test('storefront content remains one collapsed editor and uses the shared save c
  assert.match(html,/<details class="settingsCard" id="storefrontContentSettings">/);
  for(const key of ['storefront_headline','storefront_subtitle','storefront_footnote','storefront_promo_title','storefront_promo_text','storefront_promo_enabled']){
    assert.equal((html.match(new RegExp('id="cfg-'+key+'"','g'))||[]).length,1);
-   assert.match(s,new RegExp("cfg-"+key));
+   assert.match(settingsSource,new RegExp("cfg-"+key));
  }
  assert.equal((html.match(/id="saveSettings"/g)||[]).length,1);
 });
 
 test('storefront preview never writes to the server and displays unsaved text without HTML',()=>{
- let handler;
  const nodes=new Map();
  const $=id=>{
-   if(!nodes.has(id))nodes.set(id,{value:'',checked:false,textContent:'',innerHTML:'',hidden:true,addEventListener:(event,fn)=>{handler=fn}});
+   if(!nodes.has(id))nodes.set(id,{value:'',checked:false,textContent:'',innerHTML:'',hidden:true});
    return nodes.get(id);
  };
  const ctx=vm.createContext({$});
- const snippet=s.slice(s.indexOf("$('previewStorefrontCopy').addEventListener"),s.indexOf("$('saveSettings').addEventListener"));
- vm.runInContext(snippet,ctx);
+ vm.runInContext(settingsSource,ctx);
  $('cfg-storefront_headline').value='<img onerror=x>';
  $('cfg-storefront_subtitle').value='خضار';
  $('cfg-storefront_promo_title').value='عرض خاص';
  $('cfg-storefront_promo_enabled').checked=true;
- handler();
+ vm.runInContext('previewStorefrontCopy()',ctx);
  assert.match($('storefrontCopyPreview').textContent,/<img onerror=x>/);
  assert.equal($('storefrontCopyPreview').innerHTML,'');
  assert.equal($('storefrontCopyPreview').hidden,false);
@@ -175,7 +174,7 @@ test('category visibility quick action sends only visibility and suppresses repe
 test('archive cancellation performs no write and failed visibility remains retryable',async()=>{const {ctx,run,calls,messages}=categoryActionContext();ctx.confirm=()=>false;await run("categoryAction('c','archive')");assert.equal(calls.length,0);ctx.call=async()=>{throw Error('غير متصل')};await run("categoryAction('c','visibility')");assert.equal(messages[0][0],'غير متصل');assert.equal(run('categoryActionsPending.size'),0);assert.equal(run('data.categories[0].enabled'),1);});
 test('archived categories have a restore action and are kept separate from current categories',()=>{const {ctx,run,$}=categoryActionContext();ctx.data.categories.push({id:'old',name:'<محذوف>',enabled:0,archived:true});run('drawCategories()');assert.doesNotMatch($('categoryRows').innerHTML,/محذوف/);$('categoryView').value='archived';run('drawCategories()');assert.match($('categoryRows').innerHTML,/categoryRestoreButton/);assert.match($('categoryRows').innerHTML,/&lt;محذوف&gt;/);assert.doesNotMatch($('categoryRows').innerHTML,/categoryEditButton|categoryVisibilityButton|categoryArchiveButton/);});
 
-test('category deletion and restoration audit descriptions refer to categories',()=>{const node={innerHTML:''};const ctx=vm.createContext({$:()=>node,esc:vm.runInContext('esc',c),money:vm.runInContext('money',c),data:{audit:[{created:'2026-11-08',action:'category_archived',target:'basics',before_json:'{}',after_json:'{"archived":true}'},{created:'2026-11-08',action:'category_restored',target:'basics',before_json:'{}',after_json:'{"archived":false}'}]}});vm.runInContext(s.slice(s.indexOf('function drawAudit(){'),s.indexOf('function drawConfig(){')),ctx);vm.runInContext('drawAudit()',ctx);assert.match(node.innerHTML,/إخفاء القسم ومنتجاته/);assert.match(node.innerHTML,/استعادة القسم مخفيًا/);assert.doesNotMatch(node.innerHTML,/إخفاء المنتج|إعادة المنتج/);});
+test('category deletion and restoration audit descriptions refer to categories',()=>{const node={innerHTML:''};const ctx=vm.createContext({$:()=>node,esc:vm.runInContext('esc',c),money:vm.runInContext('money',c),data:{audit:[{created:'2026-11-08',action:'category_archived',target:'basics',before_json:'{}',after_json:'{"archived":true}'},{created:'2026-11-08',action:'category_restored',target:'basics',before_json:'{}',after_json:'{"archived":false}'}]}});vm.runInContext(s.slice(s.indexOf('function drawAudit(){'),s.indexOf('function panelFromHash(')),ctx);vm.runInContext('drawAudit()',ctx);assert.match(node.innerHTML,/إخفاء القسم ومنتجاته/);assert.match(node.innerHTML,/استعادة القسم مخفيًا/);assert.doesNotMatch(node.innerHTML,/إخفاء المنتج|إعادة المنتج/);});
 
 test('kilogram entry converts exactly to stored integer grams and rejects fractional grams',()=>{for(const [txt,expected] of [['0.001',1],['0.5',500],['1.001',1001],['1.5',1500],['50',50000]]){c.txt=txt;assert.equal(vm.runInContext("weightValue(txt,'كجم')",c),expected);}for(const txt of ['0','50.001','0.0001','-1','abc']){c.txt=txt;assert.throws(()=>vm.runInContext("weightValue(txt,'كجم')",c));}assert.equal(vm.runInContext("weightValue('1500','جم')",c),1500);assert.throws(()=>vm.runInContext("weightValue('1.5','بوكس')",c));});
 test('switching grams and kilograms preserves mass and editor limits',()=>{c.input={value:'1500',dataset:{unit:'جم'}};vm.runInContext("changeWeightUnit(input,'كجم')",c);assert.equal(Number(c.input.value),1.5);assert.equal(c.input.step,'0.001');vm.runInContext("changeWeightUnit(input,'جم')",c);assert.equal(Number(c.input.value),1500);assert.equal(c.input.step,'1');assert.equal(vm.runInContext("weightEditor(1500,'جم').unit",c),'كجم');});
@@ -249,7 +248,7 @@ test('coupon order history explains saved amounts instead of storage JSON',()=>{
 });
 test('coupon audit changes are labelled separately from product edits',()=>{
  const nodes=new Map();const ctx=vm.createContext({document:{getElementById(id){if(!nodes.has(id))nodes.set(id,{innerHTML:''});return nodes.get(id)}},data:{audit:[{action:'coupon_created',created:'2026-11-18',target:'qa',after_json:JSON.stringify({code:'<LEAF10>',kind:'percent',percent:10,enabled:true})}]}});
- vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;'))+s.slice(s.indexOf('function drawAudit()'),s.indexOf('function drawConfig()')),ctx);
+ vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;'))+s.slice(s.indexOf('function drawAudit()'),s.indexOf('function panelFromHash(')),ctx);
  vm.runInContext('drawAudit()',ctx);const html=nodes.get('auditRows').innerHTML;
  assert.match(html,/إضافة كود خصم/);assert.match(html,/&lt;LEAF10&gt;/);assert.doesNotMatch(html,/تعديل بيانات المنتج|<LEAF10>/);
 });

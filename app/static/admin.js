@@ -39,12 +39,6 @@ function drawAudit(){
     return `<tr><td>${esc(a.created.slice(0,16).replace('T',' '))}</td><td>${esc(labels[a.action]||a.action)}</td><td>${esc(a.target)}</td><td>${esc(change)}</td></tr>`;
   }).join('')||'<tr><td colspan="4">لا توجد تغييرات مسجلة بعد.</td></tr>';
 }
-const footerSettings=['about','about_title','order_title','order_steps','tiktok_url','instagram_url','snapchat_url']
-  .map(field=>'storefront_'+field);
-function drawConfig(){const content=catalogContentSummary(data.categories||[],data.products||[]);$('contentReadiness').textContent=content.missingDescriptions+' منتجات تحتاج وصفًا · '+content.missingPhotos+' تحتاج صورة · '+content.emptyCategories+' أقسام ظاهرة فارغة'+(content.duplicateProducts?' · '+content.duplicateProducts+' نسخ منتجات محتملة التكرار':'');const c=data.config;for(const key of ['storefront_delivery_policy','storefront_returns_policy','shipping_note'])if($('cfg-'+key))$('cfg-'+key).value=c[key]||'';for(const key of footerSettings)$('cfg-'+key).value=c[key]||'';if($('featuredProductChoices')){let selected=[];try{selected=JSON.parse(c.storefront_featured_ids||'[]');}catch{}$('featuredProductChoices').innerHTML=(data.products||[]).filter(p=>!p.archived).map(p=>`<label class="inlineOption"><input type="checkbox" name="featuredProduct" id="cfg-featured-${esc(p.id)}" value="${esc(p.id)}" ${selected.includes(p.id)?'checked':''}> ${esc(p.name)}</label>`).join('');}for(const [key,fallback] of Object.entries({storefront_headline:'خضار مقطّعة، جاهزة للطبخ',storefront_subtitle:'وفّر وقت التقطيع.',storefront_footnote:'الصور توضيحية · تعليمات الحفظ على العبوة',storefront_promo_title:'',storefront_promo_text:''}))$('cfg-'+key).value=c[key]||fallback;$('cfg-storefront_promo_enabled').checked=c.storefront_promo_enabled==='1';$('storefrontCopyPreview').hidden=true;$('cfg-announcement_text').value=c.announcement_text||'';$('cfg-announcement_enabled').checked=c.announcement_enabled==='1';$('cfg-reviewMinutes').value=Number(c.pending_review_minutes)||0;['whatsapp'].forEach(k=>$('cfg-'+k).value=c[k]||'');$('cfg-minimum').value=money(Number(c.minimum_halalas)||0);['shop_active','whatsapp_active','bank_active','moyasar_active'].forEach(k=>$('cfg-'+k).checked=c[k]==='1');
-  $('cfg-shop_active').disabled=!data.launch_gate_open;
-  $('launchGateNote').textContent=data.launch_gate_open?'بوابة استقبال الطلبات متاحة تقنيًا، لكن لا تفتح المتجر قبل اعتماد الأسعار والتوصيل والدفع.':'استقبال الطلبات مقفل من إعدادات الخادم. تبقى لوحة الإدارة قابلة للتجربة وإدخال الأسعار دون بيع فعلي.';
-}
 function panelFromHash(hash){const name=String(hash||'').replace(/^#admin\//,'');return ['home','orders','products','settings','shipping','audit'].includes(name)?name:'home';}
 function writePanelLocation(name,push){try{const hash='#admin/'+name;if(location.hash!==hash)history[push?'pushState':'replaceState'](null,'',hash);}catch{}}
 function goPanel(name,push=true){
@@ -121,22 +115,8 @@ $('ordersRows').addEventListener('click',async e=>{
     await saveOrderRow(tr);
   }catch(ex){message(ex.message,true);}
 });
-$('previewStorefrontCopy').addEventListener('click',()=>{
-  const title=$('cfg-storefront_headline').value.trim()||'خضار مقطّعة، جاهزة للطبخ';
-  const subtitle=$('cfg-storefront_subtitle').value.trim()||'وفّر وقت التقطيع.';
-  const footnote=$('cfg-storefront_footnote').value.trim()||'الصور توضيحية · تعليمات الحفظ على العبوة';
-  const promoTitle=$('cfg-storefront_promo_title').value.trim();
-  const promoText=$('cfg-storefront_promo_text').value.trim();
-  const promoEnabled=$('cfg-storefront_promo_enabled').checked&&!!promoTitle;
-  $('storefrontCopyPreview').textContent=title+' — '+subtitle+(promoEnabled?' | العرض: '+promoTitle+(promoText?' — '+promoText:''):'')+' | '+footnote;
-  $('storefrontCopyPreview').hidden=false;
-});
-$('saveSettings').addEventListener('click',async()=>{const b=$('saveSettings');if(b.disabled)return;if($('cfg-shop_active').checked&&!confirm('تفعيل المتجر سيتيح استقبال الطلبات الحقيقية وفق الأسعار والتوصيل اللذين ضبطتهما. هل تأكدت من البيانات؟'))return;
-  b.disabled=true;try{const featured=[...document.querySelectorAll('input[name=featuredProduct]:checked')].map(x=>x.value);if(featured.length>6)throw Error('اختر ستة منتجات مميزة كحد أقصى');const body={storefront_delivery_policy:$('cfg-storefront_delivery_policy').value.trim(),storefront_returns_policy:$('cfg-storefront_returns_policy').value.trim(),shipping_note:$('cfg-shipping_note').value.trim(),storefront_featured_ids:featured,storefront_headline:$('cfg-storefront_headline').value.trim(),storefront_subtitle:$('cfg-storefront_subtitle').value.trim(),storefront_footnote:$('cfg-storefront_footnote').value.trim(),storefront_promo_title:$('cfg-storefront_promo_title').value.trim(),storefront_promo_text:$('cfg-storefront_promo_text').value.trim(),storefront_promo_enabled:$('cfg-storefront_promo_enabled').checked,announcement_text:$('cfg-announcement_text').value.trim(),announcement_enabled:$('cfg-announcement_enabled').checked,shop_active:$('cfg-shop_active').checked,whatsapp:$('cfg-whatsapp').value.trim(),whatsapp_active:$('cfg-whatsapp_active').checked,bank_active:$('cfg-bank_active').checked,moyasar_active:$('cfg-moyasar_active').checked,minimum_halalas:toHalalas($('cfg-minimum').value,true),pending_review_minutes:Number($('cfg-reviewMinutes').value)};
-    for(const key of footerSettings)body[key]=$('cfg-'+key).value.trim();
-    await call('/api/admin/config','PUT',body);editState.settings=false;$('settingsSaveState').textContent='';await refreshAfterSave('حُفظت الإعدادات');
-  }catch(ex){message(ex.message,true)}finally{b.disabled=false;}
-});
+$('previewStorefrontCopy').addEventListener('click',previewStorefrontCopy);
+$('saveSettings').addEventListener('click',saveSettings);
 reload().then(()=>goPanel(panelFromHash(location.hash),false)).catch(e=>message('تعذر تحميل لوحة الإدارة: '+e.message,true));
 
 $('categoryView').addEventListener('change',drawCategories);
