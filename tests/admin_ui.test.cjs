@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const s=fs.readFileSync(path.join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../app/static/admin.js'),'utf8');
+const s=fs.readFileSync(path.join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../app/static/admin-helpers.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../app/static/admin.js'),'utf8');
 const c=vm.createContext({document:{getElementById(){}}});
 vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;')),c);
 test('untracked stock and disabled options do not trigger low inventory',()=>{assert.equal(vm.runInContext("inventoryStatus({options:{stock:null,variants:[{name:'خيار',stock:0,enabled:false}]}}).length",c),0);});
