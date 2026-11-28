@@ -1,6 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-const shop=fs.readFileSync(path.join(__dirname,'../app/static/shop.js'),'utf8');
-const script=fs.readFileSync(path.join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+shop.slice(0,shop.indexOf('const app='))+fs.readFileSync(path.join(__dirname,'../app/static/landing.js'),'utf8');
+const script=fs.readFileSync(path.join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../app/static/shop-catalog.js'),'utf8')+fs.readFileSync(path.join(__dirname,'../app/static/landing.js'),'utf8');
 function fixture(){const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:'',hidden:false,removeAttribute(name){delete this[name];}});return nodes.get(id);};const context=vm.createContext({Intl,document:{getElementById:node}});vm.runInContext(script,context);return {node,render:data=>{context.catalog=data;vm.runInContext('renderLanding(catalog)',context);}};}
 test('floating contact follows the configured WhatsApp link and hides blank owner policies',()=>{
  const {node,render}=fixture();render({contact_url:'https://wa.me/966500000000',products:[],storefront:{}});

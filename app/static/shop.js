@@ -1,66 +1,10 @@
 'use strict';
 const $ = id=>document.getElementById(id);
 const money = formatCustomerMoney;
-function catalogPriceInfo(p){
-  const o=p.options||{};
-  const packages=[{id:'default',price_halalas:p.price_halalas,stock:o.stock},...(o.variants||[]).filter(v=>v.enabled)];
-  const prices=[];
-  for(const pack of packages){
-    if(pack.stock===0||!Number.isInteger(pack.price_halalas)||pack.price_halalas<=0)continue;
-    const mods=(o.modifiers||[]).filter(m=>m.enabled&&(!m.variant_ids?.length||m.variant_ids.includes(pack.id))&&Number.isInteger(m.extra_halalas)&&m.extra_halalas>=0);
-    if(mods.length)prices.push(...mods.map(m=>pack.price_halalas+m.extra_halalas));
-    else prices.push(pack.price_halalas);
-  }
-  return prices.length?{price:Math.min(...prices),variable:new Set(prices).size>1}:{price:p.price_halalas,variable:false};
-}
-function catalogPriceMarkup(p){
-  const info=catalogPriceInfo(p);
-  return info.price>0?(info.variable?'<small>يبدأ من</small> ':'')+money(info.price):'<small>السعر غير محدد</small>';
-}
-function weightLabel(weight,unit){return unit==='بوكس'?weight+' بوكس':weight>=1000?new Intl.NumberFormat('ar-SA',{maximumFractionDigits:3}).format(weight/1000)+' كجم':weight+' جم';}
-function renderProductCard(product, action){
-  const id=esc(product.id),name=esc(product.name);
-  const photo=product.image
-    ? `<img src="${esc(product.image)}" loading="lazy" alt="">`
-    : `<span class="pEmoji" aria-hidden="true">${esc(product.emoji||'🌿')}</span>`;
-  return `<article class="product">
-    <button type="button" class="pImage" data-product="${id}" aria-label="تفاصيل ${name}">${photo}</button>
-    <div class="productBody">
-      <h3><button type="button" class="productName" data-product="${id}">${name}</button></h3>
-      <p class="weightLabel">${weightLabel(product.weight,product.unit)} / عبوة</p>
-      <div class="pBottom"><span class="price">${catalogPriceMarkup(product)}</span>${action}</div>
-    </div>
-  </article>`;
-}
 const app={catalog:null,category:'all',query:'',cart:{}};
 const couponState={code:'',quote:null,key:'',busy:false,sequence:0};
 try {const c=JSON.parse(localStorage.getItem('leafreef_cart_v3')||'{}');if(c&&typeof c==='object'&&!Array.isArray(c))app.cart=c;}catch{}
 function saveCart(){try{localStorage.setItem('leafreef_cart_v3',JSON.stringify(app.cart));}catch{}}
-function decodeKey(key){const [pid,vid='default',mid='']=key.split('|');return {pid,vid,mid};}
-function choiceKey(pid,vid='default',mid=''){return vid==='default'&&!mid?pid:[pid,vid,mid].join('|');}
-function toProduct(id){return app.catalog?.products.find(p=>p.id===decodeKey(id).pid);}
-function opts(p){return {stock:null,variants:[],modifiers:[],...(p.options||{})};}
-function hasOptions(p){const o=opts(p);return o.variants.some(v=>v.enabled)||o.modifiers.some(m=>m.enabled);}
-function availablePackages(p){const o=opts(p);return [{id:'default',stock:o.stock},...o.variants.filter(v=>v.enabled)];}
-function firstAvailablePackage(p){return availablePackages(p).find(v=>v.stock!==0)||null;}
-function resolveChoice(key){
-  const {pid,vid,mid}=decodeKey(key),p=toProduct(pid);if(!p||!p.enabled)return null;
-  const o=opts(p),v=vid==='default'?{id:'default',name:'العبوة الأساسية',weight:p.weight,price_halalas:p.price_halalas,stock:o.stock}:o.variants.find(v=>v.id===vid&&v.enabled);
-  const m=mid?o.modifiers.find(m=>m.id===mid&&m.enabled):null;
-  if(!v||mid&&!m||m?.variant_ids?.length&&!m.variant_ids.includes(vid))return null;
-  return {...p,id:key,product_id:pid,variant_id:vid,modifier_ids:mid?[mid]:[],weight:v.weight,stock:v.stock,price_halalas:v.price_halalas+(m?.extra_halalas||0),choice_label:[vid!=='default'?v.name:'',m?.name||''].filter(Boolean).join(' · ')};
-}
-function storedQty(key){const raw=app.cart[key],q=typeof raw==='object'&&raw?raw.qty:raw;return Number.isInteger(q)&&q>0&&q<=30?q:0;}
-function normalizeSearch(value){return String(value).normalize('NFKD').replace(/[\u064b-\u065f\u0670ـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').toLocaleLowerCase('ar').trim();}
-function cartItems(){return Object.keys(app.cart).filter(key=>Number.isInteger(storedQty(key))&&storedQty(key)>0).map(key=>{
-  const selected=resolveChoice(key),raw=app.cart[key],qty=storedQty(key),p=selected||{...(toProduct(key)||{name:'منتج غير متاح',weight:0,unit:'جم'}),id:key,price_halalas:0};
-  const expected=typeof raw==='object'?raw.unit_halalas:p.price_halalas;
-  const demand=Object.keys(app.cart).filter(k=>decodeKey(k).pid===decodeKey(key).pid&&decodeKey(k).vid===decodeKey(key).vid).reduce((n,k)=>n+(storedQty(k)||0),0);
-  return {p,qty,available:!!selected&&p.price_halalas>0&&(p.stock==null||demand<=p.stock),price_changed:expected!==p.price_halalas};
-});}
-function cartBlocked(){return cartItems().some(x=>!x.available||x.price_changed);}
-const count=()=>cartItems().reduce((a,x)=>a+x.qty,0);
-const subtotal=()=>cartItems().reduce((a,x)=>a+x.qty*x.p.price_halalas,0);
 function deliveryFee(){const z=(app.catalog.cities??app.catalog.zones).find(x=>x.id===$('basketCity').value);return z?z.fee_halalas:null;}
 function selectedCat(){return app.catalog.categories.find(c=>c.id===app.category);}
 function openSharedProduct(){
