@@ -17,6 +17,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 from . import options as product_options
+from . import checkout_rules
 from . import transfer_accounts
 from . import notifications
 from . import coupons
@@ -453,21 +454,15 @@ def checkout_quote(request: Request, payload: CartQuote):
     with db() as conn:
         cfg=config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
-        zone=conn.execute('SELECT * FROM zones WHERE id=? AND enabled=1',(payload.zone_id,)).fetchone()
-        if not zone:raise HTTPException(400,'اختر منطقة توصيل متاحة')
+        zone=checkout_rules.delivery_zone(conn, payload.zone_id)
         archived=archived_category_ids(conn);subtotal=0;demand={}
         for line in payload.items:
-            p=conn.execute('SELECT p.* FROM products p JOIN categories c ON c.id=p.cat WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1',(line.id,)).fetchone()
-            if not p or p['cat'] in archived or p['price_halalas'] is None or p['price_halalas']<=0 or not p['price_approved']:
-                raise HTTPException(409,'هناك منتج غير متاح أو لم يحدد سعره')
-            _,variant,mods=product_options.resolve(p,line.variant_id,line.modifier_ids)
-            price=variant['price_halalas']+sum(m['extra_halalas'] for m in mods)
-            if line.expected_unit_halalas is not None and line.expected_unit_halalas!=price:
-                raise HTTPException(409,{'code':'price_changed','message':'تغير السعر؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
+            p=checkout_rules.purchasable_product(conn, line.id, archived)
+            _,variant,mods,price=product_options.resolve_priced_line(p,line)
             key=(line.id,line.variant_id);demand[key]=demand.get(key,0)+line.quantity
             if variant['stock'] is not None and demand[key]>variant['stock']:raise HTTPException(409,'الكمية المطلوبة غير متوفرة')
             subtotal+=price*line.quantity
-        if subtotal<int(cfg['minimum_halalas']):raise HTTPException(409,'الطلب أقل من الحد الأدنى')
+        checkout_rules.require_minimum(subtotal, cfg)
         values=coupons.quote(conn,payload.coupon_code,subtotal,zone['fee_halalas'])
         # Do not expose internal coupon IDs or the private coupon document.
         if values['coupon']:values['coupon'].pop('id')
@@ -532,8 +527,7 @@ async def checkout(request: Request, order: Checkout):
                 return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
                         'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' else None,
                         'message':'تم استرجاع الطلب المسجّل','whatsapp':cfg['whatsapp'] if saved['method']=='whatsapp' else None}
-        z = conn.execute('SELECT * FROM zones WHERE id=? AND enabled=1', (order.zone_id,)).fetchone()
-        if not z: raise HTTPException(400, 'اختر منطقة توصيل متاحة')
+        z = checkout_rules.delivery_zone(conn, order.zone_id)
         if order.method=='bank' and not (cfg['bank_active']=='1' and transfer_accounts.available(conn,cfg)): raise HTTPException(409,'التحويل غير مفعّل')
         if order.method=='whatsapp' and not (cfg['whatsapp_active']=='1' and cfg['whatsapp']): raise HTTPException(409,'واتساب غير مفعّل')
         if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
@@ -541,12 +535,10 @@ async def checkout(request: Request, order: Checkout):
         lines=[]
         archived_categories=archived_category_ids(conn)
         for line in order.items:
-            p=conn.execute('SELECT p.* FROM products p JOIN categories c ON c.id=p.cat WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1', (line.id,)).fetchone()
-            if not p or p['cat'] in archived_categories or p['price_halalas'] is None or p['price_halalas'] <= 0 or not p['price_approved']:
-                raise HTTPException(409, 'هناك منتج غير متاح أو لم يحدد سعره')
+            p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
-        if subtotal < int(cfg['minimum_halalas']): raise HTTPException(409,'الطلب أقل من الحد الأدنى')
+        checkout_rules.require_minimum(subtotal, cfg)
         amounts = coupons.quote(conn, order.coupon_code, subtotal, z['fee_halalas'])
         total = amounts['total']
         if order.expected_total_halalas is not None and order.expected_total_halalas != total:
