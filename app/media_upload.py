@@ -1,10 +1,13 @@
 """Shared, bounded product/banner image validation and WebP conversion."""
 from io import BytesIO
+import os
 from pathlib import Path
 import uuid
 
 from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+from . import media_paths
 
 
 async def save_webp(image: UploadFile, directory: Path, max_bytes: int, max_side: int):
@@ -21,6 +24,7 @@ async def save_webp(image: UploadFile, directory: Path, max_bytes: int, max_side
         raise HTTPException(413, 'حجم الصورة الأقصى 3 ميجابايت')
 
     target = None
+    # Decode and transform: only genuine image problems become 415.
     try:
         with Image.open(BytesIO(raw)) as source:
             source.verify()
@@ -32,16 +36,21 @@ async def save_webp(image: UploadFile, directory: Path, max_bytes: int, max_side
             rgba = oriented.convert('RGBA')
             cleaned = Image.new('RGB', rgba.size, 'white')
             cleaned.paste(rgba, mask=rgba.getchannel('A'))
-            filename = uuid.uuid4().hex + '.webp'
-            directory.mkdir(parents=True, exist_ok=True)
-            target = directory / filename
-            cleaned.save(target, format='WEBP', quality=85, method=4)
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
-        if target is not None:
-            target.unlink(missing_ok=True)
         raise HTTPException(415, 'ملف الصورة غير صالح') from None
-    except BaseException:
-        if target is not None:
-            target.unlink(missing_ok=True)
-        raise
+
+    filename = uuid.uuid4().hex + '.webp'
+    try:
+        target = media_paths.safe_media_path(directory, filename)
+    except media_paths.MediaPathError:
+        raise HTTPException(500, 'مسار الوسائط غير آمن') from None
+    tmp = target.with_name(target.name + '.tmp-' + uuid.uuid4().hex)
+    # Atomic write: a filesystem error here is a storage problem, not a bad image.
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        cleaned.save(tmp, format='WEBP', quality=85, method=4)
+        os.replace(tmp, target)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(500, 'تعذر حفظ الصورة') from None
     return '/media/' + filename, target

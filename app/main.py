@@ -22,6 +22,7 @@ from . import notifications
 from . import coupons
 from . import banners
 from . import media_upload
+from . import media_paths
 from . import database
 from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
@@ -99,6 +100,7 @@ def start_db():
           note TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_order_events_order ON order_events(order_id,id);
+        CREATE INDEX IF NOT EXISTS idx_order_events_event_current ON order_events(event_type,current);
         CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, before_json TEXT, after_json TEXT);
         ''')
         category_cols = {row['name'] for row in conn.execute('PRAGMA table_info(categories)')}
@@ -261,7 +263,10 @@ def static(file_path: str):
 def media(filename: str):
     if not re.fullmatch(r'[a-f0-9]{32}\.webp', filename):
         raise HTTPException(404)
-    path = MEDIA_PATH / filename
+    try:
+        path = media_paths.safe_media_path(MEDIA_PATH, filename)
+    except media_paths.MediaPathError:
+        raise HTTPException(404)
     if not path.is_file():
         raise HTTPException(404)
     return FileResponse(path, media_type='image/webp')
