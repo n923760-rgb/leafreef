@@ -78,6 +78,7 @@ function saveCartChoice(){
   saveCart();productUI();cartUI();$('customerProduct').close();
 }
 let cartReturnFocus=null;
+let productReturnFocus=null;
 let cartBackground=[];
 function setCheckoutStep(delivery){
   $('cartLines').classList.toggle('hidden',delivery);
@@ -107,7 +108,41 @@ function showProduct(id){const p=toProduct(id);if(!p)return;
   const variantChoices=[{id:'default',name:'العبوة الأساسية',weight:p.weight,price_halalas:p.price_halalas,stock:o.stock},...variants];
   const controls=`${variants.length?`<fieldset class="productChoiceGroup"><legend>اختر العبوة</legend><div class="productChoices">${variantChoices.map(v=>`<label class="choiceCard ${v.stock===0?'choiceUnavailable':''}"><input type="radio" name="variantChoice" value="${esc(v.id)}" ${sel.vid===v.id?'checked':''} ${v.stock===0?'disabled':''}><span><strong>${weightLabel(v.weight,p.unit)}</strong><small>${v.id!=='default'&&v.name!=='عبوة إضافية'?esc(v.name)+' · ':''}${money(v.price_halalas)}${v.stock===0?' · نفدت':''}</small></span></label>`).join('')}</div></fieldset>`:''}${modifiers.length?`<fieldset class="productChoiceGroup"><legend>طريقة التقطيع والتجهيز</legend><div class="productChoices">${modifiers.map(m=>`<label class="choiceCard"><input type="radio" name="modifierChoice" value="${esc(m.id)}" ${sel.mid===m.id?'checked':''}><span><strong>${esc(m.name)}</strong><small>${m.extra_halalas?'+ '+money(m.extra_halalas):'بدون زيادة'}</small></span></label>`).join('')}</div></fieldset>`:''}`;
   $('customerProductContent').innerHTML=`${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}">`:`<div class="detailEmoji">${esc(p.emoji)}</div>`}<h2 id="customerProductTitle">${esc(p.name)}</h2><button type="button" class="textButton" data-copy-product="${esc(p.id)}" aria-label="نسخ رابط ${esc(p.name)}">نسخ رابط المنتج</button>${!variants.length?`<p class="weightLabel">${weightLabel(selected?.weight||p.weight,p.unit)} / عبوة</p>`:''}<p>${esc(p.description||'الصور توضيحية.')}</p>${controls}<div class="pBottom"><strong class="price">${selected?.price_halalas>0?money(selected.price_halalas):'السعر غير محدد'}</strong>${cartEditingKey?'<p id="cartChoiceError" class="optionError" role="alert" hidden></p>':''}${ok?(cartEditingKey?'<button type="button" class="button primary" id="saveCartChoice">حفظ الاختيارات</button>':qtyUI(selected)):''}</div>`;
-  if(!$('customerProduct').open)$('customerProduct').showModal();
+  if(!$('customerProduct').open){productReturnFocus={pid:p.id,kind:productButtonKind(document.activeElement),trigger:document.activeElement};$('customerProduct').showModal();}
+}
+// Identify the opener button kind (name vs photo) so focus returns to the same
+// control, not merely to some other element that shares the product id.
+function productButtonKind(el){
+  if(el&&typeof el.classList==='object'&&el.classList.contains('productName'))return 'productName';
+  if(el&&typeof el.classList==='object'&&el.classList.contains('pImage'))return 'pImage';
+  return null;
+}
+// The product grid is re-rendered by productUI() when the quantity changes, so
+// the opener that was focused may have been replaced in the DOM. Keep the
+// original opener when it stays connected and visible; otherwise re-select its
+// re-drawn counterpart by the (product id, button kind) pair, with a visible
+// fallback so keyboard users are never stranded.
+function restoreProductFocus(){
+  if(!productReturnFocus)return;
+  const memo=productReturnFocus;productReturnFocus=null;
+  const visible=el=>typeof el.focus==='function'&&el.isConnected&&el.getClientRects().length;
+  if(memo.trigger&&memo.kind&&visible(memo.trigger)){memo.trigger.focus();return;}
+  const pid=memo.pid,kind=memo.kind;
+  if(pid&&kind){
+    const selector=kind==='productName'?'.productName':'.pImage';
+    const candidates=document.querySelectorAll(selector+'[data-product]');
+    const match=[...candidates].find(el=>el.dataset.product===pid);
+    if(match&&visible(match)){match.focus();return;}
+    // A product id that is not a choice key (plain data-id) can still be the
+    // re-drawn quantity control for the same product.
+    const qty=[...document.querySelectorAll('button[data-id]')].find(el=>{
+      const key=el.dataset.id;if(!key)return false;
+      try{return typeof decodeKey==='function'&&decodeKey(key).pid===pid;}catch{return key===pid;}
+    });
+    if(qty&&visible(qty)){qty.focus();return;}
+  }
+  const fallback=$('search')||$('productsGrid').querySelector('button:not([disabled])')||$('catalogStart')||$('categories');
+  if(fallback&&visible(fallback))fallback.focus();
 }
 document.addEventListener('change',e=>{const name=e.target.name;if(!['variantChoice','modifierChoice'].includes(name))return;app.selection[name==='variantChoice'?'vid':'mid']=e.target.value;showProduct(app.selection.pid);[...$('customerProductContent').querySelectorAll('input[type=radio]')].find(input=>input.name===name&&input.checked)?.focus();});
 function syncDeliveryRequirements(){const electronic=document.querySelector('input[name=paymentMethod]:checked')?.value==='moyasar';$('address').required=electronic;$('address').minLength=electronic?5:0;$('addressLabel').textContent=electronic?'عنوان التوصيل (مطلوب للدفع الإلكتروني)':'العنوان ووصف الموقع (اختياري)';if(electronic)$('optionalDelivery').open=true;}
@@ -165,7 +200,7 @@ $('changeCity').onclick=()=>{setCheckoutStep(false);$('basketCity').focus();};
 $('continueShopping').onclick=closeCart;
 $('backToBasket').onclick=()=>{setCheckoutStep(false);$('continueCheckout').focus();};
 $('closeProduct').onclick=()=>$('customerProduct').close();
-$('customerProduct').addEventListener('close',()=>{if(cartEditingKey){cartEditingKey=null;showCart();}});
+$('customerProduct').addEventListener('close',()=>{if(cartEditingKey){cartEditingKey=null;showCart();return;}restoreProductFocus();});
 document.addEventListener('keydown',e=>{
   if($('cartOverlay').hidden)return;
   if(e.key==='Escape'){e.preventDefault();closeCart();return;}

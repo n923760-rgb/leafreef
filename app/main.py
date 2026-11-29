@@ -23,6 +23,7 @@ from . import coupons
 from . import banners
 from . import media_upload
 from . import media_paths
+from . import csrf
 from . import database
 from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
@@ -37,6 +38,8 @@ DATABASE_URL = os.getenv('LEAFREEF_DATABASE_URL', '')
 PG_SCHEMA = os.getenv('LEAFREEF_PG_SCHEMA', 'leafreef_import')
 MEDIA_PATH = Path(os.getenv('LEAFREEF_MEDIA', str(DB_PATH.parent / 'media')))
 MAX_UPLOAD_BYTES = 3 * 1024 * 1024
+# A saved WebP is re-encoded from a <=3 MiB source; keep a bounded read.
+MAX_MEDIA_BYTES = MAX_UPLOAD_BYTES * 2
 Image.MAX_IMAGE_PIXELS = 8_000_000
 PUBLIC_URL = os.getenv('PUBLIC_URL', '').rstrip('/')
 PAYMENT_KEY = os.getenv('MOYASAR_SECRET_KEY', '')
@@ -63,6 +66,25 @@ async def lifespan(application):
 app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 basic = HTTPBasic(auto_error=False)
 admin_login_limiter = AdminLoginLimiter()
+
+# Stateless, short-lived CSRF token for authenticated admin mutations. Browser
+# requests carry an Origin (checked in the middleware); requests without an
+# Origin header (non-browser API clients) must present this token. The policy
+# itself lives in app/csrf.py so its lifecycle is testable without FastAPI.
+CSRF_WINDOW_SECONDS = csrf.WINDOW_SECONDS
+
+
+def csrf_token() -> str:
+    return csrf.issue(ADMIN_PASS)[0]
+
+
+def csrf_token_expiry() -> tuple[str, int]:
+    """Return the current token and the seconds until it stops validating."""
+    return csrf.issue(ADMIN_PASS)
+
+
+def _csrf_token_valid(token: str) -> bool:
+    return csrf.validate(ADMIN_PASS, token)
 
 
 def utc_now():
@@ -168,14 +190,26 @@ async def auth(request: Request):
 @app.middleware('http')
 async def security_headers(req: Request, call_next):
     if req.url.path.startswith('/api/admin/') and req.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+        # Browser fetch metadata is unambiguous: an admin mutation is never
+        # legitimate from a cross-site or same-site (subdomain) context.
+        if not csrf.site_allowed(req.headers.get('sec-fetch-site')):
+            return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
         origin = req.headers.get('origin')
-        if origin:
-            from urllib.parse import urlsplit
-            parsed = urlsplit(origin)
-            if (parsed.scheme, parsed.netloc) != (req.url.scheme, req.headers.get('host')):
-                public_origin = urlsplit(PUBLIC_URL) if PUBLIC_URL else None
-                if not public_origin or (parsed.scheme, parsed.netloc) != (public_origin.scheme, public_origin.netloc):
-                    return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
+        if origin is not None:
+            if not csrf.same_origin(
+                origin,
+                request_scheme=req.url.scheme,
+                request_host=req.headers.get('host', ''),
+                public_url=PUBLIC_URL,
+            ):
+                return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
+        else:
+            # No browser Origin: require an explicit, short-lived CSRF token.
+            if not _csrf_token_valid(req.headers.get('x-csrf-token', '')):
+                return JSONResponse(
+                    {'detail': 'مطلوب رمز CSRF'}, status_code=403,
+                    headers={'X-Leafreef-CSRF-Error': 'token-required', 'Cache-Control': 'no-store'},
+                )
     resp = await call_next(req)
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Referrer-Policy'] = 'no-referrer' if req.url.path == '/status' else 'strict-origin-when-cross-origin'
@@ -245,6 +279,16 @@ def admin_page(_: bool = Depends(auth)):
     return FileResponse(ROOT/'static/admin.html')
 
 
+@app.get('/api/admin/csrf')
+def admin_csrf(_: bool = Depends(auth)):
+    """Issue a short-lived CSRF token for authenticated non-browser clients.
+
+    ``expires_in`` lets an authenticated client refresh before the token lapses.
+    """
+    token, expires_in = csrf_token_expiry()
+    return {'token': token, 'expires_in': expires_in}
+
+
 @app.get('/status')
 def status_page():
     return FileResponse(ROOT/'static/status.html')
@@ -261,15 +305,13 @@ def static(file_path: str):
 
 @app.get('/media/{filename}')
 def media(filename: str):
-    if not re.fullmatch(r'[a-f0-9]{32}\.webp', filename):
-        raise HTTPException(404)
+    # Descriptor-relative read with O_NOFOLLOW: a symlink swapped in after any
+    # earlier check is refused by the open itself.
     try:
-        path = media_paths.safe_media_path(MEDIA_PATH, filename)
+        payload = media_paths.read_media_bytes(MEDIA_PATH, filename, max_bytes=MAX_MEDIA_BYTES)
     except media_paths.MediaPathError:
         raise HTTPException(404)
-    if not path.is_file():
-        raise HTTPException(404)
-    return FileResponse(path, media_type='image/webp')
+    return Response(payload, media_type='image/webp')
 
 
 @app.get('/api/catalog')
@@ -1086,16 +1128,14 @@ async def upload_product_image(product_id:str, image:UploadFile=File(...), _:boo
     with db() as conn:
         old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
     if not old:raise HTTPException(404)
-    image_url, file_path = await media_upload.save_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1200)
-    filename = file_path.name
-    with db() as conn:
-        # Update only if still active; remove unused file if product archived concurrently.
-        cur=conn.execute('UPDATE products SET image=?, updated_at=? WHERE id=? AND archived=0',('/media/'+filename,utc_now(),product_id))
-        if cur.rowcount != 1:
-            file_path.unlink(missing_ok=True)
-            raise HTTPException(409,'المنتج لم يعد متاحًا للتعديل')
-        audit(conn, 'product_image_updated', product_id, {'image':old['image']}, {'image':'/media/'+filename})
-    return {'ok':True,'image':'/media/'+filename}
+    async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1200) as (image_url, _):
+        with db() as conn:
+            cur=conn.execute('UPDATE products SET image=?, updated_at=? WHERE id=? AND archived=0',
+                             (image_url, utc_now(), product_id))
+            if cur.rowcount != 1:
+                raise HTTPException(409,'المنتج لم يعد متاحًا للتعديل')
+            audit(conn, 'product_image_updated', product_id, {'image':old['image']}, {'image':image_url})
+    return {'ok':True,'image':image_url}
 
 
 class CityInput(BaseModel):
@@ -1361,18 +1401,13 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
 async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: bool=Depends(auth)):
     with db() as conn:
         banners.find(banners.checked(conn,revision),bid)
-    image_url, file_path = await media_upload.save_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1600)
-    filename = file_path.name
-    try:
+    async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1600) as (image_url, _):
         with db() as conn:
             database.begin_write(conn)
             doc=banners.checked(conn,revision);item=banners.find(doc,bid);old=dict(item)
-            item['image']='/media/'+filename
+            item['image']=image_url
             audit(conn,'banner_image_updated',bid,old,item)
             result=banners.save(conn,doc)
-    except BaseException:
-        file_path.unlink(missing_ok=True)
-        raise
     # Retain previous files: they may appear in backup snapshots.
     return result
 

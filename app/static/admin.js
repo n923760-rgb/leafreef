@@ -14,8 +14,45 @@ let data,editingId=null;
 let productCreationKey=null,createdInEditor=false;
 function editError(s){const el=$('editFormMessage');el.textContent=s;el.classList.remove('hidden');el.scrollIntoView({block:'nearest'});}
 function message(s,error=false){const el=$('adminMessage');el.classList.remove('hidden');el.style.background=error?'#fff1e8':'#e9f5eb';el.style.color=error?'#a13320':'#21623d';el.textContent=s;el.scrollIntoView({behavior:'smooth',block:'nearest'});}
+let csrfToken=null,csrfExpiresAt=0,csrfRefresh=null;
+async function ensureCsrfToken(){
+  if(csrfToken&&Date.now()<csrfExpiresAt-30000)return csrfToken;
+  if(!csrfRefresh){
+    csrfRefresh=(async()=>{
+      const started=Date.now();
+      try{
+        const response=await fetch('/api/admin/csrf',{cache:'no-store'});
+        if(response.ok){
+          const {token,expires_in}=await response.json();
+          if(typeof token==='string'&&/^[0-9a-f]{64}$/.test(token)&&Number.isFinite(expires_in)&&expires_in>0){
+            csrfToken=token;csrfExpiresAt=started+expires_in*1000;
+          }
+        }
+      }catch{}
+      return Date.now()<csrfExpiresAt?csrfToken:null;
+    })();
+  }
+  try{return await csrfRefresh;}finally{csrfRefresh=null;}
+}
+// Only the middleware's token rejection guarantees the mutation never ran.
+async function csrfRetry(send){
+  const first=await send();
+  if(first.status!==403||first.headers?.get('X-Leafreef-CSRF-Error')!=='token-required')return first;
+  csrfToken=null;csrfExpiresAt=0;
+  if(!await ensureCsrfToken())return first;
+  return send();
+}
 async function call(url,method='GET',body){
-  const r=await fetch(url,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  const send=async()=>{
+    const headers={};
+    if(body)headers['Content-Type']='application/json';
+    if(method!=='GET'){
+      const token=await ensureCsrfToken();
+      if(token)headers['X-CSRF-Token']=token;
+    }
+    return fetch(url,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  };
+  const r=method==='GET'?await send():await csrfRetry(send);
   let d;try{d=await r.json()}catch{d={}}
   if(!r.ok)throw Error(validationMessage(d.detail));
   return d;
@@ -143,7 +180,10 @@ $('addModifier').onclick=()=>{if($('modifierRows').querySelectorAll('[data-mid]'
 $('toggleProductPreview').onclick=()=>{const el=$('productLivePreview');el.hidden=!el.hidden;$('toggleProductPreview').setAttribute('aria-expanded',String(!el.hidden));if(!el.hidden){drawProductPreview();el.scrollIntoView({block:'nearest'});}};
 $('editProductForm').addEventListener('input',()=>{if(!$('productLivePreview').hidden)drawProductPreview();});
 $('editProductImage').addEventListener('change',()=>{releasePreviewImage();const f=$('editProductImage').files[0];if(f&&f.size<=3*1024*1024&&['image/jpeg','image/png','image/webp'].includes(f.type))previewImageURL=URL.createObjectURL(f);if(!$('productLivePreview').hidden)drawProductPreview();});
-$('productEditor').addEventListener('close',releasePreviewImage);
+$('productEditor').addEventListener('close',()=>{
+  releasePreviewImage();
+  if(!$('productEditor').open&&activeAdminPanel==='products')focusProductOpener(productEditorOpener);
+});
 
 function transferAccountMarkup(a){return `<div class="transferRow"><div><strong>${esc(a.name)}</strong><small>${esc(a.owner)}</small><small dir="ltr">${esc(a.reference)}</small><span class="transferState">${a.enabled?'مفعّل':'غير مفعّل'}</span></div><button type="button" class="button outline editTransferAccount" data-account="${esc(a.id)}" aria-label="تعديل ${esc(a.name)}">تعديل</button></div>`;}
 function drawTransferAccounts(){$('transferAccountRows').innerHTML=(data.transfer_accounts||[]).map(transferAccountMarkup).join('')||'<p class="micro">لا توجد حسابات. أضف حسابًا بنكيًا أو محفظة.</p>';}

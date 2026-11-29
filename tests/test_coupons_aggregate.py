@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Standalone static + sqlite check: coupons admin uses one aggregate query (no N+1) and the index exists."""
+"""pytest-discoverable static + sqlite check: coupons admin uses one aggregate
+query (no N+1) and the composite index exists."""
 import sys
 import re
 import sqlite3
@@ -9,7 +10,7 @@ COUPONS = Path(__file__).resolve().parent.parent / "app" / "coupons.py"
 MAIN = Path(__file__).resolve().parent.parent / "app" / "main.py"
 
 
-def main() -> int:
+def _checks() -> list[str]:
     fails: list[str] = []
     src = COUPONS.read_text(encoding="utf-8")
 
@@ -47,7 +48,16 @@ def main() -> int:
     if agg != expect:
         fails.append(f"aggregate mismatch {agg} != {expect}")
     db.close()
+    return fails
 
+
+def test_coupons_aggregate_and_composite_index():
+    fails = _checks()
+    assert not fails, fails
+
+
+def main() -> int:
+    fails = _checks()
     print(f"test_coupons_aggregate: {len(fails)} failures -> {'PASS' if not fails else 'FAIL ' + str(fails)}")
     return 1 if fails else 0
 

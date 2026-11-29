@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standalone stdlib test for app.media_paths.safe_media_path (LEAFREEF-003)."""
+"""pytest-discoverable stdlib test for app.media_paths.safe_media_path."""
 import sys
 import tempfile
 import shutil
@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.media_paths import safe_media_path, MediaPathError  # noqa: E402
 
 
-def main() -> int:
+def _checks() -> list[str]:
     fails: list[str] = []
     root = Path(tempfile.mkdtemp(prefix="mediapath-"))
     try:
@@ -50,7 +50,16 @@ def main() -> int:
             pass
     finally:
         shutil.rmtree(root, ignore_errors=True)
+    return fails
 
+
+def test_media_path_symlink_and_traversal_rejection():
+    fails = _checks()
+    assert not fails, fails
+
+
+def main() -> int:
+    fails = _checks()
     print(f"test_media_paths: {len(fails)} failures -> {'PASS' if not fails else 'FAIL ' + str(fails)}")
     return 1 if fails else 0
 

@@ -66,7 +66,7 @@ def test_trusted_proxy_separates_real_clients_and_does_not_trust_an_untrusted_ho
 def test_simultaneous_failures_cannot_exceed_the_budget(client):
     barrier=Barrier(12)
     def send(_):
-        api=TestClient(m.app)
+        api=TestClient(m.app, headers={'Origin': 'http://testserver'})
         try:
             barrier.wait(timeout=10)
             return api.get('/api/admin/data',auth=('wrong','wrong')).status_code
@@ -110,7 +110,7 @@ def test_exact_proxy_ips_are_accepted(value):
 def test_unsafe_proxy_trust_is_rejected_at_startup(value,client,monkeypatch):
     monkeypatch.setenv('FORWARDED_ALLOW_IPS',value)
     with pytest.raises(RuntimeError,match='exact trusted proxy IP'):
-        with TestClient(m.app):pass
+        with TestClient(m.app, headers={'Origin': 'http://testserver'}):pass
 
 
 def test_uvicorn_consumes_the_configured_proxy_environment(monkeypatch):

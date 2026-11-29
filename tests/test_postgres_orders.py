@@ -41,7 +41,7 @@ def pg_client(sqlite_client,tmp_path,monkeypatch):
         monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
         monkeypatch.setattr(m,'ALLOW_LIVE_PAYMENTS',False)
         monkeypatch.setattr(m,'PAYMENT_KEY','')
-        with TestClient(m.app) as client:
+        with TestClient(m.app, headers={'Origin': 'http://testserver'}) as client:
             assert client.post('/api/checkout',json=order('none')).status_code==409
             # Fixture-only replacement; the shipped database validation stays locked.
             monkeypatch.setattr(m,'db',partial(d.postgres_database,url,schema))
@@ -144,7 +144,7 @@ def simultaneous_orders(payload):
     def send(_):
         # The outer fixture already ran lifespan. Separate clients without a
         # lifespan context create independent event loops and DB connections.
-        client=TestClient(m.app)
+        client=TestClient(m.app, headers={'Origin': 'http://testserver'})
         try:
             barrier.wait()
             return client.post('/api/checkout',json=payload)
@@ -189,7 +189,7 @@ def test_manual_runtime_uses_real_postgres_without_database_bypass(sqlite_client
         monkeypatch.setattr(m,'ALLOW_CHECKOUT',True);monkeypatch.setattr(m,'ALLOW_LIVE_PAYMENTS',False);monkeypatch.setattr(m,'PAYMENT_KEY','')
         async def no_provider(*a,**kw):raise AssertionError('No payment provider permitted')
         monkeypatch.setattr(m,'moyasar_call',no_provider)
-        with TestClient(m.app) as api:
+        with TestClient(m.app, headers={'Origin': 'http://testserver'}) as api:
             zone=enable(api);option_cases.config(api)
             body={**option_cases.purchase(zone),'method':'whatsapp','request_key':'c'*32}
             first=api.post('/api/checkout',json=body);assert first.status_code==200
@@ -199,7 +199,7 @@ def test_manual_runtime_uses_real_postgres_without_database_bypass(sqlite_client
             assert api.post('/api/checkout',json={**body,'method':'moyasar','request_key':'d'*32}).status_code==409
             assert api.get('/api/orders/'+result['id'],params={'token':'wrong'}).status_code==404
         # Actual application lifespan must reopen an active imported manual store.
-        with TestClient(m.app) as api:
+        with TestClient(m.app, headers={'Origin': 'http://testserver'}) as api:
             saved=api.get('/api/orders/'+result['id'],params={'token':result['token']}).json()
             assert saved['status']=='awaiting_confirmation' and result['id'] in saved['whatsapp_url']
             assert api.get('/api/catalog').json()['shop_active'] is True
@@ -219,7 +219,7 @@ def test_native_concurrent_manual_collection_is_one_event(pg_client):
     barrier=Barrier(2)
     def send(_):
         # The fixture owns lifespan; each contender only needs its own loop.
-        api=TestClient(m.app)
+        api=TestClient(m.app, headers={'Origin': 'http://testserver'})
         try:
             barrier.wait(timeout=10)
             return api.post(f'/api/admin/orders/{oid}/confirm-collection',auth=AUTH,

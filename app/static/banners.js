@@ -7,9 +7,12 @@
   const status=msg=>{el('bannerStatus').textContent=msg;};
   async function request(path,method='GET',body){
     const multipart=body instanceof FormData;
-    const response=await fetch('/api/admin/banners'+path,{method,cache:'no-store',
-      headers:body&&!multipart?{'Content-Type':'application/json'}:{},
-      body:body?(multipart?body:JSON.stringify(body)):undefined});
+    const send=async()=>{
+      const headers=body&&!multipart?{'Content-Type':'application/json'}:{};
+      if(method!=='GET'&&typeof ensureCsrfToken==='function'){const t=await ensureCsrfToken();if(t)headers['X-CSRF-Token']=t;}
+      return fetch('/api/admin/banners'+path,{method,cache:'no-store',headers,body:body?(multipart?body:JSON.stringify(body)):undefined});
+    };
+    const response=method!=='GET'&&typeof csrfRetry==='function'?await csrfRetry(send):await send();
     const result=await response.json();
     if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'تعذر الحفظ؛ تحقق من الحقول وحاول مجددًا');
     return result;

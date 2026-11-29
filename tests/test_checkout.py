@@ -18,7 +18,7 @@ def client(tmp_path,monkeypatch):
     monkeypatch.setattr(m, 'PUBLIC_URL', 'https://store.example.test')
     monkeypatch.setattr(m, 'PAYMENT_KEY', 'sk_test_NOT_REAL_DO_NOT_USE')
     monkeypatch.setattr(m, 'ALLOW_CHECKOUT', True)
-    with TestClient(m.app) as c:
+    with TestClient(m.app, headers={'Origin': 'http://testserver'}) as c:
         yield c
 
 

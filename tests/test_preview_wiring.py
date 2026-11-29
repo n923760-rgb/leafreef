@@ -56,7 +56,7 @@ def test_local_http_admin_store_media_and_restart(tmp_path):
         pid,origin=start()
         auth=('preview-owner',password)
         assert all(r['passed'] for r in check_preview(origin,*auth))
-        with httpx.Client(base_url=origin,auth=auth,trust_env=False) as c:
+        with httpx.Client(base_url=origin,auth=auth,trust_env=False,headers={'Origin': origin}) as c:
             cat=c.post('/api/admin/categories',json={'name':'قسم اختبار الربط','sort':90,'enabled':True})
             assert cat.status_code==200
             created=c.post('/api/admin/products',json={'name':'منتج اختبار الربط','cat':cat.json()['id'],'weight':150,'unit':'جم','enabled':False})
@@ -73,7 +73,7 @@ def test_local_http_admin_store_media_and_restart(tmp_path):
             assert c.post('/api/checkout',json={'customer':'عميل اختبار','phone':'0500000000','zone_id':'none','address':'عنوان اختباري','method':'bank','items':[{'id':product_id,'quantity':1}]}).status_code==409
         pid.terminate();pid.wait(timeout=5);pid=None
         pid,origin=start()
-        with httpx.Client(base_url=origin,auth=auth,trust_env=False) as c:
+        with httpx.Client(base_url=origin,auth=auth,trust_env=False,headers={'Origin': origin}) as c:
             stored=next(p for p in c.get('/api/admin/data').json()['products'] if p['id']==product_id)
             assert stored['price_halalas']==750 and stored['description']=='وصف تجريبي'
             assert c.get(media).status_code==200

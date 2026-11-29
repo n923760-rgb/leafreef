@@ -57,7 +57,20 @@ function discardQuickProduct(id){
   if(quickProductSaving.has(id)||!canDiscardChanges(true,confirm))return;
   quickProductDrafts.delete(id);drawProducts();
 }
+let productEditorOpener=null;
+function focusProductOpener(opener){
+  if(!opener)return;
+  if(opener.id){
+    const row=[...$('productsRows').querySelectorAll('tr[data-pid]')].find(row=>row.dataset.pid===opener.id);
+    const button=row?.querySelector('.productEdit');
+    (button&&!button.disabled?button:$('productSearch')).focus({preventScroll:true});
+  }else{
+    $('newProductShortcut').focus({preventScroll:true});
+  }
+}
 function drawProducts(){
+  const focused=document.activeElement;
+  const focusedProduct=focused?.matches('.productEdit')?focused.closest('tr[data-pid]').dataset.pid:null;
   const q=$('productSearch').value.trim().toLocaleLowerCase('ar'), f=$('productFilter').value;
   const products=data.products.filter(p=>(f==='all'||(f==='archived'?p.archived:f==='low'?!p.archived&&inventoryStatus(p).length>0:f==='draft'?!p.archived&&!p.enabled:f==='enabled'?!p.archived&&p.enabled:!p.archived))&&($('categoryFilter').value==='all'||p.cat===$('categoryFilter').value)&&(!q||(p.name+' '+p.id).toLocaleLowerCase('ar').includes(q)));
   $('applyBulkProducts').disabled=true;$('bulkSelectionCount').textContent='لم تحدد منتجات';
@@ -71,6 +84,7 @@ function drawProducts(){
     <td><span class="mobileFieldLabel">متاح للبيع</span><input class="prodActive" aria-label="توفر ${esc(p.name)}" type="checkbox" ${quickProductValues(p).enabled?'checked':''} ${p.archived?'disabled':''}></td>
     <td><div class="productControl">${p.archived?'<button class="button secondary productRestore">استعادة</button>':`<button class="button secondary productSave" ${quickProductDrafts.has(p.id)?'':'disabled'}>حفظ السعر والتوفر</button><button type="button" class="textButton productDiscard" aria-label="إلغاء تعديل ${esc(p.name)}" ${quickProductDrafts.has(p.id)?'':'hidden'}>إلغاء التعديل</button><button class="button secondary productEdit">تعديل التفاصيل</button><details class="rowMore"><summary>المزيد</summary><button class="button outline productDuplicate">نسخ المنتج</button><button type="button" class="button outline productDelete">حذف المنتج</button></details>`}</div></td></tr>`).join(''):'<tr><td colspan="5">لا توجد منتجات تطابق التصفية.</td></tr>';
   document.querySelectorAll('#productsRows tr[data-pid]').forEach(updateQuickProductRow);updateQuickEditsBanner();
+  if(focusedProduct)focusProductOpener({id:focusedProduct});
 }
 
 function drawProductDuplicateWarning(){
@@ -110,6 +124,7 @@ function openProduct(id=null){
   drawProductDuplicateWarning();
   $('saveProductDetails').textContent=id?'حفظ التعديلات':'حفظ المنتج';
   document.querySelectorAll('#productEditor .editorExtras').forEach(el=>el.open=false);
+  productEditorOpener={id};
   $('productEditor').showModal();$('editProductName').focus();
 }
 function detailsBody(){
@@ -130,7 +145,12 @@ async function saveProduct(){
   if(optionsDirty){optionsRevision++;optionsDirty=false;}
   if(file){
     const fd=new FormData();fd.append('image',file);
-    const r=await fetch('/api/admin/products/'+encodeURIComponent(editingId)+'/image',{method:'POST',body:fd}).catch(()=>{throw Error('حُفظت بيانات المنتج، لكن تعذر رفع الصورة. أعد المحاولة لرفعها.');});
+    const url='/api/admin/products/'+encodeURIComponent(editingId)+'/image';
+    const send=async()=>{
+      const headers={};if(typeof ensureCsrfToken==='function'){const t=await ensureCsrfToken();if(t)headers['X-CSRF-Token']=t;}
+      return fetch(url,{method:'POST',headers,body:fd});
+    };
+    const r=await (typeof csrfRetry==='function'?csrfRetry(send):send()).catch(()=>{throw Error('حُفظت بيانات المنتج، لكن تعذر رفع الصورة. أعد المحاولة لرفعها.');});
     let response;try{response=await r.json()}catch{response={}};
     if(!r.ok)throw Error((response.detail||'فشل رفع الصورة')+'؛ تم حفظ بيانات المنتج الأخرى');
   }

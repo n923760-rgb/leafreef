@@ -15,12 +15,12 @@ test('catalog controllers load without DOM or network side effects',()=>{
 });
 test('catalog scripts load once before administration startup',()=>{
  const html=read('admin.html');
- for(const [file,names] of [['admin-products.js',['drawProducts','saveProduct','collectOptions']],['admin-categories.js',['drawCategories','saveCategory']]]){
+ for(const [file,version,names] of [['admin-products.js','security-005-r2',['drawProducts','saveProduct','collectOptions']],['admin-categories.js','1',['drawCategories','saveCategory']]]){
   const src='/static/'+file;
   assert.equal(html.split(src).length-1,1);
   assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
   assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
-  assert.ok(html.includes('src="'+src+'?v=1" defer'));
+  assert.ok(html.includes('src="'+src+'?v='+version+'" defer'));
   for(const name of names){
    const re=new RegExp('function '+name+'\\s*\\(');
    assert.match(read(file),re);

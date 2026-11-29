@@ -14,7 +14,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(m,'ADMIN_PASS',AUTH[1])
     monkeypatch.setattr(m,'PAYMENT_KEY','')
     monkeypatch.setattr(m,'ALLOW_CHECKOUT',True)
-    with TestClient(m.app) as c:
+    with TestClient(m.app, headers={'Origin': 'http://testserver'}) as c:
         yield c
 
 
