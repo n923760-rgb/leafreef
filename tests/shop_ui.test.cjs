@@ -294,3 +294,17 @@ test('checkout suppresses concurrent submission and reuses request key after los
  assert.equal(run('count()'),0);
  assert.equal(new URL(location.href).searchParams.get('ref'),'ORDER-1');
 });
+
+test('compact dialog: one weight label, quiet preparation, small share, clear total',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.products[0].options={modifiers:[{id:'plain',name:'كما هو',enabled:true,extra_halalas:0}]};showProduct('onion')");
+ const single=node('customerProductContent').innerHTML;
+ assert.equal((single.match(/150 جم/g)||[]).length,1);
+ assert.doesNotMatch(single,/بدون زيادة/);
+ assert.match(single,/class="textButton shareProduct"/);
+ assert.match(single,/data-copy-product="onion"/);
+ run("app.selection.mid='plain';updateQty('onion|default|plain',2);showProduct('onion')");
+ const total=node('customerProductContent').innerHTML;
+ assert.match(total,/class="lineTotal"/);
+ assert.ok(total.includes(run('money(1100)')));
+});

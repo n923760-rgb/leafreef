@@ -212,3 +212,55 @@ body.storePage,body.adminPage{font-family:Leafreef,system-ui,Tahoma,Arial,sans-s
 #bannerStatus{padding-block:10px;overflow-wrap:anywhere}
 
 .imageBanner[hidden],.imageBanner img[hidden]{display:none}
+
+/* R3 UX: compact editable option rows in the owner editor. */
+.productOptions h3{font-size:14px;margin:14px 0 6px}
+.optionEdit{position:relative;padding:10px;margin:8px 0}
+.optionHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.optionTitle{font-size:12px;font-weight:700;color:#3d6c46;background:#eef4e9;border-radius:8px;padding:2px 8px}
+.inlineOption.compact{margin:0!important;font-size:12px;gap:6px}
+.adminPage .optionEdit label{font-size:12px}
+.adminPage .optionEdit input,.adminPage .optionEdit select{font-size:16px;padding:9px 10px;min-height:44px}
+.optionNameRow{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:8px 0 0!important}
+.optionNameRow span{font-size:11px;color:#7b8a74;white-space:nowrap}
+.optionGrid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.optionAdvanced{margin-top:6px;border-top:1px dashed #e3ebdd;padding-top:6px}
+.optionAdvanced summary{min-height:36px;display:flex;align-items:center}
+.addOption{width:100%;min-height:44px;border-style:dashed;margin-top:6px}
+#archiveProduct{color:#8b453b;background:transparent;border-color:transparent;font-size:13px;min-height:44px}
+@media(max-width:520px){.optionGrid3{grid-template-columns:repeat(2,minmax(0,1fr))}.optionNameRow{grid-template-columns:1fr}}
+
+/* R3 UX: smaller dialog media, compact packages, clear safe-area action bar. */
+.customerProduct img{width:min(100%,260px);height:clamp(120px,18svh,160px);padding:8px;margin-bottom:8px}
+.customerProduct .detailEmoji{font-size:40px;padding:10px}
+.customerProduct .shareProduct{font-size:12px;min-height:44px;padding:4px 10px;color:#3d6c46;width:auto;display:inline-flex;align-items:center}
+.customerProduct .choiceCard{min-height:48px;padding:8px;gap:8px}
+.customerProduct .choiceCard strong{font-size:14px}
+.customerProduct .choiceCard small{font-size:12px}
+.customerProduct .pBottom{padding-bottom:calc(12px + env(safe-area-inset-bottom));align-items:center}
+.customerProduct .pBottom .priceBlock{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.customerProduct .pBottom .lineTotal{font-size:12px;color:#3d6c46;font-weight:700}
+.customerProduct .pBottom .qtyRow{flex:0 0 auto}
+.customerProduct .pBottom .addBtn{white-space:nowrap}
+@media(max-width:780px){.customerProduct img{height:clamp(104px,15svh,140px)}}
+
+/* R3.1: collapsed compact option summaries and Arabic upload action. */
+.optionSummary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;list-style:none;padding:0 2px}
+.optionSummary::-webkit-details-marker{display:none}
+.optionSummaryValue{font-size:13px;color:#3d4a3e;font-weight:700;flex:1;min-width:0;overflow-wrap:anywhere}
+.optionChevron{color:#7b8a74;transition:transform .15s}
+details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
+.optionBody{padding-top:6px}
+.uploadAction{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
+.uploadAction .button{margin:0;min-height:44px}
+.nativeFileInput{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important}
+.dangerZone{margin-top:14px}
+.dangerZone summary{color:#8b453b}
+.dangerZone #archiveProduct{margin-top:8px;min-height:44px;color:#8b453b;background:transparent;border-color:#e3cfc9}
+
+/* R3.1: compact accessible share icon and a tighter dialog media box. */
+.customerProduct .shareProduct{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:4px 8px;border:1px solid #dce6d3;border-radius:12px;background:#f7faf3;color:#3d6c46}
+.customerProduct .shareProduct .shareIcon{font-size:16px;line-height:1}
+.customerProduct .shareProduct .shareText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.customerProduct img{width:min(100%,200px);height:clamp(96px,14svh,128px);padding:6px;margin-bottom:6px}
+@media(max-width:780px){.customerProduct img{height:clamp(92px,13svh,118px)}}

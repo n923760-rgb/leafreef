@@ -2,7 +2,8 @@
 // Shared catalog presentation and search for the storefront and landing page.
 function catalogPriceInfo(p){
   const o=p.options||{};
-  const packages=[{id:'default',price_halalas:p.price_halalas,stock:o.stock},...(o.variants||[]).filter(v=>v.enabled)];
+  const variants=(o.variants||[]).filter(v=>v.enabled&&Number.isInteger(v.price_halalas)&&v.price_halalas>0);
+  const packages=(o.package_mode==='explicit'||p.legacy_default===false)?variants:[{id:'default',price_halalas:p.price_halalas,stock:o.stock},...variants];
   const prices=[];
   for(const pack of packages){
     if(pack.stock===0||!Number.isInteger(pack.price_halalas)||pack.price_halalas<=0)continue;

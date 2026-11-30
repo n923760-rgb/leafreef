@@ -13,14 +13,14 @@ def delivery_zone(conn, zone_id):
 
 
 def purchasable_product(conn, product_id, archived_categories):
+    from . import options as product_options
     product = conn.execute(
         'SELECT p.* FROM products p JOIN categories c ON c.id=p.cat '
         'WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1',
         (product_id,),
     ).fetchone()
     if (not product or product['cat'] in archived_categories
-            or product['price_halalas'] is None or product['price_halalas'] <= 0
-            or not product['price_approved']):
+            or not product_options.has_sale_option(dict(product))):
         raise HTTPException(409, 'هناك منتج غير متاح أو لم يحدد سعره')
     return product
 

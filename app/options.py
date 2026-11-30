@@ -6,6 +6,7 @@ Raw ingredients, batches and production capacity belong to the next inventory ph
 import json
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
+from typing import Literal
 
 
 class Variant(BaseModel):
@@ -39,6 +40,7 @@ class Modifier(BaseModel):
 
 class Options(BaseModel):
     revision: int = Field(ge=0)
+    package_mode: Literal['legacy', 'explicit'] = 'legacy'
     stock: int | None = Field(default=None, ge=0, le=1000000)
     variants: list[Variant] = Field(default_factory=list, max_length=8)
     modifiers: list[Modifier] = Field(default_factory=list, max_length=8)
@@ -57,7 +59,50 @@ def init_schema(conn):
 
 def read_options(p):
     raw = p.get('options_json', '{}') if isinstance(p, dict) else p['options_json']
-    return {'revision': 0, 'stock': None, 'variants': [], 'modifiers': [], **json.loads(raw or '{}')}
+    value = {'revision': 0, 'stock': None, 'variants': [], 'modifiers': [], **json.loads(raw or '{}')}
+    if 'package_mode' in value and value['package_mode'] not in ('legacy', 'explicit'):
+        # Fail closed: an unknown mode must never expose a synthetic default.
+        value['package_mode'] = 'explicit'
+    return value
+
+
+def _value(product, key):
+    if isinstance(product, dict):
+        return product.get(key)
+    return product[key]
+
+
+def legacy_default_available(product, cfg=None):
+    """The synthetic legacy default is valid only with an approved, positive price."""
+    cfg = read_options(product) if cfg is None else cfg
+    if cfg.get('package_mode') == 'explicit':
+        return False
+    price = _value(product, 'price_halalas')
+    return bool(_value(product, 'price_approved')) and bool(price) and price > 0
+
+
+def package_options(product, include_unavailable=False):
+    """Return only saleable, explicitly enabled packages for the product."""
+    cfg = read_options(product)
+    variants = [v for v in cfg['variants'] if v.get('enabled') and v.get('price_halalas', 0) > 0]
+    if not include_unavailable:
+        variants = [v for v in variants if v.get('stock') != 0]
+    if cfg.get('package_mode') == 'explicit':
+        return variants
+    price = _value(product, 'price_halalas')
+    legacy = {'id': 'default', 'name': 'العبوة الأساسية', 'weight': _value(product, 'weight'),
+              'price_halalas': price, 'stock': cfg.get('stock')}
+    if (_value(product, 'enabled') and legacy_default_available(product, cfg)
+            and (include_unavailable or legacy['stock'] != 0)):
+        return [legacy, *variants]
+    return variants
+
+
+def has_sale_option(product, options=None):
+    candidate = dict(product)
+    if options is not None:
+        candidate['options_json'] = json.dumps(options, ensure_ascii=False)
+    return bool(package_options(candidate))
 
 
 def write_options(conn, pid, cfg):
@@ -71,16 +116,19 @@ def configure(conn, pid, current, value):
         raise HTTPException(409, 'تغيرت الخيارات أو كمياتها؛ افتح المنتج من جديد قبل الحفظ')
     cfg = value.model_dump()
     ids = [v['id'] for v in cfg['variants']]
+    id_set = set(ids)
     mids = [m['id'] for m in cfg['modifiers']]
     if 'default' in ids or len(set(ids)) != len(ids) or len(set(mids)) != len(mids):
         raise HTTPException(400, 'رموز الخيارات مكررة أو محجوزة')
     for group in ('variants', 'modifiers'):
         if not {v['id'] for v in old[group]} <= {v['id'] for v in cfg[group]}:
             raise HTTPException(409, 'عطّل الخيار بدل حذفه لحفظ سجلات المخزون والطلبات')
+    allowed_targets = id_set | ({'default'} if cfg.get('package_mode') == 'legacy' else set())
     for m in cfg['modifiers']:
-        if not set(m['variant_ids']) <= {'default', *ids}:
+        if not set(m['variant_ids']) <= allowed_targets:
             raise HTTPException(400, 'خيار تجهيز مرتبط بعبوة غير موجودة')
-    for vid in ('default', *ids):
+    stock_ids = id_set | (set() if cfg.get('package_mode') == 'explicit' else {'default'})
+    for vid in stock_ids:
         stock = cfg['stock'] if vid == 'default' else next(v['stock'] for v in cfg['variants'] if v['id'] == vid)
         if stock is None and conn.execute("SELECT 1 FROM stock_reservations WHERE product_id=? AND variant_id=? AND state='held'", (pid, vid)).fetchone():
             raise HTTPException(409, 'لا يمكن إلغاء تتبع كمية عبوة لها حجوزات معلقة')
@@ -90,9 +138,15 @@ def configure(conn, pid, current, value):
 def resolve(p, variant_id='default', modifier_ids=()):
     cfg = read_options(p)
     if variant_id == 'default':
+        if cfg.get('package_mode') == 'explicit':
+            raise HTTPException(409, 'اختر عبوة مكوّنة لهذا المنتج')
+        if not legacy_default_available(p, cfg):
+            # An unapproved, zero or missing base price must never resolve as a
+            # synthetic default for display, quote or checkout.
+            raise HTTPException(409, 'العبوة الأساسية غير معتمدة')
         variant = dict(id='default', name='العبوة الأساسية', weight=p['weight'], price_halalas=p['price_halalas'], stock=cfg['stock'])
     else:
-        variant = next((v for v in cfg['variants'] if v['id'] == variant_id and v['enabled']), None)
+        variant = next((v for v in cfg['variants'] if v['id'] == variant_id and v['enabled'] and v['price_halalas'] > 0), None)
         if not variant:
             raise HTTPException(409, 'العبوة المختارة غير متاحة')
     mods = []
