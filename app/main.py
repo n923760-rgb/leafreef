@@ -142,7 +142,13 @@ def start_db():
         conn.execute('CREATE TABLE IF NOT EXISTS product_create_requests (request_key TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id))')
         conn.execute('CREATE TABLE IF NOT EXISTS checkout_requests (request_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, order_id TEXT NOT NULL REFERENCES orders(id))')
         # Legacy V3 sample prices must be approved again before products can be sold.
-        conn.execute('UPDATE products SET enabled=0 WHERE price_approved=0 AND enabled!=0')
+        # Explicit products sell configured packages, so an unapproved base price must
+        # not disable them: legacy compatibility is limited to package_mode
+        # legacy/absent. Explicit rows stay enabled even when not purchasable.
+        for row in conn.execute("SELECT id, options_json FROM products WHERE enabled!=0 AND price_approved=0").fetchall():
+            mode = product_options.read_options({'options_json': row['options_json']}).get('package_mode')
+            if mode != 'explicit':
+                conn.execute('UPDATE products SET enabled=0 WHERE id=?', (row['id'],))
         count = conn.execute('SELECT COUNT(*) FROM products').fetchone()[0]
         if not count:
             seed = json.loads((ROOT / 'seed.json').read_text())
@@ -320,18 +326,29 @@ def catalog():
         cfg = config(conn)
         archived=archived_category_ids(conn)
         categories = [dict(r) for r in conn.execute('SELECT * FROM categories WHERE enabled=1 ORDER BY sort,id') if r['id'] not in archived]
-        products = [dict(r) for r in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1 AND price_approved=1 AND price_halalas>0 ORDER BY sort')]
+        products = [dict(r) for r in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1 ORDER BY sort')]
         zones = [dict(r) for r in conn.execute('SELECT * FROM zones WHERE enabled=1 ORDER BY city,district')]
         accounts=transfer_accounts.available(conn,cfg)
         banner_items=banners.public(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
+        packages = product_options.package_options(p)
+        # Tell the storefront whether the synthetic legacy default is valid, so
+        # an unapproved/zero base price is never rendered as a selectable package.
+        p['legacy_default'] = product_options.legacy_default_available(p)
+        if not packages:
+            p['_not_saleable'] = True
+            continue
         cfg_options['variants'] = [v for v in cfg_options['variants'] if v['enabled']]
         cfg_options['modifiers'] = [m for m in cfg_options['modifiers'] if m['enabled']]
         p['options'] = cfg_options
+        if cfg_options.get('package_mode') == 'explicit':
+            p['weight'] = packages[0]['weight']
+            p['price_halalas'] = min(v['price_halalas'] for v in packages)
+            p['price_approved'] = 1
         p.pop('options_json', None)
     visible_cats = {c['id'] for c in categories}
-    products = [p for p in products if p['cat'] in visible_cats]
+    products = [p for p in products if p['cat'] in visible_cats and not p.pop('_not_saleable', False)]
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     # Public storefront copy is owner-editable; defaults retain the prior display.
     storefront = {
@@ -848,7 +865,7 @@ class ProductCreate(BaseModel):
     create_key: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
     name: str = Field(min_length=2,max_length=100)
     cat: str = Field(min_length=2,max_length=25)
-    weight: int = Field(ge=1,le=50000)
+    weight: int | None = Field(default=None, ge=1,le=50000)
     unit: Literal['جم','بوكس'] = 'جم'
     price_halalas: int | None = Field(default=None,ge=0,le=10000000)
     description: str = Field(default='', max_length=500)
@@ -875,7 +892,7 @@ def create_product(product:ProductCreate, _:bool=Depends(auth)):
         sort=(conn.execute('SELECT COALESCE(MAX(sort),0)+1 FROM products').fetchone()[0])
         conn.execute('''INSERT INTO products (id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                     (pid,product.cat,product.name.strip(),product.weight,product.unit,product.price_halalas,None,product.emoji,int(product.enabled),sort,product.description.strip(),0,utc_now(),int(bool(product.enabled))))
+                     (pid,product.cat,product.name.strip(),product.weight or 1,product.unit,product.price_halalas,None,product.emoji,int(product.enabled),sort,product.description.strip(),0,utc_now(),int(bool(product.enabled))))
         if product.create_key:conn.execute('INSERT INTO product_create_requests VALUES (?,?)',(product.create_key,pid))
         audit(conn, 'product_created', pid, None, {'name':product.name, 'weight':product.weight, 'price_halalas':product.price_halalas, 'enabled':product.enabled})
     return {'id':pid}
@@ -1091,8 +1108,19 @@ def update_product(product_id:str, value:ProductUpdate, _:bool=Depends(auth)):
         if 'price_halalas' in changes:
             # Saving a price is the explicit admin approval; old V3 sample prices stay unapproved.
             changes['price_approved']=int(bool(changes['price_halalas']))
-        if effective['enabled'] and (not effective['price_halalas'] or not (changes.get('price_approved', old['price_approved']))):
-            raise HTTPException(400,'اعتمد السعر صراحةً قبل تفعيل المنتج')
+            effective['price_approved']=changes['price_approved']
+        proposed_options = options_value if options_value is not None else product_options.read_options(old)
+        effective['options_json'] = json.dumps(proposed_options, ensure_ascii=False)
+        enabling = effective['enabled'] and (changes.get('enabled') is True or 'price_halalas' in changes)
+        if enabling:
+            if proposed_options.get('package_mode', 'legacy') == 'legacy' \
+                    and not product_options.legacy_default_available(effective, proposed_options):
+                # Legacy sells the product's own base package; it cannot be turned
+                # on without an approved, positive base price (explicit mode is the
+                # way to sell unapproved-base products through configured packages).
+                raise HTTPException(400, 'اعتمد سعر العبوة الأساسية قبل تفعيل البيع')
+            if not product_options.has_sale_option(effective):
+                raise HTTPException(400, 'اعتمد السعر صراحةً قبل تفعيل المنتج')
         if options_value is not None:
             product_options.configure(conn, product_id, old, value.options)
         changes['updated_at']=utc_now()

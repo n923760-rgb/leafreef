@@ -138,7 +138,8 @@ def main():
                             assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && i.naturalWidth>0 && getComputedStyle(i).mixBlendMode==='normal'")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
-                        assert 196 <= page.locator('#customerProduct img').bounding_box()['height'] <= 274
+                        # R3 compacts dialog media: a bounded, smaller image height.
+                        assert 100 <= page.locator('#customerProduct img').bounding_box()['height'] <= 170
                         close_box=page.locator('#closeProduct').bounding_box()
                         assert close_box['width']>=44 and close_box['height']>=44
                         expect(page.locator('#resultCount')).not_to_be_visible()
@@ -242,7 +243,11 @@ def main():
                     expect(opener).to_be_focused()
                     old_opener=opener.element_handle()
                     row.locator('.productEdit').click()
-                    page.locator('#productOptions > summary').click()
+                    # productOptions is now an always-visible <section>, not a <details>.
+                    expect(page.locator('#productOptions')).to_be_visible()
+                    # Inventory/display is secondary; open it before editing stock.
+                    page.locator('#productEditor details.editorExtras', has=page.locator('#trackBaseStock')).locator('summary').click()
+                    expect(page.locator('#trackBaseStock')).to_be_visible()
                     expect(page.locator('#trackBaseStock')).not_to_be_checked()
                     expect(page.locator('#baseStock')).to_be_disabled()
                     page.locator('#trackBaseStock').check()
@@ -255,7 +260,11 @@ def main():
                     page.reload(wait_until='load')
                     page.locator('[data-panel="products"]').click()
                     page.locator(f'[data-pid="{ids[0]}"] .productEdit').click()
-                    page.locator('#productOptions > summary').click()
+                    # productOptions is now an always-visible <section>, not a <details>.
+                    expect(page.locator('#productOptions')).to_be_visible()
+                    # Inventory/display is secondary; open it before editing stock.
+                    page.locator('#productEditor details.editorExtras', has=page.locator('#trackBaseStock')).locator('summary').click()
+                    expect(page.locator('#trackBaseStock')).to_be_visible()
                     expect(page.locator('#trackBaseStock')).to_be_checked()
                     expect(page.locator('#baseStock')).to_have_value('7')
                     page.locator('#trackBaseStock').uncheck()
@@ -264,12 +273,15 @@ def main():
                     saved=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[0])
                     assert saved['options']['stock'] is None
                     page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
+                    page.locator('#productEditor details.editorExtras', has=page.locator('#editProductUnit')).locator('summary').click()
+                    expect(page.locator('#editProductUnit')).to_be_visible()
                     page.locator('#editProductUnit').select_option('كجم')
                     expect(page.locator('#editProductWeight')).to_have_value('0.15')
                     page.locator('#editProductWeight').fill('1.5')
                     page.locator('#suggestDescription').click()
                     expect(page.locator('#editProductDescription')).to_have_value(re.compile('.*1.5 كجم.*'))
-                    page.locator('#productOptions > summary').click()
+                    # productOptions is now an always-visible <section>, not a <details>.
+                    expect(page.locator('#productOptions')).to_be_visible()
                     page.locator('#addVariant').click()
                     variant=page.locator('#variantRows [data-vid]').last
                     variant.locator('.vName').fill('عبوة صغيرة')
@@ -289,6 +301,8 @@ def main():
                     assert weighted['options']['variants'][0]['weight']==500
                     assert weighted['options']['variants'][0]['price_halalas']==1200
                     page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
+                    page.locator('#productEditor details.editorExtras', has=page.locator('#editProductUnit')).locator('summary').click()
+                    expect(page.locator('#editProductUnit')).to_be_visible()
                     expect(page.locator('#editProductUnit')).to_have_value('كجم')
                     expect(page.locator('#editProductWeight')).to_have_value('1.5')
                     expect(page.locator('#suggestDescription')).to_be_disabled()
@@ -299,8 +313,65 @@ def main():
                     page.locator('#saveProductDetails').click()
                     expect(page.locator('#productEditor')).not_to_be_visible()
                     print('PASS: kilogram_base_and_variant_editor_save_reload')
+                    # Adding a package auto-switches to explicit packages and it persists;
+                    # reverting to legacy keeps the configured package intact.
+                    explicit=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[1])
+                    assert explicit['options']['package_mode']=='explicit'
+                    assert explicit['options']['variants'][0]['enabled'] is True
+                    page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
+                    expect(page.locator('#useExplicitPackages')).to_be_checked()
+                    page.locator('#useExplicitPackages').uncheck()
+                    page.locator('#saveProductDetails').click()
+                    expect(page.locator('#productEditor')).not_to_be_visible()
+                    legacy=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[1])
+                    assert legacy['options']['package_mode']=='legacy'
+                    assert legacy['options']['variants'][0]['enabled'] is True
+                    print('PASS: explicit_packages_toggle_persists_and_reverts')
+                    # R3.1 visual evidence: multiple collapsed packages, one expanded,
+                    # preparation section, Arabic upload, and secondary delete.
+                    current=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[1])
+                    options=current['options']
+                    options['variants'].append({'id':'v2','name':'عبوة متوسطة','weight':750,'price_halalas':1800,'stock':None,'enabled':True})
+                    options['variants'].append({'id':'v3','name':'عبوة كبيرة','weight':1000,'price_halalas':2400,'stock':None,'enabled':True})
+                    api.put('/api/admin/products/'+ids[1],json={'options':options}).raise_for_status()
+                    page.evaluate('reload()')
+                    shots=Path('browser-evidence')
+                    shots.mkdir(exist_ok=True)
+                    page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
+                    expect(page.locator('#productOptions')).to_be_visible()
+                    assert page.locator('#variantRows details.variantEdit').count()>=3
+                    assert page.locator('#productEditor .dialogActions #archiveProduct').count()==0
+                    assert page.locator('#productEditor details',has=page.locator('#archiveProduct')).count()==1
+                    expect(page.locator('#pickProductImage')).to_have_text('اختيار صورة من الجهاز')
+                    for width in (320,390):
+                        page.set_viewport_size({'width':width,'height':1200})
+                        page.locator('#productOptions').scroll_into_view_if_needed()
+                        page.screenshot(path=str(shots/f'admin-editor-{width}.png'))
+                    first_variant=page.locator('#variantRows details.variantEdit').first
+                    first_variant.locator(':scope > summary').click()
+                    expect(first_variant.locator('.vName')).to_be_visible()
+                    page.set_viewport_size({'width':390,'height':1200})
+                    page.screenshot(path=str(shots/'admin-editor-expanded-390.png'))
+                    page.locator('#modifierRows').scroll_into_view_if_needed()
+                    expect(page.locator('#modifierRows details.modifierEdit').first.locator(':scope > summary')).to_be_visible()
+                    page.screenshot(path=str(shots/'admin-preparation-390.png'))
+                    upload=BytesIO();Image.new('RGB',(240,240),(234,154,44)).save(upload,'PNG')
+                    page.locator('#editProductImage').set_input_files({'name':'qa-upload.png','mimeType':'image/png','buffer':upload.getvalue()})
+                    expect(page.locator('#editProductImageName')).to_have_text('qa-upload.png')
+                    page.locator('#saveProductDetails').click()
+                    expect(page.locator('#productEditor')).not_to_be_visible()
+                    uploaded=next(p for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[1])
+                    assert uploaded['image'].startswith('/media/')
+                    page.locator(f'[data-pid="{ids[1]}"] .productEdit').click()
+                    page.set_viewport_size({'width':390,'height':1200})
+                    page.locator('#editCurrentImage').scroll_into_view_if_needed()
+                    page.screenshot(path=str(shots/'admin-upload-390.png'))
+                    page.keyboard.press('Escape')
+                    expect(page.locator('#productEditor')).to_be_hidden()
+                    print('PASS: admin_collapsed_packages_arabic_upload_and_secondary_delete')
                     page.locator('#newProductShortcut').click()
-                    page.locator('#productOptions > summary').click()
+                    # productOptions is now an always-visible <section>, not a <details>.
+                    expect(page.locator('#productOptions')).to_be_visible()
                     expect(page.locator('#trackBaseStock')).not_to_be_checked()
                     assert page.locator('#productEditor').evaluate('d=>d.scrollWidth<=d.clientWidth')
                     page.keyboard.press('Escape')
@@ -391,7 +462,14 @@ def main():
                     expected_price=page.evaluate('money(1300)')
                     expect(page.locator('#customerProduct .price')).to_have_text(expected_price)
                     page.locator('#customerProduct .addBtn').click()
+                    expect(page.locator('#customerProduct .qtyRow')).to_be_visible()
                     page.locator('#customerProduct button[data-delta="1"]').click()
+                    expect(page.locator('#customerProduct .lineTotal')).to_be_visible()
+                    for cart_width in (320,390):
+                        page.set_viewport_size({'width':cart_width,'height':900})
+                        page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')
+                        page.screenshot(path=str(shots/f'product-cart-{cart_width}.png'))
+                    page.set_viewport_size({'width':390,'height':900})
                     page.locator('#closeProduct').click()
                     page.locator('#openCart').click()
                     page.locator('[data-edit-choice]').click()

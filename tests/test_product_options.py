@@ -21,6 +21,15 @@ def options(c):
     return next(p['options'] for p in c.get('/api/admin/data',auth=AUTH).json()['products'] if p['id']==PID)
 
 
+def explicit_config(c, enabled=True):
+    value={'revision':0,'package_mode':'explicit','stock':None,
+           'variants':[{'id':'family','name':'عبوة عائلية','weight':750,'price_halalas':1800,'stock':None,'enabled':enabled}],
+           'modifiers':[{'id':'diced','name':'مكعبات','extra_halalas':125,'enabled':True,'variant_ids':['family']}]}
+    result=c.put('/api/admin/products/'+PID,auth=AUTH,json={'options':value})
+    assert result.status_code==200,result.text
+    return value
+
+
 def purchase(zone, variant='large', mod='sliced', qty=1, price=1300):
     value=order(zone,quantity=qty)
     value['items'][0].update(variant_id=variant,modifier_ids=[mod] if mod else [],expected_unit_halalas=price)
@@ -41,6 +50,34 @@ def test_variant_and_modifier_snapshot_with_independent_stock(client):
     assert client.put('/api/admin/products/'+PID,auth=AUTH,json={'options':cfg}).status_code==200
     after=client.get('/api/admin/data',auth=AUTH).json()['orders'][0]
     assert after['items_json']==o['items_json']
+
+
+def test_explicit_packages_are_source_of_truth_without_legacy_default(client):
+    zone=enable(client);explicit_config(client)
+    p=next(p for p in client.get('/api/catalog').json()['products'] if p['id']==PID)
+    assert p['options']['package_mode']=='explicit'
+    assert [v['id'] for v in p['options']['variants']]==['family']
+    payload=order(zone,quantity=1)
+    payload['items'][0].update(variant_id='default',modifier_ids=[],expected_unit_halalas=550)
+    assert client.post('/api/checkout',json=payload).status_code==409
+    payload['items'][0].update(variant_id='family',modifier_ids=['diced'],expected_unit_halalas=1925)
+    result=client.post('/api/checkout',json=payload)
+    assert result.status_code==200,result.text
+
+
+def test_explicit_product_without_enabled_package_is_not_purchasable(client):
+    zone=enable(client);explicit_config(client,enabled=False)
+    assert not any(p['id']==PID for p in client.get('/api/catalog').json()['products'])
+    payload=order(zone,quantity=1)
+    payload['items'][0].update(variant_id='family',modifier_ids=[],expected_unit_halalas=1800)
+    assert client.post('/api/checkout',json=payload).status_code==409
+
+
+def test_explicit_price_is_recomputed_server_side(client):
+    zone=enable(client);explicit_config(client)
+    payload=order(zone,quantity=1)
+    payload['items'][0].update(variant_id='family',modifier_ids=['diced'],expected_unit_halalas=1)
+    assert client.post('/api/checkout',json=payload).json()['detail']['code']=='price_changed'
 
 
 def test_quotes_invalid_options_and_incompatible_modifiers(client):
@@ -177,3 +214,103 @@ def test_untracked_stock_can_take_repeated_orders_and_be_enabled_later(client):
     cfg=options(client);cfg['stock']=None
     assert client.put('/api/admin/products/'+PID,auth=AUTH,json={'options':cfg}).status_code==200
     assert client.post('/api/checkout',json=purchase(zone,variant='default',mod='',qty=1,price=550)).status_code==200
+
+
+def _new_unapproved_product(c, price=1000):
+    """Created disabled, so the base price stays unapproved (price_approved=0)."""
+    result=c.post('/api/admin/products',auth=AUTH,json={
+        'name':'منتج اختبار الاعتماد','cat':'basics','weight':150,'unit':'جم',
+        'price_halalas':price,'enabled':False})
+    assert result.status_code==200,result.text
+    return result.json()['id']
+
+
+def _legacy_variant_value(revision=0):
+    return {'revision':revision,'package_mode':'legacy','stock':None,
+            'variants':[{'id':'v1','name':'عبوة كبيرة','weight':500,'price_halalas':2000,'stock':None,'enabled':True}],
+            'modifiers':[]}
+
+
+def test_legacy_activation_requires_an_approved_positive_base_price(client):
+    enable(client)
+    pid=_new_unapproved_product(client,1000)
+    value=_legacy_variant_value()
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'options':value}).status_code==200
+    # Legacy sells the base package, so an unapproved base price must not activate.
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'enabled':True}).status_code==400
+    # Explicit mode is the supported way to sell configured packages only.
+    explicit=dict(value,revision=value['revision']+1,package_mode='explicit')
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'options':explicit,'enabled':True}).status_code==200
+
+
+def test_enabled_legacy_with_unapproved_base_is_hidden_and_rejected(client):
+    zone=enable(client)
+    pid=_new_unapproved_product(client,1000)
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'options':_legacy_variant_value()}).status_code==200
+    # Simulate a legacy row activated before this guard existed.
+    with m.db() as conn:
+        conn.execute('UPDATE products SET enabled=1 WHERE id=?',(pid,))
+    product=next(p for p in client.get('/api/catalog').json()['products'] if p['id']==pid)
+    assert product['legacy_default'] is False
+    assert [v['id'] for v in product['options']['variants']]==['v1']
+    payload=order(zone,quantity=1)
+    payload['items'][0].update(id=pid,variant_id='default',modifier_ids=[],expected_unit_halalas=1000)
+    assert client.post('/api/checkout/quote',json={'zone_id':zone,'items':payload['items']}).status_code==409
+    assert client.post('/api/checkout',json=payload).status_code==409
+    # The explicitly configured package is still sellable.
+    payload['items'][0].update(variant_id='v1',expected_unit_halalas=2000)
+    assert client.post('/api/checkout/quote',json={'zone_id':zone,'items':payload['items']}).status_code==200
+
+
+def test_invalid_package_mode_fails_closed_without_a_legacy_default(client):
+    zone=enable(client)
+    pid=_new_unapproved_product(client,1000)
+    with m.db() as conn:
+        conn.execute('UPDATE products SET options_json=?, enabled=1 WHERE id=?',
+                     (json.dumps({'revision':1,'package_mode':'bogus','stock':None,'variants':[],'modifiers':[]}),pid))
+    assert not any(p['id']==pid for p in client.get('/api/catalog').json()['products'])
+    payload=order(zone,quantity=1)
+    payload['items'][0].update(id=pid,variant_id='default',modifier_ids=[],expected_unit_halalas=1000)
+    assert client.post('/api/checkout/quote',json={'zone_id':zone,'items':payload['items']}).status_code==409
+
+
+def test_approved_legacy_default_remains_sellable(client):
+    zone=enable(client)
+    payload=order(zone,quantity=1)
+    payload['items'][0].update(variant_id='default',modifier_ids=[],expected_unit_halalas=550)
+    assert client.post('/api/checkout/quote',json={'zone_id':zone,'items':payload['items']}).status_code==200
+    assert client.post('/api/checkout',json=payload).status_code==200
+
+
+def test_sqlite_restart_keeps_enabled_explicit_product_with_valid_variant(client):
+    zone=enable(client)
+    pid=_new_unapproved_product(client,1000)
+    explicit={'revision':0,'package_mode':'explicit','stock':None,
+              'variants':[{'id':'v1','name':'عبوة كبيرة','weight':500,'price_halalas':2000,'stock':None,'enabled':True}],
+              'modifiers':[]}
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'options':explicit,'enabled':True}).status_code==200
+
+    def row(pid):
+        with m.db() as conn:
+            return dict(conn.execute('SELECT enabled,price_approved FROM products WHERE id=?',(pid,)).fetchone())
+    # Unapproved base price, but explicit mode sells the configured package.
+    assert row(pid)=={'enabled':1,'price_approved':0}
+    m.start_db()  # simulate the startup migration pass of a restart
+    assert row(pid)['enabled']==1
+    payload=order(zone,quantity=1)
+    payload['items'][0].update(id=pid,variant_id='v1',modifier_ids=[],expected_unit_halalas=2000)
+    assert client.post('/api/checkout/quote',json={'zone_id':zone,'items':payload['items']}).status_code==200
+    # The same pass still disables legacy products with an unapproved base price.
+    legacy_pid=_new_unapproved_product(client,1000)
+    with m.db() as conn:
+        conn.execute('UPDATE products SET enabled=1 WHERE id=?',(legacy_pid,))
+    m.start_db()
+    assert row(legacy_pid)['enabled']==0
+    # An explicit product whose only package is disabled stays enabled but is not
+    # purchasable; it must not be dropped automatically.
+    disabled=dict(explicit,revision=explicit['revision']+1,
+                  variants=[{**explicit['variants'][0],'enabled':False}])
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'options':disabled}).status_code==200
+    m.start_db()
+    assert row(pid)['enabled']==1
+    assert client.post('/api/checkout/quote',json={'zone_id':zone,'items':payload['items']}).status_code==409
