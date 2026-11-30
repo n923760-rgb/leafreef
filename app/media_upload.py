@@ -7,7 +7,7 @@ import uuid
 from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from . import media_paths
+from . import database, media_paths
 
 
 # One-to-one declared MIME -> decoded Pillow format. A payload whose decoded
@@ -69,6 +69,9 @@ async def staged_webp(image: UploadFile, directory: Path, max_bytes: int, max_si
             target = storage.enter_context(media_paths.staged_write(
                 directory, filename,
                 lambda handle: cleaned.save(handle, format='WEBP', quality=85, method=4),
+                # An unconfirmed PostgreSQL commit may have applied: keep the file
+                # instead of deleting one a committed row could reference.
+                retain=database.commit_outcome_is_unknown,
             ))
         except media_paths.MediaPathError:
             raise HTTPException(500, 'مسار الوسائط غير آمن') from None

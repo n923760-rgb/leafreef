@@ -245,14 +245,20 @@ def _publish(directory, dir_fd, filename, writer, *, replace):
 
 
 @contextmanager
-def staged_write(directory, filename, writer):
-    """Keep the publishing directory open through the caller's transaction."""
+def staged_write(directory, filename, writer, *, retain=None):
+    """Keep the publishing directory open through the caller's transaction.
+
+    ``retain(exc)`` may return True to keep the published file when the failure
+    leaves its database reference uncertain. An orphan can be reconciled later;
+    a database row pointing at a deleted file cannot.
+    """
     with media_root(directory, create=True) as dir_fd:
         path, identity = _publish(directory, dir_fd, filename, writer, replace=False)
         try:
             yield path
-        except BaseException:
-            _remove_published(dir_fd, filename, identity)
+        except BaseException as error:
+            if not (retain is not None and retain(error)):
+                _remove_published(dir_fd, filename, identity)
             raise
 
 

@@ -67,6 +67,8 @@ def _upload_checks() -> list[str]:
         fails.append("upload must retain the shared publishing context through the DB update")
     if "source.format != CONTENT_TYPE_FORMATS[image.content_type]" not in src:
         fails.append("decoded image format is not matched one-to-one against the declared MIME")
+    if "retain=database.commit_outcome_is_unknown" not in src:
+        fails.append("upload does not retain media on an unknown commit outcome")
     paths = PATHS.read_text(encoding="utf-8")
     if "with media_root(directory, create=True) as dir_fd:" not in paths:
         fails.append("upload does not open a symlink-free media root")
