@@ -161,3 +161,19 @@ def test_successful_commit_is_not_unknown(monkeypatch):
     assert connection.committed is True
     assert connection.closed is True
     assert not database.commit_outcome_is_unknown(RuntimeError("x"))
+
+
+def test_setup_error_is_sanitized_and_never_commits(monkeypatch):
+    psycopg = install(monkeypatch)
+    connection = FakeConnection()
+
+    def fail_setup(*args, **kwargs):
+        raise psycopg.Error("synthetic private driver diagnostic")
+
+    connection.execute = fail_setup
+    with pytest.raises(RuntimeError, match="transaction rolled back") as raised:
+        with run(monkeypatch, connection):
+            pytest.fail("body must not run after setup failure")
+    assert "synthetic private driver diagnostic" not in str(raised.value)
+    assert not connection.commit_called
+    assert connection.rolled_back and connection.closed

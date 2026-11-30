@@ -149,14 +149,14 @@ def postgres_database(url, schema):
     import psycopg
     connection=connect_postgres(url)
     try:
-        connection.execute("SET LOCAL lock_timeout='5s'")
-        connection.execute("SET LOCAL statement_timeout='15s'")
-        connection.execute("SET LOCAL idle_in_transaction_session_timeout='30s'")
-        # Preview only: serialize every transaction, including admin reads/writes.
-        # This deliberately preserves the current coarse SQLite write model.
-        connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_database() || %s,0))",('.'+schema,))
-        connection.execute("SELECT set_config('search_path',%s,true)",('"'+schema+'",pg_catalog',))
         try:
+            connection.execute("SET LOCAL lock_timeout='5s'")
+            connection.execute("SET LOCAL statement_timeout='15s'")
+            connection.execute("SET LOCAL idle_in_transaction_session_timeout='30s'")
+            # Preview only: serialize every transaction, including admin reads/writes.
+            # This deliberately preserves the current coarse SQLite write model.
+            connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_database() || %s,0))",('.'+schema,))
+            connection.execute("SELECT set_config('search_path',%s,true)",('"'+schema+'",pg_catalog',))
             yield PostgresConnection(connection)
         except BaseException as error:
             # The body raised before COMMIT was sent, so the transaction is
