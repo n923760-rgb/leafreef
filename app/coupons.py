@@ -79,12 +79,20 @@ def used(conn, cid):
 
 def admin(conn):
     doc = read(conn)
-    return {**doc, 'items': [{**item, 'used': used(conn, item['id'])} for item in doc['items']]}
+    ids = [item['id'] for item in doc['items']]
+    counts = {}
+    if ids:
+        placeholders = ','.join('?' for _ in ids)
+        rows = conn.execute(
+            'SELECT current, COUNT(*) AS n FROM order_events WHERE event_type=? AND current IN (' + placeholders + ') GROUP BY current',
+            (EVENT, *ids)
+        )
+        counts = {row['current']: row['n'] for row in rows}
+    return {**doc, 'items': [{**item, 'used': counts.get(item['id'], 0)} for item in doc['items']]}
 
 
 def save(conn, doc):
-    raw = json.dumps(doc['items'], ensure_ascii=False, separators=(',', ':'))
-    conn.execute('INSERT INTO config(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (KEY, raw))
+    config_documents.write_items(conn, KEY, doc['items'])
     return admin(conn)
 
 

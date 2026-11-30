@@ -96,7 +96,7 @@ def main(webkit=False):
         server=subprocess.Popen([sys.executable,'-m','uvicorn','app.main:app','--host','127.0.0.1','--port',str(port)],
                                 env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         try:
-            with httpx.Client(base_url=base,auth=('qa',password),trust_env=False) as api:
+            with httpx.Client(base_url=base,auth=('qa',password),trust_env=False, headers={'Origin': base}) as api:
                 for _ in range(100):
                     try:
                         if api.get('/api/health').status_code==200:break

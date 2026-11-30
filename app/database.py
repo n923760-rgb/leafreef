@@ -100,29 +100,96 @@ def connect_postgres(url):
         raise RuntimeError('PostgreSQL preview connection unavailable') from None
 
 
+# SQLSTATEs that name an explicitly ambiguous commit outcome:
+#   08007 transaction_resolution_unknown
+#   40003 statement_completion_unknown
+UNKNOWN_COMMIT_SQLSTATES = frozenset({'08007', '40003'})
+
+
+class TransactionOutcomeUnknown(RuntimeError):
+    """COMMIT was sent but its outcome was not proven; it may have applied.
+
+    Callers that manage side effects outside the database (for example a media
+    file) must keep them: an orphan can be reconciled later, while a database
+    row pointing at a deleted file cannot.
+    """
+
+    def __init__(self, message='PostgreSQL preview commit outcome unknown', *, sqlstate=None):
+        super().__init__(message)
+        # The driver SQLSTATE is diagnostic metadata only; it is never placed in
+        # the message, so the sanitized text stays free of provider details.
+        self.sqlstate = sqlstate
+
+    @property
+    def explicitly_ambiguous(self):
+        """True when the driver named one of the ambiguous SQLSTATEs."""
+        return self.sqlstate in UNKNOWN_COMMIT_SQLSTATES
+
+
+def commit_outcome_is_unknown(error):
+    """True when an exception may hide a commit the server actually applied."""
+    return isinstance(error, TransactionOutcomeUnknown)
+
+
+def _commit(connection):
+    """Commit seam kept as one call so a real commit can be exercised in tests."""
+    connection.commit()
+
+
+def _sqlstate(error):
+    """Return the PostgreSQL SQLSTATE when the driver exposes one, else None."""
+    try:
+        return getattr(error, 'sqlstate', None)
+    except Exception:
+        return None
+
+
 @contextmanager
 def postgres_database(url, schema):
     import psycopg
     connection=connect_postgres(url)
     try:
-        connection.execute("SET LOCAL lock_timeout='5s'")
-        connection.execute("SET LOCAL statement_timeout='15s'")
-        connection.execute("SET LOCAL idle_in_transaction_session_timeout='30s'")
-        # Preview only: serialize every transaction, including admin reads/writes.
-        # This deliberately preserves the current coarse SQLite write model.
-        connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_database() || %s,0))",('.'+schema,))
-        connection.execute("SELECT set_config('search_path',%s,true)",('"'+schema+'",pg_catalog',))
-        yield PostgresConnection(connection)
-        connection.commit()
-    except BaseException as error:
-        try:connection.rollback()
-        except psycopg.Error:
-            raise RuntimeError('PostgreSQL preview rollback failed; connection closed') from None
-        if isinstance(error,psycopg.Error):
-            raise RuntimeError('PostgreSQL preview operation failed; transaction rolled back') from None
-        raise
+        try:
+            connection.execute("SET LOCAL lock_timeout='5s'")
+            connection.execute("SET LOCAL statement_timeout='15s'")
+            connection.execute("SET LOCAL idle_in_transaction_session_timeout='30s'")
+            # Preview only: serialize every transaction, including admin reads/writes.
+            # This deliberately preserves the current coarse SQLite write model.
+            connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_database() || %s,0))",('.'+schema,))
+            connection.execute("SELECT set_config('search_path',%s,true)",('"'+schema+'",pg_catalog',))
+            yield PostgresConnection(connection)
+        except BaseException as error:
+            # The body raised before COMMIT was sent, so the transaction is
+            # definitively not applied; PostgreSQL aborts an open transaction on
+            # disconnect. A failed rollback is harmless for the same reason.
+            try:
+                connection.rollback()
+            except Exception:
+                pass
+            if isinstance(error, psycopg.Error):
+                raise RuntimeError('PostgreSQL preview operation failed; transaction rolled back') from None
+            raise
+        # The body completed; COMMIT is the only remaining step. Any failure at
+        # this point leaves the outcome unproven: the server may have committed
+        # before the acknowledgement was lost. A SQLSTATE alone does not prove a
+        # rollback, and 08007/40003 name the ambiguity explicitly; connection
+        # failures, interruptions and unexpected exceptions are treated the same
+        # conservative way. A proven rollback exists only when the body fails
+        # before COMMIT is sent (handled above).
+        try:
+            _commit(connection)
+        except BaseException as error:
+            raise TransactionOutcomeUnknown(
+                'PostgreSQL preview commit outcome unknown',
+                sqlstate=_sqlstate(error),
+            ) from None
     finally:
-        connection.close()
+        # Cleanup must never replace a committed or unknown outcome with its own
+        # error: a commit that already succeeded must stay successful.
+        try:
+            connection.close()
+        except BaseException:
+            pass
 
 
 def begin_write(conn):

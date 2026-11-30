@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""PostgreSQL migration contract tests (LEAFREEF-SECURITY-005-R2).
+
+Standard-library only: the migration contract is a pure function of catalog
+rows, so schema scoping, idempotent re-execution, equivalent-index detection and
+conflicting-definition refusal are all exercised without a PostgreSQL server.
+No database is contacted and no production DSN is used.
+"""
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app import pg_migrations  # noqa: E402
+
+MIGRATION = pg_migrations.MIGRATIONS[0]
+SCHEMA = "leafreef_preview"
+
+
+class FakeCursor:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def fetchall(self):
+        return self._rows
+
+
+class FakeConnection:
+    """Minimal catalog stand-in: records executed DDL and tracks created indexes."""
+
+    def __init__(self, rows=()):
+        self.rows = list(rows)
+        self.executed = []
+        self.locks = []
+
+    def execute(self, sql, params=None):
+        if "pg_index" in sql:
+            assert params == (SCHEMA, f'"{SCHEMA}"."{MIGRATION.table}"', MIGRATION.index)
+            return FakeCursor([dict(row) for row in self.rows])
+        if sql.startswith("LOCK TABLE"):
+            self.locks.append(sql)
+            return FakeCursor([])
+        self.executed.append(sql)
+        self.rows.append(catalog_row())
+        return FakeCursor([])
+
+
+def catalog_row(**changes):
+    return {
+        "index_name": MIGRATION.index,
+        "table_name": MIGRATION.table,
+        "method": "btree",
+        "is_unique": False,
+        "is_partial": False,
+        "is_expression": False,
+        "is_usable": True,
+        "default_keys": True,
+        "includes_columns": False,
+        "is_exclusion": False,
+        "columns": list(MIGRATION.columns),
+        **changes,
+    }
+
+
+def state(name=MIGRATION.index, table=MIGRATION.table, columns=MIGRATION.columns, **flags):
+    return pg_migrations.IndexState(name=name, table=table, columns=tuple(columns), **flags)
+
+
+def test_registry_templates_exist_and_are_schema_templates():
+    assert pg_migrations.MIGRATIONS
+    for migration in pg_migrations.MIGRATIONS:
+        template = pg_migrations.ROOT / migration.template
+        assert template.is_file(), migration.template
+        assert "{schema}" in template.read_text(encoding="utf-8")
+
+
+def test_schema_validation_is_strict():
+    assert pg_migrations.validate_schema(SCHEMA) == SCHEMA
+    for bad in ("public", "leafreef", "Leafreef_preview", "leafreef_",
+                "leafreef_preview;drop", "leafreef_preview ", "1leafreef_x",
+                "leafreef_" + "a" * 60, None, 5, ["leafreef_preview"]):
+        with pytest.raises(pg_migrations.MigrationError):
+            pg_migrations.validate_schema(bad)
+
+
+def test_rendered_sql_is_explicitly_schema_scoped():
+    sql = pg_migrations.render_sql(MIGRATION, SCHEMA)
+    assert f'CREATE INDEX "{MIGRATION.index}"\n' in sql
+    assert f'ON "{SCHEMA}"."{MIGRATION.table}" USING btree ("event_type", "current");' in sql
+    assert "IF NOT EXISTS" not in sql
+    assert "{" not in sql and "}" not in sql
+    assert sql.count(";") == 1
+    assert sql.count("CREATE INDEX ") == 1
+
+
+def test_render_refuses_unvalidated_schema():
+    for bad in ("public", "leafreef_preview; DROP TABLE orders", "", None):
+        with pytest.raises(pg_migrations.MigrationError):
+            pg_migrations.render_sql(MIGRATION, bad)
+
+
+def test_resolve_creates_when_the_index_is_absent():
+    decision = pg_migrations.resolve_index(MIGRATION, [])
+    assert decision.action == pg_migrations.CREATE
+
+
+def test_resolve_skips_an_index_with_the_expected_definition():
+    decision = pg_migrations.resolve_index(MIGRATION, [state()])
+    assert decision.action == pg_migrations.SKIP_EQUIVALENT
+
+
+def test_resolve_detects_an_equivalent_index_under_another_name():
+    decision = pg_migrations.resolve_index(MIGRATION, [state(name="migr_order_events_2")])
+    assert decision.action == pg_migrations.SKIP_EQUIVALENT
+    assert "migr_order_events_2" in decision.reason
+
+
+def test_resolve_refuses_a_conflicting_definition_with_the_same_name():
+    decision = pg_migrations.resolve_index(MIGRATION, [state(columns=("event_type",))])
+    assert decision.action == pg_migrations.CONFLICT
+
+
+def test_resolve_refuses_an_index_with_the_same_name_but_other_flags():
+    for flags in ({"unique": True}, {"partial": True}, {"expression": True}, {"method": "hash"},
+                  {"usable": False}, {"default_keys": False}, {"includes_columns": True}, {"exclusion": True}):
+        decision = pg_migrations.resolve_index(MIGRATION, [state(**flags)])
+        assert decision.action == pg_migrations.CONFLICT, flags
+
+
+def test_resolve_ignores_indexes_on_other_tables():
+    other = state(name="idx_other", table="orders", columns=("event_type", "current"))
+    assert pg_migrations.resolve_index(MIGRATION, [other]).action == pg_migrations.CREATE
+
+
+def test_apply_is_idempotent_across_repeated_runs():
+    conn = FakeConnection()
+    first = pg_migrations.apply(conn, SCHEMA)
+    assert first[0]["action"] == pg_migrations.CREATE
+    assert first[0]["applied"] is True
+    assert len(conn.executed) == 1
+    second = pg_migrations.apply(conn, SCHEMA)
+    assert second[0]["action"] == pg_migrations.SKIP_EQUIVALENT
+    assert second[0]["applied"] is False
+    assert len(conn.executed) == 1, "repeated execution must not run the DDL twice"
+    assert conn.locks == [f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE'] * 2
+
+
+def test_apply_dry_run_never_executes_ddl():
+    conn = FakeConnection()
+    result = pg_migrations.apply(conn, SCHEMA, dry_run=True)
+    assert result[0]["action"] == pg_migrations.CREATE
+    assert result[0]["applied"] is False
+    assert conn.executed == []
+    assert conn.locks == []
+
+
+def test_apply_aborts_on_a_conflict_without_executing_anything():
+    conn = FakeConnection(rows=[catalog_row(columns=["event_type"])])
+    with pytest.raises(pg_migrations.MigrationError):
+        pg_migrations.apply(conn, SCHEMA)
+    assert conn.executed == []
+
+
+def test_catalog_query_is_schema_scoped_and_parameterized():
+    sql = pg_migrations.CATALOG_SQL
+    assert "n.nspname = %s" in sql
+    assert "::regclass" in sql
+    assert "indnkeyatts" in sql
+    assert SCHEMA not in sql
+
+
+
+@pytest.mark.parametrize("table", ["orders", None])
+def test_reserved_name_in_schema_conflicts_even_with_equivalent_alias(table):
+    desired = state(name="idx_alternate")
+    occupied = state(table=table)
+    assert pg_migrations.resolve_index(MIGRATION, [desired, occupied]).action == pg_migrations.CONFLICT
+
+
+def test_concurrent_ddl_collision_is_a_failure():
+    class DuplicateRelation(Exception):
+        sqlstate = "42P07"
+
+    class ChangedCatalog(FakeConnection):
+        def execute(self, sql, params=None):
+            if "CREATE INDEX " in sql:
+                raise DuplicateRelation()
+            return super().execute(sql, params)
+
+    with pytest.raises(pg_migrations.MigrationError) as error:
+        pg_migrations.apply(ChangedCatalog(), SCHEMA)
+    assert "relation name became occupied" in str(error.value)
+
+
+def test_apply_refuses_unverified_creation():
+    class ChangedCatalog(FakeConnection):
+        def execute(self, sql, params=None):
+            if "CREATE INDEX " in sql:
+                self.rows[:] = [catalog_row(is_usable=False)]
+                return FakeCursor([])
+            return super().execute(sql, params)
+
+    with pytest.raises(pg_migrations.MigrationError) as error:
+        pg_migrations.apply(ChangedCatalog(), SCHEMA)
+    assert "could not be verified" in str(error.value)
+
+
+def test_apply_classifies_missing_table_with_a_safe_message():
+    class UndefinedTable(Exception):
+        sqlstate = "42P01"
+
+    class MissingTable(FakeConnection):
+        def execute(self, sql, params=None):
+            if sql.startswith("LOCK TABLE"):
+                raise UndefinedTable()
+            return super().execute(sql, params)
+
+    with pytest.raises(pg_migrations.MigrationError) as error:
+        pg_migrations.apply(MissingTable(), SCHEMA)
+    assert "missing from schema" in str(error.value)
+    assert "order_events" in str(error.value)

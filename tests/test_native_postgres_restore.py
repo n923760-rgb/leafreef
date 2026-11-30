@@ -174,7 +174,7 @@ def test_native_backup_restore(client, tmp_path, monkeypatch, corrupt):
                                         'PG_SCHEMA': schema, 'ALLOW_CHECKOUT': False,
                                         'ALLOW_LIVE_PAYMENTS': False, 'PAYMENT_KEY': ''}.items():
                         monkeypatch.setattr(m, name, value)
-                    with TestClient(m.app) as admin:
+                    with TestClient(m.app, headers={'Origin': 'http://testserver'}) as admin:
                         assert admin.get('/api/admin/data').status_code == 401
                         data = admin.get('/api/admin/data', auth=AUTH)
                         assert data.status_code == 200

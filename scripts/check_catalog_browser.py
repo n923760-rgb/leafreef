@@ -15,6 +15,64 @@ from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 
 
+
+def check_csrf_retry(page, api, product_id):
+    path = '/api/admin/products/' + product_id
+    pattern = '**' + path
+    token_requests = []
+
+    def observe_token(request):
+        if request.url.endswith('/api/admin/csrf'):
+            token_requests.append(request.url)
+
+    page.on('request', observe_token)
+    try:
+        page.evaluate("() => { const now = Date.now; window.restoreTestClock = () => { Date.now = now; }; Date.now = () => now() + 11 * 60 * 1000; }")
+        # The page was already authenticated. After a long idle period a real
+        # authenticated save must succeed with a refreshed token.
+        page.evaluate("path => call(path, 'PUT', {description: 'اختبار بعد الانتظار'})", path)
+        assert len(token_requests) == 1
+        attempts = []
+
+        def reject_token_once(route):
+            attempts.append(route.request.headers.get('x-csrf-token'))
+            if len(attempts) == 1:
+                route.fulfill(status=403, headers={'X-Leafreef-CSRF-Error': 'token-required'},
+                              json={'detail': 'رمز منتهي في المحاكاة'})
+            else:
+                route.continue_()
+
+        page.route(pattern, reject_token_once)
+        try:
+            page.evaluate("path => call(path, 'PUT', {description: 'اختبار بعد تحديث الرمز'})", path)
+        finally:
+            page.unroute(pattern, reject_token_once)
+        assert len(attempts) == 2 and all(attempts)
+        assert len(token_requests) == 2
+        saved = next(p for p in api.get('/api/admin/data').json()['products'] if p['id'] == product_id)
+        assert saved['description'] == 'اختبار بعد تحديث الرمز'
+
+        forbidden_attempts = []
+
+        def reject_operation(route):
+            forbidden_attempts.append(route.request.method)
+            route.fulfill(status=403, json={'detail': 'عملية مرفوضة'})
+
+        page.route(pattern, reject_operation)
+        try:
+            error = page.evaluate("""async path => {
+              try { await call(path, 'PUT', {description: 'طلب مرفوض'}); }
+              catch (error) { return error.message; }
+            }""", path)
+            assert error == 'عملية مرفوضة'
+        finally:
+            page.unroute(pattern, reject_operation)
+        assert forbidden_attempts == ['PUT'] and len(token_requests) == 2
+    finally:
+        page.evaluate('() => { window.restoreTestClock(); delete window.restoreTestClock; }')
+        page.remove_listener('request', observe_token)
+    print('PASS: authenticated_browser_refresh_and_scoped_retry')
+
 def main():
     with tempfile.TemporaryDirectory(prefix='leafreef-browser-') as tmp:
         with socket.socket() as probe:
@@ -31,7 +89,7 @@ def main():
                                    '--host', '127.0.0.1', '--port', str(port)],
                                   env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            with httpx.Client(base_url=base, timeout=10, trust_env=False, auth=('browser-qa', password)) as api:
+            with httpx.Client(base_url=base, timeout=10, trust_env=False, auth=('browser-qa', password), headers={'Origin': base}) as api:
                 for _ in range(100):
                     try:
                         if api.get('/api/health').status_code == 200:
@@ -172,6 +230,17 @@ def main():
                     page.set_viewport_size({'width':390,'height':900})
                     print('PASS: category_create_edit_hide_show_archive_restore_mobile')
                     row=page.locator(f'[data-pid="{ids[0]}"]')
+                    opener=row.locator('.productEdit')
+                    opener.focus()
+                    page.keyboard.press('Enter')
+                    expect(page.locator('#editProductName')).to_be_focused()
+                    page.keyboard.press('Escape')
+                    expect(page.locator('#productEditor')).to_be_hidden()
+                    expect(opener).to_be_focused()
+                    opener.click()
+                    page.locator('#closeProductEditor').click()
+                    expect(opener).to_be_focused()
+                    old_opener=opener.element_handle()
                     row.locator('.productEdit').click()
                     page.locator('#productOptions > summary').click()
                     expect(page.locator('#trackBaseStock')).not_to_be_checked()
@@ -180,6 +249,9 @@ def main():
                     page.locator('#baseStock').fill('7')
                     page.locator('#saveProductDetails').click()
                     expect(page.locator('#productEditor')).not_to_be_visible()
+                    page.wait_for_function('(old) => !old.isConnected', arg=old_opener)
+                    expect(opener).to_be_focused()
+                    print('PASS: product_editor_restores_focus_to_replaced_opener')
                     page.reload(wait_until='load')
                     page.locator('[data-panel="products"]').click()
                     page.locator(f'[data-pid="{ids[0]}"] .productEdit').click()
@@ -231,6 +303,9 @@ def main():
                     page.locator('#productOptions > summary').click()
                     expect(page.locator('#trackBaseStock')).not_to_be_checked()
                     assert page.locator('#productEditor').evaluate('d=>d.scrollWidth<=d.clientWidth')
+                    page.keyboard.press('Escape')
+                    expect(page.locator('#newProductShortcut')).to_be_focused()
+                    check_csrf_retry(page, api, ids[0])
                     assert not errors, 'Browser JavaScript errors occurred'
                     print('PASS: admin_optional_inventory_save_reload_and_new_product')
                     # Synthetic tracking response exercises the actual confirmation DOM only.
@@ -262,6 +337,36 @@ def main():
                     settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
                               'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000'}
                     api.put('/api/admin/config',json=settings).raise_for_status()
+                    # Storefront focus: restore to the exact opener (name vs photo)
+                    # after a plain close and after a quantity-change re-render,
+                    # for both button kinds, asserted on the full selector.
+                    page.set_viewport_size({'width':390,'height':900})
+                    page.goto(base,wait_until='load')
+                    assert any(p2['id']==ids[0] and p2['enabled'] and p2['price_halalas']>0
+                               for p2 in api.get('/api/catalog').json()['products'])
+                    for kind, selector in (('photo','.pImage'), ('name','.productName')):
+                        # 1) close without a grid re-render: the same opener stays focused.
+                        page.reload(wait_until='load')
+                        opener=page.locator(f'{selector}[data-product="{ids[0]}"]')
+                        opener.focus()
+                        page.keyboard.press('Enter')
+                        expect(page.locator('#customerProduct')).to_be_visible()
+                        page.keyboard.press('Escape')
+                        expect(page.locator('#customerProduct')).not_to_be_visible()
+                        expect(page.locator(f'{selector}[data-product="{ids[0]}"]')).to_be_focused()
+                        # 2) close after a quantity change re-renders the grid behind the dialog.
+                        page.reload(wait_until='load')
+                        opener=page.locator(f'{selector}[data-product="{ids[0]}"]')
+                        opener.focus()
+                        page.keyboard.press('Enter')
+                        expect(page.locator('#customerProduct')).to_be_visible()
+                        page.locator('#customerProduct button[data-delta="1"]').click()
+                        expect(page.locator('#customerProduct')).to_be_visible()
+                        page.keyboard.press('Escape')
+                        expect(page.locator('#customerProduct')).not_to_be_visible()
+                        expect(page.locator(f'{selector}[data-product="{ids[0]}"]')).to_be_focused()
+                        page.evaluate('app.cart={}; saveCart();')
+                    print('PASS: storefront_focus_restores_name_and_photo_after_plain_and_rerender')
                     page.set_viewport_size({'width':390,'height':900})
                     page.goto(base,wait_until='load')
                     page.locator(f'.pImage[data-product="{ids[1]}"]').click()

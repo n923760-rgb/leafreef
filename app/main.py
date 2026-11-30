@@ -6,7 +6,6 @@ import json
 import os
 import re
 import secrets
-import time
 import uuid
 from PIL import Image
 from contextlib import contextmanager, asynccontextmanager
@@ -17,13 +16,16 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 from . import options as product_options
+from . import checkout_rules
 from . import transfer_accounts
 from . import notifications
 from . import coupons
 from . import banners
 from . import media_upload
+from . import media_paths
+from . import csrf
 from . import database
-from .admin_security import AdminLoginLimiter, validate_forwarded_allow_ips
+from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.security import HTTPBasic
@@ -36,6 +38,8 @@ DATABASE_URL = os.getenv('LEAFREEF_DATABASE_URL', '')
 PG_SCHEMA = os.getenv('LEAFREEF_PG_SCHEMA', 'leafreef_import')
 MEDIA_PATH = Path(os.getenv('LEAFREEF_MEDIA', str(DB_PATH.parent / 'media')))
 MAX_UPLOAD_BYTES = 3 * 1024 * 1024
+# A saved WebP is re-encoded from a <=3 MiB source; keep a bounded read.
+MAX_MEDIA_BYTES = MAX_UPLOAD_BYTES * 2
 Image.MAX_IMAGE_PIXELS = 8_000_000
 PUBLIC_URL = os.getenv('PUBLIC_URL', '').rstrip('/')
 PAYMENT_KEY = os.getenv('MOYASAR_SECRET_KEY', '')
@@ -62,6 +66,25 @@ async def lifespan(application):
 app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 basic = HTTPBasic(auto_error=False)
 admin_login_limiter = AdminLoginLimiter()
+
+# Stateless, short-lived CSRF token for authenticated admin mutations. Browser
+# requests carry an Origin (checked in the middleware); requests without an
+# Origin header (non-browser API clients) must present this token. The policy
+# itself lives in app/csrf.py so its lifecycle is testable without FastAPI.
+CSRF_WINDOW_SECONDS = csrf.WINDOW_SECONDS
+
+
+def csrf_token() -> str:
+    return csrf.issue(ADMIN_PASS)[0]
+
+
+def csrf_token_expiry() -> tuple[str, int]:
+    """Return the current token and the seconds until it stops validating."""
+    return csrf.issue(ADMIN_PASS)
+
+
+def _csrf_token_valid(token: str) -> bool:
+    return csrf.validate(ADMIN_PASS, token)
 
 
 def utc_now():
@@ -99,6 +122,7 @@ def start_db():
           note TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_order_events_order ON order_events(order_id,id);
+        CREATE INDEX IF NOT EXISTS idx_order_events_event_current ON order_events(event_type,current);
         CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, before_json TEXT, after_json TEXT);
         ''')
         category_cols = {row['name'] for row in conn.execute('PRAGMA table_info(categories)')}
@@ -166,14 +190,26 @@ async def auth(request: Request):
 @app.middleware('http')
 async def security_headers(req: Request, call_next):
     if req.url.path.startswith('/api/admin/') and req.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+        # Browser fetch metadata is unambiguous: an admin mutation is never
+        # legitimate from a cross-site or same-site (subdomain) context.
+        if not csrf.site_allowed(req.headers.get('sec-fetch-site')):
+            return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
         origin = req.headers.get('origin')
-        if origin:
-            from urllib.parse import urlsplit
-            parsed = urlsplit(origin)
-            if (parsed.scheme, parsed.netloc) != (req.url.scheme, req.headers.get('host')):
-                public_origin = urlsplit(PUBLIC_URL) if PUBLIC_URL else None
-                if not public_origin or (parsed.scheme, parsed.netloc) != (public_origin.scheme, public_origin.netloc):
-                    return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
+        if origin is not None:
+            if not csrf.same_origin(
+                origin,
+                request_scheme=req.url.scheme,
+                request_host=req.headers.get('host', ''),
+                public_url=PUBLIC_URL,
+            ):
+                return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
+        else:
+            # No browser Origin: require an explicit, short-lived CSRF token.
+            if not _csrf_token_valid(req.headers.get('x-csrf-token', '')):
+                return JSONResponse(
+                    {'detail': 'مطلوب رمز CSRF'}, status_code=403,
+                    headers={'X-Leafreef-CSRF-Error': 'token-required', 'Cache-Control': 'no-store'},
+                )
     resp = await call_next(req)
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Referrer-Policy'] = 'no-referrer' if req.url.path == '/status' else 'strict-origin-when-cross-origin'
@@ -243,6 +279,16 @@ def admin_page(_: bool = Depends(auth)):
     return FileResponse(ROOT/'static/admin.html')
 
 
+@app.get('/api/admin/csrf')
+def admin_csrf(_: bool = Depends(auth)):
+    """Issue a short-lived CSRF token for authenticated non-browser clients.
+
+    ``expires_in`` lets an authenticated client refresh before the token lapses.
+    """
+    token, expires_in = csrf_token_expiry()
+    return {'token': token, 'expires_in': expires_in}
+
+
 @app.get('/status')
 def status_page():
     return FileResponse(ROOT/'static/status.html')
@@ -259,12 +305,13 @@ def static(file_path: str):
 
 @app.get('/media/{filename}')
 def media(filename: str):
-    if not re.fullmatch(r'[a-f0-9]{32}\.webp', filename):
+    # Descriptor-relative read with O_NOFOLLOW: a symlink swapped in after any
+    # earlier check is refused by the open itself.
+    try:
+        payload = media_paths.read_media_bytes(MEDIA_PATH, filename, max_bytes=MAX_MEDIA_BYTES)
+    except media_paths.MediaPathError:
         raise HTTPException(404)
-    path = MEDIA_PATH / filename
-    if not path.is_file():
-        raise HTTPException(404)
-    return FileResponse(path, media_type='image/webp')
+    return Response(payload, media_type='image/webp')
 
 
 @app.get('/api/catalog')
@@ -383,17 +430,17 @@ class Checkout(BaseModel):
         return clean
 
 
-# Lightweight local rate limit for single-worker deployment; add reverse-proxy limits before public launch.
-_attempts = {}
+# Shared quote/checkout budget; bounded memory and synchronized across threads.
+# Still per-process: reverse-proxy protection is needed for distributed traffic.
+checkout_limiter = CheckoutLimiter()
 
 
 def throttle(request: Request):
-    now = time.monotonic()
-    ip = request.client.host if request.client else '?'
-    recent = [t for t in _attempts.get(ip, []) if now-t<60]
-    if len(recent) >= 120:
-        raise HTTPException(429, 'عدد محاولات كبير؛ حاول لاحقًا')
-    _attempts[ip] = (recent+[now])
+    source = request.client.host if request.client else 'unknown'
+    retry = checkout_limiter.check(source)
+    if retry:
+        raise HTTPException(429, 'عدد محاولات كبير؛ حاول لاحقًا',
+                            headers={'Retry-After': str(retry)})
 
 
 def order_event(conn, oid, event_type, previous, current, note=''):
@@ -453,21 +500,15 @@ def checkout_quote(request: Request, payload: CartQuote):
     with db() as conn:
         cfg=config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
-        zone=conn.execute('SELECT * FROM zones WHERE id=? AND enabled=1',(payload.zone_id,)).fetchone()
-        if not zone:raise HTTPException(400,'اختر منطقة توصيل متاحة')
+        zone=checkout_rules.delivery_zone(conn, payload.zone_id)
         archived=archived_category_ids(conn);subtotal=0;demand={}
         for line in payload.items:
-            p=conn.execute('SELECT p.* FROM products p JOIN categories c ON c.id=p.cat WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1',(line.id,)).fetchone()
-            if not p or p['cat'] in archived or p['price_halalas'] is None or p['price_halalas']<=0 or not p['price_approved']:
-                raise HTTPException(409,'هناك منتج غير متاح أو لم يحدد سعره')
-            _,variant,mods=product_options.resolve(p,line.variant_id,line.modifier_ids)
-            price=variant['price_halalas']+sum(m['extra_halalas'] for m in mods)
-            if line.expected_unit_halalas is not None and line.expected_unit_halalas!=price:
-                raise HTTPException(409,{'code':'price_changed','message':'تغير السعر؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
+            p=checkout_rules.purchasable_product(conn, line.id, archived)
+            _,variant,mods,price=product_options.resolve_priced_line(p,line)
             key=(line.id,line.variant_id);demand[key]=demand.get(key,0)+line.quantity
             if variant['stock'] is not None and demand[key]>variant['stock']:raise HTTPException(409,'الكمية المطلوبة غير متوفرة')
             subtotal+=price*line.quantity
-        if subtotal<int(cfg['minimum_halalas']):raise HTTPException(409,'الطلب أقل من الحد الأدنى')
+        checkout_rules.require_minimum(subtotal, cfg)
         values=coupons.quote(conn,payload.coupon_code,subtotal,zone['fee_halalas'])
         # Do not expose internal coupon IDs or the private coupon document.
         if values['coupon']:values['coupon'].pop('id')
@@ -532,8 +573,7 @@ async def checkout(request: Request, order: Checkout):
                 return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
                         'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' else None,
                         'message':'تم استرجاع الطلب المسجّل','whatsapp':cfg['whatsapp'] if saved['method']=='whatsapp' else None}
-        z = conn.execute('SELECT * FROM zones WHERE id=? AND enabled=1', (order.zone_id,)).fetchone()
-        if not z: raise HTTPException(400, 'اختر منطقة توصيل متاحة')
+        z = checkout_rules.delivery_zone(conn, order.zone_id)
         if order.method=='bank' and not (cfg['bank_active']=='1' and transfer_accounts.available(conn,cfg)): raise HTTPException(409,'التحويل غير مفعّل')
         if order.method=='whatsapp' and not (cfg['whatsapp_active']=='1' and cfg['whatsapp']): raise HTTPException(409,'واتساب غير مفعّل')
         if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
@@ -541,12 +581,10 @@ async def checkout(request: Request, order: Checkout):
         lines=[]
         archived_categories=archived_category_ids(conn)
         for line in order.items:
-            p=conn.execute('SELECT p.* FROM products p JOIN categories c ON c.id=p.cat WHERE p.id=? AND p.enabled=1 AND p.archived=0 AND c.enabled=1', (line.id,)).fetchone()
-            if not p or p['cat'] in archived_categories or p['price_halalas'] is None or p['price_halalas'] <= 0 or not p['price_approved']:
-                raise HTTPException(409, 'هناك منتج غير متاح أو لم يحدد سعره')
+            p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
-        if subtotal < int(cfg['minimum_halalas']): raise HTTPException(409,'الطلب أقل من الحد الأدنى')
+        checkout_rules.require_minimum(subtotal, cfg)
         amounts = coupons.quote(conn, order.coupon_code, subtotal, z['fee_halalas'])
         total = amounts['total']
         if order.expected_total_halalas is not None and order.expected_total_halalas != total:
@@ -1090,16 +1128,14 @@ async def upload_product_image(product_id:str, image:UploadFile=File(...), _:boo
     with db() as conn:
         old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
     if not old:raise HTTPException(404)
-    image_url, file_path = await media_upload.save_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1200)
-    filename = file_path.name
-    with db() as conn:
-        # Update only if still active; remove unused file if product archived concurrently.
-        cur=conn.execute('UPDATE products SET image=?, updated_at=? WHERE id=? AND archived=0',('/media/'+filename,utc_now(),product_id))
-        if cur.rowcount != 1:
-            file_path.unlink(missing_ok=True)
-            raise HTTPException(409,'المنتج لم يعد متاحًا للتعديل')
-        audit(conn, 'product_image_updated', product_id, {'image':old['image']}, {'image':'/media/'+filename})
-    return {'ok':True,'image':'/media/'+filename}
+    async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1200) as (image_url, _):
+        with db() as conn:
+            cur=conn.execute('UPDATE products SET image=?, updated_at=? WHERE id=? AND archived=0',
+                             (image_url, utc_now(), product_id))
+            if cur.rowcount != 1:
+                raise HTTPException(409,'المنتج لم يعد متاحًا للتعديل')
+            audit(conn, 'product_image_updated', product_id, {'image':old['image']}, {'image':image_url})
+    return {'ok':True,'image':image_url}
 
 
 class CityInput(BaseModel):
@@ -1365,18 +1401,13 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
 async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: bool=Depends(auth)):
     with db() as conn:
         banners.find(banners.checked(conn,revision),bid)
-    image_url, file_path = await media_upload.save_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1600)
-    filename = file_path.name
-    try:
+    async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1600) as (image_url, _):
         with db() as conn:
             database.begin_write(conn)
             doc=banners.checked(conn,revision);item=banners.find(doc,bid);old=dict(item)
-            item['image']='/media/'+filename
+            item['image']=image_url
             audit(conn,'banner_image_updated',bid,old,item)
             result=banners.save(conn,doc)
-    except BaseException:
-        file_path.unlink(missing_ok=True)
-        raise
     # Retain previous files: they may appear in backup snapshots.
     return result
 

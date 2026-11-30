@@ -104,11 +104,17 @@ def resolve(p, variant_id='default', modifier_ids=()):
     return cfg, variant, mods
 
 
-def reserve(conn, p, line):
+def resolve_priced_line(p, line):
+    """Resolve and validate the server price without changing inventory."""
     cfg, variant, mods = resolve(p, line.variant_id, line.modifier_ids)
     unit_price = variant['price_halalas'] + sum(m['extra_halalas'] for m in mods)
     if line.expected_unit_halalas is not None and line.expected_unit_halalas != unit_price:
         raise HTTPException(409, {'code': 'price_changed', 'message': 'تغير السعر؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
+    return cfg, variant, mods, unit_price
+
+
+def reserve(conn, p, line):
+    cfg, variant, mods, unit_price = resolve_priced_line(p, line)
     tracked = variant['stock'] is not None
     if tracked:
         if variant['stock'] < line.quantity:

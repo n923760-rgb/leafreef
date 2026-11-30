@@ -25,13 +25,15 @@ def test_closed_postgres_compose_stack(client, tmp_path):
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
+    base = f'http://127.0.0.1:{port}'
+    public_origin = f'http://localhost:{port}'
     envfile = tmp_path / 'preview.env'
     password = secrets.token_hex(32)
     app_password = secrets.token_hex(32)
     fd = os.open(envfile, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as output:
         output.write(f'POSTGRES_PASSWORD={password}\nPOSTGRES_APP_PASSWORD={app_password}\nADMIN_PASSWORD={AUTH[1]}\n'
-                     f'LEAFREEF_PG_SCHEMA={schema}\nLEAFREEF_PG_HTTP_PORT={port}\n'
+                     f'LEAFREEF_PG_SCHEMA={schema}\nLEAFREEF_PG_HTTP_PORT={port}\nPUBLIC_URL={public_origin}\n'
                      'LEAFREEF_PG_IMAGE=leafreef-postgres-preview:ci\n')
     # No ambient project variables or .env from another stack are used.
     env = {k: v for k, v in os.environ.items()
@@ -48,6 +50,7 @@ def test_closed_postgres_compose_stack(client, tmp_path):
 
     model = json.loads(run('config', '--format', 'json').stdout)
     app = model['services']['leafreef']
+    assert app['environment']['PUBLIC_URL'] == public_origin
     assert app['environment']['LEAFREEF_ALLOW_CHECKOUT'] == '0'
     assert app['environment']['LEAFREEF_ALLOW_LIVE_PAYMENTS'] == '0'
     assert not app['environment']['MOYASAR_SECRET_KEY']
@@ -62,10 +65,9 @@ def test_closed_postgres_compose_stack(client, tmp_path):
     sql = tmp_path / 'seed.sql'
     before = m.DB_PATH.read_bytes()
     export_postgres(m.DB_PATH, sql, schema)
-    base = f'http://127.0.0.1:{port}'
     settings = {'shop_active': False, 'whatsapp_active': False, 'bank_active': False,
                 'moyasar_active': False, 'minimum_halalas': 7300}
-    with httpx.Client(base_url=base, timeout=10, trust_env=False) as api:
+    with httpx.Client(base_url=base, timeout=10, trust_env=False, headers={'Origin': base}) as api:
         def ready():
             deadline = time.monotonic() + 90
             while time.monotonic() < deadline:
@@ -137,6 +139,16 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             assert next(p for p in ready()['products'] if p['id'] == pid)['options']['stock'] is None
             assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'enabled':False}).status_code == 200
             assert ready()['products'] == []
+            # Both the actual httpx request authority and the configured browser
+            # authority use the dynamically chosen published port.
+            assert api.put('/api/admin/config', auth=AUTH, json=settings,
+                           headers={'Origin': public_origin}).status_code == 200
+            wrong_origin = api.put('/api/admin/config', auth=AUTH, json=settings,
+                                   headers={'Origin': 'https://unrelated.example.test'})
+            assert wrong_origin.status_code == 403
+            assert 'X-Leafreef-CSRF-Error' not in wrong_origin.headers
+            assert api.get('/api/admin/notifications/whatsapp', auth=AUTH).json()['enabled'] is False
+
             assert api.get('/api/admin/data').status_code == 401
             assert api.get('/api/admin/data', auth=AUTH).status_code == 200
             assert api.put('/api/admin/config', auth=AUTH, json=settings).status_code == 200
@@ -148,6 +160,7 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             state = json.loads(subprocess.run(['docker', 'inspect', container], capture_output=True,
                                              env=env, timeout=15, check=True).stdout)[0]
             assert state['Config']['User'] == 'leafreef'
+            assert state['Config']['Cmd'][-2:] == ['--workers', '1']
             assert state['HostConfig']['ReadonlyRootfs'] is True
             assert state['HostConfig']['Memory'] == 320 * 1024 * 1024
             run('stop', 'postgres')

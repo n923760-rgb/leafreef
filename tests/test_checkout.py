@@ -13,11 +13,12 @@ AUTH=('leafreef-admin','TEST_STRONG_PASSWORD_32_CHARACTERS')
 @pytest.fixture()
 def client(tmp_path,monkeypatch):
     monkeypatch.setattr(m, 'DB_PATH', tmp_path/'leafreef.db')
+    monkeypatch.setattr(m, 'MEDIA_PATH', tmp_path/'media')
     monkeypatch.setattr(m, 'ADMIN_PASS', 'TEST_STRONG_PASSWORD_32_CHARACTERS')
     monkeypatch.setattr(m, 'PUBLIC_URL', 'https://store.example.test')
     monkeypatch.setattr(m, 'PAYMENT_KEY', 'sk_test_NOT_REAL_DO_NOT_USE')
     monkeypatch.setattr(m, 'ALLOW_CHECKOUT', True)
-    with TestClient(m.app) as c:
+    with TestClient(m.app, headers={'Origin': 'http://testserver'}) as c:
         yield c
 
 

@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
+const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-catalog.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-cart-model.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-coupons.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-checkout.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
 async function fixture(overrides={}){
   const nodes=new Map();
   function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{setProperty(name,value){this[name]=value}},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
@@ -271,4 +271,26 @@ test('untracked stock is not treated as sold out when options exist',async()=>{
  run("app.catalog.products[0].options={stock:null,variants:[{id:'large',name:'كبيرة',enabled:true,weight:500,price_halalas:1200,stock:0}],modifiers:[]};productUI();showProduct('onion')");
  assert.equal(run('app.selection.vid'),'default');
  assert.match(node('productsGrid').innerHTML,/اختر العبوة/);
+});
+
+test('checkout suppresses concurrent submission and reuses request key after lost response',async()=>{
+ const location={origin:'https://store.example',href:''};
+ const requests=[];
+ const {node,run}=await fixture({location,crypto:require('node:crypto').webcrypto,TextEncoder,requests});
+ run("document.querySelector=()=>({value:'whatsapp'});updateQty('onion',1)");
+ for(const [id,value] of Object.entries({basketCity:'zone',customer:'عميل تجريبي',phone:'0500000000'}))node(id).value=value;
+ run("fetch=async(url,options)=>{requests.push(JSON.parse(options.body));throw Error('offline')}");
+ const first=run('checkout()');
+ await run('checkout()');
+ await first;
+ assert.equal(requests.length,1);
+ assert.equal(run('count()'),1);
+ assert.equal(node('submitOrder').disabled,false);
+ run("fetch=async(url,options)=>{requests.push(JSON.parse(options.body));return {ok:true,json:async()=>({id:'ORDER-1',token:'tracking-token',payment_url:null})}}");
+ await run('checkout()');
+ assert.equal(requests.length,2);
+ assert.match(requests[0].request_key,/^[a-f0-9]{32}$/);
+ assert.equal(requests[1].request_key,requests[0].request_key);
+ assert.equal(run('count()'),0);
+ assert.equal(new URL(location.href).searchParams.get('ref'),'ORDER-1');
 });

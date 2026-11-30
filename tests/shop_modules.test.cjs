@@ -1,0 +1,44 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const read=name=>fs.readFileSync(path.join(__dirname,'../app/static',name),'utf8');
+test('storefront catalog and cart model load without DOM, storage or network access',()=>{
+ const ctx=vm.createContext({Intl});
+ for(const name of ['shared-ui.js','shop-catalog.js','shop-cart-model.js'])vm.runInContext(read(name),ctx);
+ assert.equal(vm.runInContext("normalizeSearch('إِكليل')",ctx),'اكليل');
+ assert.equal(vm.runInContext("choiceKey('p','large','cut')",ctx),'p|large|cut');
+ assert.equal(vm.runInContext("choiceKey('p')",ctx),'p');
+ assert.equal(vm.runInContext("catalogPriceInfo({price_halalas:550}).price",ctx),550);
+ assert.match(vm.runInContext("renderProductCard({id:'p',name:'<img>',weight:150,unit:'جم',price_halalas:550},'')",ctx),/&lt;img&gt;/);
+});
+test('storefront modules load once in dependency order before startup',()=>{
+ const html=read('index.html');
+ const scripts=['shared-ui.js','shop-catalog.js','shop-cart-model.js','landing.js','shop.js'];
+ let previous=-1;
+ for(const name of scripts){
+  const src='/static/'+name;
+  assert.equal(html.split(src).length-1,1);
+  const pos=html.indexOf(src);assert.ok(pos>previous);previous=pos;
+ }
+ for(const [file,names] of [['shop-catalog.js',['catalogPriceInfo','renderProductCard','normalizeSearch']],['shop-cart-model.js',['decodeKey','resolveChoice','cartItems','cartBlocked']]]){
+  assert.ok(html.includes('src="/static/'+file+'?v=1" defer'));
+  for(const name of names){
+   const re=new RegExp('function '+name+'\\s*\\(');
+   assert.match(read(file),re);assert.doesNotMatch(read('shop.js'),re);
+  }
+ }
+});
+test('cart model preserves shared package stock and price snapshots without UI dependencies',()=>{
+ const ctx=vm.createContext({app:{catalog:{products:[{id:'p',name:'خضار',enabled:true,weight:150,unit:'جم',price_halalas:550,options:{stock:1,variants:[],modifiers:[{id:'cut',name:'مكعبات',enabled:true,extra_halalas:100}]}}]},cart:{p:{qty:1,unit_halalas:550},'p|default|cut':{qty:1,unit_halalas:650}}}});
+ vm.runInContext(read('shop-cart-model.js'),ctx);
+ const run=code=>vm.runInContext(code,ctx);
+ assert.equal(run('count()'),2);
+ assert.equal(run('subtotal()'),1200);
+ assert.equal(run('cartItems().every(x=>!x.available)'),true);
+ assert.equal(run('cartBlocked()'),true);
+ run("delete app.cart['p|default|cut']");
+ assert.equal(run('cartBlocked()'),false);
+ run('app.catalog.products[0].price_halalas=600');
+ assert.equal(run('cartItems()[0].price_changed'),true);
+ assert.equal(run('cartBlocked()'),true);
+});

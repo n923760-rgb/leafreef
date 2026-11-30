@@ -1,5 +1,4 @@
 """Bounded banner documents in existing config storage; no schema migration."""
-import json
 import re
 
 from fastapi import HTTPException
@@ -41,8 +40,7 @@ def find(doc, bid):
 
 
 def save(conn, doc):
-    raw = json.dumps(doc['items'], ensure_ascii=False, separators=(',', ':'))
-    conn.execute('INSERT INTO config(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (KEY, raw))
+    config_documents.write_items(conn, KEY, doc['items'])
     return read(conn)
 
 

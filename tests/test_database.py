@@ -80,7 +80,7 @@ def test_postgres_preview_admin_over_real_driver(client,tmp_path,monkeypatch):
             monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
             monkeypatch.setattr(m,'ALLOW_LIVE_PAYMENTS',False)
             monkeypatch.setattr(m,'PAYMENT_KEY','')
-            with TestClient(m.app) as pg:
+            with TestClient(m.app, headers={'Origin': 'http://testserver'}) as pg:
                 assert pg.get('/api/admin/data').status_code==401
                 initial=pg.get('/api/admin/data',auth=AUTH)
                 assert initial.status_code==200
@@ -117,18 +117,18 @@ def test_postgres_preview_admin_over_real_driver(client,tmp_path,monkeypatch):
                     with m.db() as conn:conn.execute('SELECT missing_private_column FROM products')
                 assert 'missing_private_column' not in str(error.value)
             # New lifespan + new connections must see the committed data.
-            with TestClient(m.app) as restarted:
+            with TestClient(m.app, headers={'Origin': 'http://testserver'}) as restarted:
                 data=restarted.get('/api/admin/data',auth=AUTH).json()
                 assert next(p for p in data['products'] if p['id']==pid)['price_halalas']==950
             with m.db() as conn:conn.execute("UPDATE config SET value='1' WHERE key='shop_active'")
             with pytest.raises(RuntimeError,match='closed imported store'):
-                with TestClient(m.app):pass
+                with TestClient(m.app, headers={'Origin': 'http://testserver'}):pass
             with m.db() as conn:
                 assert conn.execute("SELECT value FROM config WHERE key='shop_active'").fetchone()[0]=='1'
                 conn.execute("UPDATE config SET value='0' WHERE key='shop_active'")
                 conn.execute('ALTER TABLE transfer_accounts ALTER COLUMN legacy_rowid DROP IDENTITY')
             with pytest.raises(RuntimeError,match='Re-export'):
-                with TestClient(m.app):pass
+                with TestClient(m.app, headers={'Origin': 'http://testserver'}):pass
             # The original SQLite data remains separate.
             with d.sqlite_database(m.DB_PATH) as source:
                 assert source.execute('SELECT 1 FROM products WHERE id=?',(pid,)).fetchone() is None
