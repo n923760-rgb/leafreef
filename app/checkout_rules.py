@@ -28,3 +28,10 @@ def purchasable_product(conn, product_id, archived_categories):
 def require_minimum(subtotal, cfg):
     if subtotal < int(cfg['minimum_halalas']):
         raise HTTPException(409, 'الطلب أقل من الحد الأدنى')
+
+
+def priced_amounts(conn, coupon_code, subtotal, zone, cfg):
+    """Shared server-side minimum, delivery fee and coupon calculation."""
+    from . import coupons
+    require_minimum(subtotal, cfg)
+    return coupons.quote(conn, coupon_code, subtotal, zone['fee_halalas'])

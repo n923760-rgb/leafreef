@@ -525,8 +525,7 @@ def checkout_quote(request: Request, payload: CartQuote):
             key=(line.id,line.variant_id);demand[key]=demand.get(key,0)+line.quantity
             if variant['stock'] is not None and demand[key]>variant['stock']:raise HTTPException(409,'الكمية المطلوبة غير متوفرة')
             subtotal+=price*line.quantity
-        checkout_rules.require_minimum(subtotal, cfg)
-        values=coupons.quote(conn,payload.coupon_code,subtotal,zone['fee_halalas'])
+        values=checkout_rules.priced_amounts(conn, payload.coupon_code, subtotal, zone, cfg)
         # Do not expose internal coupon IDs or the private coupon document.
         if values['coupon']:values['coupon'].pop('id')
         return values
@@ -601,8 +600,7 @@ async def checkout(request: Request, order: Checkout):
             p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
-        checkout_rules.require_minimum(subtotal, cfg)
-        amounts = coupons.quote(conn, order.coupon_code, subtotal, z['fee_halalas'])
+        amounts = checkout_rules.priced_amounts(conn, order.coupon_code, subtotal, z, cfg)
         total = amounts['total']
         if order.expected_total_halalas is not None and order.expected_total_halalas != total:
             raise HTTPException(409, {'code':'quote_changed','message':'تغير إجمالي الطلب؛ أعد تطبيق الكود وراجع المبلغ قبل الإرسال'})

@@ -203,6 +203,45 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             for _ in range(2): assert api.post(complete,auth=AUTH).status_code==200
             closed=api.get('/api/orders/'+saved['id'],params={'token':saved['token']}).json()
             assert closed['fulfilment']=='delivered' and closed['status']=='awaiting_confirmation'
+            # Rehearse image-only recreation and reversal on this disposable
+            # project, preserving the manual order and the exact DB container.
+            from deploy import rollout
+            current_image = rollout.inspect_one(command, env, 'leafreef')['Image']
+            rehearsal_tag = project + ':rollout'
+            build = subprocess.run(
+                ['docker', 'build', '--pull=false', '--network', 'none', '-t', rehearsal_tag, '-'],
+                input=b'FROM leafreef-postgres-preview:ci\nLABEL site.leafreef.rollout-rehearsal="1"\n',
+                env=env, capture_output=True, timeout=120)
+            assert build.returncode == 0, 'Disposable rehearsal image build failed'
+            try:
+                target_image = rollout.image_id(command, env, rehearsal_tag)
+                assert target_image != current_image
+                # HTTP readiness after restart precedes Docker's periodic health probe.
+                # Wait for both real health checks; never bypass rollout preflight.
+                deadline = time.monotonic() + 90
+                while time.monotonic() < deadline:
+                    if all(rollout.healthy(rollout.inspect_one(command, env, service))
+                           for service in ('leafreef', 'postgres')):
+                        break
+                    time.sleep(1)
+                else:
+                    pytest.fail('Disposable services did not reach Docker healthy status')
+                model, app_before, db_before = rollout.capture_baseline(command, env, project, current_image)
+                candidate = rollout.override_command(command, env, model, rehearsal_tag, tmp_path/'rollout.json')
+                switched = rollout.switch_image(command, candidate, env, project, current_image,
+                                                target_image, model, app_before, db_before)
+                assert switched['Image'] == target_image
+                assert api.get('/api/orders/'+saved['id'],params={'token':saved['token']}).json()['fulfilment'] == 'delivered'
+                model2, app2, db2 = rollout.capture_baseline(candidate, env, project, target_image)
+                returned = rollout.switch_image(candidate, command, env, project, target_image,
+                                                current_image, model2, app2, db2)
+                assert returned['Image'] == current_image
+                assert rollout.database_signature(rollout.inspect_one(command, env, 'postgres')) == rollout.database_signature(db_before)
+                assert api.get('/api/orders/'+saved['id'],params={'token':saved['token']}).json()['fulfilment'] == 'delivered'
+            finally:
+                # This unique synthetic tag is never a production or CI app tag.
+                subprocess.run(['docker', 'image', 'rm', rehearsal_tag], env=env,
+                               capture_output=True, timeout=30)
             env['LEAFREEF_ALLOW_MANUAL_ORDERS']='0'
             run('up','-d','--no-build','--no-deps','leafreef')
             assert ready()['shop_active'] is False
