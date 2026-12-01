@@ -8,13 +8,15 @@ permissions:
 concurrency:
   group: whatsapp-qualification-${{ github.ref }}
   cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
 jobs:
   notification-postgres-and-mobile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
         env:
           POSTGRES_USER: leafreef_qa
           POSTGRES_PASSWORD: ephemeral-test-only
@@ -30,9 +32,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.12'
+          python-version: '3.12.16'
       - name: Install isolated test dependencies
-        run: python -m pip install -r requirements-postgres-preview.txt pytest 'playwright==1.56.0'
+        run: |
+          python release/test_lock.py --root . --require-npm
+          python -m venv "$RUNNER_TEMP/leafreef-qa-venv"
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r release/locks/test-linux-amd64.txt
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated check
+          echo "$RUNNER_TEMP/leafreef-qa-venv/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/leafreef-qa-venv/bin:$PATH"
       - name: Verify notifications and worker concurrency without live provider calls
         env:
           LEAFREEF_PG_TEST_ENGINE: native
@@ -40,12 +48,14 @@ jobs:
           LEAFREEF_NATIVE_PG_TEST_URL: postgresql://leafreef_qa:ephemeral-test-only@127.0.0.1:5432/leafreef_test_ci?sslmode=disable
           LEAFREEF_ALLOW_CHECKOUT: '0'
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
-        run: python -m pytest tests/test_notifications.py -q -rs --junitxml=notification-results.xml
+        run: |
+          mkdir -p release/evidence/junit
+          python -m pytest tests/test_notifications.py -q -rs --junitxml=release/evidence/junit/notification-results.xml
       - name: Require executed notification checks
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
-          cases=ET.parse('notification-results.xml').findall('.//testcase')
+          cases=ET.parse('release/evidence/junit/notification-results.xml').findall('.//testcase')
           assert len(cases)==15
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: notification cases executed without skips')
@@ -59,10 +69,10 @@ jobs:
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
         run: |
           bash -n scripts/run_whatsapp_worker.sh
-          python -m pytest tests/test_whatsapp_ops.py -q -rs --junitxml=ops-results.xml
+          python -m pytest tests/test_whatsapp_ops.py -q -rs --junitxml=release/evidence/junit/ops-results.xml
           python - <<'PY'
           import xml.etree.ElementTree as ET
-          cases=ET.parse('ops-results.xml').findall('.//testcase')
+          cases=ET.parse('release/evidence/junit/ops-results.xml').findall('.//testcase')
           assert len(cases)==13
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: read-only readiness and identity gates executed without skips')
@@ -70,4 +80,20 @@ jobs:
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Verify Arabic mobile notification status without sending messages
-        run: python scripts/check_notifications_browser.py
+        run: |
+          python release/ci/run_and_record.py --suite notification-browser \
+            --xml release/evidence/junit/notification-browser-results.xml \
+            --case "mobile-notification::python scripts/check_notifications_browser.py"
+      - name: Sanitize notification JUnit evidence
+        id: sanitize_evidence
+        run: |
+          python release/ci/sanitize_junit.py release/evidence/junit/*.xml
+          python release/ci/evidence_bundle.py record --job notification-postgres-and-mobile --folder release/evidence/junit
+      - name: Upload sanitized notification JUnit
+        if: success() && steps.sanitize_evidence.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-notifications
+          path: release/evidence/junit/
+          if-no-files-found: error
+          retention-days: 14

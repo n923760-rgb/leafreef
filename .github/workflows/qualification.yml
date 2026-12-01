@@ -9,24 +9,34 @@ permissions:
 concurrency:
   group: qualification-${{ github.ref }}
   cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+  RELEASE_VERSION: '7.1.0'
 jobs:
   regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.12'
+          python-version: '3.12.16'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
       - name: Install test dependencies
         run: |
-          python -m pip install -r requirements-postgres-preview.txt pytest 'pglast>=7,<8'
-          npm install --prefix "$RUNNER_TEMP/leafreef-pg-tests" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.5.14 @electric-sql/pglite-socket@0.2.17
+          python release/test_lock.py --root . --require-npm
+          python -m venv "$RUNNER_TEMP/leafreef-qa-venv"
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r release/locks/test-linux-amd64.txt
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated check
+          echo "$RUNNER_TEMP/leafreef-qa-venv/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/leafreef-qa-venv/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/leafreef-pg-tests"
+          cp release/locks/npm/package*.json "$RUNNER_TEMP/leafreef-pg-tests/"
+          npm ci --prefix "$RUNNER_TEMP/leafreef-pg-tests" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
       - name: Prevent duplicate code, routes and merge workflows
         run: python scripts/check_repository_hygiene.py
       - name: Backend and embedded PostgreSQL regression
@@ -35,15 +45,36 @@ jobs:
           LEAFREEF_PGLITE_SOCKET_MODULE: ${{ runner.temp }}/leafreef-pg-tests/node_modules/@electric-sql/pglite-socket/dist/index.js
           LEAFREEF_ALLOW_CHECKOUT: '0'
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
-        run: python -m pytest -q -rs
+        run: |
+          mkdir -p release/evidence/junit
+          python -m pytest -q -rs --junitxml=release/evidence/junit/python-results.xml
       - name: Frontend regression
-        run: node --test tests/*.test.cjs
+        run: |
+          mkdir -p release/evidence/junit
+          node --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=release/evidence/junit/node-results.xml \
+            tests/*.test.cjs
+      - name: Sanitize Python and Node JUnit evidence
+        id: sanitize_evidence
+        if: success()
+        run: |
+          python release/ci/sanitize_junit.py release/evidence/junit/python-results.xml release/evidence/junit/node-results.xml
+          python release/ci/evidence_bundle.py record --job regression --folder release/evidence/junit
+      - name: Upload sanitized Python and Node JUnit
+        if: success() && steps.sanitize_evidence.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-python-node
+          path: release/evidence/junit/
+          if-no-files-found: error
+          retention-days: 14
   native-postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
         env:
           POSTGRES_USER: leafreef_qa
           POSTGRES_PASSWORD: ephemeral-test-only
@@ -59,9 +90,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.12'
+          python-version: '3.12.16'
       - name: Install test dependencies
-        run: python -m pip install -r requirements-postgres-preview.txt pytest
+        run: |
+          python release/test_lock.py --root . --require-npm
+          python -m venv "$RUNNER_TEMP/leafreef-qa-venv"
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r release/locks/test-linux-amd64.txt
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated check
+          echo "$RUNNER_TEMP/leafreef-qa-venv/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/leafreef-qa-venv/bin:$PATH"
       - name: Standalone PostgreSQL migration, recovery, disconnect, order and concurrency qualification
         env:
           LEAFREEF_PG_TEST_ENGINE: native
@@ -69,41 +106,77 @@ jobs:
           LEAFREEF_NATIVE_PG_TEST_URL: postgresql://leafreef_qa:ephemeral-test-only@127.0.0.1:5432/leafreef_test_ci?sslmode=disable
           LEAFREEF_ALLOW_CHECKOUT: '0'
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
-        run: python -m pytest tests/test_postgres_orders.py tests/test_native_postgres_migration.py tests/test_pg_migration_acceptance.py tests/test_pg_upload_outcome_acceptance.py tests/test_pg_upload_http_acceptance.py tests/test_native_postgres_restore.py::test_native_backup_restore tests/test_native_postgres_disconnect.py::test_native_checkout_disconnect_retry_is_exactly_once tests/test_banners.py::test_banner_postgres tests/test_coupons.py::test_coupon_postgres tests/test_coupons.py::test_concurrent_capacity_postgres tests/test_checkout_rules.py::test_postgres_quote_and_checkout_share_eligibility_errors tests/test_checkout_rules.py::test_postgres_quote_does_not_reserve_inventory_and_checkout_uses_same_price tests/test_shared_content_helpers.py::test_shared_config_write_postgres -q -rs --junitxml=native-results.xml
+        run: |
+          mkdir -p release/evidence/junit
+          python -m pytest tests/test_postgres_orders.py tests/test_native_postgres_migration.py tests/test_pg_migration_acceptance.py tests/test_pg_upload_outcome_acceptance.py tests/test_pg_upload_http_acceptance.py tests/test_native_postgres_restore.py::test_native_backup_restore tests/test_native_postgres_disconnect.py::test_native_checkout_disconnect_retry_is_exactly_once tests/test_banners.py::test_banner_postgres tests/test_coupons.py::test_coupon_postgres tests/test_coupons.py::test_concurrent_capacity_postgres tests/test_checkout_rules.py::test_postgres_quote_and_checkout_share_eligibility_errors tests/test_checkout_rules.py::test_postgres_quote_does_not_reserve_inventory_and_checkout_uses_same_price tests/test_shared_content_helpers.py::test_shared_config_write_postgres -q -rs --junitxml=release/evidence/junit/native-results.xml
       - name: Reject empty or skipped qualification
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
-          cases = ET.parse('native-results.xml').findall('.//testcase')
+          cases = ET.parse('release/evidence/junit/native-results.xml').findall('.//testcase')
           assert len(cases) == 73, 'Expected all 73 native cases'
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: all 73 native PostgreSQL cases ran without skips')
           PY
+      - name: Sanitize native PostgreSQL JUnit evidence
+        id: sanitize_evidence
+        if: success()
+        run: |
+          python release/ci/sanitize_junit.py release/evidence/junit/native-results.xml
+          python release/ci/evidence_bundle.py record --job native-postgres --folder release/evidence/junit
+      - name: Upload sanitized native PostgreSQL JUnit
+        if: success() && steps.sanitize_evidence.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-native-postgres
+          path: release/evidence/junit/
+          if-no-files-found: error
+          retention-days: 14
   container-preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.12'
+          python-version: '3.12.16'
       - name: Install acceptance dependencies
-        run: python -m pip install -r requirements-postgres-preview.txt pytest
-      - name: Build closed PostgreSQL preview image
-        run: docker build --file Dockerfile.postgres-preview --tag leafreef-postgres-preview:ci .
+        run: |
+          python release/test_lock.py --root . --require-npm
+          python -m venv "$RUNNER_TEMP/leafreef-qa-venv"
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r release/locks/test-linux-amd64.txt
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated check
+          echo "$RUNNER_TEMP/leafreef-qa-venv/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/leafreef-qa-venv/bin:$PATH"
+      - name: Build the production image once
+        run: |
+          mkdir -p release/evidence/junit
+          docker build --file Dockerfile.postgres-preview \
+            --tag leafreef-postgres-preview:ci \
+            --iidfile release/evidence/image-id.txt \
+            --metadata-file release/evidence/image-metadata.json \
+            --build-arg SOURCE_COMMIT="${GITHUB_SHA}" \
+            --build-arg SOURCE_TREE="$(git rev-parse HEAD^{tree})" \
+            --build-arg RELEASE_VERSION="${RELEASE_VERSION}" .
+          test -s release/evidence/image-id.txt
+          docker image inspect --format '{{.Id}}' leafreef-postgres-preview:ci > release/evidence/local-image-id.txt
+          python release/ci/check_image.py --tag leafreef-postgres-preview:ci \
+            --commit "${GITHUB_SHA}" --tree "$(git rev-parse HEAD^{tree})" \
+            --version "${RELEASE_VERSION}" --out release/evidence/junit/image-check.json
       - name: Exercise real isolated Compose preview
         env:
           LEAFREEF_CONTAINER_TEST: '1'
+          LEAFREEF_PG_TEST_POSTGRES_IMAGE: postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
           LEAFREEF_ALLOW_CHECKOUT: '0'
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
-        run: python -m pytest tests/test_postgres_container.py -q -rs --junitxml=container-results.xml
+        run: python -m pytest tests/test_postgres_container.py -q -rs --junitxml=release/evidence/junit/container-results.xml
       - name: Require executed container acceptance
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
-          cases = ET.parse('container-results.xml').findall('.//testcase')
+          cases = ET.parse('release/evidence/junit/container-results.xml').findall('.//testcase')
           assert len(cases) == 1
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: closed PostgreSQL container acceptance executed')
@@ -111,40 +184,112 @@ jobs:
       - name: Verify online backup and isolated restore with concurrent source writes
         env:
           LEAFREEF_BACKUP_CONTAINER_TEST: '1'
+          LEAFREEF_PG_TEST_POSTGRES_IMAGE: postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
           LEAFREEF_ALLOW_CHECKOUT: '0'
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
         run: |
-          python -m pytest tests/test_prepare_backup.py::test_online_backup_and_isolated_restore -q -rs --junitxml=backup-results.xml
+          python -m pytest tests/test_prepare_backup.py::test_online_backup_and_isolated_restore -q -rs --junitxml=release/evidence/junit/backup-results.xml
           python - <<'PY'
           import xml.etree.ElementTree as ET
-          cases=ET.parse('backup-results.xml').findall('.//testcase')
+          cases=ET.parse('release/evidence/junit/backup-results.xml').findall('.//testcase')
           assert len(cases)==1
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
           print('PASS: isolated backup/restore rehearsal executed without skips')
           PY
+      - name: Verify release identity tooling
+        run: |
+          python release/ci/unittest_junit.py --xml release/evidence/junit/identity-results.xml
+          python release/generate_release_manifest.py \
+            --version "${RELEASE_VERSION}" \
+            --commit "${GITHUB_SHA}" \
+            --tree "$(git rev-parse HEAD^{tree})" \
+            --commit-source ci \
+            --image-tag leafreef-postgres-preview:ci \
+            --local-image-id "$(cat release/evidence/local-image-id.txt)" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --generated-at 2026-01-01T00:00:00Z \
+            --out "${RUNNER_TEMP}/identity-selfcheck.json"
+          python release/validate_release_manifest.py "${RUNNER_TEMP}/identity-selfcheck.json" --mode record
+      - name: Sanitize and bind release evidence
+        id: sanitize_evidence
+        run: |
+          python release/ci/sanitize_junit.py release/evidence/junit/*.xml
+          test "$(docker image inspect --format '{{.Id}}' leafreef-postgres-preview:ci)" = "$(cat release/evidence/local-image-id.txt)"
+          python release/ci/evidence_bundle.py record --job container-preview --folder release/evidence/junit
+      - name: Generate and enforce the release manifest
+        run: |
+          python release/generate_release_manifest.py \
+            --version "${RELEASE_VERSION}" \
+            --commit "${GITHUB_SHA}" \
+            --tree "$(git rev-parse HEAD^{tree})" \
+            --commit-source ci \
+            --channel candidate \
+            --platform linux/amd64 \
+            --image-tag leafreef-postgres-preview:ci \
+            --local-image-id "$(cat release/evidence/local-image-id.txt)" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --generated-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --junit-dir release/evidence/junit \
+            --out release/evidence/release-manifest.json --files
+          python release/validate_release_manifest.py release/evidence/release-manifest.json \
+            --mode ci --evidence-root release/evidence/junit
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('release/evidence')
+          manifest = json.loads((p / 'release-manifest.json').read_text())
+          origin = json.loads((p / 'junit/evidence-origin.json').read_text())
+          image = json.loads((p / 'junit/image-check.json').read_text())
+          for key in ('commit', 'tree', 'fingerprint', 'fileCount'):
+              assert manifest['source'][key] == origin['source'][key]
+          assert manifest['build']['localImageId'] == image['imageId']
+          PY
+      - name: Upload release identity and JUnit evidence
+        if: success() && steps.sanitize_evidence.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-release-identity
+          path: |
+            release/evidence/junit/
+            release/evidence/release-manifest.json
+            release/evidence/release-manifest.json.inventory.json
+          if-no-files-found: error
+          retention-days: 14
   browser-catalog:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
-          python-version: '3.12'
+          python-version: '3.12.16'
       - name: Install isolated browser test dependencies
         run: |
-          python -m pip install -r requirements.txt 'playwright==1.56.0'
+          python release/test_lock.py --root . --require-npm
+          python -m venv "$RUNNER_TEMP/leafreef-qa-venv"
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r release/locks/test-linux-amd64.txt
+          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated check
+          echo "$RUNNER_TEMP/leafreef-qa-venv/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/leafreef-qa-venv/bin:$PATH"
           python -m playwright install --with-deps chromium webkit
-      - name: Verify mobile catalog photos and optional inventory in Chromium
+      - name: Verify mobile catalog, coupons and iPhone checkout in Chromium and WebKit
         run: |
-          python scripts/check_catalog_browser.py
-          python scripts/check_banners_browser.py
-          python scripts/check_storefront_coupons_browser.py
-
-      - name: Verify iPhone checkout and order recovery in WebKit
-        run: python scripts/check_storefront_coupons_browser.py --webkit
-
+          mkdir -p release/evidence/junit
+          python release/ci/run_and_record.py --suite browser \
+            --xml release/evidence/junit/browser-results.xml --root . \
+            --case "chromium-catalog-photos::python scripts/check_catalog_browser.py" \
+            --case "chromium-banners::python scripts/check_banners_browser.py" \
+            --case "chromium-storefront-coupons::python scripts/check_storefront_coupons_browser.py" \
+            --case "webkit-iphone-checkout::python scripts/check_storefront_coupons_browser.py --webkit"
+      - name: Sanitize browser JUnit evidence
+        id: sanitize_evidence
+        if: success()
+        run: |
+          python release/ci/sanitize_junit.py release/evidence/junit/browser-results.xml
+          python release/ci/evidence_bundle.py record --job browser-catalog --folder release/evidence/junit
       - name: Upload synthetic browser review images
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -152,3 +297,11 @@ jobs:
           path: browser-evidence/
           if-no-files-found: error
           retention-days: 7
+      - name: Upload sanitized browser JUnit
+        if: success() && steps.sanitize_evidence.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evidence-browser
+          path: release/evidence/junit/
+          if-no-files-found: error
+          retention-days: 14

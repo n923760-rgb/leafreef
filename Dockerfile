@@ -1,4 +1,18 @@
-FROM python:3.12-slim
+# Base image identity is an explicit build argument so the release manifest can
+# record exactly what the image was built from. The default keeps the historical
+# reference; pinning a digest is a release gate tracked in release/blockers.json
+# (BLK-DIGEST-BASE), never invented here.
+ARG PYTHON_BASE_IMAGE=python:3.12-slim
+FROM ${PYTHON_BASE_IMAGE}
+ARG PYTHON_BASE_IMAGE
+ARG SOURCE_COMMIT=unknown
+ARG SOURCE_TREE=unknown
+ARG RELEASE_VERSION=unreleased
+LABEL org.opencontainers.image.title="leafreef" \
+      org.opencontainers.image.version="${RELEASE_VERSION}" \
+      org.opencontainers.image.revision="${SOURCE_COMMIT}" \
+      site.leafreef.source-tree="${SOURCE_TREE}" \
+      site.leafreef.base-image="${PYTHON_BASE_IMAGE}"
 WORKDIR /srv/app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt ./

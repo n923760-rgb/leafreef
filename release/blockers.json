@@ -1,0 +1,109 @@
+{
+  "blockersVersion": "leafreef-release-blockers/1",
+  "generatedFrom": "static inspection of candidate-tech-003a plus the recorded unavailable tooling in this environment",
+  "blockers": [
+    {
+      "id": "BLK-DIGEST-BASE",
+      "category": "base-image-identity",
+      "severity": "high",
+      "impact": "Pinned amd64 base candidate for PostgreSQL; legacy Dockerfile still uses mutable tag.",
+      "blockedEvidence": [
+        "Owner registry metadata supplied; new image build not executed."
+      ],
+      "resolution": "Verify new image pull and build; preserve legacy scope separately.",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-IMAGE-ID",
+      "category": "local-image-identity",
+      "severity": "high",
+      "impact": "local image ID متاح فقط بعد بناء فعلي داخل CI أو مضيف يملك Docker.",
+      "blockedEvidence": [
+        "لا docker في بيئة التنفيذ المحلية",
+        "CI يبنى على ubuntu-24.04 runner ويملك Docker"
+      ],
+      "resolution": "docker build --iidfile + --metadata-file داخل CI ثم تسجيل sha256 للـimage id في manifest",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-DIGEST-REGISTRY",
+      "category": "registry-digest",
+      "severity": "high",
+      "impact": "لا registry digest لأن النشر إلى registry خارج النطاق وممنوع في هذه المهمة.",
+      "blockedEvidence": [
+        "لا registry publishing في نطاق TECH-003A",
+        "لا credentials ولا registry access"
+      ],
+      "resolution": "تسجيل digest بعد أول push مُصرّح به؛ حتى ذلك الحين registryDigest=null وreproducibility=not-claimed",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-LOCK-RUNTIME",
+      "category": "dependency-lock-runtime",
+      "severity": "high",
+      "impact": "PostgreSQL runtime lock qualified through two independent VPS builds. Legacy runtime outside scope.",
+      "blockedEvidence": [
+        "Image IDs and layers differ; historical provenance unproven."
+      ],
+      "resolution": "Build and verify the PostgreSQL image, then qualify any other supported runtime separately.",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-LOCK-DEV",
+      "category": "dependency-lock-dev",
+      "severity": "medium",
+      "impact": "Owner provided a hashed 8-package Python development lock.",
+      "blockedEvidence": [
+        "Full development qualification not yet executed."
+      ],
+      "resolution": "lock dev مستقل يُولّد من نفس المضيف الموثوق",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-LOCK-TEST",
+      "category": "dependency-lock-test",
+      "severity": "medium",
+      "impact": "Owner provided a hashed 35-package Python test lock; CI uses it and pins PostgreSQL for tests.",
+      "blockedEvidence": [
+        "npm lock acquisition, browser/runner toolchain and real CI still outstanding."
+      ],
+      "resolution": "lock اختبار لكل suite + digest لصورة الخدمة",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-VERSION-TAG",
+      "category": "version-identity",
+      "severity": "medium",
+      "impact": "لا tag إصدار في المستودع ولا ملف يذكر V7؛ رقم الإصدار معلن نصيًا فقط.",
+      "blockedEvidence": [
+        "المرشح بلا .git ولا tags",
+        "CHANGELOG يتوقف عند V5",
+        "لا ذكر V7 في أي ملف"
+      ],
+      "resolution": "اعتماد tag موقّع من المالك بعد القبول؛ حتى ذلك الحين tag=null وtagStatus=unreleased",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-EVIDENCE-AGGREGATION",
+      "category": "evidence-aggregation",
+      "severity": "low",
+      "impact": "Owner-side collector implemented, synthetic validation passed.",
+      "blockedEvidence": [
+        "Actual matching successful GitHub runs and artifact downloads not yet executed."
+      ],
+      "resolution": "تشغيل generate_release_manifest.py بمجلدات junit المحمّلة على مضيف الإصدار، أو تثبيت download-artifact بـSHA المعتمد",
+      "claimsReproducible": false
+    },
+    {
+      "id": "BLK-NO-REPRO-CLAIM",
+      "category": "reproducibility",
+      "severity": "high",
+      "impact": "R3 clean builds matched app files and dependencies but not image IDs or RootFS layers.",
+      "blockedEvidence": [
+        "Exact qualified image promotion and real CI remain outstanding."
+      ],
+      "resolution": "بعد إغلاق BLK-DIGEST-BASE وBLK-LOCK-*: بناءان متسلسلان ومقارنة digest",
+      "claimsReproducible": false
+    }
+  ]
+}

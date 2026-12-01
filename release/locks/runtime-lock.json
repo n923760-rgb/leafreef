@@ -1,0 +1,342 @@
+{
+  "lockFormat": "leafreef-lock/runtime/1",
+  "dependencyClass": "runtime",
+  "complete": false,
+  "installMode": "hash-required-postgres-linux-amd64",
+  "inputs": [
+    {
+      "path": "requirements.txt",
+      "sha256": "82031cdcc2a44c3b313f041ca5dab00839f641fef57f152edf5f59cccae2c4f9",
+      "constraintStyle": "range"
+    },
+    {
+      "path": "requirements-postgres-preview.txt",
+      "sha256": "897c45444c93abc8e667b83d84ce115678071e155e6eafbbe2078a612031d9dc",
+      "constraintStyle": "range-optional-preview"
+    }
+  ],
+  "dependencies": [
+    {
+      "name": "annotated-doc",
+      "declared": "==0.0.7",
+      "resolved": "0.0.7",
+      "hashes": [
+        "sha256:6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6"
+      ],
+      "shipsInImage": true,
+      "wheel": "annotated_doc-0.0.7-py3-none-any.whl"
+    },
+    {
+      "name": "annotated-types",
+      "declared": "==0.8.0",
+      "resolved": "0.8.0",
+      "hashes": [
+        "sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+      ],
+      "shipsInImage": true,
+      "wheel": "annotated_types-0.8.0-py3-none-any.whl"
+    },
+    {
+      "name": "anyio",
+      "declared": "==4.16.0",
+      "resolved": "4.16.0",
+      "hashes": [
+        "sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+      ],
+      "shipsInImage": true,
+      "wheel": "anyio-4.16.0-py3-none-any.whl"
+    },
+    {
+      "name": "certifi",
+      "declared": "==2026.11.20",
+      "resolved": "2026.11.20",
+      "hashes": [
+        "sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+      ],
+      "shipsInImage": true,
+      "wheel": "certifi-2026.11.20-py3-none-any.whl"
+    },
+    {
+      "name": "click",
+      "declared": "==8.5.1",
+      "resolved": "8.5.1",
+      "hashes": [
+        "sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+      ],
+      "shipsInImage": true,
+      "wheel": "click-8.5.1-py3-none-any.whl"
+    },
+    {
+      "name": "fastapi",
+      "declared": "==0.165.0",
+      "resolved": "0.165.0",
+      "hashes": [
+        "sha256:896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b"
+      ],
+      "shipsInImage": true,
+      "wheel": "fastapi-0.165.0-py3-none-any.whl"
+    },
+    {
+      "name": "h11",
+      "declared": "==0.16.0",
+      "resolved": "0.16.0",
+      "hashes": [
+        "sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+      ],
+      "shipsInImage": true,
+      "wheel": "h11-0.16.0-py3-none-any.whl"
+    },
+    {
+      "name": "httpcore",
+      "declared": "==1.0.9",
+      "resolved": "1.0.9",
+      "hashes": [
+        "sha256:2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
+      ],
+      "shipsInImage": true,
+      "wheel": "httpcore-1.0.9-py3-none-any.whl"
+    },
+    {
+      "name": "httpx",
+      "declared": "==0.29.0",
+      "resolved": "0.29.0",
+      "hashes": [
+        "sha256:6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1"
+      ],
+      "shipsInImage": true,
+      "wheel": "httpx-0.29.0-py3-none-any.whl"
+    },
+    {
+      "name": "idna",
+      "declared": "==3.20",
+      "resolved": "3.20",
+      "hashes": [
+        "sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
+      ],
+      "shipsInImage": true,
+      "wheel": "idna-3.20-py3-none-any.whl"
+    },
+    {
+      "name": "opentelemetry-api",
+      "declared": "==1.45.2",
+      "resolved": "1.45.2",
+      "hashes": [
+        "sha256:2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34"
+      ],
+      "shipsInImage": true,
+      "wheel": "opentelemetry_api-1.45.2-py3-none-any.whl"
+    },
+    {
+      "name": "pillow",
+      "declared": "==12.3.0",
+      "resolved": "12.3.0",
+      "hashes": [
+        "sha256:78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91"
+      ],
+      "shipsInImage": true,
+      "wheel": "pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+    },
+    {
+      "name": "psycopg",
+      "declared": "==3.3.9",
+      "resolved": "3.3.9",
+      "hashes": [
+        "sha256:d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
+      ],
+      "shipsInImage": true,
+      "wheel": "psycopg-3.3.9-py3-none-any.whl"
+    },
+    {
+      "name": "psycopg-binary",
+      "declared": "==3.3.9",
+      "resolved": "3.3.9",
+      "hashes": [
+        "sha256:a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d"
+      ],
+      "shipsInImage": true,
+      "wheel": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+    },
+    {
+      "name": "pydantic",
+      "declared": "==2.14.4",
+      "resolved": "2.14.4",
+      "hashes": [
+        "sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc"
+      ],
+      "shipsInImage": true,
+      "wheel": "pydantic-2.14.4-py3-none-any.whl"
+    },
+    {
+      "name": "pydantic-core",
+      "declared": "==2.50.5",
+      "resolved": "2.50.5",
+      "hashes": [
+        "sha256:470bbc2495367f60d3ca849a8039e4c164701d10637e7743f4427d92651bdb6d"
+      ],
+      "shipsInImage": true,
+      "wheel": "pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+    },
+    {
+      "name": "python-multipart",
+      "declared": "==0.0.34",
+      "resolved": "0.0.34",
+      "hashes": [
+        "sha256:ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91"
+      ],
+      "shipsInImage": true,
+      "wheel": "python_multipart-0.0.34-py3-none-any.whl"
+    },
+    {
+      "name": "starlette",
+      "declared": "==1.10.0",
+      "resolved": "1.10.0",
+      "hashes": [
+        "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+      ],
+      "shipsInImage": true,
+      "wheel": "starlette-1.10.0-py3-none-any.whl"
+    },
+    {
+      "name": "typing-extensions",
+      "declared": "==4.16.0",
+      "resolved": "4.16.0",
+      "hashes": [
+        "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+      ],
+      "shipsInImage": true,
+      "wheel": "typing_extensions-4.16.0-py3-none-any.whl"
+    },
+    {
+      "name": "typing-inspection",
+      "declared": "==0.4.5",
+      "resolved": "0.4.5",
+      "hashes": [
+        "sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39"
+      ],
+      "shipsInImage": true,
+      "wheel": "typing_inspection-0.4.5-py3-none-any.whl"
+    },
+    {
+      "name": "uvicorn",
+      "declared": "==0.54.0",
+      "resolved": "0.54.0",
+      "hashes": [
+        "sha256:505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf"
+      ],
+      "shipsInImage": true,
+      "wheel": "uvicorn-0.54.0-py3-none-any.whl"
+    }
+  ],
+  "blockedReason": "PostgreSQL runtime wheels verified by owner; pinned base image build and legacy Dockerfile qualification remain pending.",
+  "blockedEvidence": [
+    "Historical wheel/base provenance not proven.",
+    "Actual locked Docker build and image package comparison pending.",
+    "Legacy Dockerfile uses its existing requirements; not qualified by this lock."
+  ],
+  "forbidden": [
+    "توليد versions أو hashes بالتخمين",
+    "ترقية أو تغيير أي حزمة ضمن هذا النطاق"
+  ],
+  "observedRuntime": {
+    "python": "3.12.16",
+    "platform": "linux/amd64",
+    "sourceImageId": "sha256:92ba4e091a7bd23b0e713ab99b89580073000537a7fdfea354fdd07f992ed18a",
+    "packages": [
+      {
+        "name": "annotated-doc",
+        "version": "0.0.7"
+      },
+      {
+        "name": "annotated-types",
+        "version": "0.8.0"
+      },
+      {
+        "name": "anyio",
+        "version": "4.16.0"
+      },
+      {
+        "name": "certifi",
+        "version": "2026.11.20"
+      },
+      {
+        "name": "click",
+        "version": "8.5.1"
+      },
+      {
+        "name": "fastapi",
+        "version": "0.165.0"
+      },
+      {
+        "name": "h11",
+        "version": "0.16.0"
+      },
+      {
+        "name": "httpcore",
+        "version": "1.0.9"
+      },
+      {
+        "name": "httpx",
+        "version": "0.29.0"
+      },
+      {
+        "name": "idna",
+        "version": "3.20"
+      },
+      {
+        "name": "opentelemetry-api",
+        "version": "1.45.2"
+      },
+      {
+        "name": "pillow",
+        "version": "12.3.0"
+      },
+      {
+        "name": "pip",
+        "version": "25.0.1"
+      },
+      {
+        "name": "psycopg",
+        "version": "3.3.9"
+      },
+      {
+        "name": "psycopg-binary",
+        "version": "3.3.9"
+      },
+      {
+        "name": "pydantic",
+        "version": "2.14.4"
+      },
+      {
+        "name": "pydantic_core",
+        "version": "2.50.5"
+      },
+      {
+        "name": "python-multipart",
+        "version": "0.0.34"
+      },
+      {
+        "name": "starlette",
+        "version": "1.10.0"
+      },
+      {
+        "name": "typing-inspection",
+        "version": "0.4.5"
+      },
+      {
+        "name": "typing_extensions",
+        "version": "4.16.0"
+      },
+      {
+        "name": "uvicorn",
+        "version": "0.54.0"
+      }
+    ],
+    "evidenceStatus": "owner-runtime-inventory-not-wheel-provenance"
+  },
+  "candidateLock": {
+    "path": "release/locks/runtime-postgres-linux-amd64.txt",
+    "sha256": "09a6bed9d32dde166690f033aa8a512d72ad59b04835f04579c13255097185d1",
+    "platform": "linux/amd64",
+    "python": "3.12.16"
+  }
+}
