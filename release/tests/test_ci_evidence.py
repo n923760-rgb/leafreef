@@ -175,13 +175,28 @@ class WorkflowInvariantTests(unittest.TestCase):
     def test_junit_evidence_is_uploaded_and_sanitized(self):
         self.assertIn("sanitize_junit.py", self.qualification)
         self.assertEqual(
-            len(re.findall(r"uses: actions/upload-artifact@", self.qualification)), 5
+            len(re.findall(r"uses: actions/upload-artifact@", self.qualification)), 6
         )
         for artifact in ("evidence-python-node", "evidence-native-postgres",
                          "evidence-release-identity", "evidence-browser",
                          "product-detail-review"):
             self.assertIn(artifact, self.qualification)
         self.assertIn("evidence-notifications", self.notifications)
+
+    def test_image_transport_is_separate_from_junit_and_main_push_only(self):
+        job = self.qualification.split("  container-preview:\n", 1)[1].split("  browser-catalog:\n", 1)[0]
+        export = job.index("- name: Export the tested PostgreSQL image")
+        upload = job.index("- name: Retain exact image for owner-approved promotion")
+        self.assertLess(job.index("- name: Generate and enforce the release manifest"), export)
+        self.assertLess(export, upload)
+        self.assertIn("python release/promotion.py export --root .", job[export:upload])
+        self.assertIn("--image-report release/evidence/junit/image-check.json", job[export:upload])
+        transport = job[upload:]
+        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", transport)
+        self.assertIn("name: qualified-postgres-image-${{ github.run_attempt }}", transport)
+        self.assertIn("path: ${{ runner.temp }}/leafreef-qualified-image/", transport)
+        self.assertIn("if-no-files-found: error", transport)
+        self.assertNotIn("release/evidence/junit", transport)
 
     def test_seventy_three_native_cases_gate_is_intact(self):
         self.assertIn("assert len(cases) == 73", self.qualification)
