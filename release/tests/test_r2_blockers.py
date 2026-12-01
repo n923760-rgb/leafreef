@@ -133,6 +133,45 @@ class RedactionTests(unittest.TestCase):
             self.assertEqual(redact(value), '<redacted>')
         self.assertEqual(redact(h), h)
 
+
+    def test_node_junit_top_level_cases_preserve_outcomes(self):
+        tree = ET.ElementTree(ET.fromstring(
+            '<testsuites>'
+            '<testcase name="plain-pass"/>'
+            '<testcase name="plain-failure">'
+            '<failure>private-data</failure>'
+            '</testcase>'
+            '<testcase name="plain-skip"><skipped/></testcase>'
+            '<testsuite name="nested">'
+            '<testcase name="nested-pass"/>'
+            '</testsuite>'
+            '<system-out>private-output</system-out>'
+            '</testsuites>'
+        ))
+
+        sanitize_tree(tree, Path("/workspace"))
+
+        cases = list(tree.iter("testcase"))
+
+        self.assertEqual(len(cases), 4)
+        self.assertEqual(
+            sum(c.find("failure") is not None for c in cases), 1
+        )
+        self.assertEqual(
+            sum(c.find("skipped") is not None for c in cases), 1
+        )
+
+        output = ET.tostring(tree.getroot())
+
+        self.assertNotIn(b"private-data", output)
+        self.assertNotIn(b"private-output", output)
+
+        sanitize_tree(tree, Path("/workspace"))
+
+        self.assertEqual(
+            ET.tostring(tree.getroot()), output
+        )
+
     def test_unknown_wrapper_cannot_hide_test_case(self):
         tree = ET.ElementTree(ET.fromstring('<testsuite><wrapper><testcase><failure/></testcase></wrapper></testsuite>'))
         with self.assertRaises(ValueError):

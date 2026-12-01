@@ -65,7 +65,7 @@ def sanitize_tree(tree, root):
             for child in list(element):
                 element.remove(child)
             return
-        permitted = {"testsuites": {"testsuite"}, "testsuite": {"testsuite", "testcase"},
+        permitted = {"testsuites": {"testsuite", "testcase"}, "testsuite": {"testsuite", "testcase"},
                      "testcase": {"failure", "error", "skipped"}}[element.tag]
         for child in list(element):
             if child.tag not in permitted:
