@@ -424,3 +424,51 @@ def test_cart_uniqueness_guard_keeps_distinct_author_preparation_choices():
     a = Line(id='BAS-ONI-150', variant_id='default', modifier_ids=['sliced'])
     b = Line(id='BAS-ONI-150', variant_id='default', modifier_ids=['cubes'])
     assert m.reject_duplicate_cart_lines([a, b]) is None
+
+def test_callback_ignores_body_and_requires_provider_verification(client, monkeypatch):
+    zone = enable(client, 'moyasar')
+    remote = {'id': 'inv_callback_test', 'amount': 1750, 'currency': 'SAR', 'status': 'initiated'}
+    calls = []
+    callback = {}
+    async def fake(method, path, data=None):
+        calls.append((method, path))
+        if method == 'POST':
+            callback['path'] = data['callback_url'].split('https://store.example.test', 1)[1]
+            return {'id': remote['id'], 'url': 'https://checkout.moyasar.com/invoices/sample'}
+        assert method == 'GET' and path == '/invoices/inv_callback_test'
+        return dict(remote)
+    monkeypatch.setattr(m, 'moyasar_call', fake)
+    created = client.post('/api/checkout', json=order(zone, 'moyasar', 1))
+    assert created.status_code == 200, created.text
+    oid = created.json()['id']
+    def local_state():
+        with m.db() as conn:
+            row = conn.execute('SELECT payment_status FROM orders WHERE id=?', (oid,)).fetchone()
+            count = conn.execute("SELECT COUNT(*) FROM order_events WHERE order_id=? AND event_type='provider_payment'", (oid,)).fetchone()[0]
+            return row['payment_status'], count
+    assert client.post('/api/moyasar/invoice-callback/invalid').status_code == 404
+    assert len(calls) == 1
+    assert client.post(callback['path'], json={'status': 'paid', 'amount': 1750}).status_code == 200
+    assert local_state() == ('awaiting_payment', 0)
+    remote['status'] = 'paid'
+    remote['amount'] = 1
+    assert client.post(callback['path']).status_code == 200
+    assert local_state() == ('awaiting_payment', 0)
+    remote['amount'] = 1750
+    remote['currency'] = 'USD'
+    assert client.post(callback['path']).status_code == 200
+    assert local_state() == ('awaiting_payment', 0)
+    remote['currency'] = 'SAR'
+    assert client.post(callback['path']).status_code == 200
+    assert local_state() == ('test_paid', 1)
+    assert client.post(callback['path']).status_code == 200
+    assert local_state() == ('test_paid', 1)
+    remote['status'] = 'expired'
+    assert client.post(callback['path']).status_code == 200
+    assert local_state() == ('test_paid', 1)
+    remote['status'] = 'refunded'
+    assert client.post(callback['path']).status_code == 200
+    assert local_state() == ('refunded', 2)
+    remote['status'] = 'paid'
+    assert client.post(callback['path']).status_code == 200
+    assert local_state() == ('refunded', 2)

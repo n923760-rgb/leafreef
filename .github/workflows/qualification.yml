@@ -256,6 +256,20 @@ jobs:
             release/evidence/release-manifest.json.inventory.json
           if-no-files-found: error
           retention-days: 14
+      - name: Export the tested PostgreSQL image
+        run: |
+          python release/promotion.py export --root . \
+            --image-report release/evidence/junit/image-check.json \
+            --out "${RUNNER_TEMP}/leafreef-qualified-image"
+      - name: Retain exact image for owner-approved promotion
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qualified-postgres-image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/leafreef-qualified-image/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
   browser-catalog:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
