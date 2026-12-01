@@ -190,6 +190,11 @@ def download_and_verify(root, out, qualification_id, notification_id, load=False
                'CI attempt changed')
     archive_zip.unlink()
     if load:
+        # Do not accidentally import into a remotely selected Docker daemon.
+        eb.require(not os.environ.get('DOCKER_CONTEXT') and
+                   os.environ.get('DOCKER_HOST', 'unix:///var/run/docker.sock') == 'unix:///var/run/docker.sock',
+                   'local Docker socket required for promotion')
+        os.environ['DOCKER_HOST'] = 'unix:///var/run/docker.sock'
         # Import only a unique candidate tag; no Compose, container or volume commands.
         existing = eb.execute(['docker', 'image', 'ls', '--no-trunc', '--filter',
                                'reference=' + metadata['tag'], '--format', '{{.ID}}']).decode().splitlines()

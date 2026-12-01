@@ -1,6 +1,10 @@
 """Fail-closed image-only Compose configuration tests."""
 import copy
 import unittest
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from deploy import rollout
 
 

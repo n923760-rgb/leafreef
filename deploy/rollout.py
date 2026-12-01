@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import copy
 import fcntl
-import hashlib
 import json
 import os
 import re
@@ -201,6 +200,9 @@ def main():
                         help='Owner approval of exact tested image; not a reproducible-build claim')
     a = parser.parse_args()
     require(not a.apply or a.approve_exact_image_promotion, 'explicit owner approval required')
+    require(not os.environ.get('DOCKER_CONTEXT') and
+            os.environ.get('DOCKER_HOST', 'unix:///var/run/docker.sock') == 'unix:///var/run/docker.sock',
+            'local Docker socket required')
     require(re.fullmatch(r'sha256:[a-f0-9]{64}', a.expected_current_image), 'invalid old image')
     out = a.out.resolve()
     require(out.parent.is_dir() and not out.exists() and not out.is_relative_to(ROOT),
