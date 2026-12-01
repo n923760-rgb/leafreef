@@ -109,6 +109,12 @@ def export_image(root, image_report, out):
             with gzip.GzipFile(filename='', mode='wb', fileobj=dst, mtime=0, compresslevel=3) as gz:
                 shutil.copyfileobj(src, gz, 1024 * 1024)
         archive_identity(out / ARCHIVE, tag, image_id)
+        # Exercise Docker's real import path on the runner, not just a TAR parser.
+        eb.execute(['docker', 'image', 'rm', tag])
+        subprocess.run(['docker', 'load', '-i', str(out / ARCHIVE)], check=True, timeout=600)
+        restored = check_image.check(root, tag, source['commit'], source['tree'],
+                                     os.environ['RELEASE_VERSION'])
+        eb.require(restored == report, 'round-trip image differs from tested image')
     finally:
         raw.unlink(missing_ok=True)
     metadata = {'version': 1, 'repository': eb.REPOSITORY, 'source': source, 'runId': run_id,
