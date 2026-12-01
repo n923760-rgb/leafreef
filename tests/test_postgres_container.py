@@ -216,6 +216,16 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             try:
                 target_image = rollout.image_id(command, env, rehearsal_tag)
                 assert target_image != current_image
+                # HTTP readiness after restart precedes Docker's periodic health probe.
+                # Wait for both real health checks; never bypass rollout preflight.
+                deadline = time.monotonic() + 90
+                while time.monotonic() < deadline:
+                    if all(rollout.healthy(rollout.inspect_one(command, env, service))
+                           for service in ('leafreef', 'postgres')):
+                        break
+                    time.sleep(1)
+                else:
+                    pytest.fail('Disposable services did not reach Docker healthy status')
                 model, app_before, db_before = rollout.capture_baseline(command, env, project, current_image)
                 candidate = rollout.override_command(command, env, model, rehearsal_tag, tmp_path/'rollout.json')
                 switched = rollout.switch_image(command, candidate, env, project, current_image,
