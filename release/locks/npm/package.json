@@ -1,0 +1,9 @@
+{
+  "name": "leafreef-pg-test-dependencies",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.14",
+    "@electric-sql/pglite-socket": "0.2.17"
+  }
+}

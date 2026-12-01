@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://leafreef.invalid/schemas/release-manifest-1.json",
+  "title": "Leaf reef release manifest",
+  "description": "Machine-readable release identity record. Null means unavailable and must be paired with a blocker, never guessed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "release",
+    "source",
+    "build",
+    "dependencies",
+    "evidence",
+    "status",
+    "blockers"
+  ],
+  "properties": {
+    "schemaVersion": {"const": "leafreef.release-manifest/1"},
+    "generatedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "tag", "tagStatus", "channel"],
+      "properties": {
+        "version": {"type": "string", "minLength": 1, "maxLength": 64},
+        "tag": {"type": ["string", "null"], "maxLength": 128},
+        "tagStatus": {"enum": ["released", "unreleased", "unknown"]},
+        "channel": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "tree", "fingerprintAlgorithm", "fileCount", "fingerprint", "excludes"],
+      "properties": {
+        "commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64}|unknown)$"},
+        "tree": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64}|unknown)$"},
+        "commitSource": {"enum": ["git", "ci", "declared", "unknown"]},
+        "fingerprintAlgorithm": {"const": "leafreef-source-sha256/1"},
+        "fileCount": {"type": "integer", "minimum": 1},
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "excludes": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "minItems": 1
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["strategy", "dockerfile", "baseImage", "platform", "imageTag"],
+      "properties": {
+        "strategy": {"const": "build-once"},
+        "dockerfile": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": {"type": "string", "minLength": 1},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        "dockerignore": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": {"type": "string", "minLength": 1},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        },
+        "baseImage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reference", "digest", "identityStatus", "platform"],
+          "properties": {
+            "reference": {"type": "string", "minLength": 1, "maxLength": 255},
+            "digest": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+            "identityStatus": {"enum": ["pinned", "unpinned", "unknown"]},
+            "platform": {"type": "string", "minLength": 1, "maxLength": 64}
+          }
+        },
+        "platform": {"type": "string", "minLength": 1, "maxLength": 64},
+        "imageTag": {"type": "string", "minLength": 1, "maxLength": 255},
+        "localImageId": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+        "registryDigest": {"type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$"},
+        "buildArgs": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "maxLength": 255}
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime", "dev", "test"],
+      "properties": {
+        "runtime": {"$ref": "#/$defs/lockReference"},
+        "dev": {"$ref": "#/$defs/lockReference"},
+        "test": {"$ref": "#/$defs/lockReference"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["completeness", "requiredSuites", "suites", "unverifiedSuites"],
+      "properties": {
+        "completeness": {"enum": ["complete", "partial"]},
+        "requiredSuites": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/suiteName"},
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "runId": {"type": ["string", "null"], "maxLength": 128},
+        "runUrl": {"type": ["string", "null"], "maxLength": 512},
+        "suites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["suite", "file", "sha256", "cases", "skipped", "failures", "errors"],
+            "properties": {
+              "suite": {"$ref": "#/$defs/suiteName"},
+              "file": {"type": "string", "minLength": 1, "maxLength": 512},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "cases": {"type": "integer", "minimum": 0},
+              "skipped": {"type": "integer", "minimum": 0},
+              "failures": {"type": "integer", "minimum": 0},
+              "errors": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "unverifiedSuites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["suite", "reason"],
+            "properties": {
+              "suite": {"$ref": "#/$defs/suiteName"},
+              "reason": {"type": "string", "minLength": 1, "maxLength": 512}
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "dependencies", "reproducibility"],
+      "properties": {
+        "identity": {"enum": ["complete", "incomplete"]},
+        "dependencies": {"enum": ["complete", "incomplete"]},
+        "reproducibility": {"enum": ["claimed", "not-claimed"]}
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "category", "impact"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^BLK-[A-Z0-9-]{3,64}$"},
+          "category": {"type": "string", "minLength": 1, "maxLength": 64},
+          "impact": {"type": "string", "minLength": 1, "maxLength": 512}
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "maxLength": 512},
+      "maxItems": 32
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "suiteName": {
+      "enum": ["python", "node", "native-postgres", "container", "backup", "browser", "identity", "notification", "ops", "notification-browser"]
+    },
+    "lockReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "lockFormat", "complete", "entryCount"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "maxLength": 255},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "lockFormat": {"type": "string", "minLength": 1, "maxLength": 64},
+        "complete": {"type": "boolean"},
+        "entryCount": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

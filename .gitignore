@@ -26,6 +26,8 @@ __pycache__/
 venv/
 node_modules/
 .DS_Store
+# Generated release identity evidence (manifest, JUnit, image id)
+release/evidence/
 # Generated delivery artifacts; canonical app is app/static/
 *.zip
 Admin_V6_preview.html

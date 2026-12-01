@@ -38,6 +38,10 @@ def test_closed_postgres_compose_stack(client, tmp_path):
     # No ambient project variables or .env from another stack are used.
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(('COMPOSE_', 'LEAFREEF_', 'POSTGRES_', 'ADMIN_', 'PUBLIC_URL', 'MOYASAR_'))}
+    pg_image = os.environ.get(
+        'LEAFREEF_PG_TEST_POSTGRES_IMAGE', 'postgres:17'
+    )
+    env['LEAFREEF_PG_TEST_POSTGRES_IMAGE'] = pg_image
     command = ['docker', 'compose', '--env-file', str(envfile), '-p', project,
                '-f', str(Path(__file__).resolve().parents[1] / 'compose.postgres.preview.yaml')]
 
@@ -49,6 +53,7 @@ def test_closed_postgres_compose_stack(client, tmp_path):
         return result
 
     model = json.loads(run('config', '--format', 'json').stdout)
+    assert model['services']['postgres']['image'] == pg_image
     app = model['services']['leafreef']
     assert app['environment']['PUBLIC_URL'] == public_origin
     assert app['environment']['LEAFREEF_ALLOW_CHECKOUT'] == '0'

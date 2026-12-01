@@ -91,10 +91,16 @@ def test_online_backup_and_isolated_restore(client,tmp_path,monkeypatch):
     command=['docker','compose','--env-file',str(envfile),'-p',project,'-f',str(root/'compose.postgres.preview.yaml'),
              '-f',str(root/'compose.postgres.manual.yaml'),'-f',str(network)]
     env={k:v for k,v in os.environ.items() if not k.startswith(('COMPOSE_','LEAFREEF_','POSTGRES_','ADMIN_','PUBLIC_URL','MOYASAR_'))}
+    pg_image = os.environ.get(
+        'LEAFREEF_PG_TEST_POSTGRES_IMAGE', 'postgres:17'
+    )
+    env['LEAFREEF_PG_TEST_POSTGRES_IMAGE'] = pg_image
     def compose(*args,data=None):
         result=subprocess.run(command+list(args),input=data,capture_output=True,env=env,timeout=120)
         assert result.returncode==0,'Disposable Compose operation failed; private diagnostics withheld'
         return result.stdout
+    model = json.loads(compose('config', '--format', 'json'))
+    assert model['services']['postgres']['image'] == pg_image
     try:
         compose('up','-d','--no-build','postgres')
         pgid=compose('ps','-q','postgres').decode().strip()
