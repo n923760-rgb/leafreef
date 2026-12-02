@@ -25,7 +25,9 @@
   const hiddenValue=()=>hideIds.filter(id=>el('appearance-hide-'+id).checked);
   function drawPreview(){
     const device=el('appearancePreviewDevice').value;
-    const source=field(device,'preview');
+    const preferred=field(device,'preview');
+    const alternate=field(device==='mobile'?'desktop':'mobile','preview');
+    const source=!preferred.hidden&&preferred.getAttribute('src')?preferred:alternate;
     const image=el('appearanceDraftImage');
     const box=el('appearanceDraftPreview');
     box.classList.toggle('previewMobile',device==='mobile');
