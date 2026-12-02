@@ -14,6 +14,15 @@ function renderLanding(catalog){
   media.innerHTML = photographedProduct
     ? `<img class="landingPhoto" src="${esc(photographedProduct.image)}" alt="${esc(photographedProduct.name)}" fetchpriority="high">`
     : '';
+  if(copy.hero_images&&Object.keys(copy.hero_images).length){
+    const safe=value=>typeof value==='string'&&/^\/media\/[a-f0-9]{32}\.webp$/.test(value);
+    const desktop=safe(copy.hero_images.desktop)?copy.hero_images.desktop:'';
+    const mobile=safe(copy.hero_images.mobile)?copy.hero_images.mobile:'';
+    if(desktop||mobile){
+      media.hidden=false;
+      media.innerHTML='<picture>'+(mobile&&desktop?'<source media="(max-width: 640px)" srcset="'+esc(mobile)+'">':'')+'<img class="landingPhoto" src="'+esc(desktop||mobile)+'" alt="" fetchpriority="high"></picture>';
+    }
+  }
   node('landingAbout').textContent = copy.about?.trim()
     || 'ليف ريف متجر للخضار المقطّعة وخلطات الطبخ الجاهزة. اختر العبوة وطريقة التجهيز المتاحة حسب وصفتك.';
   node('storeAboutHeading').textContent=copy.about_title||'عن ليف ريف';

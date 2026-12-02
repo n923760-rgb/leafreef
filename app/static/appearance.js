@@ -25,7 +25,7 @@
     try{
       doc=await call('/api/admin/appearance');
       for(const slot of slots){field(slot,'file').value='';render(slot);}
-      status('الصور المحفوظة لا تظهر للعملاء بعد.');
+      status('يمكنك نشر الصور المحفوظة بعد مراجعتها.');
     }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=!doc;}
   }
@@ -47,6 +47,19 @@
     }catch(error){status(error.message+' — يمكنك تحديث الصور عند تعارض التعديلات.');}
     finally{busy=false;el('appearanceFields').disabled=false;}
   }
+  async function publish(action){
+    if(busy||!doc)return;
+    if(slots.some(slot=>field(slot,'file').files.length)){status('احفظ الصور المختارة أولًا أو حدّث القائمة.');return;}
+    if(!confirm(action==='publish'?'اعتماد الصور المحفوظة للعملاء؟':'استعادة الصور المنشورة سابقًا؟'))return;
+    busy=true;el('appearanceFields').disabled=true;
+    try{
+      doc=await call('/api/admin/appearance/'+action+'?revision='+encodeURIComponent(doc.revision),'POST');
+      status(action==='publish'?'تم اعتماد الصور.':'تم استعادة الصور السابقة.');
+    }catch(error){status(error.message);}
+    finally{busy=false;el('appearanceFields').disabled=false;}
+  }
+  el('appearancePublish').onclick=()=>publish('publish');
+  el('appearanceRestore').onclick=()=>publish('restore');
   root.addEventListener('toggle',()=>{if(root.open&&!doc)load();});
   el('appearanceRefresh').onclick=load;
   for(const slot of slots){
