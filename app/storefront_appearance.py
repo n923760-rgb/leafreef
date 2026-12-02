@@ -82,3 +82,24 @@ def public_sections(conn):
 def public_hidden_sections(conn):
     published = read(conn)['published']
     return published.get('hidden_sections', []) if isinstance(published, dict) else []
+
+
+def public_snapshot(conn):
+    """Read the published document once per catalog request."""
+    published = read(conn)['published']
+    if not isinstance(published, dict):
+        return {}
+    def images(slots):
+        return {slot: value for slot in slots
+                if isinstance(value := published.get(slot), str)
+                and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}
+    result = {'hero_images': images(('desktop', 'mobile'))}
+    journey = images(JOURNEY_SLOTS)
+    if journey:
+        result['journey_images'] = journey
+    for source, target in (('button', 'hero_button'), ('sections', 'sections')):
+        if published.get(source) is not None:
+            result[target] = published[source]
+    if published.get('hidden_sections'):
+        result['hidden_sections'] = published['hidden_sections']
+    return result
