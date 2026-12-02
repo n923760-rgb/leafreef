@@ -416,3 +416,16 @@
 .storePage .topCategories { gap:8px; padding-block:4px 8px; }
 .storePage .categoryChip { min-height:44px; flex-shrink:0; border-radius:12px; white-space:nowrap; }
 .storePage .categoryChip:focus-visible { outline-offset:-3px; }
+
+/* Product details use the same palette and touch targets as catalog cards. */
+.storePage .customerProduct { width:min(480px,calc(100% - 24px)); padding:clamp(14px,4vw,24px); border:1px solid var(--line); background:var(--surface); }
+.storePage .customerProduct #customerProductContent > img { height:auto; aspect-ratio:4/3; max-height:240px; background:var(--paper); border-radius:12px; }
+.storePage .customerProduct h2 { color:var(--green); overflow-wrap:anywhere; }
+.storePage .customerProduct p { color:var(--muted); font-size:14px; line-height:1.7; }
+.storePage .customerProduct .productChoiceGroup { min-width:0; }
+.storePage .customerProduct .choiceCard { border-color:var(--line); background:var(--surface); }
+.storePage .customerProduct .choiceCard:has(input:checked) { border-color:var(--green); background:var(--pale); }
+.storePage .customerProduct .choiceCard input { accent-color:var(--green); }
+.storePage .customerProduct .choiceCard small { color:var(--muted); }
+.storePage .customerProduct .pBottom { flex-wrap:wrap; gap:12px; border-radius:12px; padding:12px; }
+.storePage .customerProduct .addBtn,.storePage .customerProduct .qtyRow button { min-height:44px; min-width:44px; }
