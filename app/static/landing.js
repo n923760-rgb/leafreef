@@ -23,6 +23,11 @@ function renderLanding(catalog){
       media.innerHTML='<picture>'+(mobile&&desktop?'<source media="(max-width: 640px)" srcset="'+esc(mobile)+'">':'')+'<img class="landingPhoto" src="'+esc(desktop||mobile)+'" alt="" fetchpriority="high"></picture>';
     }
   }
+  const heroButton=node('heroShopButton');
+  if(heroButton){
+    heroButton.textContent=copy.hero_button?.label||'';
+    heroButton.hidden=!(copy.hero_button?.enabled&&heroButton.textContent);
+  }
   node('landingAbout').textContent = copy.about?.trim()
     || 'ليف ريف متجر للخضار المقطّعة وخلطات الطبخ الجاهزة. اختر العبوة وطريقة التجهيز المتاحة حسب وصفتك.';
   node('storeAboutHeading').textContent=copy.about_title||'عن ليف ريف';

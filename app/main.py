@@ -332,6 +332,7 @@ def catalog():
         accounts=transfer_accounts.available(conn,cfg)
         banner_items=banners.public(conn)
         hero_images=storefront_appearance.public(conn)
+        hero_button=storefront_appearance.public_button(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p)
@@ -376,6 +377,8 @@ def catalog():
         'returns_policy':cfg.get('storefront_returns_policy','').strip(),
         'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if any(p['id']==pid for p in products)],
     }
+    if hero_button is not None:
+        storefront['hero_button']=hero_button
     if hero_images is not None:
         storefront['hero_images']=hero_images
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
@@ -1476,6 +1479,25 @@ async def appearance_image(slot: storefront_appearance.Slot, revision: str, imag
             audit(conn,'appearance_image_updated',slot,old,doc['hero'])
             result=storefront_appearance.save(conn,doc)
     return result
+
+
+class HeroButtonEdit(BaseModel):
+    label: str = Field(max_length=40)
+    enabled: bool = False
+
+
+@app.put('/api/admin/appearance/button')
+def appearance_button(edit: HeroButtonEdit, revision: str, _: bool=Depends(auth)):
+    label = edit.label.strip()
+    if edit.enabled and not label:
+        raise HTTPException(400, 'أدخل نص الزر')
+    with db() as conn:
+        database.begin_write(conn)
+        doc=storefront_appearance.checked(conn,revision)
+        before=dict(doc['hero'])
+        doc['hero']['button']={'label':label,'enabled':edit.enabled}
+        audit(conn,'appearance_button_updated','hero',before,doc['hero'])
+        return storefront_appearance.save(conn,doc)
 
 
 @app.post('/api/admin/appearance/{action}')
