@@ -4,7 +4,20 @@ const money = formatCustomerMoney;
 const app={catalog:null,category:'all',query:'',cart:{}};
 try {const c=JSON.parse(localStorage.getItem('leafreef_cart_v3')||'{}');if(c&&typeof c==='object'&&!Array.isArray(c))app.cart=c;}catch{}
 function saveCart(){try{localStorage.setItem('leafreef_cart_v3',JSON.stringify(app.cart));}catch{}}
-function deliveryFee(){const z=(app.catalog.cities??app.catalog.zones).find(x=>x.id===$('basketCity').value);return z?z.fee_halalas:null;}
+function deliveryCities(){return app.catalog.cities??app.catalog.zones;}
+function selectedDeliveryCity(){return deliveryCities().find(city=>city.id===$('basketCity').value);}
+function deliveryFee(){return selectedDeliveryCity()?.fee_halalas??null;}
+
+function renderCatalogDelivery(){
+  const details=$('catalogDelivery');
+  const cities=deliveryCities();
+  const minimum=app.catalog.minimum_halalas||0;
+  details.hidden=!app.catalog.shop_active||!cities.length;
+  $('catalogDeliveryMinimum').textContent=!details.hidden&&minimum>0?' · الحد الأدنى '+money(minimum):'';
+  $('catalogDeliveryCities').innerHTML=details.hidden?'':cities.map(city=>
+    `<div><dt>${esc(city.city)}</dt><dd>${money(city.fee_halalas)}</dd></div>`
+  ).join('');
+}
 function selectedCat(){return app.catalog.categories.find(c=>c.id===app.category);}
 function openSharedProduct(){
   if(typeof location==='undefined'||!location.href)return;
@@ -32,7 +45,7 @@ function categoryUI(){
 function productUI(){const c=selectedCat();$('categoryTitle').textContent=c?c.name:'جميع المنتجات';$('categoryNote').textContent=c?c.description:'منتجات مجهزة بأوزان مناسبة للاستخدام';const q=normalizeSearch(app.query);const ps=app.catalog.products.filter(p=>(app.category==='all'||p.cat===app.category)&&(!q||normalizeSearch(p.name+' '+(p.description||'')+' '+p.id).includes(q)));$('resultCount').textContent='';$('productsGrid').innerHTML=ps.length?ps.map(p=>{const ok=app.catalog.shop_active&&p.enabled&&p.price_halalas>0;return renderProductCard(p,ok?qtyUI(p):'');}).join(''):(app.category!=='all'&&!q?'<div class="emptyState"><strong>لا توجد منتجات متاحة في هذا القسم حاليًا</strong><button class="button secondary" id="resetFilters">عرض جميع المنتجات</button></div>':app.catalog.products.length?'<div class="emptyState"><strong>لم نجد منتجات مطابقة</strong><p>جرّب اسمًا آخر أو استعرض جميع المنتجات.</p><button class="button secondary" id="resetFilters">عرض جميع المنتجات</button></div>':'<div class="emptyState"><strong>لا توجد منتجات متاحة حاليًا</strong><p>ستظهر المنتجات هنا عند إتاحتها من المتجر.</p></div>')}
 function calcUI(){
   const n=count(),base=subtotal();
-  const city=(app.catalog.cities??app.catalog.zones).find(z=>z.id===$('basketCity').value);
+  const city=selectedDeliveryCity();
   const fee=city?.fee_halalas??null;
   const quote=currentCoupon(),discount=quote?quote.discount_halalas+quote.shipping_discount_halalas:0,total=quote?quote.total:base+(fee||0);
   const note=app.catalog.shipping_note?.trim()||'';
@@ -151,7 +164,7 @@ function restoreProductFocus(){
 document.addEventListener('change',e=>{const name=e.target.name;if(!['variantChoice','modifierChoice'].includes(name))return;app.selection[name==='variantChoice'?'vid':'mid']=e.target.value;showProduct(app.selection.pid);[...$('customerProductContent').querySelectorAll('input[type=radio]')].find(input=>input.name===name&&input.checked)?.focus();});
 function syncDeliveryRequirements(){const electronic=document.querySelector('input[name=paymentMethod]:checked')?.value==='moyasar';$('address').required=electronic;$('address').minLength=electronic?5:0;$('addressLabel').textContent=electronic?'عنوان التوصيل (مطلوب للدفع الإلكتروني)':'العنوان ووصف الموقع (اختياري)';if(electronic)$('optionalDelivery').open=true;}
 $('paymentOptions').addEventListener('change',syncDeliveryRequirements);
-function setupForm(){const zones=app.catalog.cities??app.catalog.zones,previous=$('basketCity').value;const choices='<option value="">اختر المدينة</option>'+zones.map(z=>`<option value="${esc(z.id)}">${esc(z.city)} (${money(z.fee_halalas)})</option>`).join('');$('basketCity').innerHTML=choices;const selected=zones.some(z=>z.id===previous)?previous:'';$('basketCity').value=selected;const options=[];if(app.catalog.whatsapp_active)options.push(['whatsapp','إرسال الطلب والدفع بعد التواصل','تحويل بنكي أو كاش بالتنسيق مع المتجر؛ لا يلزم دفع إلكتروني الآن']);if(app.catalog.bank_active){const accounts=app.catalog.transfer_accounts||[];if(accounts.length)accounts.forEach(a=>options.push(['bank:'+a.id,'تحويل إلى '+a.name,'المستفيد: '+a.owner+' — ينتظر تأكيد وصول التحويل']));else options.push(['bank','تحويل بنكي','ينتظر تأكيد وصول التحويل']);}if(app.catalog.moyasar_active)options.push(['moyasar',app.catalog.moyasar_test_mode?'💳 دفع تجريبي (ميسر Sandbox)':'💳 دفع إلكتروني','رابط دفع ميسر المستضاف، حسب الوسائل المفعلة']);$('paymentOptions').innerHTML=options.length?options.map((o,i)=>`<label class="paymentOpt"><input type="radio" name="paymentMethod" value="${esc(o[0])}" ${i===0?'checked':''}><span>${esc(o[1])}<small style="display:block;color:#829384;font-weight:500">${esc(o[2])}</small></span></label>`).join(''):'<div class="notice">طرق الطلب لم تُفعّل بعد.</div>';$('paymentOptionsHeading').hidden=options.length===1;if(options.length===1){const o=options[0];$('paymentOptions').innerHTML=`<input type="radio" name="paymentMethod" value="${esc(o[0])}" checked hidden><p class="micro">${esc(o[1])}</p>`;}$('notice').classList.toggle('hidden',app.catalog.shop_active);if(!app.catalog.shop_active)$('notice').textContent='نسخة عرض: الأسعار والمنتجات بانتظار اعتماد صاحب المتجر. لا تستقبل طلبات حقيقية.';$('submitOrder').disabled=!app.catalog.shop_active||!options.length;syncDeliveryRequirements();}
+function setupForm(){const zones=deliveryCities(),previous=$('basketCity').value;const choices='<option value="">اختر المدينة</option>'+zones.map(z=>`<option value="${esc(z.id)}">${esc(z.city)} (${money(z.fee_halalas)})</option>`).join('');$('basketCity').innerHTML=choices;const selected=zones.some(z=>z.id===previous)?previous:'';$('basketCity').value=selected;const options=[];if(app.catalog.whatsapp_active)options.push(['whatsapp','إرسال الطلب والدفع بعد التواصل','تحويل بنكي أو كاش بالتنسيق مع المتجر؛ لا يلزم دفع إلكتروني الآن']);if(app.catalog.bank_active){const accounts=app.catalog.transfer_accounts||[];if(accounts.length)accounts.forEach(a=>options.push(['bank:'+a.id,'تحويل إلى '+a.name,'المستفيد: '+a.owner+' — ينتظر تأكيد وصول التحويل']));else options.push(['bank','تحويل بنكي','ينتظر تأكيد وصول التحويل']);}if(app.catalog.moyasar_active)options.push(['moyasar',app.catalog.moyasar_test_mode?'💳 دفع تجريبي (ميسر Sandbox)':'💳 دفع إلكتروني','رابط دفع ميسر المستضاف، حسب الوسائل المفعلة']);$('paymentOptions').innerHTML=options.length?options.map((o,i)=>`<label class="paymentOpt"><input type="radio" name="paymentMethod" value="${esc(o[0])}" ${i===0?'checked':''}><span>${esc(o[1])}<small style="display:block;color:#829384;font-weight:500">${esc(o[2])}</small></span></label>`).join(''):'<div class="notice">طرق الطلب لم تُفعّل بعد.</div>';$('paymentOptionsHeading').hidden=options.length===1;if(options.length===1){const o=options[0];$('paymentOptions').innerHTML=`<input type="radio" name="paymentMethod" value="${esc(o[0])}" checked hidden><p class="micro">${esc(o[1])}</p>`;}$('notice').classList.toggle('hidden',app.catalog.shop_active);if(!app.catalog.shop_active)$('notice').textContent='نسخة عرض: الأسعار والمنتجات بانتظار اعتماد صاحب المتجر. لا تستقبل طلبات حقيقية.';$('submitOrder').disabled=!app.catalog.shop_active||!options.length;syncDeliveryRequirements();}
 let toastTimer;
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').classList.remove('hidden');toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),2500);}
 function readErrors(s){$('checkoutError').textContent=s;$('checkoutError').classList.remove('hidden');}
@@ -173,7 +186,7 @@ function renderAnnouncement(value){
   announcement.hidden=!text;
 }
 
-async function init(){$('productsGrid').setAttribute('aria-busy','true');try{const res=await fetch('/api/catalog',{cache:'no-store'});if(!res.ok)throw Error();app.catalog=await res.json();
+async function init(){$('catalogDelivery').hidden=true;$('productsGrid').setAttribute('aria-busy','true');try{const res=await fetch('/api/catalog',{cache:'no-store'});if(!res.ok)throw Error();app.catalog=await res.json();
   if(typeof renderLanding==='function')renderLanding(app.catalog);
   if(typeof renderBanners==='function')renderBanners(app.catalog.banners,$('storeBanners'));
   const copy=app.catalog.storefront||{};
@@ -184,7 +197,7 @@ async function init(){$('productsGrid').setAttribute('aria-busy','true');try{con
   $('storePromoText').textContent=copy.promo_text||'';
   $('storePromoText').hidden=!copy.promo_text;
   $('storePromo').hidden=!(copy.promo_enabled&&copy.promo_title?.trim());
-  renderAnnouncement(app.catalog.announcement);categoryUI();productUI();setupForm();cartUI();openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
+  renderAnnouncement(app.catalog.announcement);categoryUI();productUI();setupForm();cartUI();renderCatalogDelivery();openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
 $('categories').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;app.category=b.dataset.category;document.querySelectorAll('#categories button').forEach(el=>{const active=el.dataset.category===app.category;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});productUI();b.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});$('categoryTitle').scrollIntoView({block:'start',behavior:'auto'});});
 document.addEventListener('click', event => {
   if (!event.target.closest('#backToProducts')) return;

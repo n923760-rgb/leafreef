@@ -323,3 +323,34 @@
   .storePage .headerCart { gap: 6px; }
   .storePage .categoryChip { padding-inline: 12px; }
 }
+
+.catalogDelivery {
+  margin-block: 0 12px;
+  padding-inline: 12px;
+  border: 1px solid #dce5d7;
+  border-radius: 12px;
+  color: #29453a;
+  font-size: 0.9rem;
+}
+.catalogDelivery summary {
+  padding-block: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.catalogDelivery summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.catalogDelivery dl {
+  margin: 0;
+  padding-block: 4px 10px;
+}
+.catalogDelivery dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 4px;
+}
+.catalogDelivery dt { overflow-wrap: anywhere; }
+.catalogDelivery dd { margin: 0; white-space: nowrap; }

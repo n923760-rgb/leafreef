@@ -3,14 +3,42 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-catalog.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-cart-model.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-coupons.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-checkout.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
-async function fixture(overrides={}){
+async function fixture(overrides={},catalogOverrides={}){
   const nodes=new Map();
   function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{setProperty(name,value){this[name]=value}},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
-  const catalog={shop_active:true,categories:[{id:'basics',name:'أساسيات',emoji:'🌱'}],products:[{id:'onion',name:'بصل',cat:'basics',price_halalas:550,enabled:true,unit:'جم',weight:150}],zones:[{id:'zone',fee_halalas:1000}],minimum_halalas:0};
+  const catalog={shop_active:true,categories:[{id:'basics',name:'أساسيات',emoji:'🌱'}],products:[{id:'onion',name:'بصل',cat:'basics',price_halalas:550,enabled:true,unit:'جم',weight:150}],zones:[{id:'zone',fee_halalas:1000}],minimum_halalas:0,...catalogOverrides};
   const context=vm.createContext({Intl,URL,console,clearTimeout(){},setTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{getElementById:node,addEventListener(){},activeElement:null,body:{style:{},children:[]},querySelector:()=>null},fetch:async()=>({ok:true,json:async()=>catalog}),...overrides});
   vm.runInContext(code,context);await new Promise(r=>setImmediate(r));
   return {node,run:s=>vm.runInContext(s,context)};
 }
+test('catalog delivery lists the same enabled city options and minimum as the basket',async()=>{
+  const {node,run}=await fixture({}, {
+    cities:[{id:'abha',city:'أبها',fee_halalas:1000},{id:'khamis',city:'خميس مشيط',fee_halalas:1500}],
+    zones:[{id:'district',city:'حي تجريبي',fee_halalas:2000}],
+    minimum_halalas:5000,
+  });
+  assert.equal(node('catalogDelivery').hidden,false);
+  assert.equal(node('catalogDeliveryMinimum').textContent,' · الحد الأدنى '+run('money(5000)'));
+  for(const [city,fee] of [['أبها',1000],['خميس مشيط',1500]]){
+    const price=run('money('+fee+')');
+    assert.ok(node('catalogDeliveryCities').innerHTML.includes('<dt>'+city+'</dt><dd>'+price+'</dd>'));
+    assert.ok(node('basketCity').innerHTML.includes(city+' ('+price+')'));
+  }
+  assert.doesNotMatch(node('catalogDeliveryCities').innerHTML,/حي تجريبي/);
+  run('app.catalog.cities=[];renderCatalogDelivery()');
+  assert.equal(node('catalogDelivery').hidden,true);
+  assert.equal(node('catalogDeliveryCities').innerHTML,'');
+});
+
+test('catalog delivery supports legacy zones and stays hidden when the shop is closed',async()=>{
+  const {node,run}=await fixture({}, {zones:[{id:'legacy',city:'<مدينة>',fee_halalas:0}]});
+  assert.equal(node('catalogDelivery').hidden,false);
+  assert.equal(node('catalogDeliveryMinimum').textContent,'');
+  assert.ok(node('catalogDeliveryCities').innerHTML.includes('&lt;مدينة&gt;'));
+  run('app.catalog.shop_active=false;renderCatalogDelivery()');
+  assert.equal(node('catalogDelivery').hidden,true);
+});
+
 test('basket delivery note appears with a city and omits generic fee text',async()=>{
  const {node,run}=await fixture();
  run("app.catalog.shipping_note='نؤكد الموعد بعد مراجعة الطلب';calcUI()");
