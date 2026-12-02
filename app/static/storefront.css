@@ -396,3 +396,49 @@
 .journeyPhoto { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; border-radius:10px; margin-bottom:8px; }
 
 .storePage .appearanceHidden { display:none !important; }
+
+/* Shared catalog cards: consistent image area and readable, wrapping actions. */
+.storePage .productsGrid .product { border-radius:14px; box-shadow:none; }
+.storePage .productsGrid .productBody { display:flex; flex:1; flex-direction:column; gap:6px; padding:clamp(10px,2vw,16px); }
+.storePage .productsGrid .productBody h3 { min-height:0; overflow-wrap:anywhere; }
+.storePage .productsGrid .weightLabel { margin:0 0 6px; overflow-wrap:anywhere; }
+.storePage .productsGrid .pBottom { margin-top:auto; flex-wrap:wrap; align-items:center; gap:8px; }
+.storePage .productsGrid .addBtn { white-space:normal; max-width:100%; }
+.storePage .productsGrid .qtyRow button { min-width:44px; min-height:44px; }
+@media (prefers-reduced-motion:reduce) {
+  .storePage .productsGrid .product { transition:none; }
+  .storePage .productsGrid .product:hover { transform:none; }
+}
+
+/* Category navigation stays compact without truncating Arabic names. */
+.storePage .topCategories { gap:8px; padding-block:4px 8px; }
+.storePage .categoryChip { min-height:44px; flex-shrink:0; border-radius:12px; white-space:nowrap; }
+.storePage .categoryChip:focus-visible { outline-offset:-3px; }
+
+/* Product details use the same palette and touch targets as catalog cards. */
+.storePage .customerProduct { width:min(480px,calc(100% - 24px)); padding:clamp(14px,4vw,24px); border:1px solid var(--line); background:var(--surface); }
+.storePage .customerProduct #customerProductContent > img { background:var(--paper); border-radius:12px; }
+.storePage .customerProduct h2 { color:var(--green); overflow-wrap:anywhere; }
+.storePage .customerProduct p { color:var(--muted); font-size:14px; line-height:1.7; }
+.storePage .customerProduct .productChoiceGroup { min-width:0; }
+.storePage .customerProduct .choiceCard { border-color:var(--line); background:var(--surface); }
+.storePage .customerProduct .choiceCard:has(input:checked) { border-color:var(--green); background:var(--pale); }
+.storePage .customerProduct .choiceCard input { accent-color:var(--green); }
+.storePage .customerProduct .choiceCard small { color:var(--muted); }
+.storePage .customerProduct .pBottom { flex-wrap:wrap; gap:12px; border-radius:12px; padding:12px; }
+.storePage .customerProduct .addBtn,.storePage .customerProduct .qtyRow button { min-height:44px; min-width:44px; }
+
+/* Checkout: quiet hierarchy, readable totals and touch-friendly form controls. */
+.storePage .cartPanel { background:var(--surface); }
+.storePage .cartPanel .checkoutSteps { gap:8px; color:var(--muted); }
+.storePage .cartPanel .checkoutSteps [aria-current="step"] { background:var(--pale); border-radius:8px; border-bottom-color:var(--green); }
+.storePage .cartPanel :where(input,select,textarea) { max-width:100%; font-size:16px; border-color:var(--line); }
+.storePage .cartPanel :where(input:not([type=radio]):not([type=checkbox]),select) { min-height:44px; }
+.storePage .cartPanel .basketTotal { gap:12px; padding-block:10px; font-size:14px; }
+.storePage .cartPanel .basketTotal strong { text-align:end; font-variant-numeric:tabular-nums; }
+.storePage .cartPanel .basketTotal:has(#basketGrandTotal) { background:var(--pale); color:var(--green); padding:14px 12px; border-radius:10px; font-size:16px; }
+.storePage .cartPanel .paySummary { background:var(--paper); border-color:var(--line); }
+.storePage .cartPanel .paySummary .grand { color:var(--green); }
+.storePage .cartPanel :where(.couponBox,.deliveryExtras) { border-color:var(--line); }
+.storePage .cartPanel :where(.couponBox,.deliveryExtras) summary { min-height:44px; align-content:center; }
+.storePage .cartPanel .micro { color:var(--muted); line-height:1.65; }

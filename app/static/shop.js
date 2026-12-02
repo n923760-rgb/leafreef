@@ -41,7 +41,16 @@ function categoryUI(){
   const visibleCategories = app.catalog.categories.filter(category => populatedCategoryIds.has(category.id));
   if (app.category !== 'all' && !visibleCategories.some(category => category.id === app.category)) app.category = 'all';
   const cats = [{id:'all',name:'جميع المنتجات'}, ...visibleCategories];
-  $('categories').innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${c.id==='all'?'':`<span aria-hidden="true">${esc(c.emoji||'🌿')} </span>`}${esc(c.name)}</button>`).join('');}
+  const categories=$('categories');
+  const focused=document.activeElement?.closest?.('[data-category]');
+  const focusedId=focused&&categories.contains(focused)?focused.dataset.category:null;
+  categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${c.id==='all'?'':`<span aria-hidden="true">${esc(c.emoji||'🌿')} </span>`}${esc(c.name)}</button>`).join('');
+  if(focusedId){
+    const target=Array.from(categories.querySelectorAll('[data-category]')).find(button=>button.dataset.category===focusedId)||categories.querySelector('[aria-pressed="true"]');
+    target?.focus({preventScroll:true});
+  }
+}
+
 function productUI(){const c=selectedCat();$('categoryTitle').textContent=c?c.name:'جميع المنتجات';$('categoryNote').textContent=c?c.description:'منتجات مجهزة بأوزان مناسبة للاستخدام';const q=normalizeSearch(app.query);const ps=app.catalog.products.filter(p=>(app.category==='all'||p.cat===app.category)&&(!q||normalizeSearch(p.name+' '+(p.description||'')+' '+p.id).includes(q)));$('resultCount').textContent='';$('productsGrid').innerHTML=ps.length?ps.map(p=>{const ok=app.catalog.shop_active&&p.enabled&&p.price_halalas>0;return renderProductCard(p,ok?qtyUI(p):'');}).join(''):(app.category!=='all'&&!q?'<div class="emptyState"><strong>لا توجد منتجات متاحة في هذا القسم حاليًا</strong><button class="button secondary" id="resetFilters">عرض جميع المنتجات</button></div>':app.catalog.products.length?'<div class="emptyState"><strong>لم نجد منتجات مطابقة</strong><p>جرّب اسمًا آخر أو استعرض جميع المنتجات.</p><button class="button secondary" id="resetFilters">عرض جميع المنتجات</button></div>':'<div class="emptyState"><strong>لا توجد منتجات متاحة حاليًا</strong><p>ستظهر المنتجات هنا عند إتاحتها من المتجر.</p></div>')}
 function calcUI(){
   const n=count(),base=subtotal();

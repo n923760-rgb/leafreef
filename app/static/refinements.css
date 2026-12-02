@@ -264,3 +264,8 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .customerProduct .shareProduct .shareText{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .customerProduct img{width:min(100%,200px);height:clamp(96px,14svh,128px);padding:6px;margin-bottom:6px}
 @media(max-width:780px){.customerProduct img{height:clamp(92px,13svh,118px)}}
+
+.adminPage #appearanceSettings .appearanceGroup { border:1px solid var(--line); border-radius:12px; padding:12px; margin-block:12px; background:#fff; }
+.adminPage #appearanceSettings .appearanceGroup > summary { cursor:pointer; font-weight:700; min-height:44px; align-content:center; }
+.adminPage #appearanceSettings .appearanceGroup[open] > summary { margin-bottom:12px; }
+.adminPage #appearanceSettings .appearanceGroup input[type=file] { max-width:100%; }
