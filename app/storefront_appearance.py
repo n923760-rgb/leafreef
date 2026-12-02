@@ -18,6 +18,7 @@ def read(conn):
         'desktop': hero.get('desktop', ''),
         'mobile': hero.get('mobile', ''),
         **{slot: hero[slot] for slot in JOURNEY_SLOTS if slot in hero},
+        **({'hidden_sections': hero['hidden_sections']} if 'hidden_sections' in hero else {}),
         **({'sections': hero['sections']} if 'sections' in hero else {}),
         **({'button': hero['button']} if 'button' in hero else {}),
     }}
@@ -76,3 +77,8 @@ def public_journey(conn):
 def public_sections(conn):
     published = read(conn)['published']
     return published.get('sections') if isinstance(published, dict) else None
+
+
+def public_hidden_sections(conn):
+    published = read(conn)['published']
+    return published.get('hidden_sections', []) if isinstance(published, dict) else []

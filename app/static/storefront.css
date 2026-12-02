@@ -394,3 +394,5 @@
 #heroShopButton:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 18px; background: var(--green); color: var(--surface); border-radius: 12px; text-decoration: none; }
 
 .journeyPhoto { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; border-radius:10px; margin-bottom:8px; }
+
+.storePage .appearanceHidden { display:none !important; }

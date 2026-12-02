@@ -9,3 +9,11 @@ function applySectionLayout(order){
     if(section&&section.parentNode===anchor.parentNode)anchor.parentNode.insertBefore(section,anchor);
   }
 }
+
+function applySectionVisibility(hidden){
+  const allowed=['preparationJourney','storeBanners','storePromo','featuredSection'];
+  for(const id of allowed){
+    const node=document.getElementById(id);
+    if(node)node.classList.toggle('appearanceHidden',Array.isArray(hidden)&&hidden.includes(id));
+  }
+}

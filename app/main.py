@@ -335,6 +335,7 @@ def catalog():
         hero_button=storefront_appearance.public_button(conn)
         journey_images=storefront_appearance.public_journey(conn)
         appearance_sections=storefront_appearance.public_sections(conn)
+        hidden_sections=storefront_appearance.public_hidden_sections(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p)
@@ -381,6 +382,8 @@ def catalog():
     }
     if hero_button is not None:
         storefront['hero_button']=hero_button
+    if hidden_sections:
+        storefront['hidden_sections']=hidden_sections
     if appearance_sections is not None:
         storefront['sections']=appearance_sections
     if journey_images:
@@ -1507,6 +1510,7 @@ def appearance_button(edit: HeroButtonEdit, revision: str, _: bool=Depends(auth)
 
 
 class AppearanceSectionsEdit(BaseModel):
+    hidden: list[Literal['preparationJourney','storeBanners','storePromo','featuredSection']] = Field(default_factory=list,max_length=4)
     order: list[Literal['preparationJourney','storeBanners','storePromo']] = Field(min_length=3,max_length=3)
 
 
@@ -1519,6 +1523,7 @@ def appearance_sections_edit(edit: AppearanceSectionsEdit, revision: str, _: boo
         doc=storefront_appearance.checked(conn,revision)
         before=dict(doc['hero'])
         doc['hero']['sections']=edit.order
+        doc['hero']['hidden_sections']=list(dict.fromkeys(edit.hidden))
         audit(conn,'appearance_sections_updated','layout',before,doc['hero'])
         return storefront_appearance.save(conn,doc)
 
