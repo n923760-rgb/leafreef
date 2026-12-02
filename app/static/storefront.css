@@ -151,15 +151,17 @@
 
 /* Storefront colors and controls. Shared admin styles keep their own palette. */
 .storePage {
-  --green: #174537;
-  --green2: #235b47;
-  --text: #213e32;
-  --muted: #54675c;
-  --line: #dce6dc;
-  --paper: #f7f8f1;
-  --pale: #eaf2e7;
-  --cream: #f9edd7;
+  --green: #294936;
+  --green2: #365d43;
+  --text: #252d27;
+  --muted: #647067;
+  --line: #e2e7dd;
+  --paper: #fafaf7;
+  --pale: #e8efe3;
+  --cream: #f1efe8;
   --gold: #a3632a;
+  --accent: #82a477;
+  --surface: #ffffff;
   --focus-ring: #9b5823;
   background: var(--paper);
   color: var(--text);
@@ -173,14 +175,14 @@
 .storePage .storeAnnouncement { background: var(--green); }
 
 .storePage .landingHero {
-  background: linear-gradient(115deg, #f8f4e8, #e5eee1);
+  background: linear-gradient(115deg, var(--cream), var(--pale));
   color: var(--green);
   border: 1px solid var(--line);
 }
 .storePage .landingSubtitle { color: var(--muted); }
 .storePage .landingMedia {
   border: 1px solid var(--line);
-  background: #fffdf8;
+  background: var(--surface);
 }
 
 .storePage .simpleTools { background: var(--paper); }
@@ -207,7 +209,7 @@
   border-radius: 50%;
   background: var(--pale);
 }
-.storePage .categoryChip.active { color: #fff; border-color: var(--green); }
+.storePage .categoryChip.active { background: var(--green); color: var(--surface); border-color: var(--green); }
 .storePage .categoryChip.active span { background: #ffffff24; }
 
 .storePage .simpleResults h2,
@@ -223,7 +225,7 @@
   min-height: 44px;
   background: var(--pale);
   color: var(--green);
-  border-color: #c6ddce;
+  border-color: var(--line);
   font-weight: 700;
 }
 .storePage .productsGrid .addBtn:hover:not(:disabled) {
@@ -370,10 +372,10 @@
 .preparationJourney {
   margin-block: 12px 18px;
   padding: clamp(12px, 3vw, 22px);
-  border: 1px solid #dce6d6;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: #f7faf3;
-  color: #24492f;
+  background: var(--pale);
+  color: var(--green);
 }
 .preparationJourney[hidden] { display: none; }
 .preparationJourney h2 { margin: 0 0 10px; font-size: 20px; overflow-wrap: anywhere; }

@@ -174,7 +174,7 @@ def main(webkit=False):
                             "node => getComputedStyle(node).backgroundImage.startsWith('linear-gradient')"
                         )
                         assert store.locator('.landingHero h1').evaluate(
-                            "node => getComputedStyle(node).color === 'rgb(23, 69, 55)'"
+                            "node => getComputedStyle(node).color === 'rgb(41, 73, 54)'"
                         )
                         store.locator('#search').focus()
                         assert store.locator('.searchBox').evaluate(
