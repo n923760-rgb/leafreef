@@ -2,7 +2,9 @@
 function renderLanding(catalog){
   const node=id=>document.getElementById(id),copy=catalog.storefront||{};
   const media = node('landingMedia');
-  const photographedProduct = catalog.products.find(product => product.image);
+  const ids=copy.featured_ids||[],selected=ids.map(id=>catalog.products.find(p=>p.id===id)).filter(Boolean);
+  const photographedProduct = selected.find(product => product.image)
+    || catalog.products.find(product => product.image);
   media.hidden = !photographedProduct;
   media.innerHTML = photographedProduct
     ? `<img class="landingPhoto" src="${esc(photographedProduct.image)}" alt="${esc(photographedProduct.name)}" fetchpriority="high">`
@@ -23,7 +25,6 @@ function renderLanding(catalog){
     link.hidden=!social[platform];
   }
   node('storeSocial').hidden=!Object.keys(social).length;
-  const ids=copy.featured_ids||[],selected=ids.map(id=>catalog.products.find(p=>p.id===id)).filter(Boolean);
   node('featuredSection').hidden=!selected.length;
   node('featuredProducts').innerHTML=selected.map(p=>renderProductCard(p,
     `<button class="addBtn" type="button" data-product="${esc(p.id)}" aria-label="عرض ${esc(p.name)}">عرض المنتج</button>`
