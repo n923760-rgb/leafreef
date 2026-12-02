@@ -17,11 +17,37 @@
     const src=urls.get(slot)||(/^\/media\/[a-f0-9]{32}\.webp$/.test(saved)?saved:'');
     if(src)img.src=src;else img.removeAttribute('src');
     img.hidden=!src;
+    drawPreview();
   }
   const defaultOrder='preparationJourney,storeBanners,storePromo';
   const orderValue=()=>doc?.hero.sections?.join(',')||defaultOrder;
   const hideIds=['preparationJourney','storeBanners','storePromo','featuredSection'];
   const hiddenValue=()=>hideIds.filter(id=>el('appearance-hide-'+id).checked);
+  function drawPreview(){
+    const device=el('appearancePreviewDevice').value;
+    const source=field(device,'preview');
+    const image=el('appearanceDraftImage');
+    const box=el('appearanceDraftPreview');
+    box.classList.toggle('previewMobile',device==='mobile');
+    if(!source.hidden&&source.getAttribute('src')){
+      image.src=source.getAttribute('src');image.hidden=false;
+    }else{image.removeAttribute('src');image.hidden=true;}
+    el('appearanceDraftPlaceholder').hidden=!image.hidden;
+    const label=el('appearanceButtonLabel').value.trim();
+    const button=el('appearanceDraftButton');
+    button.textContent=label;button.hidden=!el('appearanceButtonEnabled').checked||!label;
+    const names={preparationJourney:'رحلة التجهيز',storeBanners:'البنرات',storePromo:'العروض',featuredSection:'المنتجات المميزة',catalog:'قائمة المنتجات'};
+    const hidden=new Set(hiddenValue());
+    const list=el('appearanceDraftSections');
+    list.replaceChildren();
+    for(const id of [...el('appearanceSectionOrder').value.split(','),'catalog','featuredSection']){
+      if(!Object.hasOwn(names,id)||hidden.has(id))continue;
+      const item=document.createElement('li');item.textContent=names[id];list.append(item);
+    }
+  }
+  for(const id of ['appearancePreviewDevice','appearanceButtonLabel','appearanceButtonEnabled','appearanceSectionOrder',...hideIds.map(id=>'appearance-hide-'+id)]){
+    el(id).addEventListener('input',drawPreview);
+  }
   const orderDirty=()=>el('appearanceSectionOrder').value!==orderValue()||hideIds.some(id=>el('appearance-hide-'+id).checked!==!!doc?.hero.hidden_sections?.includes(id));
   el('appearanceSectionSave').onclick=async()=>{
     if(busy||!doc)return;
@@ -31,18 +57,18 @@
     finally{busy=false;el('appearanceFields').disabled=false;}
   };
   function drawButton(){
-    el('appearanceButtonLabel').value=doc.hero.button?.label||'تسوق الآن';
+    el('appearanceButtonLabel').value=doc.hero.button?.label??'تسوق الآن';
     el('appearanceButtonEnabled').checked=!!doc.hero.button?.enabled;
   }
   function buttonDirty(){
-    return orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label||'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
+    return orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label??'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
   }
   async function saveButton(){
     if(busy||!doc)return;
     busy=true;el('appearanceFields').disabled=true;
     try{
       doc=await call('/api/admin/appearance/button?revision='+encodeURIComponent(doc.revision),'PUT',{label:el('appearanceButtonLabel').value,enabled:el('appearanceButtonEnabled').checked});
-      drawButton();status('حُفظ الزر كمسودة.');
+      drawButton();drawPreview();status('حُفظ الزر كمسودة.');
     }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=false;}
   }
@@ -78,12 +104,12 @@
   }
   async function publish(action){
     if(busy||!doc)return;
-    if(buttonDirty()||slots.some(slot=>field(slot,'file').files.length)){status('احفظ الصور المختارة أولًا أو حدّث القائمة.');return;}
-    if(!confirm(action==='publish'?'اعتماد الصور المحفوظة للعملاء؟':'استعادة الصور المنشورة سابقًا؟'))return;
+    if(buttonDirty()||slots.some(slot=>field(slot,'file').files.length)){status('احفظ التعديلات المختارة أولًا أو حدّث القائمة.');return;}
+    if(!confirm(action==='publish'?'اعتماد التصميم المحفوظ للعملاء؟':'استعادة التصميم المنشور سابقًا؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
       doc=await call('/api/admin/appearance/'+action+'?revision='+encodeURIComponent(doc.revision),'POST');
-      status(action==='publish'?'تم اعتماد الصور.':'تم استعادة الصور السابقة.');
+      status(action==='publish'?'تم اعتماد التصميم.':'تم استعادة التصميم السابق.');
     }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=false;}
   }
