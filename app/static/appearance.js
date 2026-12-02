@@ -1,0 +1,59 @@
+'use strict';
+(() => {
+  const root=document.getElementById('appearanceSettings');
+  if(!root)return;
+  const el=id=>document.getElementById(id);
+  const slots=['desktop','mobile'];
+  let doc=null,busy=false;
+  const urls=new Map();
+  const status=msg=>{el('appearanceStatus').textContent=msg;};
+  const field=(slot,name)=>el('appearance-'+slot+'-'+name);
+  function render(slot){
+    if(urls.has(slot)){URL.revokeObjectURL(urls.get(slot));urls.delete(slot);}
+    const file=field(slot,'file').files[0];
+    if(file)urls.set(slot,URL.createObjectURL(file));
+    const img=field(slot,'preview');
+    const saved=doc?.hero[slot]||'';
+    const src=urls.get(slot)||(/^\/media\/[a-f0-9]{32}\.webp$/.test(saved)?saved:'');
+    if(src)img.src=src;else img.removeAttribute('src');
+    img.hidden=!src;
+  }
+  async function load(){
+    if(busy)return;
+    if(slots.some(slot=>field(slot,'file').files.length)&&!confirm('تحديث الصور وإلغاء الاختيارات غير المحفوظة؟'))return;
+    busy=true;el('appearanceFields').disabled=true;
+    try{
+      doc=await call('/api/admin/appearance');
+      for(const slot of slots){field(slot,'file').value='';render(slot);}
+      status('الصور المحفوظة لا تظهر للعملاء بعد.');
+    }catch(error){status(error.message);}
+    finally{busy=false;el('appearanceFields').disabled=!doc;}
+  }
+  async function save(slot){
+    if(busy||!doc)return;
+    const file=field(slot,'file').files[0];
+    if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3*1024*1024){status('اختر JPG أو PNG أو WEBP بحد أقصى 3 ميجابايت');return;}
+    busy=true;el('appearanceFields').disabled=true;status('جارٍ حفظ الصورة…');
+    try{
+      const form=new FormData();form.append('image',file);
+      const response=await csrfRetry(async()=>{
+        const token=await ensureCsrfToken();
+        return fetch('/api/admin/appearance/hero/'+slot+'/image?revision='+encodeURIComponent(doc.revision),{method:'POST',headers:token?{'X-CSRF-Token':token}:{},body:form,cache:'no-store'});
+      });
+      const result=await response.json();
+      if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'تعذر حفظ الصورة');
+      doc=result;field(slot,'file').value='';render(slot);
+      status('حُفظت الصورة دون تغيير المتجر المنشور.');
+    }catch(error){status(error.message+' — يمكنك تحديث الصور عند تعارض التعديلات.');}
+    finally{busy=false;el('appearanceFields').disabled=false;}
+  }
+  root.addEventListener('toggle',()=>{if(root.open&&!doc)load();});
+  el('appearanceRefresh').onclick=load;
+  for(const slot of slots){
+    field(slot,'file').addEventListener('change',()=>render(slot));
+    field(slot,'save').onclick=()=>save(slot);
+  }
+  window.addEventListener('beforeunload',event=>{
+    if(slots.some(slot=>field(slot,'file').files.length)){event.preventDefault();event.returnValue='';}
+  });
+})();
