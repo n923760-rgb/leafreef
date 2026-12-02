@@ -18,6 +18,15 @@ function catalogPriceMarkup(p){
   return info.price>0?(info.variable?'<small>يبدأ من</small> ':'')+formatCustomerMoney(info.price):'<small>السعر غير محدد</small>';
 }
 function weightLabel(weight,unit){return unit==='بوكس'?weight+' بوكس':weight>=1000?new Intl.NumberFormat('ar-SA',{maximumFractionDigits:3}).format(weight/1000)+' كجم':weight+' جم';}
+function catalogPackageLabel(product){
+  const options=product.options||{};
+  const variants=(options.variants||[]).filter(v=>v.enabled&&Number.isInteger(v.price_halalas)&&v.price_halalas>0);
+  const packages=(options.package_mode==='explicit'||product.legacy_default===false)?variants:[product,...variants];
+  const weights=[...new Set(packages.map(p=>p.weight).filter(w=>Number.isFinite(w)&&w>0))];
+  if(weights.length>1)return 'أحجام عبوات متعددة';
+  if(weights.length===1)return weightLabel(weights[0],product.unit)+' / عبوة';
+  return 'اختر العبوة';
+}
 function renderProductCard(product, action){
   const id=esc(product.id),name=esc(product.name);
   const photo=product.image
@@ -27,7 +36,7 @@ function renderProductCard(product, action){
     <button type="button" class="pImage" data-product="${id}" aria-label="تفاصيل ${name}">${photo}</button>
     <div class="productBody">
       <h3><button type="button" class="productName" data-product="${id}">${name}</button></h3>
-      <p class="weightLabel">${weightLabel(product.weight,product.unit)} / عبوة</p>
+      <p class="weightLabel">${esc(catalogPackageLabel(product))}</p>
       <div class="pBottom"><span class="price">${catalogPriceMarkup(product)}</span>${action}</div>
     </div>
   </article>`;
