@@ -46,9 +46,13 @@ def check_webkit_checkout(pw, base, api, zones):
         expect(note).to_have_text('نؤكد موعد التوصيل بعد مراجعة الطلب')
         expect(note).to_be_visible()
         expect(store.locator('#basketShipping')).to_have_text(re.compile(r'[١1][٠0]'))
+        store.locator('.couponBox summary').tap()
+        store.locator('#couponInput').fill('LEAF10')
+        store.locator('#applyCoupon').tap()
+        expect(store.locator('#basketGrandTotal')).to_have_text(re.compile(r'[٥5][٥5]'))
         city.select_option(zones[1])
         expect(store.locator('#basketShipping')).to_have_text(re.compile(r'[١1][٥5]'))
-        expect(store.locator('#basketGrandTotal')).to_have_text(re.compile(r'[٦6][٥5]'))
+        expect(store.locator('#basketGrandTotal')).to_have_text(re.compile(r'[٦6][٠0]'))
         store.locator('#continueCheckout').tap()
         store.locator('#customer').fill('عميل اصطناعي')
         store.locator('#phone').fill('0500000000')
@@ -67,7 +71,7 @@ def check_webkit_checkout(pw, base, api, zones):
         expect(store.locator('#checkoutError')).to_be_visible()
         assert len(first_requests) == 1 and first_requests[0]['request_key']
         orders = api.get('/api/admin/data').json()['orders']
-        assert len(orders) == 1 and orders[0]['total'] == 6500
+        assert len(orders) == 1 and orders[0]['total'] == 6000
 
         with store.expect_request(lambda request: request.url == checkout_url
                                   and request.method == 'POST') as retry:
@@ -80,7 +84,7 @@ def check_webkit_checkout(pw, base, api, zones):
         assert not errors, errors
     finally:
         browser.close()
-    print('PASS: iPhone 13 WebKit checkout, WhatsApp placement, minimum, city totals, lost-response retry and tracking')
+    print('PASS: iPhone 13 WebKit checkout, WhatsApp placement, minimum, city coupon requote, lost-response retry and tracking')
 
 
 def main(webkit=False):
@@ -112,6 +116,10 @@ def main(webkit=False):
                         'moyasar_active':False,'minimum_halalas':5000 if webkit else 0,'storefront_about':'خضار مجهّزة لوصفاتك',
                         'storefront_featured_ids':['BAS-ONI-150']}
                 if webkit:
+                    coupon_revision = api.get('/api/admin/coupons').json()['revision']
+                    coupon = {'code':'LEAF10','kind':'percent','percent':10,
+                              'enabled':True,'revision':coupon_revision}
+                    assert api.post('/api/admin/coupons',json=coupon).status_code==200
                     config['shipping_note']='نؤكد موعد التوصيل بعد مراجعة الطلب'
                 assert api.put('/api/admin/config',json=config).status_code==200
                 with sync_playwright() as pw:
@@ -216,8 +224,13 @@ def main(webkit=False):
                     expect(store.locator('#basketDiscountRow')).to_be_hidden()
                     store.locator('#couponInput').fill('LEAF10');store.locator('#applyCoupon').click()
                     expect(store.locator('#basketDiscountRow')).to_be_visible()
-                    store.locator('#basketCity').select_option(zones[1]);expect(store.locator('#basketDiscountRow')).to_be_hidden()
-                    expect(store.locator('#couponMessage')).to_contain_text('تغيرت السلة')
+                    store.locator('#basketCity').select_option(zones[1])
+                    expect(store.locator('#couponMessage')).to_contain_text('تم تطبيق خصم')
+                    expect(store.locator('#basketGrandTotal')).to_have_text('٢٤٫٩٠ ر.س')
+                    store.locator('#cartLines button[data-delta="1"]').click()
+                    expect(store.locator('#basketGrandTotal')).to_have_text('٢٩٫٨٥ ر.س')
+                    store.locator('#cartLines button[data-delta="-1"]').click()
+                    expect(store.locator('#basketGrandTotal')).to_have_text('٢٤٫٩٠ ر.س')
                     store.locator('#couponInput').fill('SHIPFREE');store.locator('#applyCoupon').click()
                     expect(store.locator('#couponMessage')).to_contain_text('التوصيل المجاني')
                     expect(store.locator('#basketDiscountRow')).to_be_visible()
@@ -258,7 +271,7 @@ def main(webkit=False):
                     expect(store.locator('#storeSocial-instagram')).to_be_hidden()
                     assert not errors,errors
                     browser.close()
-            print('PASS: landing and admin at 320/390/768/1280, real coupon creation, invalid code, city invalidation, free shipping, removal, discounted order and tracking')
+            print('PASS: landing and admin at 320/390/768/1280, real coupon creation, invalid code, city and quantity requotes, free shipping, removal, discounted order and tracking')
         finally:
             server.terminate()
             try:server.wait(timeout=10)
