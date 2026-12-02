@@ -9,6 +9,14 @@ from . import config_documents
 KEY = 'storefront_appearance_v1'
 Slot = Literal['desktop', 'mobile', 'journey-1', 'journey-2', 'journey-3', 'journey-4']
 JOURNEY_SLOTS = ('journey-1', 'journey-2', 'journey-3', 'journey-4')
+HERO_SLOTS = ('desktop', 'mobile')
+DRAFT_FIELDS = ('hidden_sections', 'sections', 'reading_size', 'palette', 'button')
+
+
+def _images(snapshot, slots):
+    return {slot: value for slot in slots
+            if isinstance(value := snapshot.get(slot), str)
+            and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}
 
 
 def read(conn):
@@ -17,12 +25,7 @@ def read(conn):
     return {'revision': doc['revision'], 'published': hero.get('published'), 'previous': hero.get('previous'), 'hero': {
         'desktop': hero.get('desktop', ''),
         'mobile': hero.get('mobile', ''),
-        **{slot: hero[slot] for slot in JOURNEY_SLOTS if slot in hero},
-        **({'hidden_sections': hero['hidden_sections']} if 'hidden_sections' in hero else {}),
-        **({'sections': hero['sections']} if 'sections' in hero else {}),
-        **({'reading_size': hero['reading_size']} if 'reading_size' in hero else {}),
-        **({'palette': hero['palette']} if 'palette' in hero else {}),
-        **({'button': hero['button']} if 'button' in hero else {}),
+        **{key: hero[key] for key in (*JOURNEY_SLOTS, *DRAFT_FIELDS) if key in hero},
     }}
 
 
@@ -42,9 +45,7 @@ def public(conn):
     published = read(conn)['published']
     if not isinstance(published, dict):
         return None
-    return {slot: value for slot in ('desktop', 'mobile')
-            if isinstance(value := published.get(slot), str)
-            and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}
+    return _images(published, HERO_SLOTS)
 
 
 def publish(conn, doc, restore=False):
@@ -71,9 +72,7 @@ def public_journey(conn):
     published = read(conn)['published']
     if not isinstance(published, dict):
         return {}
-    return {slot: value for slot in JOURNEY_SLOTS
-            if isinstance(value := published.get(slot), str)
-            and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}
+    return _images(published, JOURNEY_SLOTS)
 
 
 def public_sections(conn):
@@ -91,12 +90,8 @@ def public_snapshot(conn):
     published = read(conn)['published']
     if not isinstance(published, dict):
         return {}
-    def images(slots):
-        return {slot: value for slot in slots
-                if isinstance(value := published.get(slot), str)
-                and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}
-    result = {'hero_images': images(('desktop', 'mobile'))}
-    journey = images(JOURNEY_SLOTS)
+    result = {'hero_images': _images(published, HERO_SLOTS)}
+    journey = _images(published, JOURNEY_SLOTS)
     if journey:
         result['journey_images'] = journey
     for source, target in (('button', 'hero_button'), ('sections', 'sections')):

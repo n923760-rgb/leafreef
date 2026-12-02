@@ -150,8 +150,7 @@ function showProduct(id){const p=toProduct(id);if(!p)return;
   // catalog marked the base price as approved and positive.
   const legacyDefault=legacyDefaultAvailable(p);
   if(openingNewProduct)app.selection={pid:p.id,vid:legacyDefault?'default':'',mid:''};
-  const sel=app.selection,variants=o.variants.filter(v=>v.enabled&&Number.isInteger(v.price_halalas)&&v.price_halalas>0);
-  const packages=legacyDefault?[{id:'default',name:'العبوة الأساسية',weight:p.weight,price_halalas:p.price_halalas,stock:o.stock},...variants]:variants;
+  const sel=app.selection,packages=availablePackages(p);
   // Choose an available package only on first opening; never override a deliberate selection
   // or an existing cart choice when stock changes while a product dialog is already open.
   if(openingNewProduct&&!cartEditingKey&&!packages.some(v=>v.id===sel.vid&&v.stock!==0)){
