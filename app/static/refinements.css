@@ -269,3 +269,12 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .adminPage #appearanceSettings .appearanceGroup > summary { cursor:pointer; font-weight:700; min-height:44px; align-content:center; }
 .adminPage #appearanceSettings .appearanceGroup[open] > summary { margin-bottom:12px; }
 .adminPage #appearanceSettings .appearanceGroup input[type=file] { max-width:100%; }
+
+.adminPage .appearanceDraftPreview { background:#fafaf7; border:1px solid #e2e7dd; border-radius:12px; padding:12px; margin:12px auto; color:#294936; }
+.adminPage .appearanceDraftPreview.previewMobile { max-width:320px; }
+.adminPage .appearanceDraftPreview img { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:#f1efe8; border-radius:8px; }
+.adminPage .appearanceDraftPreview [hidden] { display:none; }
+.adminPage #appearanceDraftButton { display:inline-block; background:#294936; color:#fff; padding:10px 16px; border-radius:8px; margin-block:10px; overflow-wrap:anywhere; }
+.adminPage #appearanceDraftButton[hidden] { display:none; }
+.adminPage #appearanceDraftSections { margin:8px 0; padding-inline-start:24px; }
+.adminPage #appearanceDraftSections li { padding:8px; border-bottom:1px solid #e2e7dd; }
