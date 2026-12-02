@@ -18,6 +18,7 @@ def read(conn):
         'desktop': hero.get('desktop', ''),
         'mobile': hero.get('mobile', ''),
         **{slot: hero[slot] for slot in JOURNEY_SLOTS if slot in hero},
+        **({'sections': hero['sections']} if 'sections' in hero else {}),
         **({'button': hero['button']} if 'button' in hero else {}),
     }}
 
@@ -50,7 +51,7 @@ def publish(conn, doc, restore=False):
         target = doc['previous']
     else:
         target = dict(doc['hero'])
-        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target:
+        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target and 'sections' not in target:
             raise HTTPException(400, 'ارفع صورة قبل النشر')
     if target != doc['published']:
         doc['previous'] = doc['published'] if doc['published'] is not None else {}
@@ -70,3 +71,8 @@ def public_journey(conn):
     return {slot: value for slot in JOURNEY_SLOTS
             if isinstance(value := published.get(slot), str)
             and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}
+
+
+def public_sections(conn):
+    published = read(conn)['published']
+    return published.get('sections') if isinstance(published, dict) else None

@@ -334,6 +334,7 @@ def catalog():
         hero_images=storefront_appearance.public(conn)
         hero_button=storefront_appearance.public_button(conn)
         journey_images=storefront_appearance.public_journey(conn)
+        appearance_sections=storefront_appearance.public_sections(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p)
@@ -380,6 +381,8 @@ def catalog():
     }
     if hero_button is not None:
         storefront['hero_button']=hero_button
+    if appearance_sections is not None:
+        storefront['sections']=appearance_sections
     if journey_images:
         storefront['journey_images']=journey_images
     if hero_images is not None:
@@ -1500,6 +1503,23 @@ def appearance_button(edit: HeroButtonEdit, revision: str, _: bool=Depends(auth)
         before=dict(doc['hero'])
         doc['hero']['button']={'label':label,'enabled':edit.enabled}
         audit(conn,'appearance_button_updated','hero',before,doc['hero'])
+        return storefront_appearance.save(conn,doc)
+
+
+class AppearanceSectionsEdit(BaseModel):
+    order: list[Literal['preparationJourney','storeBanners','storePromo']] = Field(min_length=3,max_length=3)
+
+
+@app.put('/api/admin/appearance/sections')
+def appearance_sections_edit(edit: AppearanceSectionsEdit, revision: str, _: bool=Depends(auth)):
+    if len(set(edit.order)) != 3:
+        raise HTTPException(400, 'يجب اختيار كل قسم مرة واحدة')
+    with db() as conn:
+        database.begin_write(conn)
+        doc=storefront_appearance.checked(conn,revision)
+        before=dict(doc['hero'])
+        doc['hero']['sections']=edit.order
+        audit(conn,'appearance_sections_updated','layout',before,doc['hero'])
         return storefront_appearance.save(conn,doc)
 
 
