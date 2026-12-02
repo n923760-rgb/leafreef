@@ -51,56 +51,41 @@
     el(id).addEventListener('input',drawPreview);
   }
   const orderDirty=()=>el('appearanceSectionOrder').value!==orderValue()||hideIds.some(id=>el('appearance-hide-'+id).checked!==!!doc?.hero.hidden_sections?.includes(id));
-  el('appearanceSectionSave').onclick=async()=>{
+  // All JSON draft edits share revision checks, busy state and error handling.
+  async function saveDraft(endpoint, payload, message, afterSave){
     if(busy||!doc)return;
     busy=true;el('appearanceFields').disabled=true;
-    try{doc=await call('/api/admin/appearance/sections?revision='+encodeURIComponent(doc.revision),'PUT',{order:el('appearanceSectionOrder').value.split(','),hidden:hiddenValue()});status('حُفظ ترتيب الأقسام كمسودة.');}
-    catch(error){status(error.message);}
+    try{
+      doc=await call('/api/admin/appearance/'+endpoint+'?revision='+encodeURIComponent(doc.revision),'PUT',payload());
+      if(afterSave)afterSave();
+      status(message);
+    }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=false;}
-  };
+  }
+  el('appearanceSectionSave').onclick=()=>saveDraft('sections',
+    ()=>({order:el('appearanceSectionOrder').value.split(','),hidden:hiddenValue()}),'حُفظ ترتيب الأقسام كمسودة.');
   function drawButton(){
     el('appearanceButtonLabel').value=doc.hero.button?.label??'تسوق الآن';
     el('appearanceButtonEnabled').checked=!!doc.hero.button?.enabled;
   }
-  el('appearancePaletteSave').onclick=async()=>{
-    if(busy||!doc)return;
-    busy=true;el('appearanceFields').disabled=true;
-    try{
-      doc=await call('/api/admin/appearance/palette?revision='+encodeURIComponent(doc.revision),'PUT',{palette:el('appearancePalette').value});
-      status('حُفظت الألوان كمسودة.');
-    }catch(error){status(error.message);}
-    finally{busy=false;el('appearanceFields').disabled=false;}
-  };
-  el('appearanceReadingSave').onclick=async()=>{
-    if(busy||!doc)return;
-    busy=true;el('appearanceFields').disabled=true;
-    try{
-      doc=await call('/api/admin/appearance/reading?revision='+encodeURIComponent(doc.revision),'PUT',{reading_size:el('appearanceReading').value});
-      status('حُفظ حجم النصوص كمسودة.');
-    }catch(error){status(error.message);}
-    finally{busy=false;el('appearanceFields').disabled=false;}
-  };
-  function buttonDirty(){
+  el('appearancePaletteSave').onclick=()=>saveDraft('palette',
+    ()=>({palette:el('appearancePalette').value}),'حُفظت الألوان كمسودة.');
+  el('appearanceReadingSave').onclick=()=>saveDraft('reading',
+    ()=>({reading_size:el('appearanceReading').value}),'حُفظ حجم النصوص كمسودة.');
+  function draftDirty(){
     return el('appearanceReading').value!==(doc?.hero.reading_size||'standard')||el('appearancePalette').value!==(doc?.hero.palette||'fresh')||orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label??'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
   }
-  async function saveButton(){
-    if(busy||!doc)return;
-    busy=true;el('appearanceFields').disabled=true;
-    try{
-      doc=await call('/api/admin/appearance/button?revision='+encodeURIComponent(doc.revision),'PUT',{label:el('appearanceButtonLabel').value,enabled:el('appearanceButtonEnabled').checked});
-      drawButton();drawPreview();status('حُفظ الزر كمسودة.');
-    }catch(error){status(error.message);}
-    finally{busy=false;el('appearanceFields').disabled=false;}
-  }
-  el('appearanceButtonSave').onclick=saveButton;
+  el('appearanceButtonSave').onclick=()=>saveDraft('button',
+    ()=>({label:el('appearanceButtonLabel').value,enabled:el('appearanceButtonEnabled').checked}),
+    'حُفظ الزر كمسودة.',()=>{drawButton();drawPreview();});
   async function load(){
     if(busy)return;
-    if((slots.some(slot=>field(slot,'file').files.length)||(doc&&buttonDirty()))&&!confirm('تحديث الصور وإلغاء الاختيارات غير المحفوظة؟'))return;
+    if((slots.some(slot=>field(slot,'file').files.length)||(doc&&draftDirty()))&&!confirm('تحديث التصميم وإلغاء التعديلات غير المحفوظة؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
       doc=await call('/api/admin/appearance');el('appearanceReading').value=doc.hero.reading_size||'standard';el('appearancePalette').value=doc.hero.palette||'fresh';drawButton();el('appearanceSectionOrder').value=orderValue();for(const id of hideIds)el('appearance-hide-'+id).checked=!!doc.hero.hidden_sections?.includes(id);
       for(const slot of slots){field(slot,'file').value='';render(slot);}
-      status('يمكنك نشر الصور المحفوظة بعد مراجعتها.');
+      status('يمكنك نشر التصميم المحفوظ بعد مراجعته.');
     }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=!doc;}
   }
@@ -124,7 +109,7 @@
   }
   async function publish(action){
     if(busy||!doc)return;
-    if(buttonDirty()||slots.some(slot=>field(slot,'file').files.length)){status('احفظ التعديلات المختارة أولًا أو حدّث القائمة.');return;}
+    if(draftDirty()||slots.some(slot=>field(slot,'file').files.length)){status('احفظ التعديلات المختارة أولًا أو حدّث القائمة.');return;}
     if(!confirm(action==='publish'?'اعتماد التصميم المحفوظ للعملاء؟':'استعادة التصميم المنشور سابقًا؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
@@ -142,6 +127,6 @@
     field(slot,'save').onclick=()=>save(slot);
   }
   window.addEventListener('beforeunload',event=>{
-    if((doc&&buttonDirty())||slots.some(slot=>field(slot,'file').files.length)){event.preventDefault();event.returnValue='';}
+    if((doc&&draftDirty())||slots.some(slot=>field(slot,'file').files.length)){event.preventDefault();event.returnValue='';}
   });
 })();
