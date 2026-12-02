@@ -1,6 +1,6 @@
 """Independent hero media remains private until a publication flow exists."""
 from test_product_admin_v4 import client, AUTH
-from test_postgres_orders import pg_client
+from test_postgres_orders import pg_client, sqlite_client
 from test_banners import png
 
 
