@@ -109,3 +109,15 @@ def test_section_visibility_publication(client):
     response=client.post(url+'/publish',auth=AUTH,params={'revision':response.json()['revision']})
     assert response.status_code==200,response.text
     assert client.get('/api/catalog').json()['storefront']['hidden_sections']==['featuredSection']
+
+
+def test_public_snapshot_reads_once(monkeypatch):
+    from app import storefront_appearance as appearance
+    calls = []
+    def read(conn):
+        calls.append(conn)
+        return {'published': {'desktop': '/media/' + 'a'*32 + '.webp', 'sections': ['storePromo'], 'hidden_sections': ['featuredSection']}}
+    monkeypatch.setattr(appearance, 'read', read)
+    conn = object()
+    assert appearance.public_snapshot(conn) == {'hero_images': {'desktop': '/media/' + 'a'*32 + '.webp'}, 'sections': ['storePromo'], 'hidden_sections': ['featuredSection']}
+    assert calls == [conn]

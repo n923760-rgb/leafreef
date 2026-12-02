@@ -399,7 +399,7 @@
 
 /* Shared catalog cards: consistent image area and readable, wrapping actions. */
 .storePage .productsGrid .product { display:flex; flex-direction:column; border-radius:14px; box-shadow:none; }
-.storePage .productsGrid .product .pImage { width:100%; height:auto; aspect-ratio:4/3; background:var(--paper); flex-shrink:0; }
+.storePage .productsGrid .product .pImage { width:100%; height:auto; aspect-ratio:1/1; background:var(--paper); flex-shrink:0; }
 .storePage .productsGrid .product .pImage img { width:100%; height:100%; object-fit:contain; }
 .storePage .productsGrid .productBody { display:flex; flex:1; flex-direction:column; gap:6px; padding:clamp(10px,2vw,16px); }
 .storePage .productsGrid .productBody h3 { min-height:0; overflow-wrap:anywhere; }
