@@ -116,6 +116,10 @@ def main(argv=None):
         result = run_case(label, command, root, args.timeout)
         results.append(result)
         print(f"{'PASS' if result[1] == 0 else 'FAIL'} {label} (exit {result[1]})")
+        if result[1] != 0:
+            # Emit only the already sanitized diagnostic tail, not raw subprocess output.
+            for line in result[2][-MAX_OUTPUT_CHARS:].splitlines():
+                print("  | " + line)
         if args.fail_fast and result[1] != 0:
             break
     failures = write_junit(Path(args.xml), args.suite, results)
