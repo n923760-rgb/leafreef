@@ -68,6 +68,7 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
         'promo_enabled': True,
         'about': '', 'featured_ids': [], 'delivery_policy': '', 'returns_policy': '',
         'about_title': '', 'order_title': '', 'order_steps': [], 'social': {},
+        'journey_title': '', 'journey_steps': [], 'journey_enabled': False,
     }
 
     assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
@@ -133,3 +134,26 @@ def test_footer_links_are_validated_and_can_be_cleared(client):
     catalog = client.get('/api/catalog').json()['storefront']
     assert catalog['social'] == {'instagram': 'https://instagram.com/leafreef-test/'}
     assert catalog['order_steps'] == []
+
+
+def test_preparation_journey_is_opt_in_and_preserves_legacy_settings(client):
+    basic = dict(shop_active=False, whatsapp_active=False, bank_active=False,
+                 moyasar_active=False, minimum_halalas=0)
+    assert not client.get('/api/catalog').json()['storefront']['journey_enabled']
+    content = {**basic, 'storefront_journey_title': ' رحلتنا ',
+               'storefront_journey_steps': ' اختيار\n\n تجهيز ',
+               'storefront_journey_enabled': True}
+    assert client.put('/api/admin/config', json=content).status_code == 401
+    assert client.put('/api/admin/config', auth=AUTH, json=content).status_code == 200
+    storefront = client.get('/api/catalog').json()['storefront']
+    assert storefront['journey_title'] == 'رحلتنا'
+    assert storefront['journey_steps'] == ['اختيار', 'تجهيز']
+    assert storefront['journey_enabled'] is True
+    assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
+    assert client.get('/api/catalog').json()['storefront'] == storefront
+    for invalid in ['x' * 101, '1\n2\n3\n4\n5']:
+        assert client.put('/api/admin/config', auth=AUTH, json={**basic, 'storefront_journey_steps': invalid}).status_code == 400
+    assert client.put('/api/admin/config', auth=AUTH, json={**basic, 'storefront_journey_enabled': False}).status_code == 200
+    storefront = client.get('/api/catalog').json()['storefront']
+    assert storefront['journey_enabled'] is False
+    assert storefront['journey_steps'] == ['اختيار', 'تجهيز']

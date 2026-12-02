@@ -47,3 +47,36 @@ test('footer restores defaults and removes an account link after clearing',()=>{
   assert.equal(node('storeSocial').hidden,true);
   assert.equal(node('storeSocial-tiktok').href,undefined);
 });
+
+
+test('landing prefers an owner-selected featured photo and falls back safely',()=>{
+  const {node,render}=fixture();
+  const products=[
+    {id:'first',name:'بصل',image:'/static/first.webp',price_halalas:550},
+    {id:'plain',name:'ثوم',image:null,price_halalas:550},
+    {id:'featured',name:'طماطم',image:'/static/featured.webp',price_halalas:550}
+  ];
+  render({products,storefront:{featured_ids:['missing','plain','featured']}});
+  assert.match(node('landingMedia').innerHTML,/src="\/static\/featured\.webp"/);
+  render({products,storefront:{featured_ids:['missing','plain']}});
+  assert.match(node('landingMedia').innerHTML,/src="\/static\/first\.webp"/);
+  render({products:[products[1]],storefront:{featured_ids:['plain']}});
+  assert.equal(node('landingMedia').hidden,true);
+  assert.equal(node('landingMedia').innerHTML,'');
+});
+
+
+test('preparation journey is opt-in, escapes owner steps and clears when hidden',()=>{
+  const {node,render}=fixture();
+  render({products:[],storefront:{}});
+  assert.equal(node('preparationJourney').hidden,true);
+  render({products:[],storefront:{journey_enabled:true,journey_title:'<b>رحلتنا</b>',journey_steps:['اختيار','<img onerror=x>']}});
+  assert.equal(node('preparationJourney').hidden,false);
+  assert.equal(node('journeyTitle').textContent,'<b>رحلتنا</b>');
+  assert.equal(node('journeySteps').innerHTML,'<li>اختيار</li><li>&lt;img onerror=x&gt;</li>');
+  render({products:[],storefront:{journey_enabled:false,journey_steps:['اختيار']}});
+  assert.equal(node('preparationJourney').hidden,true);
+  assert.equal(node('journeySteps').innerHTML,'');
+  render({products:[],storefront:{journey_enabled:true,journey_steps:[' ']}});
+  assert.equal(node('preparationJourney').hidden,true);
+});

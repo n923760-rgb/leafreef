@@ -362,6 +362,9 @@ def catalog():
         'about_title':cfg.get('storefront_about_title','').strip(),
         'order_title':cfg.get('storefront_order_title','').strip(),
         'order_steps':cfg.get('storefront_order_steps','').splitlines(),
+        'journey_title':cfg.get('storefront_journey_title','').strip(),
+        'journey_steps':cfg.get('storefront_journey_steps','').splitlines(),
+        'journey_enabled':cfg.get('storefront_journey_enabled')=='1',
         'social':{
             platform: url for platform in SOCIAL_PLATFORMS
             if (url := cfg.get(f'storefront_{platform}_url','')) and valid_social_url(platform, url)
@@ -766,6 +769,9 @@ class AdminConfig(BaseModel):
     storefront_about_title: str = Field(default='', max_length=60)
     storefront_order_title: str = Field(default='', max_length=60)
     storefront_order_steps: str = Field(default='', max_length=420)
+    storefront_journey_title: str = Field(default='', max_length=60)
+    storefront_journey_steps: str = Field(default='', max_length=420)
+    storefront_journey_enabled: bool = False
     storefront_tiktok_url: str = Field(default='', max_length=500)
     storefront_instagram_url: str = Field(default='', max_length=500)
     storefront_snapchat_url: str = Field(default='', max_length=500)
@@ -808,6 +814,7 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
         'storefront_promo_title', 'storefront_promo_text', 'storefront_promo_enabled',
         'storefront_about', 'storefront_featured_ids', 'storefront_delivery_policy', 'storefront_returns_policy',
         'storefront_about_title', 'storefront_order_title', 'storefront_order_steps',
+        'storefront_journey_title', 'storefront_journey_steps', 'storefront_journey_enabled',
         *(f'storefront_{platform}_url' for platform in SOCIAL_PLATFORMS),
     )
     for key in storefront_keys:
@@ -815,12 +822,17 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
     for key in ('announcement_text','storefront_headline','storefront_subtitle',
                 'storefront_footnote','storefront_promo_title','storefront_promo_text','storefront_about','storefront_delivery_policy','storefront_returns_policy','shipping_note'):
         if key in values: values[key]=values[key].strip()
-    for key in ('storefront_about_title', 'storefront_order_title'):
+    for key in ('storefront_about_title', 'storefront_order_title', 'storefront_journey_title'):
         if key in values:
             values[key] = values[key].strip()
     if 'storefront_order_steps' in values:
         steps = [line.strip() for line in values['storefront_order_steps'].splitlines() if line.strip()]
         values['storefront_order_steps'] = '\n'.join(steps)
+    if 'storefront_journey_steps' in values:
+        steps = [line.strip() for line in values['storefront_journey_steps'].splitlines() if line.strip()]
+        if len(steps) > 4 or any(len(step) > 100 for step in steps):
+            raise HTTPException(400, 'أدخل حتى أربع خطوات، كل خطوة لا تتجاوز 100 حرف')
+        values['storefront_journey_steps'] = '\n'.join(steps)
     for platform, name in SOCIAL_PLATFORMS.items():
         key = f'storefront_{platform}_url'
         if key in values:
