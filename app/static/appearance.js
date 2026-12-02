@@ -29,6 +29,7 @@
     const image=el('appearanceDraftImage');
     const box=el('appearanceDraftPreview');
     box.classList.toggle('previewMobile',device==='mobile');
+    box.dataset.palette=el('appearancePalette').value==='olive'?'olive':'fresh';
     if(!source.hidden&&source.getAttribute('src')){
       image.src=source.getAttribute('src');image.hidden=false;
     }else{image.removeAttribute('src');image.hidden=true;}
@@ -45,7 +46,7 @@
       const item=document.createElement('li');item.textContent=names[id];list.append(item);
     }
   }
-  for(const id of ['appearancePreviewDevice','appearanceButtonLabel','appearanceButtonEnabled','appearanceSectionOrder',...hideIds.map(id=>'appearance-hide-'+id)]){
+  for(const id of ['appearancePalette','appearancePreviewDevice','appearanceButtonLabel','appearanceButtonEnabled','appearanceSectionOrder',...hideIds.map(id=>'appearance-hide-'+id)]){
     el(id).addEventListener('input',drawPreview);
   }
   const orderDirty=()=>el('appearanceSectionOrder').value!==orderValue()||hideIds.some(id=>el('appearance-hide-'+id).checked!==!!doc?.hero.hidden_sections?.includes(id));
@@ -60,8 +61,17 @@
     el('appearanceButtonLabel').value=doc.hero.button?.label??'تسوق الآن';
     el('appearanceButtonEnabled').checked=!!doc.hero.button?.enabled;
   }
+  el('appearancePaletteSave').onclick=async()=>{
+    if(busy||!doc)return;
+    busy=true;el('appearanceFields').disabled=true;
+    try{
+      doc=await call('/api/admin/appearance/palette?revision='+encodeURIComponent(doc.revision),'PUT',{palette:el('appearancePalette').value});
+      status('حُفظت الألوان كمسودة.');
+    }catch(error){status(error.message);}
+    finally{busy=false;el('appearanceFields').disabled=false;}
+  };
   function buttonDirty(){
-    return orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label??'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
+    return el('appearancePalette').value!==(doc?.hero.palette||'fresh')||orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label??'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
   }
   async function saveButton(){
     if(busy||!doc)return;
@@ -78,7 +88,7 @@
     if((slots.some(slot=>field(slot,'file').files.length)||(doc&&buttonDirty()))&&!confirm('تحديث الصور وإلغاء الاختيارات غير المحفوظة؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
-      doc=await call('/api/admin/appearance');drawButton();el('appearanceSectionOrder').value=orderValue();for(const id of hideIds)el('appearance-hide-'+id).checked=!!doc.hero.hidden_sections?.includes(id);
+      doc=await call('/api/admin/appearance');el('appearancePalette').value=doc.hero.palette||'fresh';drawButton();el('appearanceSectionOrder').value=orderValue();for(const id of hideIds)el('appearance-hide-'+id).checked=!!doc.hero.hidden_sections?.includes(id);
       for(const slot of slots){field(slot,'file').value='';render(slot);}
       status('يمكنك نشر الصور المحفوظة بعد مراجعتها.');
     }catch(error){status(error.message);}

@@ -20,6 +20,7 @@ def read(conn):
         **{slot: hero[slot] for slot in JOURNEY_SLOTS if slot in hero},
         **({'hidden_sections': hero['hidden_sections']} if 'hidden_sections' in hero else {}),
         **({'sections': hero['sections']} if 'sections' in hero else {}),
+        **({'palette': hero['palette']} if 'palette' in hero else {}),
         **({'button': hero['button']} if 'button' in hero else {}),
     }}
 
@@ -52,7 +53,7 @@ def publish(conn, doc, restore=False):
         target = doc['previous']
     else:
         target = dict(doc['hero'])
-        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target and 'sections' not in target:
+        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target and 'sections' not in target and 'palette' not in target:
             raise HTTPException(400, 'ارفع صورة قبل النشر')
     if target != doc['published']:
         doc['previous'] = doc['published'] if doc['published'] is not None else {}
@@ -102,4 +103,6 @@ def public_snapshot(conn):
             result[target] = published[source]
     if published.get('hidden_sections'):
         result['hidden_sections'] = published['hidden_sections']
+    if published.get('palette') in ('fresh', 'olive'):
+        result['palette'] = published['palette']
     return result

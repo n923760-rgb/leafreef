@@ -1,6 +1,7 @@
 'use strict';
 function renderLanding(catalog){
   const node=id=>document.getElementById(id),copy=catalog.storefront||{};
+  if(document.body?.dataset)document.body.dataset.palette=copy.palette==='olive'?'olive':'fresh';
   const journeySteps=(copy.journey_steps||[]).filter(step=>typeof step==='string'&&step.trim());
   const journeyVisible=copy.journey_enabled===true&&journeySteps.length>0;
   node('preparationJourney').hidden=!journeyVisible;

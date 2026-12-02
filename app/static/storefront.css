@@ -442,3 +442,16 @@
 .storePage .cartPanel :where(.couponBox,.deliveryExtras) { border-color:var(--line); }
 .storePage .cartPanel :where(.couponBox,.deliveryExtras) summary { min-height:44px; align-content:center; }
 .storePage .cartPanel .micro { color:var(--muted); line-height:1.65; }
+
+/* Optional coordinated palette; default Simply Fresh stays unchanged. */
+.storePage[data-palette="olive"] {
+  --green:#3d492b;
+  --green2:#4b5837;
+  --text:#292e24;
+  --muted:#5d6453;
+  --line:#e0e3d5;
+  --paper:#faf9f4;
+  --pale:#e9edda;
+  --cream:#f3ebdc;
+  --accent:#899969;
+}

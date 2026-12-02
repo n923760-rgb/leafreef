@@ -121,3 +121,21 @@ def test_public_snapshot_reads_once(monkeypatch):
     conn = object()
     assert appearance.public_snapshot(conn) == {'hero_images': {'desktop': '/media/' + 'a'*32 + '.webp'}, 'sections': ['storePromo'], 'hidden_sections': ['featuredSection']}
     assert calls == [conn]
+
+
+def test_palette_draft_publish_restore(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    params={'revision':doc['revision']}
+    assert client.put(url+'/palette',params=params,json={'palette':'olive'}).status_code==401
+    assert client.put(url+'/palette',auth=AUTH,params=params,json={'palette':'invalid'}).status_code==422
+    response=client.put(url+'/palette',auth=AUTH,params=params,json={'palette':'olive'})
+    assert response.status_code==200,response.text
+    assert 'palette' not in client.get('/api/catalog').json()['storefront']
+    assert client.put(url+'/palette',auth=AUTH,params=params,json={'palette':'fresh'}).status_code==409
+    response=client.post(url+'/publish',auth=AUTH,params={'revision':response.json()['revision']})
+    assert response.status_code==200,response.text
+    assert client.get('/api/catalog').json()['storefront']['palette']=='olive'
+    response=client.post(url+'/restore',auth=AUTH,params={'revision':response.json()['revision']})
+    assert response.status_code==200,response.text
+    assert 'palette' not in client.get('/api/catalog').json()['storefront']

@@ -1477,6 +1477,21 @@ async def appearance_image(slot: storefront_appearance.Slot, revision: str, imag
     return result
 
 
+class AppearancePaletteEdit(BaseModel):
+    palette: Literal['fresh', 'olive']
+
+
+@app.put('/api/admin/appearance/palette')
+def appearance_palette(edit: AppearancePaletteEdit, revision: str, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc=storefront_appearance.checked(conn,revision)
+        before=dict(doc['hero'])
+        doc['hero']['palette']=edit.palette
+        audit(conn,'appearance_palette_updated','theme',before,doc['hero'])
+        return storefront_appearance.save(conn,doc)
+
+
 class HeroButtonEdit(BaseModel):
     label: str = Field(max_length=40)
     enabled: bool = False

@@ -278,3 +278,6 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .adminPage #appearanceDraftButton[hidden] { display:none; }
 .adminPage #appearanceDraftSections { margin:8px 0; padding-inline-start:24px; }
 .adminPage #appearanceDraftSections li { padding:8px; border-bottom:1px solid #e2e7dd; }
+
+.adminPage .appearanceDraftPreview[data-palette="olive"] { background:#faf9f4; color:#3d492b; border-color:#e0e3d5; }
+.adminPage .appearanceDraftPreview[data-palette="olive"] #appearanceDraftButton { background:#3d492b; }
