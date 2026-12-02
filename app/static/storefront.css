@@ -173,11 +173,13 @@
 .storePage .storeAnnouncement { background: var(--green); }
 
 .storePage .landingHero {
-  background: linear-gradient(115deg, #204e3e, #133a30);
+  background: linear-gradient(115deg, #f8f4e8, #e5eee1);
+  color: var(--green);
+  border: 1px solid var(--line);
 }
-.storePage .landingSubtitle { color: #e0eddf; }
+.storePage .landingSubtitle { color: var(--muted); }
 .storePage .landingMedia {
-  border: 2px solid #ead8b57a;
+  border: 1px solid var(--line);
   background: #fffdf8;
 }
 
@@ -362,6 +364,7 @@
   color: #29453a;
   font-weight: 700;
 }
+
 
 /* Owner-controlled preparation story; hidden until real content is approved. */
 .preparationJourney {
