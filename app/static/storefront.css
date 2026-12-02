@@ -388,3 +388,7 @@
 }
 .preparationJourney li { padding: 4px 0; line-height: 1.6; overflow-wrap: anywhere; }
 .preparationJourney li::marker { color: #376748; font-weight: 700; }
+
+/* An optional CTA must not consume space before publication. */
+#heroShopButton[hidden] { display: none !important; }
+#heroShopButton:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 18px; background: var(--green); color: var(--surface); border-radius: 12px; text-decoration: none; }
