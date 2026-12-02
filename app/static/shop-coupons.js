@@ -1,33 +1,98 @@
 'use strict';
 // Coupon state and server quotes; event binding remains in shop.js.
-const couponState={code:'',quote:null,key:'',busy:false,sequence:0};
+const couponState={code:'',quote:null,key:'',busy:false,sequence:0,timer:null};
 function couponCart(){return {items:checkoutItems(),zone_id:$('basketCity').value};}
 function couponKey(){return JSON.stringify(couponCart());}
+
+function resetCouponQuote(message=''){
+  clearTimeout(couponState.timer);
+  couponState.timer=null;
+  couponState.sequence++;
+  couponState.quote=null;
+  couponState.busy=false;
+  $('couponMessage').textContent=message;
+  $('applyCoupon').disabled=false;
+}
+
 function clearCoupon(message=''){
-  couponState.sequence++;couponState.code='';couponState.quote=null;couponState.key='';couponState.busy=false;
-  if($('couponMessage'))$('couponMessage').textContent=message;
-  if($('applyCoupon'))$('applyCoupon').disabled=false;
+  resetCouponQuote(message);
+  couponState.code='';
+  couponState.key='';
 }
+
 function currentCoupon(){
-  if(couponState.quote&&couponState.key!==couponKey())clearCoupon('تغيرت السلة أو المدينة؛ أعد تطبيق الكود لمراجعة الخصم.');
-  return couponState.quote;
+  return couponState.quote&&couponState.key===couponKey()?couponState.quote:null;
 }
+
+function prepareCouponQuote(cart){
+  resetCouponQuote();
+  couponState.key=JSON.stringify(cart);
+  let message='';
+  if(!app.catalog.shop_active||!count()||cartBlocked()||deliveryFee()===null){
+    message='أضف المنتجات المتاحة واختر مدينة التوصيل لتطبيق الكود.';
+  }else if(subtotal()<(app.catalog.minimum_halalas||0)){
+    message='سيُراجع الكود تلقائيًا عند بلوغ الحد الأدنى للطلب.';
+  }
+  if(message){
+    $('couponMessage').textContent=message;
+    return false;
+  }
+  couponState.busy=true;
+  $('applyCoupon').disabled=true;
+  $('couponMessage').textContent='جارٍ التحقق من الكود…';
+  return true;
+}
+
+async function requestCouponQuote(cart,code,sequence){
+  try{
+    const response=await fetch('/api/checkout/quote',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...cart,coupon_code:code}),
+      signal:globalThis.AbortSignal?.timeout?.(10000),
+    });
+    const data=await response.json();
+    if(sequence!==couponState.sequence||couponState.key!==couponKey())return;
+    if(!response.ok){
+      $('couponMessage').textContent=typeof data.detail==='string'?data.detail:'تعذر تطبيق الكود؛ تحقق من شروطه.';
+      return;
+    }
+    if(!data.coupon||!Number.isSafeInteger(data.total)||data.total<0)throw Error('Invalid coupon quote');
+    couponState.quote=data;
+    $('couponMessage').textContent=data.coupon.kind==='free_shipping'
+      ?'تم تطبيق التوصيل المجاني.'
+      :'تم تطبيق خصم '+data.coupon.percent+'٪ على المنتجات.';
+  }catch{
+    if(sequence===couponState.sequence)$('couponMessage').textContent='تعذر التحقق من الكود. يمكنك إعادة المحاولة.';
+  }finally{
+    if(sequence===couponState.sequence){
+      couponState.busy=false;
+      $('applyCoupon').disabled=false;
+      calcUI();
+    }
+  }
+}
+
+function refreshCoupon(){
+  const code=couponState.code;
+  if(!code)return;
+  const cart=couponCart();
+  if(JSON.stringify(cart)===couponState.key||!prepareCouponQuote(cart))return;
+  const sequence=couponState.sequence;
+  couponState.timer=setTimeout(()=>{
+    couponState.timer=null;
+    void requestCouponQuote(cart,code,sequence);
+  },300);
+}
+
 async function applyCoupon(){
   if(couponState.busy)return;
   const code=$('couponInput').value.trim().toUpperCase();
   clearCoupon();
+  couponState.code=code;
   if(!code){calcUI();return;}
-  if(!count()||cartBlocked()||deliveryFee()===null){$('couponMessage').textContent='أضف المنتجات واختر مدينة التوصيل أولًا.';calcUI();return;}
-  const key=couponKey(),sequence=++couponState.sequence;couponState.busy=true;$('applyCoupon').disabled=true;$('couponMessage').textContent='جارٍ التحقق من الكود…';
-  try{
-    const response=await fetch('/api/checkout/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...couponCart(),coupon_code:code})});
-    const data=await response.json();
-    if(sequence!==couponState.sequence)return;
-    if(key!==couponKey())throw Error('تغيرت السلة؛ أعد تطبيق الكود.');
-    if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'تعذر تطبيق الكود؛ تحقق من كتابته وشروطه.');
-    if(!data.coupon||!Number.isSafeInteger(data.total)||data.total<0)throw Error('تعذر التحقق من الخصم.');
-    couponState.code=data.coupon.code;couponState.quote=data;couponState.key=key;
-    $('couponMessage').textContent=data.coupon.kind==='free_shipping'?'تم تطبيق التوصيل المجاني.':'تم تطبيق خصم '+data.coupon.percent+'٪ على المنتجات.';
-  }catch(error){if(sequence===couponState.sequence)$('couponMessage').textContent=error.message;}
-  finally{if(sequence===couponState.sequence){couponState.busy=false;$('applyCoupon').disabled=false;calcUI();}}
+  const cart=couponCart();
+  const eligible=prepareCouponQuote(cart);
+  calcUI();
+  if(eligible)await requestCouponQuote(cart,code,couponState.sequence);
 }

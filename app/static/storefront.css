@@ -354,3 +354,11 @@
 }
 .catalogDelivery dt { overflow-wrap: anywhere; }
 .catalogDelivery dd { margin: 0; white-space: nowrap; }
+
+#minimumNote.minimumGap {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #eaf1e7;
+  color: #29453a;
+  font-weight: 700;
+}

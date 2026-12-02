@@ -22,7 +22,7 @@ test('checkout and quote scripts load once before storefront startup',()=>{
   assert.equal(html.split(src).length-1,1);
   assert.ok(html.indexOf('/static/shop-cart-model.js')<html.indexOf(src));
   assert.ok(html.indexOf(src)<html.indexOf('/static/shop.js'));
-  assert.ok(html.includes('src="'+src+'?v=1" defer'));
+  assert.match(html.slice(html.indexOf(src)+src.length),/^\?v=\d+" defer/);
   for(const name of names){
    const re=new RegExp('function '+name+'\\s*\\(');
    assert.match(read(file),re);assert.doesNotMatch(read('shop.js'),re);
