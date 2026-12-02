@@ -332,12 +332,14 @@ def catalog():
         accounts=transfer_accounts.available(conn,cfg)
         banner_items=banners.public(conn)
         appearance=storefront_appearance.public_snapshot(conn)
+    visible_cats = {c['id'] for c in categories}
+    products = [p for p in products if p['cat'] in visible_cats]
     for p in products:
         cfg_options = product_options.read_options(p)
-        packages = product_options.package_options(p)
+        packages = product_options.package_options(p, cfg=cfg_options)
         # Tell the storefront whether the synthetic legacy default is valid, so
         # an unapproved/zero base price is never rendered as a selectable package.
-        p['legacy_default'] = product_options.legacy_default_available(p)
+        p['legacy_default'] = product_options.legacy_default_available(p, cfg_options)
         if not packages:
             p['_not_saleable'] = True
             continue
@@ -349,8 +351,8 @@ def catalog():
             p['price_halalas'] = min(v['price_halalas'] for v in packages)
             p['price_approved'] = 1
         p.pop('options_json', None)
-    visible_cats = {c['id'] for c in categories}
-    products = [p for p in products if p['cat'] in visible_cats and not p.pop('_not_saleable', False)]
+    products = [p for p in products if not p.pop('_not_saleable', False)]
+    visible_product_ids = {p['id'] for p in products}
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     # Public storefront copy is owner-editable; defaults retain the prior display.
     storefront = {
@@ -374,7 +376,7 @@ def catalog():
         },
         'delivery_policy':cfg.get('storefront_delivery_policy','').strip(),
         'returns_policy':cfg.get('storefront_returns_policy','').strip(),
-        'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if any(p['id']==pid for p in products)],
+        'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if pid in visible_product_ids],
     }
     storefront.update(appearance)
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
@@ -526,8 +528,12 @@ def checkout_quote(request: Request, payload: CartQuote):
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
         zone=checkout_rules.delivery_zone(conn, payload.zone_id)
         archived=archived_category_ids(conn);subtotal=0;demand={}
+        products={}
         for line in payload.items:
-            p=checkout_rules.purchasable_product(conn, line.id, archived)
+            # The quote is read-only; reuse a validated row across preparation choices.
+            if line.id not in products:
+                products[line.id]=checkout_rules.purchasable_product(conn, line.id, archived)
+            p=products[line.id]
             _,variant,mods,price=product_options.resolve_priced_line(p,line)
             key=(line.id,line.variant_id);demand[key]=demand.get(key,0)+line.quantity
             if variant['stock'] is not None and demand[key]>variant['stock']:raise HTTPException(409,'الكمية المطلوبة غير متوفرة')
@@ -597,10 +603,11 @@ async def checkout(request: Request, order: Checkout):
                         'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' else None,
                         'message':'تم استرجاع الطلب المسجّل','whatsapp':cfg['whatsapp'] if saved['method']=='whatsapp' else None}
         z = checkout_rules.delivery_zone(conn, order.zone_id)
-        if order.method=='bank' and not (cfg['bank_active']=='1' and transfer_accounts.available(conn,cfg)): raise HTTPException(409,'التحويل غير مفعّل')
+        accounts=transfer_accounts.available(conn,cfg) if order.method=='bank' and cfg['bank_active']=='1' else []
+        if order.method=='bank' and not accounts: raise HTTPException(409,'التحويل غير مفعّل')
         if order.method=='whatsapp' and not (cfg['whatsapp_active']=='1' and cfg['whatsapp']): raise HTTPException(409,'واتساب غير مفعّل')
         if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
-        destination=transfer_accounts.select(conn,cfg,order.transfer_account_id) if order.method=='bank' else {}
+        destination=transfer_accounts.select(conn,cfg,order.transfer_account_id,accounts=accounts) if order.method=='bank' else {}
         lines=[]
         archived_categories=archived_category_ids(conn)
         for line in order.items:
@@ -734,13 +741,14 @@ def admin_data(_: bool=Depends(auth)):
         orders=[dict(r) for r in conn.execute("SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id ORDER BY o.created DESC LIMIT 250")]
         discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
         for saved in orders:saved['discount']=discounts.get(saved['id'])
+        zones=[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')]
         return {'config':config(conn), 'launch_gate_open':ALLOW_CHECKOUT,
                 'transfer_accounts':transfer_accounts.list_accounts(conn),
                 'categories':[{**dict(r),'archived':r['id'] in archived} for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],
                 'products':[{**dict(r), 'options':product_options.read_options(r)} for r in conn.execute('SELECT * FROM products ORDER BY sort')],
                 'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
-                'zones':[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')],
-                'cities':[dict(r) for r in conn.execute("SELECT * FROM zones WHERE district='' ORDER BY city")],
+                'zones':zones,
+                'cities':[z for z in zones if z['district']==''],
                 'orders':orders}
 
 
