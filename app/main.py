@@ -331,9 +331,7 @@ def catalog():
         zones = [dict(r) for r in conn.execute('SELECT * FROM zones WHERE enabled=1 ORDER BY city,district')]
         accounts=transfer_accounts.available(conn,cfg)
         banner_items=banners.public(conn)
-        hero_images=storefront_appearance.public(conn)
-        hero_button=storefront_appearance.public_button(conn)
-        journey_images=storefront_appearance.public_journey(conn)
+        appearance=storefront_appearance.public_snapshot(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p)
@@ -378,12 +376,7 @@ def catalog():
         'returns_policy':cfg.get('storefront_returns_policy','').strip(),
         'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if any(p['id']==pid for p in products)],
     }
-    if hero_button is not None:
-        storefront['hero_button']=hero_button
-    if journey_images:
-        storefront['journey_images']=journey_images
-    if hero_images is not None:
-        storefront['hero_images']=hero_images
+    storefront.update(appearance)
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
@@ -1500,6 +1493,25 @@ def appearance_button(edit: HeroButtonEdit, revision: str, _: bool=Depends(auth)
         before=dict(doc['hero'])
         doc['hero']['button']={'label':label,'enabled':edit.enabled}
         audit(conn,'appearance_button_updated','hero',before,doc['hero'])
+        return storefront_appearance.save(conn,doc)
+
+
+class AppearanceSectionsEdit(BaseModel):
+    hidden: list[Literal['preparationJourney','storeBanners','storePromo','featuredSection']] = Field(default_factory=list,max_length=4)
+    order: list[Literal['preparationJourney','storeBanners','storePromo']] = Field(min_length=3,max_length=3)
+
+
+@app.put('/api/admin/appearance/sections')
+def appearance_sections_edit(edit: AppearanceSectionsEdit, revision: str, _: bool=Depends(auth)):
+    if len(set(edit.order)) != 3:
+        raise HTTPException(400, 'يجب اختيار كل قسم مرة واحدة')
+    with db() as conn:
+        database.begin_write(conn)
+        doc=storefront_appearance.checked(conn,revision)
+        before=dict(doc['hero'])
+        doc['hero']['sections']=edit.order
+        doc['hero']['hidden_sections']=list(dict.fromkeys(edit.hidden))
+        audit(conn,'appearance_sections_updated','layout',before,doc['hero'])
         return storefront_appearance.save(conn,doc)
 
 

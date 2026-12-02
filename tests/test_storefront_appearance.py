@@ -83,3 +83,41 @@ def test_journey_image_publication(client):
     response=client.post(url+'/publish',auth=AUTH,params={'revision':draft['revision']})
     assert response.status_code==200,response.text
     assert client.get('/api/catalog').json()['storefront']['journey_images']=={'journey-1':draft['hero']['journey-1']}
+
+
+def test_section_order_publication(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    params={'revision':doc['revision']}
+    order=['storePromo','preparationJourney','storeBanners']
+    assert client.put(url+'/sections',auth=AUTH,params=params,json={'order':['storePromo']*3}).status_code==400
+    response=client.put(url+'/sections',auth=AUTH,params=params,json={'order':order})
+    assert response.status_code==200,response.text
+    assert 'sections' not in client.get('/api/catalog').json()['storefront']
+    response=client.post(url+'/publish',auth=AUTH,params={'revision':response.json()['revision']})
+    assert response.status_code==200,response.text
+    assert client.get('/api/catalog').json()['storefront']['sections']==order
+
+
+def test_section_visibility_publication(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    payload={'order':['preparationJourney','storeBanners','storePromo'],'hidden':['featuredSection']}
+    response=client.put(url+'/sections',auth=AUTH,params={'revision':doc['revision']},json=payload)
+    assert response.status_code==200,response.text
+    assert 'hidden_sections' not in client.get('/api/catalog').json()['storefront']
+    response=client.post(url+'/publish',auth=AUTH,params={'revision':response.json()['revision']})
+    assert response.status_code==200,response.text
+    assert client.get('/api/catalog').json()['storefront']['hidden_sections']==['featuredSection']
+
+
+def test_public_snapshot_reads_once(monkeypatch):
+    from app import storefront_appearance as appearance
+    calls = []
+    def read(conn):
+        calls.append(conn)
+        return {'published': {'desktop': '/media/' + 'a'*32 + '.webp', 'sections': ['storePromo'], 'hidden_sections': ['featuredSection']}}
+    monkeypatch.setattr(appearance, 'read', read)
+    conn = object()
+    assert appearance.public_snapshot(conn) == {'hero_images': {'desktop': '/media/' + 'a'*32 + '.webp'}, 'sections': ['storePromo'], 'hidden_sections': ['featuredSection']}
+    assert calls == [conn]

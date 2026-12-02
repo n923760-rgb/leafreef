@@ -51,6 +51,8 @@ function renderLanding(catalog){
   )).join('');
   node('storePolicies').hidden=!copy.delivery_policy&&!copy.returns_policy;
   for(const [key,id] of [['delivery_policy','deliveryPolicy'],['returns_policy','returnsPolicy']]){node(id).hidden=!copy[key];node(id+'Text').textContent=copy[key]||'';}
+  if(typeof applySectionLayout==='function')applySectionLayout(copy.sections);
+  if(typeof applySectionVisibility==='function')applySectionVisibility(copy.hidden_sections);
   const contact = node('storeContact');
   if (catalog.contact_url) contact.href = catalog.contact_url;
   else contact.removeAttribute('href');

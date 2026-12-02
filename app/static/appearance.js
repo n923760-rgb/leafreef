@@ -18,12 +18,24 @@
     if(src)img.src=src;else img.removeAttribute('src');
     img.hidden=!src;
   }
+  const defaultOrder='preparationJourney,storeBanners,storePromo';
+  const orderValue=()=>doc?.hero.sections?.join(',')||defaultOrder;
+  const hideIds=['preparationJourney','storeBanners','storePromo','featuredSection'];
+  const hiddenValue=()=>hideIds.filter(id=>el('appearance-hide-'+id).checked);
+  const orderDirty=()=>el('appearanceSectionOrder').value!==orderValue()||hideIds.some(id=>el('appearance-hide-'+id).checked!==!!doc?.hero.hidden_sections?.includes(id));
+  el('appearanceSectionSave').onclick=async()=>{
+    if(busy||!doc)return;
+    busy=true;el('appearanceFields').disabled=true;
+    try{doc=await call('/api/admin/appearance/sections?revision='+encodeURIComponent(doc.revision),'PUT',{order:el('appearanceSectionOrder').value.split(','),hidden:hiddenValue()});status('حُفظ ترتيب الأقسام كمسودة.');}
+    catch(error){status(error.message);}
+    finally{busy=false;el('appearanceFields').disabled=false;}
+  };
   function drawButton(){
     el('appearanceButtonLabel').value=doc.hero.button?.label||'تسوق الآن';
     el('appearanceButtonEnabled').checked=!!doc.hero.button?.enabled;
   }
   function buttonDirty(){
-    return el('appearanceButtonLabel').value!==(doc?.hero.button?.label||'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
+    return orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label||'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
   }
   async function saveButton(){
     if(busy||!doc)return;
@@ -40,7 +52,7 @@
     if((slots.some(slot=>field(slot,'file').files.length)||(doc&&buttonDirty()))&&!confirm('تحديث الصور وإلغاء الاختيارات غير المحفوظة؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
-      doc=await call('/api/admin/appearance');drawButton();
+      doc=await call('/api/admin/appearance');drawButton();el('appearanceSectionOrder').value=orderValue();for(const id of hideIds)el('appearance-hide-'+id).checked=!!doc.hero.hidden_sections?.includes(id);
       for(const slot of slots){field(slot,'file').value='';render(slot);}
       status('يمكنك نشر الصور المحفوظة بعد مراجعتها.');
     }catch(error){status(error.message);}
