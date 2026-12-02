@@ -18,12 +18,29 @@
     if(src)img.src=src;else img.removeAttribute('src');
     img.hidden=!src;
   }
-  async function load(){
-    if(busy)return;
-    if(slots.some(slot=>field(slot,'file').files.length)&&!confirm('تحديث الصور وإلغاء الاختيارات غير المحفوظة؟'))return;
+  function drawButton(){
+    el('appearanceButtonLabel').value=doc.hero.button?.label||'تسوق الآن';
+    el('appearanceButtonEnabled').checked=!!doc.hero.button?.enabled;
+  }
+  function buttonDirty(){
+    return el('appearanceButtonLabel').value!==(doc?.hero.button?.label||'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
+  }
+  async function saveButton(){
+    if(busy||!doc)return;
     busy=true;el('appearanceFields').disabled=true;
     try{
-      doc=await call('/api/admin/appearance');
+      doc=await call('/api/admin/appearance/button?revision='+encodeURIComponent(doc.revision),'PUT',{label:el('appearanceButtonLabel').value,enabled:el('appearanceButtonEnabled').checked});
+      drawButton();status('حُفظ الزر كمسودة.');
+    }catch(error){status(error.message);}
+    finally{busy=false;el('appearanceFields').disabled=false;}
+  }
+  el('appearanceButtonSave').onclick=saveButton;
+  async function load(){
+    if(busy)return;
+    if((slots.some(slot=>field(slot,'file').files.length)||(doc&&buttonDirty()))&&!confirm('تحديث الصور وإلغاء الاختيارات غير المحفوظة؟'))return;
+    busy=true;el('appearanceFields').disabled=true;
+    try{
+      doc=await call('/api/admin/appearance');drawButton();
       for(const slot of slots){field(slot,'file').value='';render(slot);}
       status('يمكنك نشر الصور المحفوظة بعد مراجعتها.');
     }catch(error){status(error.message);}
@@ -49,7 +66,7 @@
   }
   async function publish(action){
     if(busy||!doc)return;
-    if(slots.some(slot=>field(slot,'file').files.length)){status('احفظ الصور المختارة أولًا أو حدّث القائمة.');return;}
+    if(buttonDirty()||slots.some(slot=>field(slot,'file').files.length)){status('احفظ الصور المختارة أولًا أو حدّث القائمة.');return;}
     if(!confirm(action==='publish'?'اعتماد الصور المحفوظة للعملاء؟':'استعادة الصور المنشورة سابقًا؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
@@ -67,6 +84,6 @@
     field(slot,'save').onclick=()=>save(slot);
   }
   window.addEventListener('beforeunload',event=>{
-    if(slots.some(slot=>field(slot,'file').files.length)){event.preventDefault();event.returnValue='';}
+    if((doc&&buttonDirty())||slots.some(slot=>field(slot,'file').files.length)){event.preventDefault();event.returnValue='';}
   });
 })();

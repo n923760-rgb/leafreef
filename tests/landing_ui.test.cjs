@@ -90,3 +90,18 @@ test('text-only hero never renders a product photo',()=>{
  render({products,storefront:{hero_photo_mode:'legacy'}});
  assert.equal(node('landingMedia').hidden,false);
 });
+
+
+test('optional hero CTA exists only when published and enabled, with escaped text',()=>{
+ const {node,render}=fixture();
+ render({products:[],storefront:{}});
+ assert.equal(node('heroActions').innerHTML,'');
+ assert.equal(node('heroActions').hidden,true);
+ render({products:[],storefront:{hero_button:{enabled:true,label:'<b>تسوق</b>'}}});
+ assert.equal(node('heroActions').hidden,false);
+ assert.match(node('heroActions').innerHTML,/href="#catalogStart"/);
+ assert.match(node('heroActions').innerHTML,/&lt;b&gt;تسوق&lt;\/b&gt;/);
+ render({products:[],storefront:{hero_button:{enabled:false,label:'تسوق'}}});
+ assert.equal(node('heroActions').innerHTML,'');
+ assert.equal(node('heroActions').hidden,true);
+});

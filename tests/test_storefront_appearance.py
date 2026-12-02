@@ -55,3 +55,19 @@ def test_publication(client):
     response = client.post(url+'/restore',auth=AUTH,params={'revision':published['revision']})
     assert response.status_code == 200, response.text
     assert client.get('/api/catalog').json()['storefront']['hero_images'] == {}
+
+
+def test_button_publication(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    params={'revision':doc['revision']}
+    payload={'label':'تسوق الآن','enabled':True}
+    assert client.put(url+'/button',params=params,json=payload).status_code==401
+    response=client.put(url+'/button',params=params,json=payload,auth=AUTH)
+    assert response.status_code==200,response.text
+    draft=response.json()
+    assert 'hero_button' not in client.get('/api/catalog').json()['storefront']
+    assert client.put(url+'/button',params=params,json=payload,auth=AUTH).status_code==409
+    response=client.post(url+'/publish',params={'revision':draft['revision']},auth=AUTH)
+    assert response.status_code==200,response.text
+    assert client.get('/api/catalog').json()['storefront']['hero_button']==payload

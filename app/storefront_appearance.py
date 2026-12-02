@@ -16,6 +16,7 @@ def read(conn):
     return {'revision': doc['revision'], 'published': hero.get('published'), 'previous': hero.get('previous'), 'hero': {
         'desktop': hero.get('desktop', ''),
         'mobile': hero.get('mobile', ''),
+        **({'button': hero['button']} if 'button' in hero else {}),
     }}
 
 
@@ -47,9 +48,14 @@ def publish(conn, doc, restore=False):
         target = doc['previous']
     else:
         target = dict(doc['hero'])
-        if not any(target.values()):
+        if not any(target.get(slot) for slot in ('desktop', 'mobile')) and 'button' not in target:
             raise HTTPException(400, 'ارفع صورة قبل النشر')
     if target != doc['published']:
         doc['previous'] = doc['published'] if doc['published'] is not None else {}
         doc['published'] = target
     return save(conn, doc)
+
+
+def public_button(conn):
+    published = read(conn)['published']
+    return published.get('button') if isinstance(published, dict) else None
