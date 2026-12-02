@@ -281,3 +281,5 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 
 .adminPage .appearanceDraftPreview[data-palette="olive"] { background:#faf9f4; color:#3d492b; border-color:#e0e3d5; }
 .adminPage .appearanceDraftPreview[data-palette="olive"] #appearanceDraftButton { background:#3d492b; }
+
+.adminPage .appearanceDraftPreview[data-reading="large"] :is(li,#appearanceDraftButton,.micro) { font-size:17px; }
