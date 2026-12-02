@@ -398,9 +398,7 @@
 .storePage .appearanceHidden { display:none !important; }
 
 /* Shared catalog cards: consistent image area and readable, wrapping actions. */
-.storePage .productsGrid .product { display:flex; flex-direction:column; border-radius:14px; box-shadow:none; }
-.storePage .productsGrid .product .pImage { width:100%; height:auto; aspect-ratio:1/1; background:var(--paper); flex-shrink:0; }
-.storePage .productsGrid .product .pImage img { width:100%; height:100%; object-fit:contain; }
+.storePage .productsGrid .product { border-radius:14px; box-shadow:none; }
 .storePage .productsGrid .productBody { display:flex; flex:1; flex-direction:column; gap:6px; padding:clamp(10px,2vw,16px); }
 .storePage .productsGrid .productBody h3 { min-height:0; overflow-wrap:anywhere; }
 .storePage .productsGrid .weightLabel { margin:0 0 6px; overflow-wrap:anywhere; }
@@ -419,7 +417,7 @@
 
 /* Product details use the same palette and touch targets as catalog cards. */
 .storePage .customerProduct { width:min(480px,calc(100% - 24px)); padding:clamp(14px,4vw,24px); border:1px solid var(--line); background:var(--surface); }
-.storePage .customerProduct #customerProductContent > img { height:auto; aspect-ratio:4/3; max-height:240px; background:var(--paper); border-radius:12px; }
+.storePage .customerProduct #customerProductContent > img { background:var(--paper); border-radius:12px; }
 .storePage .customerProduct h2 { color:var(--green); overflow-wrap:anywhere; }
 .storePage .customerProduct p { color:var(--muted); font-size:14px; line-height:1.7; }
 .storePage .customerProduct .productChoiceGroup { min-width:0; }
