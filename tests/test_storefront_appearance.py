@@ -139,3 +139,21 @@ def test_palette_draft_publish_restore(client):
     response=client.post(url+'/restore',auth=AUTH,params={'revision':response.json()['revision']})
     assert response.status_code==200,response.text
     assert 'palette' not in client.get('/api/catalog').json()['storefront']
+
+
+def test_reading_size_draft_publish_restore(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    params={'revision':doc['revision']}
+    assert client.put(url+'/reading',params=params,json={'reading_size':'large'}).status_code==401
+    assert client.put(url+'/reading',auth=AUTH,params=params,json={'reading_size':'invalid'}).status_code==422
+    response=client.put(url+'/reading',auth=AUTH,params=params,json={'reading_size':'large'})
+    assert response.status_code==200,response.text
+    assert 'reading_size' not in client.get('/api/catalog').json()['storefront']
+    assert client.put(url+'/reading',auth=AUTH,params=params,json={'reading_size':'standard'}).status_code==409
+    response=client.post(url+'/publish',auth=AUTH,params={'revision':response.json()['revision']})
+    assert response.status_code==200,response.text
+    assert client.get('/api/catalog').json()['storefront']['reading_size']=='large'
+    response=client.post(url+'/restore',auth=AUTH,params={'revision':response.json()['revision']})
+    assert response.status_code==200,response.text
+    assert 'reading_size' not in client.get('/api/catalog').json()['storefront']

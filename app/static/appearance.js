@@ -29,6 +29,7 @@
     const image=el('appearanceDraftImage');
     const box=el('appearanceDraftPreview');
     box.classList.toggle('previewMobile',device==='mobile');
+    box.dataset.reading=el('appearanceReading').value==='large'?'large':'standard';
     box.dataset.palette=el('appearancePalette').value==='olive'?'olive':'fresh';
     if(!source.hidden&&source.getAttribute('src')){
       image.src=source.getAttribute('src');image.hidden=false;
@@ -46,7 +47,7 @@
       const item=document.createElement('li');item.textContent=names[id];list.append(item);
     }
   }
-  for(const id of ['appearancePalette','appearancePreviewDevice','appearanceButtonLabel','appearanceButtonEnabled','appearanceSectionOrder',...hideIds.map(id=>'appearance-hide-'+id)]){
+  for(const id of ['appearanceReading','appearancePalette','appearancePreviewDevice','appearanceButtonLabel','appearanceButtonEnabled','appearanceSectionOrder',...hideIds.map(id=>'appearance-hide-'+id)]){
     el(id).addEventListener('input',drawPreview);
   }
   const orderDirty=()=>el('appearanceSectionOrder').value!==orderValue()||hideIds.some(id=>el('appearance-hide-'+id).checked!==!!doc?.hero.hidden_sections?.includes(id));
@@ -70,8 +71,17 @@
     }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=false;}
   };
+  el('appearanceReadingSave').onclick=async()=>{
+    if(busy||!doc)return;
+    busy=true;el('appearanceFields').disabled=true;
+    try{
+      doc=await call('/api/admin/appearance/reading?revision='+encodeURIComponent(doc.revision),'PUT',{reading_size:el('appearanceReading').value});
+      status('حُفظ حجم النصوص كمسودة.');
+    }catch(error){status(error.message);}
+    finally{busy=false;el('appearanceFields').disabled=false;}
+  };
   function buttonDirty(){
-    return el('appearancePalette').value!==(doc?.hero.palette||'fresh')||orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label??'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
+    return el('appearanceReading').value!==(doc?.hero.reading_size||'standard')||el('appearancePalette').value!==(doc?.hero.palette||'fresh')||orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label??'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
   }
   async function saveButton(){
     if(busy||!doc)return;
@@ -88,7 +98,7 @@
     if((slots.some(slot=>field(slot,'file').files.length)||(doc&&buttonDirty()))&&!confirm('تحديث الصور وإلغاء الاختيارات غير المحفوظة؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
-      doc=await call('/api/admin/appearance');el('appearancePalette').value=doc.hero.palette||'fresh';drawButton();el('appearanceSectionOrder').value=orderValue();for(const id of hideIds)el('appearance-hide-'+id).checked=!!doc.hero.hidden_sections?.includes(id);
+      doc=await call('/api/admin/appearance');el('appearanceReading').value=doc.hero.reading_size||'standard';el('appearancePalette').value=doc.hero.palette||'fresh';drawButton();el('appearanceSectionOrder').value=orderValue();for(const id of hideIds)el('appearance-hide-'+id).checked=!!doc.hero.hidden_sections?.includes(id);
       for(const slot of slots){field(slot,'file').value='';render(slot);}
       status('يمكنك نشر الصور المحفوظة بعد مراجعتها.');
     }catch(error){status(error.message);}
