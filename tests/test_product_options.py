@@ -314,3 +314,19 @@ def test_sqlite_restart_keeps_enabled_explicit_product_with_valid_variant(client
     m.start_db()
     assert row(pid)['enabled']==1
     assert client.post('/api/checkout/quote',json={'zone_id':zone,'items':payload['items']}).status_code==409
+
+
+def test_catalog_parses_options_once_per_visible_product(client, monkeypatch):
+    enable(client)
+    original = m.product_options.read_options
+    calls = []
+    def counted(product):
+        calls.append(product['id'])
+        return original(product)
+    monkeypatch.setattr(m.product_options, 'read_options', counted)
+    response = client.get('/api/catalog')
+    assert response.status_code == 200, response.text
+    assert calls
+    assert len(calls) == len(set(calls))
+    assert PID in {p['id'] for p in response.json()['products']}
+    assert {p['id'] for p in response.json()['products']} <= set(calls)

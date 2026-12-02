@@ -81,9 +81,9 @@ def legacy_default_available(product, cfg=None):
     return bool(_value(product, 'price_approved')) and bool(price) and price > 0
 
 
-def package_options(product, include_unavailable=False):
-    """Return only saleable, explicitly enabled packages for the product."""
-    cfg = read_options(product)
+def package_options(product, include_unavailable=False, *, cfg=None):
+    """Return saleable packages; callers may reuse an already parsed options document."""
+    cfg = read_options(product) if cfg is None else cfg
     variants = [v for v in cfg['variants'] if v.get('enabled') and v.get('price_halalas', 0) > 0]
     if not include_unavailable:
         variants = [v for v in variants if v.get('stock') != 0]

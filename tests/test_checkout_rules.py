@@ -68,3 +68,31 @@ def test_quote_does_not_reserve_inventory_and_checkout_uses_same_price(client):
 
 def test_postgres_quote_does_not_reserve_inventory_and_checkout_uses_same_price(pg_client):
     inventory_scenario(pg_client)
+
+
+def test_quote_reuses_product_lookup_for_distinct_preparations(client, monkeypatch):
+    zone = enable(client, 'whatsapp')
+    pid = 'BAS-ONI-150'
+    response = client.put('/api/admin/products/'+pid, auth=AUTH, json={'options': {
+        'revision': 0, 'stock': 3, 'variants': [], 'modifiers': [
+            {'id': 'cut', 'name': 'شرائح', 'extra_halalas': 100, 'enabled': True}]}})
+    assert response.status_code == 200, response.text
+    original = m.checkout_rules.purchasable_product
+    calls = []
+    def counted(conn, product_id, archived):
+        calls.append(product_id)
+        return original(conn, product_id, archived)
+    monkeypatch.setattr(m.checkout_rules, 'purchasable_product', counted)
+    items = [{'id': pid, 'quantity': 1}, {'id': pid, 'quantity': 2, 'modifier_ids': ['cut']}]
+    response = client.post('/api/checkout/quote', json={'zone_id': zone, 'items': items})
+    assert response.status_code == 200, response.text
+    assert response.json()['subtotal'] == 1850
+    assert calls == [pid]
+    calls.clear()
+    items[1]['quantity'] = 3
+    response = client.post('/api/checkout/quote', json={'zone_id': zone, 'items': items})
+    assert response.status_code == 409
+    assert calls == [pid]
+    data = client.get('/api/admin/data', auth=AUTH).json()
+    assert next(p for p in data['products'] if p['id'] == pid)['options']['stock'] == 3
+    assert data['orders'] == []

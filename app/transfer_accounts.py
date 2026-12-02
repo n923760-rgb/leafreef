@@ -38,8 +38,8 @@ def list_accounts(conn,enabled_only=False):
 def available(conn,cfg):
     return list_accounts(conn,True)
 
-def select(conn,cfg,account_id):
-    accounts=available(conn,cfg)
+def select(conn,cfg,account_id,*,accounts=None):
+    accounts=available(conn,cfg) if accounts is None else accounts
     if not account_id and len(accounts)==1:return accounts[0]
     selected=next((a for a in accounts if a['id']==account_id),None)
     if not selected:raise HTTPException(409,'اختر حساب تحويل متاحًا؛ ربما تغيرت الحسابات منذ فتح الصفحة')
