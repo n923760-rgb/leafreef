@@ -362,3 +362,24 @@
   color: #29453a;
   font-weight: 700;
 }
+
+/* Owner-controlled preparation story; hidden until real content is approved. */
+.preparationJourney {
+  margin-block: 12px 18px;
+  padding: clamp(12px, 3vw, 22px);
+  border: 1px solid #dce6d6;
+  border-radius: 16px;
+  background: #f7faf3;
+  color: #24492f;
+}
+.preparationJourney[hidden] { display: none; }
+.preparationJourney h2 { margin: 0 0 10px; font-size: 20px; overflow-wrap: anywhere; }
+.preparationJourney ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 8px 20px;
+  margin: 0;
+  padding-inline-start: 1.5em;
+}
+.preparationJourney li { padding: 4px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.preparationJourney li::marker { color: #376748; font-weight: 700; }

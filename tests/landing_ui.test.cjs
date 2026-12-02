@@ -47,3 +47,18 @@ test('footer restores defaults and removes an account link after clearing',()=>{
   assert.equal(node('storeSocial').hidden,true);
   assert.equal(node('storeSocial-tiktok').href,undefined);
 });
+
+test('preparation journey is opt-in, escapes owner steps and clears when hidden',()=>{
+  const {node,render}=fixture();
+  render({products:[],storefront:{}});
+  assert.equal(node('preparationJourney').hidden,true);
+  render({products:[],storefront:{journey_enabled:true,journey_title:'<b>رحلتنا</b>',journey_steps:['اختيار','<img onerror=x>']}});
+  assert.equal(node('preparationJourney').hidden,false);
+  assert.equal(node('journeyTitle').textContent,'<b>رحلتنا</b>');
+  assert.equal(node('journeySteps').innerHTML,'<li>اختيار</li><li>&lt;img onerror=x&gt;</li>');
+  render({products:[],storefront:{journey_enabled:false,journey_steps:['اختيار']}});
+  assert.equal(node('preparationJourney').hidden,true);
+  assert.equal(node('journeySteps').innerHTML,'');
+  render({products:[],storefront:{journey_enabled:true,journey_steps:[' ']}});
+  assert.equal(node('preparationJourney').hidden,true);
+});

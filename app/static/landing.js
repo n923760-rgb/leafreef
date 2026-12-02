@@ -1,6 +1,11 @@
 'use strict';
 function renderLanding(catalog){
   const node=id=>document.getElementById(id),copy=catalog.storefront||{};
+  const journeySteps=(copy.journey_steps||[]).filter(step=>typeof step==='string'&&step.trim());
+  const journeyVisible=copy.journey_enabled===true&&journeySteps.length>0;
+  node('preparationJourney').hidden=!journeyVisible;
+  node('journeyTitle').textContent=copy.journey_title?.trim()||'رحلة التجهيز';
+  node('journeySteps').innerHTML=journeyVisible?journeySteps.map(step=>`<li>${esc(step)}</li>`).join(''):'';
   const media = node('landingMedia');
   const photographedProduct = catalog.products.find(product => product.image);
   media.hidden = !photographedProduct;
