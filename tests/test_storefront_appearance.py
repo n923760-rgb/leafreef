@@ -71,3 +71,15 @@ def test_button_publication(client):
     response=client.post(url+'/publish',params={'revision':draft['revision']},auth=AUTH)
     assert response.status_code==200,response.text
     assert client.get('/api/catalog').json()['storefront']['hero_button']==payload
+
+
+def test_journey_image_publication(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    response=client.post(url+'/hero/journey-1/image',auth=AUTH,params={'revision':doc['revision']},files={'image':('a.png',png(),'image/png')})
+    assert response.status_code==200,response.text
+    draft=response.json()
+    assert 'journey_images' not in client.get('/api/catalog').json()['storefront']
+    response=client.post(url+'/publish',auth=AUTH,params={'revision':draft['revision']})
+    assert response.status_code==200,response.text
+    assert client.get('/api/catalog').json()['storefront']['journey_images']=={'journey-1':draft['hero']['journey-1']}

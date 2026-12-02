@@ -7,7 +7,8 @@ from fastapi import HTTPException
 from . import config_documents
 
 KEY = 'storefront_appearance_v1'
-Slot = Literal['desktop', 'mobile']
+Slot = Literal['desktop', 'mobile', 'journey-1', 'journey-2', 'journey-3', 'journey-4']
+JOURNEY_SLOTS = ('journey-1', 'journey-2', 'journey-3', 'journey-4')
 
 
 def read(conn):
@@ -16,6 +17,7 @@ def read(conn):
     return {'revision': doc['revision'], 'published': hero.get('published'), 'previous': hero.get('previous'), 'hero': {
         'desktop': hero.get('desktop', ''),
         'mobile': hero.get('mobile', ''),
+        **{slot: hero[slot] for slot in JOURNEY_SLOTS if slot in hero},
         **({'button': hero['button']} if 'button' in hero else {}),
     }}
 
@@ -48,7 +50,7 @@ def publish(conn, doc, restore=False):
         target = doc['previous']
     else:
         target = dict(doc['hero'])
-        if not any(target.get(slot) for slot in ('desktop', 'mobile')) and 'button' not in target:
+        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target:
             raise HTTPException(400, 'ارفع صورة قبل النشر')
     if target != doc['published']:
         doc['previous'] = doc['published'] if doc['published'] is not None else {}
@@ -59,3 +61,12 @@ def publish(conn, doc, restore=False):
 def public_button(conn):
     published = read(conn)['published']
     return published.get('button') if isinstance(published, dict) else None
+
+
+def public_journey(conn):
+    published = read(conn)['published']
+    if not isinstance(published, dict):
+        return {}
+    return {slot: value for slot in JOURNEY_SLOTS
+            if isinstance(value := published.get(slot), str)
+            and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}

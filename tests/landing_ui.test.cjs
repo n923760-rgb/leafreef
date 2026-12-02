@@ -105,3 +105,11 @@ test('optional hero CTA exists only when published and enabled, with escaped tex
  assert.equal(node('heroActions').innerHTML,'');
  assert.equal(node('heroActions').hidden,true);
 });
+
+
+test('journey renders only validated published image paths',()=>{
+ const {node,render}=fixture();
+ render({products:[],storefront:{journey_enabled:true,journey_steps:['اختيار','تجهيز'],journey_images:{'journey-1':'/media/'+ 'a'.repeat(32)+'.webp','journey-2':'https://invalid.example/image'}}});
+ assert.match(node('journeySteps').innerHTML,/class="journeyPhoto"/);
+ assert.doesNotMatch(node('journeySteps').innerHTML,/invalid.example/);
+});

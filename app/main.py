@@ -333,6 +333,7 @@ def catalog():
         banner_items=banners.public(conn)
         hero_images=storefront_appearance.public(conn)
         hero_button=storefront_appearance.public_button(conn)
+        journey_images=storefront_appearance.public_journey(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p)
@@ -379,6 +380,8 @@ def catalog():
     }
     if hero_button is not None:
         storefront['hero_button']=hero_button
+    if journey_images:
+        storefront['journey_images']=journey_images
     if hero_images is not None:
         storefront['hero_images']=hero_images
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
