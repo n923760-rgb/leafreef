@@ -1,9 +1,14 @@
 'use strict';
 // Shared catalog presentation and search for the storefront and landing page.
+// Package eligibility is shared by catalog, product details and cart.
+function legacyDefaultAvailable(p){return p.options?.package_mode!=='explicit'&&p.legacy_default!==false;}
+function availablePackages(p){
+  const o=p.options||{},variants=(o.variants||[]).filter(v=>v.enabled&&Number.isInteger(v.price_halalas)&&v.price_halalas>0);
+  return legacyDefaultAvailable(p)?[{id:'default',name:'العبوة الأساسية',weight:p.weight,price_halalas:p.price_halalas,stock:o.stock},...variants]:variants;
+}
 function catalogPriceInfo(p){
   const o=p.options||{};
-  const variants=(o.variants||[]).filter(v=>v.enabled&&Number.isInteger(v.price_halalas)&&v.price_halalas>0);
-  const packages=(o.package_mode==='explicit'||p.legacy_default===false)?variants:[{id:'default',price_halalas:p.price_halalas,stock:o.stock},...variants];
+  const packages=availablePackages(p);
   const prices=[];
   for(const pack of packages){
     if(pack.stock===0||!Number.isInteger(pack.price_halalas)||pack.price_halalas<=0)continue;
@@ -19,9 +24,7 @@ function catalogPriceMarkup(p){
 }
 function weightLabel(weight,unit){return unit==='بوكس'?weight+' بوكس':weight>=1000?new Intl.NumberFormat('ar-SA',{maximumFractionDigits:3}).format(weight/1000)+' كجم':weight+' جم';}
 function catalogPackageLabel(product){
-  const options=product.options||{};
-  const variants=(options.variants||[]).filter(v=>v.enabled&&Number.isInteger(v.price_halalas)&&v.price_halalas>0);
-  const packages=(options.package_mode==='explicit'||product.legacy_default===false)?variants:[product,...variants];
+  const packages=availablePackages(product);
   const weights=[...new Set(packages.map(p=>p.weight).filter(w=>Number.isFinite(w)&&w>0))];
   if(weights.length>1)return 'أحجام عبوات متعددة';
   if(weights.length===1)return weightLabel(weights[0],product.unit)+' / عبوة';

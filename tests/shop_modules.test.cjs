@@ -21,7 +21,7 @@ test('storefront modules load once in dependency order before startup',()=>{
   const pos=html.indexOf(src);assert.ok(pos>previous);previous=pos;
  }
  for(const [file,names] of [['shop-catalog.js',['catalogPriceInfo','renderProductCard','normalizeSearch']],['shop-cart-model.js',['decodeKey','resolveChoice','cartItems','cartBlocked']]]){
-  assert.ok(html.includes('src="/static/'+file+'?v='+(file==='shop-catalog.js'?'2':'1')+'" defer'));
+  assert.ok(html.includes('src="/static/'+file+'?v='+(file==='shop-catalog.js'?'3':'2')+'" defer'));
   for(const name of names){
    const re=new RegExp('function '+name+'\\s*\\(');
    assert.match(read(file),re);assert.doesNotMatch(read('shop.js'),re);
@@ -30,7 +30,7 @@ test('storefront modules load once in dependency order before startup',()=>{
 });
 test('cart model preserves shared package stock and price snapshots without UI dependencies',()=>{
  const ctx=vm.createContext({app:{catalog:{products:[{id:'p',name:'خضار',enabled:true,weight:150,unit:'جم',price_halalas:550,options:{stock:1,variants:[],modifiers:[{id:'cut',name:'مكعبات',enabled:true,extra_halalas:100}]}}]},cart:{p:{qty:1,unit_halalas:550},'p|default|cut':{qty:1,unit_halalas:650}}}});
- vm.runInContext(read('shop-cart-model.js'),ctx);
+ for(const name of ['shop-catalog.js','shop-cart-model.js'])vm.runInContext(read(name),ctx);
  const run=code=>vm.runInContext(code,ctx);
  assert.equal(run('count()'),2);
  assert.equal(run('subtotal()'),1200);
@@ -59,5 +59,18 @@ test('legacy default is only shown, priced and resolved when approved',()=>{
 test('shop.js delegates the synthetic legacy default to the shared predicate',()=>{
  const src=read('shop.js');
  assert.match(src,/const legacyDefault=legacyDefaultAvailable\(p\);/);
- assert.match(src,/const packages=legacyDefault\?/);
+ assert.match(src,/packages=availablePackages\(p\)/);
+});
+
+test('all package consumers use the same explicit package eligibility',()=>{
+ const ctx=vm.createContext({Intl});
+ for(const name of ['shop-catalog.js','shop-cart-model.js'])vm.runInContext(read(name),ctx);
+ ctx.product={id:'p',enabled:true,weight:100,unit:'جم',price_halalas:999,options:{package_mode:'explicit',variants:[{id:'good',enabled:true,weight:250,price_halalas:700},{id:'disabled',enabled:false,weight:500,price_halalas:800},{id:'bad',enabled:true,weight:750,price_halalas:7.5}]}};
+ ctx.app={catalog:{products:[ctx.product]},cart:{}};
+ const run=code=>vm.runInContext(code,ctx);
+ assert.equal(run("availablePackages(product).map(v=>v.id).join(',')"),'good');
+ assert.equal(run('catalogPriceInfo(product).price'),700);
+ assert.equal(run('catalogPackageLabel(product)'),'250 جم / عبوة');
+ assert.equal(run("resolveChoice('p|bad')"),null);
+ assert.equal(run("resolveChoice('p|good').price_halalas"),700);
 });

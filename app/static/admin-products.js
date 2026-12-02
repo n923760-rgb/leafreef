@@ -151,11 +151,7 @@ async function saveProduct(){
   if(file){
     const fd=new FormData();fd.append('image',file);
     const url='/api/admin/products/'+encodeURIComponent(editingId)+'/image';
-    const send=async()=>{
-      const headers={};if(typeof ensureCsrfToken==='function'){const t=await ensureCsrfToken();if(t)headers['X-CSRF-Token']=t;}
-      return fetch(url,{method:'POST',headers,body:fd});
-    };
-    const r=await (typeof csrfRetry==='function'?csrfRetry(send):send()).catch(()=>{throw Error('حُفظت بيانات المنتج، لكن تعذر رفع الصورة. أعد المحاولة لرفعها.');});
+    const r=await adminFetch(url,'POST',fd).catch(()=>{throw Error('حُفظت بيانات المنتج، لكن تعذر رفع الصورة. أعد المحاولة لرفعها.');});
     let response;try{response=await r.json()}catch{response={}};
     if(!r.ok)throw Error((response.detail||'فشل رفع الصورة')+'؛ تم حفظ بيانات المنتج الأخرى');
   }
