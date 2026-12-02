@@ -362,6 +362,7 @@ def catalog():
         'about_title':cfg.get('storefront_about_title','').strip(),
         'order_title':cfg.get('storefront_order_title','').strip(),
         'order_steps':cfg.get('storefront_order_steps','').splitlines(),
+        'hero_photo_mode': 'none' if cfg.get('storefront_hero_photo_mode') == 'none' else 'legacy',
         'journey_title':cfg.get('storefront_journey_title','').strip(),
         'journey_steps':cfg.get('storefront_journey_steps','').splitlines(),
         'journey_enabled':cfg.get('storefront_journey_enabled')=='1',
@@ -769,6 +770,7 @@ class AdminConfig(BaseModel):
     storefront_about_title: str = Field(default='', max_length=60)
     storefront_order_title: str = Field(default='', max_length=60)
     storefront_order_steps: str = Field(default='', max_length=420)
+    storefront_hero_photo_mode: Literal['legacy', 'none'] = 'legacy'
     storefront_journey_title: str = Field(default='', max_length=60)
     storefront_journey_steps: str = Field(default='', max_length=420)
     storefront_journey_enabled: bool = False
@@ -814,6 +816,7 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
         'storefront_promo_title', 'storefront_promo_text', 'storefront_promo_enabled',
         'storefront_about', 'storefront_featured_ids', 'storefront_delivery_policy', 'storefront_returns_policy',
         'storefront_about_title', 'storefront_order_title', 'storefront_order_steps',
+        'storefront_hero_photo_mode',
         'storefront_journey_title', 'storefront_journey_steps', 'storefront_journey_enabled',
         *(f'storefront_{platform}_url' for platform in SOCIAL_PLATFORMS),
     )
