@@ -11,6 +11,8 @@ Slot = Literal['desktop', 'mobile', 'journey-1', 'journey-2', 'journey-3', 'jour
 JOURNEY_SLOTS = ('journey-1', 'journey-2', 'journey-3', 'journey-4')
 HERO_SLOTS = ('desktop', 'mobile')
 DRAFT_FIELDS = ('hidden_sections', 'sections', 'reading_size', 'palette', 'button')
+SECTION_IDS = frozenset(('preparationJourney', 'storeBanners', 'storePromo'))
+HIDEABLE_IDS = SECTION_IDS | {'featuredSection'}
 
 
 def _images(snapshot, slots):
@@ -94,11 +96,21 @@ def public_snapshot(conn):
     journey = _images(published, JOURNEY_SLOTS)
     if journey:
         result['journey_images'] = journey
-    for source, target in (('button', 'hero_button'), ('sections', 'sections')):
-        if published.get(source) is not None:
-            result[target] = published[source]
-    if published.get('hidden_sections'):
-        result['hidden_sections'] = published['hidden_sections']
+    # Ignore malformed stored settings rather than break rendering or expose
+    # unrecognized section identifiers. Keep draft and stored history intact.
+    button = published.get('button')
+    if isinstance(button, dict):
+        label, enabled = button.get('label'), button.get('enabled')
+        if isinstance(label, str) and len(label) <= 40 and isinstance(enabled, bool) and (not enabled or label.strip()):
+            result['hero_button'] = {'label': label, 'enabled': enabled}
+    sections = published.get('sections')
+    if isinstance(sections, list) and len(sections) == len(SECTION_IDS) and all(isinstance(x, str) for x in sections) and set(sections) == SECTION_IDS:
+        result['sections'] = sections
+    hidden = published.get('hidden_sections')
+    if isinstance(hidden, list):
+        valid_hidden = list(dict.fromkeys(x for x in hidden if isinstance(x, str) and x in HIDEABLE_IDS))
+        if valid_hidden:
+            result['hidden_sections'] = valid_hidden
     if published.get('palette') in ('fresh', 'olive'):
         result['palette'] = published['palette']
     if published.get('reading_size') in ('standard', 'large'):

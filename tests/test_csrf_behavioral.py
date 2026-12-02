@@ -162,3 +162,22 @@ def test_multipart_mutation_without_metadata_is_rejected(client):
         "/api/admin/products/does-not-exist/image", auth=AUTH,
         files={"image": ("a.png", b"not-an-image", "image/png")},
     ).status_code == 403
+
+
+@pytest.mark.parametrize('headers', [{'Origin':'https://evil.example'}, {'Sec-Fetch-Site':'cross-site'}, {}])
+def test_early_csrf_rejections_have_security_headers(client, headers):
+    response = client.post('/api/admin/banners', auth=AUTH, json={}, headers=headers)
+    assert response.status_code == 403
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['x-content-type-options'] == 'nosniff'
+    assert response.headers['x-frame-options'] == 'DENY'
+    assert response.headers['x-robots-tag'] == 'noindex'
+    assert (RETRY_HEADER in response.headers) == (not headers)
+
+
+def test_private_static_shells_are_not_cached(client):
+    for path in ('/static/admin.html', '/static/status.html'):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers['cache-control'] == 'no-store'
+    assert client.get('/static/status.html').headers['referrer-policy'] == 'no-referrer'

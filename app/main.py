@@ -194,13 +194,25 @@ async def auth(request: Request):
     return True
 
 
+def apply_security_headers(req: Request, resp):
+    path = req.url.path
+    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/static/status.html', '/static/admin.html'}
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/static/status.html'} else 'strict-origin-when-cross-origin'
+    resp.headers['X-Frame-Options'] = 'DENY'
+    if private or path == '/static/index.html':
+        resp.headers['X-Robots-Tag'] = 'noindex'
+    resp.headers['Cache-Control'] = 'no-store' if private else 'public, max-age=300'
+    return resp
+
+
 @app.middleware('http')
 async def security_headers(req: Request, call_next):
     if req.url.path.startswith('/api/admin/') and req.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
         # Browser fetch metadata is unambiguous: an admin mutation is never
         # legitimate from a cross-site or same-site (subdomain) context.
         if not csrf.site_allowed(req.headers.get('sec-fetch-site')):
-            return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
+            return apply_security_headers(req, JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403))
         origin = req.headers.get('origin')
         if origin is not None:
             if not csrf.same_origin(
@@ -209,22 +221,15 @@ async def security_headers(req: Request, call_next):
                 request_host=req.headers.get('host', ''),
                 public_url=PUBLIC_URL,
             ):
-                return JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403)
+                return apply_security_headers(req, JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403))
         else:
             # No browser Origin: require an explicit, short-lived CSRF token.
             if not _csrf_token_valid(req.headers.get('x-csrf-token', '')):
-                return JSONResponse(
+                return apply_security_headers(req, JSONResponse(
                     {'detail': 'مطلوب رمز CSRF'}, status_code=403,
-                    headers={'X-Leafreef-CSRF-Error': 'token-required', 'Cache-Control': 'no-store'},
-                )
-    resp = await call_next(req)
-    resp.headers['X-Content-Type-Options'] = 'nosniff'
-    resp.headers['Referrer-Policy'] = 'no-referrer' if req.url.path == '/status' else 'strict-origin-when-cross-origin'
-    resp.headers['X-Frame-Options'] = 'DENY'
-    if req.url.path.startswith(('/admin', '/api/')) or req.url.path in {'/status', '/static/status.html', '/static/admin.html', '/static/index.html'}:
-        resp.headers['X-Robots-Tag'] = 'noindex'
-    resp.headers['Cache-Control'] = 'no-store' if req.url.path == '/status' or req.url.path.startswith('/api/') or req.url.path.startswith('/admin') else 'public, max-age=300'
-    return resp
+                    headers={'X-Leafreef-CSRF-Error': 'token-required'},
+                ))
+    return apply_security_headers(req, await call_next(req))
 
 
 def storefront_url():
@@ -1535,7 +1540,7 @@ def appearance_button(edit: HeroButtonEdit, revision: str, _: bool=Depends(auth)
 
 
 class AppearanceSectionsEdit(BaseModel):
-    hidden: list[Literal['preparationJourney','storeBanners','storePromo','featuredSection']] = Field(default_factory=list,max_length=4)
+    hidden: list[Literal['preparationJourney','storeBanners','storePromo','featuredSection']] | None = Field(default=None,max_length=4)
     order: list[Literal['preparationJourney','storeBanners','storePromo']] = Field(min_length=3,max_length=3)
 
 
@@ -1548,7 +1553,8 @@ def appearance_sections_edit(edit: AppearanceSectionsEdit, revision: str, _: boo
         doc=storefront_appearance.checked(conn,revision)
         before=dict(doc['hero'])
         doc['hero']['sections']=edit.order
-        doc['hero']['hidden_sections']=list(dict.fromkeys(edit.hidden))
+        if edit.hidden is not None:
+            doc['hero']['hidden_sections']=list(dict.fromkeys(edit.hidden))
         audit(conn,'appearance_sections_updated','layout',before,doc['hero'])
         return storefront_appearance.save(conn,doc)
 
