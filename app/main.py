@@ -331,6 +331,7 @@ def catalog():
         zones = [dict(r) for r in conn.execute('SELECT * FROM zones WHERE enabled=1 ORDER BY city,district')]
         accounts=transfer_accounts.available(conn,cfg)
         banner_items=banners.public(conn)
+        hero_images=storefront_appearance.public(conn)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p)
@@ -375,6 +376,8 @@ def catalog():
         'returns_policy':cfg.get('storefront_returns_policy','').strip(),
         'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if any(p['id']==pid for p in products)],
     }
+    if hero_images is not None:
+        storefront['hero_images']=hero_images
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
@@ -1473,6 +1476,17 @@ async def appearance_image(slot: storefront_appearance.Slot, revision: str, imag
             audit(conn,'appearance_image_updated',slot,old,doc['hero'])
             result=storefront_appearance.save(conn,doc)
     return result
+
+
+@app.post('/api/admin/appearance/{action}')
+def appearance_publish(action: Literal['publish','restore'], revision: str, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc=storefront_appearance.checked(conn,revision)
+        before=doc['published']
+        result=storefront_appearance.publish(conn,doc,restore=action=='restore')
+        audit(conn,'appearance_'+action,'hero',before,result['published'])
+        return result
 
 
 @app.get('/api/admin/notifications/whatsapp')

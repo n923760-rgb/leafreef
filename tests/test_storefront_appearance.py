@@ -38,3 +38,20 @@ def test_appearance_sqlite(client):
 
 def test_appearance_postgres(pg_client):
     lifecycle(pg_client)
+
+
+def test_publication(client):
+    url = '/api/admin/appearance'
+    doc = client.get(url, auth=AUTH).json()
+    doc = client.post(url+'/hero/desktop/image', auth=AUTH,
+                      params={'revision':doc['revision']},
+                      files={'image':('a.png',png(),'image/png')}).json()
+    assert 'hero_images' not in client.get('/api/catalog').json()['storefront']
+    response = client.post(url+'/publish', auth=AUTH, params={'revision':doc['revision']})
+    assert response.status_code == 200, response.text
+    published = response.json()
+    assert client.get('/api/catalog').json()['storefront']['hero_images'] == {'desktop':doc['hero']['desktop']}
+    assert client.post(url+'/restore',auth=AUTH,params={'revision':doc['revision']}).status_code == 409
+    response = client.post(url+'/restore',auth=AUTH,params={'revision':published['revision']})
+    assert response.status_code == 200, response.text
+    assert client.get('/api/catalog').json()['storefront']['hero_images'] == {}

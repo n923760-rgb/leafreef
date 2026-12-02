@@ -1,4 +1,5 @@
 """Private appearance media document; publication is a separate operation."""
+import re
 from typing import Literal
 
 from fastapi import HTTPException
@@ -12,7 +13,7 @@ Slot = Literal['desktop', 'mobile']
 def read(conn):
     doc = config_documents.read(conn, KEY)
     hero = doc['items'][0] if doc['items'] else {}
-    return {'revision': doc['revision'], 'hero': {
+    return {'revision': doc['revision'], 'published': hero.get('published'), 'previous': hero.get('previous'), 'hero': {
         'desktop': hero.get('desktop', ''),
         'mobile': hero.get('mobile', ''),
     }}
@@ -26,5 +27,29 @@ def checked(conn, revision):
 
 
 def save(conn, doc):
-    config_documents.write_items(conn, KEY, [doc['hero']])
+    config_documents.write_items(conn, KEY, [{**doc['hero'], 'published': doc['published'], 'previous': doc['previous']}])
     return read(conn)
+
+
+def public(conn):
+    published = read(conn)['published']
+    if not isinstance(published, dict):
+        return None
+    return {slot: value for slot in ('desktop', 'mobile')
+            if isinstance(value := published.get(slot), str)
+            and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', value)}
+
+
+def publish(conn, doc, restore=False):
+    if restore:
+        if doc['previous'] is None:
+            raise HTTPException(409, 'لا يوجد إصدار سابق')
+        target = doc['previous']
+    else:
+        target = dict(doc['hero'])
+        if not any(target.values()):
+            raise HTTPException(400, 'ارفع صورة قبل النشر')
+    if target != doc['published']:
+        doc['previous'] = doc['published'] if doc['published'] is not None else {}
+        doc['published'] = target
+    return save(conn, doc)
