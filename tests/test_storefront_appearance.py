@@ -116,10 +116,10 @@ def test_public_snapshot_reads_once(monkeypatch):
     calls = []
     def read(conn):
         calls.append(conn)
-        return {'published': {'desktop': '/media/' + 'a'*32 + '.webp', 'sections': ['storePromo'], 'hidden_sections': ['featuredSection']}}
+        return {'published': {'desktop': '/media/' + 'a'*32 + '.webp', 'sections': ['storePromo', 'preparationJourney', 'storeBanners'], 'hidden_sections': ['featuredSection']}}
     monkeypatch.setattr(appearance, 'read', read)
     conn = object()
-    assert appearance.public_snapshot(conn) == {'hero_images': {'desktop': '/media/' + 'a'*32 + '.webp'}, 'sections': ['storePromo'], 'hidden_sections': ['featuredSection']}
+    assert appearance.public_snapshot(conn) == {'hero_images': {'desktop': '/media/' + 'a'*32 + '.webp'}, 'sections': ['storePromo', 'preparationJourney', 'storeBanners'], 'hidden_sections': ['featuredSection']}
     assert calls == [conn]
 
 
@@ -157,3 +157,28 @@ def test_reading_size_draft_publish_restore(client):
     response=client.post(url+'/restore',auth=AUTH,params={'revision':response.json()['revision']})
     assert response.status_code==200,response.text
     assert 'reading_size' not in client.get('/api/catalog').json()['storefront']
+
+
+def test_order_only_edit_preserves_hidden_sections_and_explicit_empty_clears(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    order=['preparationJourney','storeBanners','storePromo']
+    for payload in ({'order':order,'hidden':['featuredSection']}, {'order':list(reversed(order))}, {'order':order,'hidden':[]}):
+        response=client.put(url+'/sections',auth=AUTH,params={'revision':doc['revision']},json=payload)
+        assert response.status_code==200,response.text
+        doc=response.json()
+        assert doc['hero']['hidden_sections']==payload.get('hidden',['featuredSection'])
+
+
+def test_public_snapshot_filters_malformed_stored_configuration(monkeypatch):
+    from app import storefront_appearance as appearance
+    monkeypatch.setattr(appearance,'read',lambda conn:{'published':{
+        'desktop':'https://unexpected.example/image.webp',
+        'mobile':'/media/'+'a'*32+'.webp',
+        'button':{'label':'تسوق','enabled':'yes'},
+        'sections':['storePromo',{},'storeBanners'],
+        'hidden_sections':['featuredSection','unknown','featuredSection',{}],
+        'palette':'unknown','reading_size':'unknown'}})
+    assert appearance.public_snapshot(object())=={
+        'hero_images':{'mobile':'/media/'+'a'*32+'.webp'},
+        'hidden_sections':['featuredSection']}
