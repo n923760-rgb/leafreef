@@ -12,7 +12,7 @@ test('settings controller loads once before admin startup and owns its functions
  assert.equal(html.split(src).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
  assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
- assert.ok(html.includes('src="'+src+'?v=2" defer'));
+ assert.ok(html.includes('src="'+src+'?v=3" defer'));
  for(const name of ['drawConfig','previewStorefrontCopy','saveSettings']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-settings.js'),re);
@@ -29,6 +29,7 @@ test('settings save requires launch confirmation and suppresses overlapping subm
  await vm.runInContext('saveSettings()',ctx);
  assert.equal(calls.length,0);
  ctx.confirm=()=>true;
+ $('cfg-storefront_hero_photo_mode').value='none';
  $('cfg-storefront_journey_title').value=' رحلة التجهيز ';
  $('cfg-storefront_journey_steps').value='اختيار\nتجهيز';
  $('cfg-storefront_journey_enabled').checked=true;
@@ -38,6 +39,7 @@ test('settings save requires launch confirmation and suppresses overlapping subm
  assert.equal(calls[0][0],'/api/admin/config');
  assert.equal(calls[0][1],'PUT');
  assert.equal(calls[0][2].minimum_halalas,5000);
+ assert.equal(calls[0][2].storefront_hero_photo_mode,'none');
  assert.equal(calls[0][2].shop_active,true);
  assert.equal(calls[0][2].storefront_journey_title,'رحلة التجهيز');
  assert.equal(calls[0][2].storefront_journey_steps,'اختيار\nتجهيز');

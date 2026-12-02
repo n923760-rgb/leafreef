@@ -8,8 +8,8 @@ function renderLanding(catalog){
   node('journeySteps').innerHTML=journeyVisible?journeySteps.map(step=>`<li>${esc(step)}</li>`).join(''):'';
   const media = node('landingMedia');
   const ids=copy.featured_ids||[],selected=ids.map(id=>catalog.products.find(p=>p.id===id)).filter(Boolean);
-  const photographedProduct = selected.find(product => product.image)
-    || catalog.products.find(product => product.image);
+  const photographedProduct = copy.hero_photo_mode === 'none' ? null : (
+    selected.find(product => product.image) || catalog.products.find(product => product.image));
   media.hidden = !photographedProduct;
   media.innerHTML = photographedProduct
     ? `<img class="landingPhoto" src="${esc(photographedProduct.image)}" alt="${esc(photographedProduct.name)}" fetchpriority="high">`

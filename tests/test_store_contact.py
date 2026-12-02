@@ -68,6 +68,7 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
         'promo_enabled': True,
         'about': '', 'featured_ids': [], 'delivery_policy': '', 'returns_policy': '',
         'about_title': '', 'order_title': '', 'order_steps': [], 'social': {},
+        'hero_photo_mode': 'legacy',
         'journey_title': '', 'journey_steps': [], 'journey_enabled': False,
     }
 
@@ -157,3 +158,13 @@ def test_preparation_journey_is_opt_in_and_preserves_legacy_settings(client):
     storefront = client.get('/api/catalog').json()['storefront']
     assert storefront['journey_enabled'] is False
     assert storefront['journey_steps'] == ['اختيار', 'تجهيز']
+
+
+def test_hero_photo_mode_is_authenticated_and_preserved(client):
+    basic = dict(shop_active=False, whatsapp_active=False, bank_active=False, moyasar_active=False, minimum_halalas=0)
+    payload = {**basic, 'storefront_hero_photo_mode': 'none'}
+    assert client.put('/api/admin/config', json=payload).status_code == 401
+    assert client.put('/api/admin/config', auth=AUTH, json=payload).status_code == 200
+    assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
+    assert client.get('/api/catalog').json()['storefront']['hero_photo_mode'] == 'none'
+    assert client.put('/api/admin/config', auth=AUTH, json={**basic, 'storefront_hero_photo_mode': 'invalid'}).status_code == 422

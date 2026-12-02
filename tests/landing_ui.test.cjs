@@ -80,3 +80,13 @@ test('preparation journey is opt-in, escapes owner steps and clears when hidden'
   render({products:[],storefront:{journey_enabled:true,journey_steps:[' ']}});
   assert.equal(node('preparationJourney').hidden,true);
 });
+
+test('text-only hero never renders a product photo',()=>{
+ const {node,render}=fixture();
+ const products=[{id:'a',name:'بصل',image:'/static/a.webp'}];
+ render({products,storefront:{hero_photo_mode:'none'}});
+ assert.equal(node('landingMedia').hidden,true);
+ assert.equal(node('landingMedia').innerHTML,'');
+ render({products,storefront:{hero_photo_mode:'legacy'}});
+ assert.equal(node('landingMedia').hidden,false);
+});
