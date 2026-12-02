@@ -21,6 +21,7 @@ from . import transfer_accounts
 from . import notifications
 from . import coupons
 from . import banners
+from . import storefront_appearance
 from . import media_upload
 from . import media_paths
 from . import csrf
@@ -1450,6 +1451,27 @@ async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: 
             audit(conn,'banner_image_updated',bid,old,item)
             result=banners.save(conn,doc)
     # Retain previous files: they may appear in backup snapshots.
+    return result
+
+
+@app.get('/api/admin/appearance')
+def appearance_read(_: bool=Depends(auth)):
+    with db() as conn:
+        return storefront_appearance.read(conn)
+
+
+@app.post('/api/admin/appearance/hero/{slot}/image')
+async def appearance_image(slot: storefront_appearance.Slot, revision: str, image: UploadFile=File(...), _: bool=Depends(auth)):
+    with db() as conn:
+        storefront_appearance.checked(conn, revision)
+    async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1600) as (image_url, _):
+        with db() as conn:
+            database.begin_write(conn)
+            doc=storefront_appearance.checked(conn, revision)
+            old=dict(doc['hero'])
+            doc['hero'][slot]=image_url
+            audit(conn,'appearance_image_updated',slot,old,doc['hero'])
+            result=storefront_appearance.save(conn,doc)
     return result
 
 
