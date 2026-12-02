@@ -53,3 +53,21 @@ test('a general forbidden response and failed refresh never replay a mutation', 
   assert.equal(fetches, 1);
   assert.equal(sends, 2);
 });
+
+
+test('shared admin transport sends JSON and multipart with scoped CSRF and no manual multipart boundary',async()=>{
+  const sent=[];
+  const client=clientWith(async (url,options)=>{if(url==='/api/admin/csrf')return credential();sent.push({url,options});return {ok:true};});
+  client.context.FormData=class FormData{};
+  await client.run("adminFetch('/api/admin/example','PUT',{enabled:true})");
+  assert.equal(sent[0].options.headers['Content-Type'],'application/json');
+  assert.equal(sent[0].options.headers['X-CSRF-Token'],token);
+  assert.equal(sent[0].options.body,'{\"enabled\":true}');
+  await client.run("globalThis.form=new FormData();adminFetch('/api/admin/example/image','POST',form)");
+  assert.equal(sent[1].options.body,client.context.form);
+  assert.equal(sent[1].options.headers['Content-Type'],undefined);
+  assert.equal(sent[1].options.headers['X-CSRF-Token'],token);
+  await client.run("adminFetch('/api/admin/example')");
+  assert.equal(sent[2].options.headers['X-CSRF-Token'],undefined);
+  assert.equal(sent[2].options.cache,'no-store');
+});

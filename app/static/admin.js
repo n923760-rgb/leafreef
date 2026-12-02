@@ -42,17 +42,22 @@ async function csrfRetry(send){
   if(!await ensureCsrfToken())return first;
   return send();
 }
-async function call(url,method='GET',body){
+// Shared authenticated transport for JSON and multipart admin operations.
+async function adminFetch(url,method='GET',body){
+  const multipart=typeof FormData!=='undefined'&&body instanceof FormData;
   const send=async()=>{
     const headers={};
-    if(body)headers['Content-Type']='application/json';
+    if(body&&!multipart)headers['Content-Type']='application/json';
     if(method!=='GET'){
       const token=await ensureCsrfToken();
       if(token)headers['X-CSRF-Token']=token;
     }
-    return fetch(url,{method,headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+    return fetch(url,{method,headers,body:body?(multipart?body:JSON.stringify(body)):undefined,cache:'no-store'});
   };
-  const r=method==='GET'?await send():await csrfRetry(send);
+  return method==='GET'?send():csrfRetry(send);
+}
+async function call(url,method='GET',body){
+  const r=await adminFetch(url,method,body);
   let d;try{d=await r.json()}catch{d={}}
   if(!r.ok)throw Error(validationMessage(d.detail));
   return d;

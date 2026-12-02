@@ -96,10 +96,7 @@
     busy=true;el('appearanceFields').disabled=true;status('جارٍ حفظ الصورة…');
     try{
       const form=new FormData();form.append('image',file);
-      const response=await csrfRetry(async()=>{
-        const token=await ensureCsrfToken();
-        return fetch('/api/admin/appearance/hero/'+slot+'/image?revision='+encodeURIComponent(doc.revision),{method:'POST',headers:token?{'X-CSRF-Token':token}:{},body:form,cache:'no-store'});
-      });
+      const response=await adminFetch('/api/admin/appearance/hero/'+slot+'/image?revision='+encodeURIComponent(doc.revision),'POST',form);
       const result=await response.json();
       if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'تعذر حفظ الصورة');
       doc=result;field(slot,'file').value='';render(slot);
