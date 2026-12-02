@@ -7,12 +7,7 @@
   const amount=value=>{if(!/^\d+(\.\d{1,2})?$/.test(value))throw Error('اكتب مبلغًا صحيحًا حتى منزلتين عشريتين');return Math.round(Number(value)*100);};
   function typeUI(){const percent=el('couponKind').value==='percent';el('couponPercentGroup').hidden=!percent;el('couponPercent').required=percent;el('couponCap').disabled=!percent;}
   async function request(path='',method='GET',body){
-    const send=async()=>{
-      const headers=body?{'Content-Type':'application/json'}:{};
-      if(method!=='GET'&&typeof ensureCsrfToken==='function'){const t=await ensureCsrfToken();if(t)headers['X-CSRF-Token']=t;}
-      return fetch('/api/admin/coupons'+path,{method,cache:'no-store',headers,body:body?JSON.stringify(body):undefined});
-    };
-    const response=method!=='GET'&&typeof csrfRetry==='function'?await csrfRetry(send):await send();
+    const response=await adminFetch('/api/admin/coupons'+path,method,body);
     const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'تحقق من الكود والنسبة والتاريخ والحدود');return data;
   }
   function edit(item){
