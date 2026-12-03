@@ -90,7 +90,7 @@ function renderSubscriptionDeliveryMenus(card, menus){
   card.append(section);
 }
 
-function renderSubscriptionSelection(card, selection, link, contact, message){
+function renderSubscriptionSelection(card, selection){
   const group=document.createElement('fieldset');group.className='subscriptionSelection';
   const legend=document.createElement('legend');
   legend.textContent='عدد الخيارات المطلوبة لكل توصيل: '+selection.pick_count;
@@ -108,13 +108,49 @@ function renderSubscriptionSelection(card, selection, link, contact, message){
     const ready=selected.length===selection.pick_count;
     for(const {input} of inputs)input.disabled=ready&&!input.checked;
     status.textContent='تم اختيار '+selected.length+' من '+selection.pick_count;
-    link.setAttribute('aria-disabled',String(!ready));
-    if(ready)link.href=contact+'?text='+encodeURIComponent(message+'\nاختيارات كل توصيل:\n'+selected.map(x=>x.text).join('\n'));
-    else link.removeAttribute('href');
   }
   group.addEventListener('change',refresh);
   group.append(status);card.append(group);
   refresh();
+  return inputs;
+}
+
+function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryTerms){
+  const inputs=plan.selection?renderSubscriptionSelection(card,plan.selection):[];
+  const label=document.createElement('label');label.className='subscriptionCity';
+  label.append('مدينة التوصيل');
+  const city=document.createElement('select');
+  const placeholder=new Option('اختر المدينة','');
+  placeholder.disabled=true;
+  city.add(placeholder);
+  for(const entry of cities)city.add(new Option(entry.city,entry.id));
+  city.value='';
+  label.append(city);
+
+  const link=document.createElement('a');link.className='button outline';
+  link.target='_blank';link.rel='noopener noreferrer';
+  link.textContent='استفسر عن الباقة';
+  function refreshInquiry(){
+    const destination=cities.find(entry=>entry.id===city.value);
+    const selected=inputs.filter(({input})=>input.checked);
+    const ready=Boolean(destination)&&selected.length===(plan.selection?.pick_count??0);
+    link.setAttribute('aria-disabled',String(!ready));
+    if(!ready){
+      link.removeAttribute('href');
+      return;
+    }
+    const lines=[
+      'مرحبًا، أرغب بالاستفسار عن باقة '+plan.name+' ('+plan.id+')',
+      'مدينة التوصيل: '+destination.city,
+      'سعر الباقة المعروض: '+price,
+      'عدد التوصيلات: '+plan.deliveries+' · '+deliveryTerms,
+    ];
+    if(selected.length)lines.push('اختيارات كل توصيل:',...selected.map(item=>item.text));
+    link.href=contact+'?text='+encodeURIComponent(lines.join('\n'));
+  }
+  card.append(label,link);
+  card.addEventListener('change',refreshInquiry);
+  refreshInquiry();
 }
 
 function renderSubscriptionOffers(catalog){
@@ -123,10 +159,11 @@ function renderSubscriptionOffers(catalog){
   const offers=catalog.subscription_offers;
   const cards=document.getElementById('subscriptionPlanCards');
   const contact=catalog.contact_url;
+  const cities=catalog.cities??(catalog.zones??[]).filter(zone=>!zone.district);
   cards.replaceChildren();
   root.hidden=true;
   if(!catalog.shop_active||offers?.mode!=='inquiry'||!Array.isArray(offers.plans)||!offers.plans.length||
-     typeof contact!=='string'||!/^https:\/\/wa\.me\/9665[0-9]{8}$/.test(contact))return;
+     !cities.length||typeof contact!=='string'||!/^https:\/\/wa\.me\/9665[0-9]{8}$/.test(contact))return;
   document.getElementById('subscriptionOffersTitle').textContent=offers.headline;
   document.getElementById('subscriptionOffersIntro').textContent=offers.description;
   for(const plan of offers.plans){
@@ -136,19 +173,16 @@ function renderSubscriptionOffers(catalog){
     const price=document.createElement('strong');
     price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='weekly'?' / أسبوع':' / شهر');
     const deliveries=document.createElement('p');
-    deliveries.textContent='عدد التوصيلات: '+plan.deliveries+' · '+(plan.delivery_included?'شامل التوصيل':'التوصيل يُحدد عند التواصل');
-    const link=document.createElement('a');link.className='button outline';link.target='_blank';link.rel='noopener noreferrer';
-    link.textContent='استفسر عن الباقة';
-    const message='مرحبًا، أرغب بالاستفسار عن باقة '+plan.name+' ('+plan.id+')';
+    const deliveryTerms=plan.delivery_included?'شامل التوصيل':'التوصيل يُحدد عند التواصل';
+    deliveries.textContent='عدد التوصيلات: '+plan.deliveries+' · '+deliveryTerms;
     card.append(title,desc,price,deliveries);
     if(Array.isArray(plan.contents)&&plan.contents.length){
       const heading=document.createElement('p');heading.textContent='محتويات كل توصيل:';
       card.append(heading,subscriptionItems(plan.contents));
     }
     if(plan.delivery_menus?.length)renderSubscriptionDeliveryMenus(card,plan.delivery_menus);
-    if(plan.selection)renderSubscriptionSelection(card,plan.selection,link,contact,message);
-    else link.href=contact+'?text='+encodeURIComponent(message);
-    card.append(link);cards.append(card);
+    renderSubscriptionInquiry(card,plan,cities,contact,price.textContent,deliveryTerms);
+    cards.append(card);
   }
   root.hidden=false;
 }
