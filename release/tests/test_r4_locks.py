@@ -72,3 +72,14 @@ class LockTests(unittest.TestCase):
             self.assertIn('python -m venv',s)
         compose=(support.REPO_ROOT/'compose.postgres.preview.yaml').read_text()
         self.assertIn('image: ${LEAFREEF_PG_TEST_POSTGRES_IMAGE:-postgres:17}',compose)
+
+    def test_metadata_candidate_does_not_claim_complete_install(self):
+        doc = json.loads((support.REPO_ROOT/'release/locks/test-lock.json').read_text())
+        self.assertEqual(doc['pythonClosure']['status'], 'REGISTRY_METADATA_CANDIDATE')
+        doc['complete'] = True
+        with self.assertRaises(ValueError):
+            check_python(support.REPO_ROOT, 'test', doc)
+        doc['complete'] = False
+        doc['pythonClosure']['status'] = 'OWNER_REPORTED_HASHED_INSTALL_PASS'
+        with self.assertRaises(ValueError):
+            check_python(support.REPO_ROOT, 'test', doc)

@@ -10,6 +10,11 @@ LABEL org.opencontainers.image.title="leafreef-postgres-preview" \
       org.opencontainers.image.revision="${SOURCE_COMMIT}" \
       site.leafreef.source-tree="${SOURCE_TREE}" \
       site.leafreef.base-image="${PYTHON_BASE_IMAGE}"
+# DSA-6657-1: install the exact Debian security update from signed APT metadata.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libzstd1=1.5.7+dfsg-1+deb13u1 \
+    && test "$(dpkg-query -W -f='${Version}' libzstd1)" = "1.5.7+dfsg-1+deb13u1" \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv/app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY release/locks/runtime-postgres-linux-amd64.txt ./runtime-lock.txt

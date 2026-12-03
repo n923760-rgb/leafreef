@@ -6,7 +6,7 @@
   "inputs": [
     {
       "path": "requirements.txt",
-      "sha256": "82031cdcc2a44c3b313f041ca5dab00839f641fef57f152edf5f59cccae2c4f9",
+      "sha256": "15215ede4c5a332a0a5fd0ce7876172c10c0e09feb7e8766f7838b7f8521b334",
       "constraintStyle": "range"
     },
     {
@@ -128,13 +128,13 @@
     },
     {
       "name": "pillow",
-      "declared": "==12.3.0",
-      "resolved": "12.3.0",
+      "declared": "==13.0.0",
+      "resolved": "13.0.0",
       "hashes": [
-        "sha256:78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91"
+        "sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca"
       ],
       "shipsInImage": true,
-      "wheel": "pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+      "wheel": "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
     },
     {
       "name": "psycopg",
@@ -227,11 +227,11 @@
       "wheel": "uvicorn-0.54.0-py3-none-any.whl"
     }
   ],
-  "blockedReason": "PostgreSQL runtime wheels verified by owner; pinned base image build and legacy Dockerfile qualification remain pending.",
+  "blockedReason": "Pillow security update pinned to official PyPI metadata; new locked build, image scan and legacy runtime qualification pending.",
   "blockedEvidence": [
     "Historical wheel/base provenance not proven.",
-    "Actual locked Docker build and image package comparison pending.",
-    "Legacy Dockerfile uses its existing requirements; not qualified by this lock."
+    "New candidate hash-enforced build and image package comparison pending.",
+    "Legacy Dockerfile not qualified by this lock."
   ],
   "forbidden": [
     "توليد versions أو hashes بالتخمين",
@@ -335,7 +335,7 @@
   },
   "candidateLock": {
     "path": "release/locks/runtime-postgres-linux-amd64.txt",
-    "sha256": "09a6bed9d32dde166690f033aa8a512d72ad59b04835f04579c13255097185d1",
+    "sha256": "ffa99a1a40e60c23f1d9488ab47f8166e22e8c0c8fe60187814a62af3eace83d",
     "platform": "linux/amd64",
     "python": "3.12.16"
   }
