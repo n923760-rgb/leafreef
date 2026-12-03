@@ -1,5 +1,6 @@
 """Subscription offers are informational and must not affect checkout."""
 from test_postgres_orders import pg_client, sqlite_client, AUTH
+from test_product_options import explicit_config, options
 from app import main as m
 
 
@@ -37,9 +38,19 @@ def lifecycle(c):
     assert public['mode']=='inquiry' and public['plans']==[PLAN]
     assert c.get(URL+'/choices').status_code==401
     assert c.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'enabled':True,'price_halalas':550}).status_code==200
-    assert any(x['product_id']=='BAS-ONI-150' and x['variant_id']=='default' for x in c.get(URL+'/choices',auth=AUTH).json())
-    line={'product_id':'BAS-ONI-150','variant_id':'default','modifier_id':'','quantity':2}
-    for invalid in (dict(line,product_id='missing'),dict(line,variant_id='unknown'),dict(line,modifier_id='unknown')):
+    explicit_config(c)
+    product_url = '/api/admin/products/BAS-ONI-150'
+    configured = options(c)
+    configured['variants'][0]['stock'] = 0
+    assert c.put(product_url, auth=AUTH, json={'options': configured}).status_code == 200
+    configured = options(c)
+    choices = c.get(URL+'/choices', auth=AUTH).json()
+    assert {(x['variant_id'], x['modifier_id']) for x in choices if x['product_id']=='BAS-ONI-150'} == {
+        ('family', ''), ('family', 'diced'),
+    }
+    line = {'product_id':'BAS-ONI-150','variant_id':'family','modifier_id':'diced','quantity':2}
+    for invalid in (dict(line, product_id='missing'), dict(line, variant_id='default'),
+                    dict(line, variant_id='unknown'), dict(line, modifier_id='unknown')):
         response=c.put(URL,auth=AUTH,params={'revision':saved['revision']},json=dict(body,plans=[dict(PLAN,contents=[invalid])]))
         assert response.status_code==409,response.text
     assert c.put(URL,auth=AUTH,params={'revision':saved['revision']},json=dict(body,plans=[dict(PLAN,contents=[line,line])])).status_code==422
@@ -48,12 +59,18 @@ def lifecycle(c):
     saved=response.json()
     visible=c.get('/api/catalog').json()['subscription_offers']['plans'][0]
     assert visible['price_halalas']==PLAN['price_halalas']
-    assert visible['contents'][0]['quantity']==2 and visible['contents'][0]['weight']==150
-    assert c.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'enabled':False}).status_code==200
+    assert visible['contents'] == [{
+        'name':'بصل أحمر مقطع', 'variant_name':'عبوة عائلية', 'weight':750,
+        'unit':'جم', 'quantity':2, 'modifiers':['مكعبات'],
+    }]
+    assert options(c) == configured
+    configured['modifiers'][0]['enabled'] = False
+    assert c.put(product_url, auth=AUTH, json={'options': configured}).status_code == 200
     assert 'subscription_offers' not in c.get('/api/catalog').json()
     assert c.get(URL,auth=AUTH).json()==saved
     with m.db() as conn:
         assert conn.execute('SELECT count(*) FROM orders').fetchone()[0] == count
+        assert conn.execute('SELECT count(*) FROM stock_reservations').fetchone()[0] == 0
         assert conn.execute("SELECT count(*) FROM audit_log WHERE action=?",('subscription_offers_updated',)).fetchone()[0] == 2
         conn.execute('UPDATE config SET value=? WHERE key=?',('0','whatsapp_active'))
     assert 'subscription_offers' not in c.get('/api/catalog').json()

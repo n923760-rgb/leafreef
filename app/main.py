@@ -339,9 +339,8 @@ def catalog():
         banner_items=banners.public(conn)
         appearance=storefront_appearance.public_snapshot(conn)
         visible_ids = {c['id'] for c in categories}
-        offers=subscriptions.public(conn, [p for p in products if p['cat'] in visible_ids])
-    visible_cats = {c['id'] for c in categories}
-    products = [p for p in products if p['cat'] in visible_cats]
+        products = [p for p in products if p['cat'] in visible_ids]
+        offers=subscriptions.public(conn, products)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p, cfg=cfg_options)
