@@ -1,5 +1,5 @@
 """Owner-managed subscription offers; inquiry only, no orders or recurring charges."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -26,6 +26,9 @@ class Selection(BaseModel):
     choices: list[ContentLine] = Field(min_length=1, max_length=24)
 
 
+DeliveryMenu = Annotated[list[ContentLine], Field(min_length=1, max_length=12)]
+
+
 class Plan(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     id: str = Field(pattern=r'^[a-zA-Z0-9_-]{1,40}$')
@@ -39,6 +42,7 @@ class Plan(BaseModel):
 
     contents: list[ContentLine] = Field(default_factory=list, max_length=30)
     selection: Selection | None = None
+    delivery_menus: list[DeliveryMenu] = Field(default_factory=list, max_length=31)
 
     @model_validator(mode='after')
     def validate_contents(self):
@@ -49,8 +53,14 @@ class Plan(BaseModel):
             if self.selection.pick_count > len(self.selection.choices):
                 raise ValueError('أضف خيارات بعدد الاختيارات المطلوبة على الأقل')
             lines = [*lines, *self.selection.choices]
-        if len(lines) != len({line.key() for line in lines}):
+        keys = {line.key() for line in lines}
+        if len(lines) != len(keys):
             raise ValueError('لا تكرر نفس المنتج والعبوة والتجهيز في الباقة')
+        if self.delivery_menus and len(self.delivery_menus) != self.deliveries:
+            raise ValueError('أضف محتويات لكل توصيل في الفترة')
+        for menu in self.delivery_menus:
+            if len(keys | {line.key() for line in menu}) != len(keys) + len(menu):
+                raise ValueError('لا تكرر المنتج والعبوة والتجهيز داخل التوصيل أو مع محتويات الباقة المشتركة')
         return self
 
 
@@ -127,8 +137,10 @@ def update(conn, revision, offers, products):
         if not plan['enabled']:
             continue
         selection = plan['selection']
-        for line in [*plan['contents'], *(selection['choices'] if selection else [])]:
-            resolve_line(line, eligible)
+        common = [*plan['contents'], *(selection['choices'] if selection else [])]
+        for menu in [common, *plan['delivery_menus']]:
+            for line in menu:
+                resolve_line(line, eligible)
     config_documents.write_items(conn, KEY, [value])
     return before, read(conn)
 
@@ -149,13 +161,17 @@ def public(conn, products):
         try:
             contents = [resolve_line(line, eligible) for line in plan['contents']]
             selection = resolve_selection(plan['selection'], eligible) if plan['selection'] else None
+            delivery_menus = [[resolve_line(line, eligible) for line in menu]
+                              for menu in plan['delivery_menus']]
         except (HTTPException, ValueError, KeyError, TypeError):
             continue
-        visible = {k: v for k, v in plan.items() if k not in ('contents', 'selection')}
+        visible = {k: v for k, v in plan.items() if k not in ('contents', 'selection', 'delivery_menus')}
         if contents:
             visible['contents'] = contents
         if selection:
             visible['selection'] = selection
+        if delivery_menus:
+            visible['delivery_menus'] = delivery_menus
         plans.append(visible)
     if not plans:
         return None

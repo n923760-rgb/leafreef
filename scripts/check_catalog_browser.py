@@ -218,6 +218,13 @@ def check_subscription_offers(page, api, base):
     row.locator('[data-add-choice]').click()
     for index, choice in enumerate(row.locator('[data-choices] [data-choice]').all(), start=2):
         choice.select_option(index=index)
+    row.locator('[data-rotate]').check()
+    row.locator('[data-add-menu]').click()
+    row.locator('[data-add-menu]').click()
+    for index, menu in enumerate(row.locator('[data-delivery-menus] > details').all(), start=1):
+        menu.locator('[data-add-item]').click()
+        menu.locator('[data-choice]').select_option(index=4)
+        menu.locator('[data-quantity]').fill(str(index+2))
     page.locator('#subscriptionOffersEnabled').check()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Subscription editor overflow'
     page.once('dialog',lambda dialog:dialog.accept())
@@ -227,6 +234,7 @@ def check_subscription_offers(page, api, base):
     assert saved['offers']['plans'][0]['price_halalas']==10050
     assert saved['offers']['plans'][0]['contents'][0]['quantity']==2
     assert len(saved['offers']['plans'][0]['selection']['choices'])==2
+    assert [menu[0]['quantity'] for menu in saved['offers']['plans'][0]['delivery_menus']]==[3,4]
     try:
         for width in (320,390,1280):
             page.set_viewport_size({'width':width,'height':900})
@@ -234,7 +242,13 @@ def check_subscription_offers(page, api, base):
             expect(page.locator('#subscriptionOffers')).to_be_visible()
             expect(page.locator('.subscriptionPlan')).to_have_count(1)
             expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
-            expect(page.locator('.subscriptionPlan li')).to_contain_text('× 2')
+            expect(page.locator('.subscriptionPlan > ul li')).to_contain_text('× 2')
+            menus=page.locator('.subscriptionDeliveryMenus details')
+            expect(menus).to_have_count(2)
+            expect(menus.first.locator('li')).to_contain_text('× 3')
+            expect(menus.last.locator('li')).to_be_hidden()
+            menus.last.locator('summary').click()
+            expect(menus.last.locator('li')).to_contain_text('× 4')
             link=page.locator('.subscriptionPlan a')
             choices=page.locator('.subscriptionSelection input')
             assert link.get_attribute('href') is None

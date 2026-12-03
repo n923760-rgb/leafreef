@@ -67,6 +67,29 @@ function subscriptionItemLabel(item){
     (item.modifiers?.length?' · '+item.modifiers.join('، '):'');
 }
 
+function subscriptionItems(items){
+  const list=document.createElement('ul');
+  for(const item of items){
+    const row=document.createElement('li');
+    row.textContent=subscriptionItemLabel(item);
+    list.append(row);
+  }
+  return list;
+}
+
+function renderSubscriptionDeliveryMenus(card, menus){
+  const section=document.createElement('div');section.className='subscriptionDeliveryMenus';
+  const heading=document.createElement('p');heading.textContent='جدول محتويات التوصيلات';
+  section.append(heading);
+  menus.forEach((items,index)=>{
+    const slot=document.createElement('details');
+    slot.open=index===0;
+    const label=document.createElement('summary');label.textContent='التوصيل '+(index+1);
+    slot.append(label,subscriptionItems(items));section.append(slot);
+  });
+  card.append(section);
+}
+
 function renderSubscriptionSelection(card, selection, link, contact, message){
   const group=document.createElement('fieldset');group.className='subscriptionSelection';
   const legend=document.createElement('legend');
@@ -120,14 +143,9 @@ function renderSubscriptionOffers(catalog){
     card.append(title,desc,price,deliveries);
     if(Array.isArray(plan.contents)&&plan.contents.length){
       const heading=document.createElement('p');heading.textContent='محتويات كل توصيل:';
-      const list=document.createElement('ul');
-      for(const item of plan.contents){
-        const row=document.createElement('li');
-        row.textContent=subscriptionItemLabel(item);
-        list.append(row);
-      }
-      card.append(heading,list);
+      card.append(heading,subscriptionItems(plan.contents));
     }
+    if(plan.delivery_menus?.length)renderSubscriptionDeliveryMenus(card,plan.delivery_menus);
     if(plan.selection)renderSubscriptionSelection(card,plan.selection,link,contact,message);
     else link.href=contact+'?text='+encodeURIComponent(message);
     card.append(link);cards.append(card);

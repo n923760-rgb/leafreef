@@ -480,3 +480,7 @@
 .subscriptionSelection label{display:flex;align-items:center;gap:.5rem;min-height:44px}
 .subscriptionSelection input{flex:none;inline-size:1.25rem;block-size:1.25rem;accent-color:#294936}
 .subscriptionPlan a[aria-disabled="true"]{opacity:.65;cursor:default}
+
+.subscriptionDeliveryMenus details{border-top:1px solid #dce5da}
+.subscriptionDeliveryMenus summary{min-height:44px;padding:.65rem 0;cursor:pointer}
+.subscriptionDeliveryMenus ul{margin-block:0 .5rem}

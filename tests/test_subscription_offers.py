@@ -121,11 +121,45 @@ def flexible_lifecycle(c):
         assert conn.execute('SELECT count(*) FROM stock_reservations').fetchone()[0] == 0
 
 
+def rotation_lifecycle(c):
+    current = c.get(URL, auth=AUTH).json()
+    onion = {'product_id':'BAS-ONI-150', 'variant_id':'family', 'quantity':3}
+    tomato = {'product_id':'BAS-TOM-150', 'variant_id':'default', 'quantity':1}
+
+    def save(menus, contents=()):
+        return c.put(URL, auth=AUTH, params={'revision':current['revision']}, json={
+            **current['offers'], 'plans':[dict(PLAN, delivery_menus=menus, contents=list(contents))],
+        })
+
+    assert save([[onion]]).status_code == 422
+    assert save([[onion], []]).status_code == 422
+    assert save([[onion, onion], [tomato]]).status_code == 422
+    assert save([[onion], [tomato]], [onion]).status_code == 422
+    assert save([[onion], [tomato]]).status_code == 409
+    for product in (onion, tomato):
+        assert c.put('/api/admin/products/' + product['product_id'], auth=AUTH,
+                     json={'enabled':True}).status_code == 200
+    saved = save([[onion], [tomato, dict(onion, quantity=2)]])
+    assert saved.status_code == 200, saved.text
+    assert c.get(URL, auth=AUTH).json() == saved.json()
+    plan = c.get('/api/catalog').json()['subscription_offers']['plans'][0]
+    assert plan['price_halalas'] == PLAN['price_halalas']
+    assert [[(item['name'], item['quantity']) for item in menu] for menu in plan['delivery_menus']] == [
+        [('بصل أحمر مقطع', 3)], [('طماطم مقطعة', 1), ('بصل أحمر مقطع', 2)],
+    ]
+    assert c.put('/api/admin/products/' + tomato['product_id'], auth=AUTH,
+                 json={'enabled':False}).status_code == 200
+    assert 'subscription_offers' not in c.get('/api/catalog').json()
+    assert c.get(URL, auth=AUTH).json() == saved.json()
+
+
 def test_subscription_offers_sqlite(sqlite_client):
     lifecycle(sqlite_client)
     flexible_lifecycle(sqlite_client)
+    rotation_lifecycle(sqlite_client)
 
 
 def test_subscription_offers_postgres(pg_client):
     lifecycle(pg_client)
     flexible_lifecycle(pg_client)
+    rotation_lifecycle(pg_client)

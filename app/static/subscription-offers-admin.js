@@ -25,6 +25,50 @@
     row.querySelector('button').onclick=()=>{row.remove();dirty=true;};
     container.append(row);
   }
+  function renderDeliveryMenus(row, menus){
+    const enabled=row.querySelector('[data-rotate]');
+    const section=row.querySelector('[data-rotation]');
+    const list=row.querySelector('[data-delivery-menus]');
+    const deliveries=row.querySelector('[data-field=deliveries]');
+    const add=row.querySelector('[data-add-menu]');
+    function appendMenu(lines){
+      const menu=document.createElement('details');
+      menu.className='appearanceGroup';
+      menu.innerHTML='<summary></summary><div data-menu-contents></div>'+
+        '<button type="button" class="button secondary" data-add-item>+ منتج لهذا التوصيل</button>';
+      menu.firstElementChild.textContent='التوصيل '+(list.children.length+1);
+      const contents=menu.querySelector('[data-menu-contents]');
+      lines.forEach(line=>contentRow(contents,line));
+      menu.querySelector('[data-add-item]').onclick=()=>{
+        if(contents.children.length>=12){status('الحد الأقصى 12 منتجًا لكل توصيل.');return;}
+        contentRow(contents);dirty=true;
+        contents.lastElementChild.querySelector('select').focus();
+      };
+      list.append(menu);
+      return menu;
+    }
+    menus.forEach(appendMenu);
+    enabled.checked=menus.length>0;
+    function sync(){
+      section.hidden=!enabled.checked;
+      section.disabled=!enabled.checked;
+      add.disabled=list.children.length>=Number(deliveries.value)||list.children.length>=31;
+      row.querySelector('[data-remove-menu]').disabled=!list.lastElementChild;
+    }
+    enabled.addEventListener('change',sync);
+    deliveries.addEventListener('input',sync);
+    add.onclick=()=>{
+      const menu=appendMenu([]);
+      menu.open=true;dirty=true;
+      menu.querySelector('[data-add-item]').focus();
+      sync();
+    };
+    row.querySelector('[data-remove-menu]').onclick=()=>{
+      list.lastElementChild?.remove();
+      dirty=true;sync();
+    };
+    sync();
+  }
   function planRow(plan){
     const row=document.createElement('fieldset');
     row.className='appearanceGroup';
@@ -42,6 +86,10 @@
       '<fieldset data-selection hidden disabled><legend>اختيارات العميل في كل توصيل</legend>'+
       '<label>عدد الخيارات المطلوبة<input data-pick-count type="number" min="1" max="6" step="1" required></label>'+
       '<div data-choices></div><button type="button" class="button secondary" data-add-choice>+ خيار للعميل</button></fieldset>'+
+      '<label class="inlineOption"><input type="checkbox" data-rotate> محتويات مختلفة لكل توصيل</label>'+
+      '<fieldset data-rotation hidden disabled><legend>جدول محتويات التوصيلات</legend>'+
+      '<div data-delivery-menus></div><button type="button" class="button secondary" data-add-menu>+ إضافة توصيل</button>'+
+      '<button type="button" class="button outline" data-remove-menu>إزالة التوصيل الأخير</button></fieldset>'+
       '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>';
     for(const input of row.querySelectorAll('[data-field]')){
       const key=input.dataset.field;
@@ -70,6 +118,7 @@
       contentRow(choiceRows,{},'خيار للعميل');dirty=true;
       choiceRows.lastElementChild.querySelector('select').focus();
     };
+    renderDeliveryMenus(row,plan.delivery_menus||[]);
     list.append(row);
   }
   function readContents(container){
@@ -103,9 +152,22 @@
   el('subscriptionOffersSave').onclick=async()=>{
     if(busy||!doc)return;
     for(const control of fields.querySelectorAll('input,textarea,select')){
-      if(!control.reportValidity())return;
+      if(!control.willValidate||control.validity.valid)continue;
+      const menu=control.closest('[data-delivery-menus] > details');
+      if(menu)menu.open=true;
+      control.reportValidity();
+      return;
     }
     for(const row of list.children){
+      if(row.querySelector('[data-rotate]').checked){
+        const menus=Array.from(row.querySelector('[data-delivery-menus]').children);
+        if(menus.length!==Number(row.querySelector('[data-field=deliveries]').value)||
+           menus.some(menu=>!menu.querySelector('[data-menu-contents]').children.length)){
+          status('أضف قائمة منتجات لكل توصيل حسب العدد المحدد.');
+          row.querySelector('[data-rotate]').focus();
+          return;
+        }
+      }
       if(row.querySelector('[data-flexible]').checked &&
          row.querySelector('[data-choices]').children.length<Number(row.querySelector('[data-pick-count]').value)){
         status('أضف خيارات بعدد الاختيارات المطلوبة على الأقل.');
@@ -123,7 +185,9 @@
         selection:row.querySelector('[data-flexible]').checked?{
           pick_count:Number(row.querySelector('[data-pick-count]').value),
           choices:readContents(row.querySelector('[data-choices]'))
-        }:null};
+        }:null,
+        delivery_menus:row.querySelector('[data-rotate]').checked?
+          Array.from(row.querySelectorAll('[data-menu-contents]'),readContents):[]};
     });
     const offers={enabled:el('subscriptionOffersEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
       description:el('subscriptionOffersDescription').value.trim(),plans};
