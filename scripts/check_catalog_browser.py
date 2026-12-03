@@ -73,6 +73,57 @@ def check_csrf_retry(page, api, product_id):
         page.remove_listener('request', observe_token)
     print('PASS: authenticated_browser_refresh_and_scoped_retry')
 
+def check_published_appearance(page, api, base):
+    """Exercise published appearance on real browser layouts, then restore baseline."""
+    url = '/api/admin/appearance'
+    doc = api.get(url).json()
+    for endpoint, payload in (
+        ('palette', {'palette':'olive'}),
+        ('reading', {'reading_size':'large'}),
+        ('button', {'label':'تسوّق الآن', 'enabled':True}),
+    ):
+        response = api.put(url+'/'+endpoint, params={'revision':doc['revision']}, json=payload)
+        response.raise_for_status()
+        doc = response.json()
+    response = api.post(url+'/publish', params={'revision':doc['revision']})
+    response.raise_for_status()
+    doc = response.json()
+    shots = Path('browser-evidence')
+    shots.mkdir(exist_ok=True)
+    try:
+        for width in (320,390,768,1280):
+            page.set_viewport_size({'width':width,'height':900})
+            page.goto(base,wait_until='load')
+            expect(page.locator('body')).to_have_attribute('data-palette','olive')
+            expect(page.locator('body')).to_have_attribute('data-reading','large')
+            expect(page.locator('.product')).to_have_count(4)
+            page.evaluate('document.fonts.ready')
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Large reading overflow at {width}'
+            assert page.locator('.productName').first.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)') == 19
+            button = page.locator('#heroShopButton')
+            expect(button).to_be_visible()
+            assert button.bounding_box()['height'] >= 44
+            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(61, 73, 43)'
+            # Contrast of actual computed CTA foreground/background, not a token-only assertion.
+            assert button.evaluate("""e=>{
+                const s=getComputedStyle(e);
+                const luminance=c=>{const v=c.match(/[0-9.]+/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+                return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2];};
+                const a=luminance(s.color),b=luminance(s.backgroundColor);
+                return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+            }""") >= 4.5
+            page.screenshot(path=str(shots/f'appearance-olive-large-{width}.png'))
+            print(f'PASS: published_olive_large_layout_and_cta_contrast_{width}')
+    finally:
+        api.post(url+'/restore', params={'revision':doc['revision']}).raise_for_status()
+    page.set_viewport_size({'width':1280,'height':900})
+    page.goto(base,wait_until='load')
+    expect(page.locator('body')).to_have_attribute('data-palette','fresh')
+    expect(page.locator('body')).to_have_attribute('data-reading','standard')
+    expect(page.locator('#heroShopButton')).to_have_count(0)
+    print('PASS: appearance_restore_in_browser')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='leafreef-browser-') as tmp:
         with socket.socket() as probe:
@@ -153,6 +204,7 @@ def main():
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
+                    check_published_appearance(page, api, base)
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
                     expect(page.locator('#announcementTrack > span')).to_have_count(2)
                     expect(page.locator('#announcementCopy')).to_have_attribute('aria-hidden','true')

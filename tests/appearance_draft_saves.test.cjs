@@ -30,3 +30,17 @@ test('appearance draft saves serialize requests, retain unsaved controls and rel
   fail=true;await node('appearancePaletteSave').onclick();
   assert.equal(node('appearanceStatus').textContent,'conflict');assert.equal(node('appearanceFields').disabled,false);
 });
+
+test('draft preview falls back to the other hero image when preferred device has no image',async()=>{
+  const elements=new Map();
+  const node=id=>{
+    if(!elements.has(id))elements.set(id,{value:'',checked:false,hidden:true,files:[],dataset:{},classList:{toggle(){}},addEventListener(){},removeAttribute(name){delete this[name];},getAttribute(name){return this[name]??null;},replaceChildren(){},append(){}});
+    return elements.get(id);
+  };
+  node('appearancePreviewDevice').value='mobile';
+  const desktop='/media/'+'a'.repeat(32)+'.webp';
+  vm.runInNewContext(source,{document:{getElementById:node,createElement:()=>({})},window:{addEventListener(){}},call:async()=>({revision:'r0',hero:{desktop}}),confirm:()=>true});
+  await node('appearanceRefresh').onclick();
+  assert.equal(node('appearanceDraftImage').hidden,false);
+  assert.equal(node('appearanceDraftImage').src,desktop);
+});
