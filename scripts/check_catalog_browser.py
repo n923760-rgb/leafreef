@@ -254,9 +254,16 @@ def check_subscription_offers(page, api, base):
             assert link.get_attribute('href') is None
             choices.first.check()
             expect(choices.last).to_be_disabled()
+            assert link.get_attribute('href') is None
+            city=page.locator('.subscriptionCity select')
+            expect(city.locator('option')).to_have_count(2)
+            city.select_option(label='مدينة اختبار')
             inquiry = urlsplit(link.get_attribute('href'))
             assert (inquiry.scheme, inquiry.netloc, inquiry.path) == ('https','wa.me','/966500000000')
             message = parse_qs(inquiry.query)['text'][0]
+            assert 'مدينة التوصيل: مدينة اختبار' in message
+            assert page.locator('.subscriptionPlan strong').inner_text() in message
+            assert 'عدد التوصيلات: 2 · التوصيل يُحدد عند التواصل' in message
             assert choices.first.locator('..').inner_text() in message
             assert choices.last.locator('..').inner_text() not in message
             choices.first.uncheck()
@@ -265,7 +272,29 @@ def check_subscription_offers(page, api, base):
             assert link.bounding_box()['height']>=44
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Subscription overflow at {width}'
             page.screenshot(path=f'browser-evidence/subscription-offers-{width}.png')
+        fixed = {**saved['offers']['plans'][0], 'selection':None, 'delivery_menus':[]}
+        updated = api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'plans':[fixed]})
+        updated.raise_for_status()
+        saved = updated.json()
+        page.reload(wait_until='load')
+        city=page.locator('.subscriptionCity select')
+        link=page.locator('.subscriptionPlan a')
+        expect(city).to_be_visible()
+        assert link.get_attribute('href') is None
+        city.select_option(label='مدينة اختبار')
+        assert 'مدينة التوصيل: مدينة اختبار' in parse_qs(urlsplit(link.get_attribute('href')).query)['text'][0]
         assert len(api.get('/api/admin/data').json()['orders'])==count
+        def empty_delivery_cities(route):
+            response=route.fetch()
+            route.fulfill(response=response,json={**response.json(),'cities':[]})
+        page.route('**/api/catalog',empty_delivery_cities)
+        try:
+            page.reload(wait_until='load')
+            expect(page.locator('.productName').first).to_be_visible()
+            expect(page.locator('#subscriptionOffers')).to_be_hidden()
+            expect(page.locator('.subscriptionPlan')).to_have_count(0)
+        finally:
+            page.unroute('**/api/catalog',empty_delivery_cities)
     finally:
         api.put(url,params={'revision':saved['revision']},json=original['offers']).raise_for_status()
     page.set_viewport_size({'width':390,'height':900})
