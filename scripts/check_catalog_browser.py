@@ -190,6 +190,52 @@ def check_published_appearance(page, api, base):
     print('PASS: appearance_restore_in_browser')
 
 
+def check_subscription_offers(page, api, base):
+    """Exercise the owner editor and inquiry cards without contacting WhatsApp."""
+    url = '/api/admin/subscription-offers'
+    original = api.get(url).json()
+    assert not original['offers']['enabled']
+    count = len(api.get('/api/admin/data').json()['orders'])
+    page.set_viewport_size({'width':390,'height':900})
+    page.goto(base+'/admin#admin/settings',wait_until='load')
+    expect(page.locator('#panel-settings')).to_be_visible()
+    page.locator('#subscriptionOffersSettings > summary').click()
+    expect(page.locator('#subscriptionOffersFields')).to_be_enabled()
+    page.locator('#subscriptionOfferAdd').click()
+    row = page.locator('#subscriptionOffersList > fieldset')
+    row.locator('[data-field=name]').fill('باقة اختبار أسبوعية')
+    row.locator('[data-field=description]').fill('خضار مجهزة للاختبار')
+    row.locator('[data-field=deliveries]').fill('2')
+    row.locator('[data-field=price_halalas]').fill('100.50')
+    row.locator('[data-field=enabled]').check()
+    page.locator('#subscriptionOffersEnabled').check()
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Subscription editor overflow'
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.locator('#subscriptionOffersSave').click()
+    expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ الباقات')
+    saved = api.get(url).json()
+    assert saved['offers']['plans'][0]['price_halalas']==10050
+    try:
+        for width in (320,390,1280):
+            page.set_viewport_size({'width':width,'height':900})
+            page.goto(base,wait_until='load')
+            expect(page.locator('#subscriptionOffers')).to_be_visible()
+            expect(page.locator('.subscriptionPlan')).to_have_count(1)
+            expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
+            link=page.locator('.subscriptionPlan a')
+            assert link.get_attribute('href').startswith('https://wa.me/966500000000?text=')
+            assert link.bounding_box()['height']>=44
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Subscription overflow at {width}'
+            page.screenshot(path=f'browser-evidence/subscription-offers-{width}.png')
+        assert len(api.get('/api/admin/data').json()['orders'])==count
+    finally:
+        api.put(url,params={'revision':saved['revision']},json=original['offers']).raise_for_status()
+    page.set_viewport_size({'width':390,'height':900})
+    page.goto(base,wait_until='load')
+    expect(page.locator('#subscriptionOffers')).to_be_hidden()
+    print('PASS: subscription_offer_admin_inquiry_and_hide')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='leafreef-browser-') as tmp:
         with socket.socket() as probe:
@@ -527,6 +573,7 @@ def main():
                     settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
                               'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000'}
                     api.put('/api/admin/config',json=settings).raise_for_status()
+                    check_subscription_offers(page, api, base)
                     # Storefront focus: restore to the exact opener (name vs photo)
                     # after a plain close and after a quantity-change re-render,
                     # for both button kinds, asserted on the full selector.
