@@ -340,7 +340,8 @@ def catalog():
         appearance=storefront_appearance.public_snapshot(conn)
         visible_ids = {c['id'] for c in categories}
         products = [p for p in products if p['cat'] in visible_ids]
-        offers=subscriptions.public(conn, products)
+        cities = [z for z in zones if not z['district']]
+        offers=subscriptions.public(conn, products, cities)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p, cfg=cfg_options)
@@ -388,7 +389,7 @@ def catalog():
     storefront.update(appearance)
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {**({'subscription_offers':offers} if offers and active and cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']) else {}), 'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
-            'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
+            'zones':zones, 'cities':cities, 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
             'transfer_accounts':accounts if active and cfg['bank_active']=='1' else [],
@@ -1490,10 +1491,23 @@ def subscription_offers_choices(_: bool=Depends(auth)):
         return subscriptions.choices(subscription_eligible_products(conn))
 
 
+def subscription_cities(conn):
+    return [dict(row) for row in conn.execute(
+        "SELECT id,city,enabled FROM zones WHERE district='' ORDER BY city,id"
+    )]
+
+
+@app.get('/api/admin/subscription-offers/cities')
+def subscription_offers_cities(_: bool=Depends(auth)):
+    with db() as conn:
+        return subscription_cities(conn)
+
+
 @app.put('/api/admin/subscription-offers')
 def subscription_offers_update(edit: subscriptions.Offers, revision: str, _: bool=Depends(auth)):
     with db() as conn:
-        before, result = subscriptions.update(conn, revision, edit, subscription_eligible_products(conn))
+        city_ids = {city['id'] for city in subscription_cities(conn)}
+        before, result = subscriptions.update(conn, revision, edit, subscription_eligible_products(conn), city_ids)
         audit(conn, 'subscription_offers_updated', 'subscription_offers', before['offers'], result['offers'])
         return result
 
