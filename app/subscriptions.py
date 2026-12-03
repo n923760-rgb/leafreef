@@ -16,6 +16,15 @@ class ContentLine(BaseModel):
     modifier_id: str = Field(default='', pattern=r'^[A-Za-z0-9_-]{0,40}$')
     quantity: int = Field(strict=True, ge=1, le=30)
 
+    def key(self):
+        return self.product_id, self.variant_id, self.modifier_id
+
+
+class Selection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    pick_count: int = Field(strict=True, ge=1, le=6)
+    choices: list[ContentLine] = Field(min_length=1, max_length=24)
+
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
@@ -29,14 +38,19 @@ class Plan(BaseModel):
     enabled: bool = Field(strict=True, default=False)
 
     contents: list[ContentLine] = Field(default_factory=list, max_length=30)
+    selection: Selection | None = None
 
     @model_validator(mode='after')
-    def weekly_limit(self):
+    def validate_contents(self):
         if self.cadence == 'weekly' and self.deliveries > 7:
             raise ValueError('Weekly plans allow at most seven deliveries')
-        keys = [(x.product_id, x.variant_id, x.modifier_id) for x in self.contents]
-        if len(keys) != len(set(keys)):
-            raise ValueError('Duplicate content line')
+        lines = self.contents
+        if self.selection:
+            if self.selection.pick_count > len(self.selection.choices):
+                raise ValueError('أضف خيارات بعدد الاختيارات المطلوبة على الأقل')
+            lines = [*lines, *self.selection.choices]
+        if len(lines) != len({line.key() for line in lines}):
+            raise ValueError('لا تكرر نفس المنتج والعبوة والتجهيز في الباقة')
         return self
 
 
@@ -80,18 +94,27 @@ def choices(products):
     return result
 
 
-def resolve_contents(plan, products):
-    rows = []
-    for line in plan['contents']:
-        product = products.get(line['product_id'])
-        if not product:
-            raise HTTPException(409, 'أحد منتجات الباقة غير متاح')
-        _, variant, mods = options.resolve(product, line['variant_id'],
-                                           [line['modifier_id']] if line['modifier_id'] else [])
-        rows.append({'name': product['name'], 'variant_name': variant['name'],
-                     'weight': variant['weight'], 'unit': product['unit'], 'quantity': line['quantity'],
-                     'modifiers': [m['name'] for m in mods]})
-    return rows
+def resolve_line(line, products):
+    product = products.get(line['product_id'])
+    if not product:
+        raise HTTPException(409, 'أحد منتجات الباقة غير متاح')
+    modifier_ids = [line['modifier_id']] if line['modifier_id'] else []
+    _, variant, mods = options.resolve(product, line['variant_id'], modifier_ids)
+    return {'name': product['name'], 'variant_name': variant['name'],
+            'weight': variant['weight'], 'unit': product['unit'], 'quantity': line['quantity'],
+            'modifiers': [m['name'] for m in mods]}
+
+
+def resolve_selection(selection, products):
+    choices = []
+    for line in selection['choices']:
+        try:
+            choices.append(resolve_line(line, products))
+        except HTTPException:
+            continue
+    if len(choices) < selection['pick_count']:
+        raise HTTPException(409, 'الخيارات المتاحة أقل من العدد المطلوب للباقة')
+    return {'pick_count': selection['pick_count'], 'choices': choices}
 
 
 def update(conn, revision, offers, products):
@@ -101,8 +124,11 @@ def update(conn, revision, offers, products):
     value = offers.model_dump()
     eligible = {p['id']: p for p in products}
     for plan in value['plans']:
-        if plan['enabled']:
-            resolve_contents(plan, eligible)
+        if not plan['enabled']:
+            continue
+        selection = plan['selection']
+        for line in [*plan['contents'], *(selection['choices'] if selection else [])]:
+            resolve_line(line, eligible)
     config_documents.write_items(conn, KEY, [value])
     return before, read(conn)
 
@@ -121,12 +147,15 @@ def public(conn, products):
         if not plan['enabled']:
             continue
         try:
-            contents = resolve_contents(plan, eligible)
+            contents = [resolve_line(line, eligible) for line in plan['contents']]
+            selection = resolve_selection(plan['selection'], eligible) if plan['selection'] else None
         except (HTTPException, ValueError, KeyError, TypeError):
             continue
-        visible = {k: v for k, v in plan.items() if k != 'contents'}
+        visible = {k: v for k, v in plan.items() if k not in ('contents', 'selection')}
         if contents:
             visible['contents'] = contents
+        if selection:
+            visible['selection'] = selection
         plans.append(visible)
     if not plans:
         return None

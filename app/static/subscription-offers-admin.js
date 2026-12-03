@@ -7,12 +7,13 @@
   const fields=el('subscriptionOffersFields'),list=el('subscriptionOffersList');
   let doc=null,busy=false,dirty=false,choices=[];
   const status=message=>{el('subscriptionOffersStatus').textContent=message;};
-  function contentRow(container,line={}){
+  function contentRow(container,line={},label='منتج لكل توصيل'){
     const row=document.createElement('fieldset');
     row.className='subscriptionContentRow';
-    row.innerHTML='<legend>منتج لكل توصيل</legend><label>المنتج والعبوة والتجهيز<select data-choice required></select></label>'+
+    row.innerHTML='<legend></legend><label>المنتج والعبوة والتجهيز<select data-choice required></select></label>'+
       '<label>الكمية<input data-quantity type="number" min="1" max="30" step="1" required></label>'+
       '<button type="button" class="button outline">إزالة المنتج</button>';
+    row.querySelector('legend').textContent=label;
     const select=row.querySelector('select');
     const key=item=>JSON.stringify([item.product_id,item.variant_id,item.modifier_id||'']);
     const add=(value,label)=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);};
@@ -37,6 +38,10 @@
       '<label class="inlineOption"><input type="checkbox" data-field="delivery_included"> السعر شامل التوصيل</label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="enabled"> إظهار الباقة</label>'+
       '<div data-contents></div><button type="button" class="button secondary" data-add-content>+ منتج لكل توصيل</button>'+
+      '<label class="inlineOption"><input type="checkbox" data-flexible> العميل يختار من قائمة منتجات</label>'+
+      '<fieldset data-selection hidden disabled><legend>اختيارات العميل في كل توصيل</legend>'+
+      '<label>عدد الخيارات المطلوبة<input data-pick-count type="number" min="1" max="6" step="1" required></label>'+
+      '<div data-choices></div><button type="button" class="button secondary" data-add-choice>+ خيار للعميل</button></fieldset>'+
       '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>';
     for(const input of row.querySelectorAll('[data-field]')){
       const key=input.dataset.field;
@@ -51,7 +56,27 @@
       contentRow(contents);dirty=true;
       contents.lastElementChild.querySelector('select').focus();
     };
+    const flexible=row.querySelector('[data-flexible]');
+    const selection=row.querySelector('[data-selection]');
+    const choiceRows=row.querySelector('[data-choices]');
+    flexible.checked=Boolean(plan.selection);
+    row.querySelector('[data-pick-count]').value=plan.selection?.pick_count??1;
+    (plan.selection?.choices||[]).forEach(line=>contentRow(choiceRows,line,'خيار للعميل'));
+    const toggleSelection=()=>{selection.hidden=!flexible.checked;selection.disabled=!flexible.checked;};
+    flexible.addEventListener('change',toggleSelection);
+    toggleSelection();
+    row.querySelector('[data-add-choice]').onclick=()=>{
+      if(choiceRows.children.length>=24){status('الحد الأقصى 24 خيارًا للباقة.');return;}
+      contentRow(choiceRows,{},'خيار للعميل');dirty=true;
+      choiceRows.lastElementChild.querySelector('select').focus();
+    };
     list.append(row);
+  }
+  function readContents(container){
+    return Array.from(container.children,entry=>{
+      const [product_id,variant_id,modifier_id]=JSON.parse(entry.querySelector('select').value);
+      return {product_id,variant_id,modifier_id,quantity:Number(entry.querySelector('input').value)};
+    });
   }
   function render(){
     el('subscriptionOffersEnabled').checked=doc.offers.enabled;
@@ -80,16 +105,25 @@
     for(const control of fields.querySelectorAll('input,textarea,select')){
       if(!control.reportValidity())return;
     }
+    for(const row of list.children){
+      if(row.querySelector('[data-flexible]').checked &&
+         row.querySelector('[data-choices]').children.length<Number(row.querySelector('[data-pick-count]').value)){
+        status('أضف خيارات بعدد الاختيارات المطلوبة على الأقل.');
+        row.querySelector('[data-add-choice]').focus();
+        return;
+      }
+    }
     const plans=Array.from(list.children,row=>{
       const get=key=>row.querySelector('[data-field="'+key+'"]');
       return {id:row.dataset.planId,name:get('name').value.trim(),description:get('description').value.trim(),
         cadence:get('cadence').value,deliveries:Number(get('deliveries').value),
         price_halalas:Math.round(Number(get('price_halalas').value)*100),
         delivery_included:get('delivery_included').checked,enabled:get('enabled').checked,
-        contents:Array.from(row.querySelector('[data-contents]').children,entry=>{
-          const [product_id,variant_id,modifier_id]=JSON.parse(entry.querySelector('select').value);
-          return {product_id,variant_id,modifier_id,quantity:Number(entry.querySelector('input').value)};
-        })};
+        contents:readContents(row.querySelector('[data-contents]')),
+        selection:row.querySelector('[data-flexible]').checked?{
+          pick_count:Number(row.querySelector('[data-pick-count]').value),
+          choices:readContents(row.querySelector('[data-choices]'))
+        }:null};
     });
     const offers={enabled:el('subscriptionOffersEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
       description:el('subscriptionOffersDescription').value.trim(),plans};

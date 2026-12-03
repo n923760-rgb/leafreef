@@ -77,9 +77,55 @@ def lifecycle(c):
     assert c.put(URL,auth=AUTH,params={'revision':saved['revision']},json=dict(body,enabled=False)).status_code==200
 
 
+def flexible_lifecycle(c):
+    base = c.get(URL, auth=AUTH).json()
+    line = {'product_id':'BAS-ONI-150', 'variant_id':'family', 'modifier_id':'', 'quantity':1}
+    second = dict(line, product_id='BAS-TOM-150', variant_id='default')
+    product_url = '/api/admin/products/'
+    cfg = options(c)
+    cfg['variants'][0]['stock'] = None
+    assert c.put(product_url + line['product_id'], auth=AUTH, json={'enabled':True, 'options':cfg}).status_code == 200
+    assert c.put(product_url + second['product_id'], auth=AUTH,
+                 json={'enabled':True, 'price_halalas':550}).status_code == 200
+
+    def save(selection, contents=(), revision=base['revision']):
+        plan = dict(PLAN, selection=selection, contents=list(contents))
+        return c.put(URL, auth=AUTH, params={'revision':revision}, json={
+            **base['offers'], 'enabled':True, 'plans':[plan],
+        })
+
+    assert save({'pick_count':3, 'choices':[line, second]}).status_code == 422
+    assert save({'pick_count':1, 'choices':[line, line]}).status_code == 422
+    assert save({'pick_count':1, 'choices':[line]}, [line]).status_code == 422
+    assert save({'pick_count':1, 'choices':[line, dict(second, product_id='missing')]}).status_code == 409
+    result = save({'pick_count':1, 'choices':[line, second]})
+    assert result.status_code == 200, result.text
+    saved = result.json()
+    assert c.get(URL, auth=AUTH).json() == saved
+    with m.db() as conn:
+        for key, value in [('shop_active','1'), ('whatsapp_active','1'), ('whatsapp','966500000000')]:
+            conn.execute('UPDATE config SET value=? WHERE key=?', (value,key))
+
+    def selection():
+        return c.get('/api/catalog').json()['subscription_offers']['plans'][0]['selection']
+
+    assert selection()['pick_count'] == 1
+    assert [item['name'] for item in selection()['choices']] == ['بصل أحمر مقطع', 'طماطم مقطعة']
+    assert c.put(product_url + second['product_id'], auth=AUTH, json={'enabled':False}).status_code == 200
+    assert [item['name'] for item in selection()['choices']] == ['بصل أحمر مقطع']
+    assert c.put(product_url + line['product_id'], auth=AUTH, json={'enabled':False}).status_code == 200
+    assert 'subscription_offers' not in c.get('/api/catalog').json()
+    assert c.get(URL, auth=AUTH).json() == saved
+    with m.db() as conn:
+        assert conn.execute('SELECT count(*) FROM orders').fetchone()[0] == 0
+        assert conn.execute('SELECT count(*) FROM stock_reservations').fetchone()[0] == 0
+
+
 def test_subscription_offers_sqlite(sqlite_client):
     lifecycle(sqlite_client)
+    flexible_lifecycle(sqlite_client)
 
 
 def test_subscription_offers_postgres(pg_client):
     lifecycle(pg_client)
+    flexible_lifecycle(pg_client)

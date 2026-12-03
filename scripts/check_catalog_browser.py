@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from PIL import Image
@@ -212,6 +213,11 @@ def check_subscription_offers(page, api, base):
     content=row.locator('.subscriptionContentRow')
     content.locator('[data-choice]').select_option(index=1)
     content.locator('[data-quantity]').fill('2')
+    row.locator('[data-flexible]').check()
+    row.locator('[data-add-choice]').click()
+    row.locator('[data-add-choice]').click()
+    for index, choice in enumerate(row.locator('[data-choices] [data-choice]').all(), start=2):
+        choice.select_option(index=index)
     page.locator('#subscriptionOffersEnabled').check()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Subscription editor overflow'
     page.once('dialog',lambda dialog:dialog.accept())
@@ -220,6 +226,7 @@ def check_subscription_offers(page, api, base):
     saved = api.get(url).json()
     assert saved['offers']['plans'][0]['price_halalas']==10050
     assert saved['offers']['plans'][0]['contents'][0]['quantity']==2
+    assert len(saved['offers']['plans'][0]['selection']['choices'])==2
     try:
         for width in (320,390,1280):
             page.set_viewport_size({'width':width,'height':900})
@@ -229,7 +236,18 @@ def check_subscription_offers(page, api, base):
             expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
             expect(page.locator('.subscriptionPlan li')).to_contain_text('× 2')
             link=page.locator('.subscriptionPlan a')
-            assert link.get_attribute('href').startswith('https://wa.me/966500000000?text=')
+            choices=page.locator('.subscriptionSelection input')
+            assert link.get_attribute('href') is None
+            choices.first.check()
+            expect(choices.last).to_be_disabled()
+            inquiry = urlsplit(link.get_attribute('href'))
+            assert (inquiry.scheme, inquiry.netloc, inquiry.path) == ('https','wa.me','/966500000000')
+            message = parse_qs(inquiry.query)['text'][0]
+            assert choices.first.locator('..').inner_text() in message
+            assert choices.last.locator('..').inner_text() not in message
+            choices.first.uncheck()
+            expect(choices.last).to_be_enabled()
+            assert link.get_attribute('href') is None
             assert link.bounding_box()['height']>=44
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Subscription overflow at {width}'
             page.screenshot(path=f'browser-evidence/subscription-offers-{width}.png')
