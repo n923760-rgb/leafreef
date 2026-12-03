@@ -338,7 +338,8 @@ def catalog():
         accounts=transfer_accounts.available(conn,cfg)
         banner_items=banners.public(conn)
         appearance=storefront_appearance.public_snapshot(conn)
-        offers=subscriptions.public(conn)
+        visible_ids = {c['id'] for c in categories}
+        offers=subscriptions.public(conn, [p for p in products if p['cat'] in visible_ids])
     visible_cats = {c['id'] for c in categories}
     products = [p for p in products if p['cat'] in visible_cats]
     for p in products:
@@ -1477,10 +1478,23 @@ def subscription_offers_read(_: bool=Depends(auth)):
         return subscriptions.read(conn)
 
 
+def subscription_eligible_products(conn):
+    archived = archived_category_ids(conn)
+    visible = {r['id'] for r in conn.execute('SELECT id FROM categories WHERE enabled=1') if r['id'] not in archived}
+    return [dict(p) for p in conn.execute('SELECT * FROM products WHERE enabled=1 AND archived=0 ORDER BY sort,id')
+            if p['cat'] in visible]
+
+
+@app.get('/api/admin/subscription-offers/choices')
+def subscription_offers_choices(_: bool=Depends(auth)):
+    with db() as conn:
+        return subscriptions.choices(subscription_eligible_products(conn))
+
+
 @app.put('/api/admin/subscription-offers')
 def subscription_offers_update(edit: subscriptions.Offers, revision: str, _: bool=Depends(auth)):
     with db() as conn:
-        before, result = subscriptions.update(conn, revision, edit)
+        before, result = subscriptions.update(conn, revision, edit, subscription_eligible_products(conn))
         audit(conn, 'subscription_offers_updated', 'subscription_offers', before['offers'], result['offers'])
         return result
 

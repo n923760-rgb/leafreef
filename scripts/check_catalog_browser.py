@@ -208,6 +208,10 @@ def check_subscription_offers(page, api, base):
     row.locator('[data-field=deliveries]').fill('2')
     row.locator('[data-field=price_halalas]').fill('100.50')
     row.locator('[data-field=enabled]').check()
+    row.locator('[data-add-content]').click()
+    content=row.locator('.subscriptionContentRow')
+    content.locator('[data-choice]').select_option(index=1)
+    content.locator('[data-quantity]').fill('2')
     page.locator('#subscriptionOffersEnabled').check()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Subscription editor overflow'
     page.once('dialog',lambda dialog:dialog.accept())
@@ -215,6 +219,7 @@ def check_subscription_offers(page, api, base):
     expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ الباقات')
     saved = api.get(url).json()
     assert saved['offers']['plans'][0]['price_halalas']==10050
+    assert saved['offers']['plans'][0]['contents'][0]['quantity']==2
     try:
         for width in (320,390,1280):
             page.set_viewport_size({'width':width,'height':900})
@@ -222,6 +227,7 @@ def check_subscription_offers(page, api, base):
             expect(page.locator('#subscriptionOffers')).to_be_visible()
             expect(page.locator('.subscriptionPlan')).to_have_count(1)
             expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
+            expect(page.locator('.subscriptionPlan li')).to_contain_text('× 2')
             link=page.locator('.subscriptionPlan a')
             assert link.get_attribute('href').startswith('https://wa.me/966500000000?text=')
             assert link.bounding_box()['height']>=44

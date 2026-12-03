@@ -5,8 +5,25 @@
   if(!root)return;
   const url='/api/admin/subscription-offers';
   const fields=el('subscriptionOffersFields'),list=el('subscriptionOffersList');
-  let doc=null,busy=false,dirty=false;
+  let doc=null,busy=false,dirty=false,choices=[];
   const status=message=>{el('subscriptionOffersStatus').textContent=message;};
+  function contentRow(container,line={}){
+    const row=document.createElement('fieldset');
+    row.className='subscriptionContentRow';
+    row.innerHTML='<legend>منتج لكل توصيل</legend><label>المنتج والعبوة والتجهيز<select data-choice required></select></label>'+
+      '<label>الكمية<input data-quantity type="number" min="1" max="30" step="1" required></label>'+
+      '<button type="button" class="button outline">إزالة المنتج</button>';
+    const select=row.querySelector('select');
+    const key=item=>JSON.stringify([item.product_id,item.variant_id,item.modifier_id||'']);
+    const add=(value,label)=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);};
+    add('','اختر المنتج والعبوة');
+    for(const item of choices)add(key(item),item.label);
+    if(line.product_id&&!choices.some(item=>key(item)===key(line)))add(key(line),'خيار غير متاح — '+line.product_id);
+    select.value=line.product_id?key(line):'';
+    row.querySelector('input').value=line.quantity??1;
+    row.querySelector('button').onclick=()=>{row.remove();dirty=true;};
+    container.append(row);
+  }
   function planRow(plan){
     const row=document.createElement('fieldset');
     row.className='appearanceGroup';
@@ -19,13 +36,21 @@
       '<label>إجمالي السعر (ر.س)<input data-field="price_halalas" type="number" min="0.01" max="10000" step="0.01" required></label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="delivery_included"> السعر شامل التوصيل</label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="enabled"> إظهار الباقة</label>'+
-      '<button type="button" class="button outline">حذف الباقة</button>';
+      '<div data-contents></div><button type="button" class="button secondary" data-add-content>+ منتج لكل توصيل</button>'+
+      '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>';
     for(const input of row.querySelectorAll('[data-field]')){
       const key=input.dataset.field;
       if(input.type==='checkbox')input.checked=plan[key]===true;
       else input.value=key==='price_halalas'?money(plan[key]):(plan[key]??'');
     }
-    row.querySelector('button').onclick=()=>{if(confirm('حذف الباقة من القائمة؟')){row.remove();dirty=true;}};
+    row.querySelector('[data-delete-plan]').onclick=()=>{if(confirm('حذف الباقة من القائمة؟')){row.remove();dirty=true;}};
+    const contents=row.querySelector('[data-contents]');
+    (plan.contents||[]).forEach(line=>contentRow(contents,line));
+    row.querySelector('[data-add-content]').onclick=()=>{
+      if(contents.children.length>=30){status('الحد الأقصى 30 سطرًا للباقة.');return;}
+      contentRow(contents);dirty=true;
+      contents.lastElementChild.querySelector('select').focus();
+    };
     list.append(row);
   }
   function render(){
@@ -39,7 +64,7 @@
   async function load(){
     if(busy||dirty&&!confirm('تجاهل تعديلات الباقات غير المحفوظة؟'))return;
     busy=true;fields.disabled=true;
-    try{doc=await call(url);render();status('تم تحميل الباقات.');}
+    try{[doc,choices]=await Promise.all([call(url),call(url+'/choices')]);render();status('تم تحميل الباقات.');}
     catch(error){status(error.message);}
     finally{busy=false;fields.disabled=!doc;}
   }
@@ -60,7 +85,11 @@
       return {id:row.dataset.planId,name:get('name').value.trim(),description:get('description').value.trim(),
         cadence:get('cadence').value,deliveries:Number(get('deliveries').value),
         price_halalas:Math.round(Number(get('price_halalas').value)*100),
-        delivery_included:get('delivery_included').checked,enabled:get('enabled').checked};
+        delivery_included:get('delivery_included').checked,enabled:get('enabled').checked,
+        contents:Array.from(row.querySelector('[data-contents]').children,entry=>{
+          const [product_id,variant_id,modifier_id]=JSON.parse(entry.querySelector('select').value);
+          return {product_id,variant_id,modifier_id,quantity:Number(entry.querySelector('input').value)};
+        })};
     });
     const offers={enabled:el('subscriptionOffersEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
       description:el('subscriptionOffersDescription').value.trim(),plans};
