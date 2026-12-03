@@ -4,9 +4,17 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from . import config_documents
+from . import config_documents, options
 
 KEY = 'subscription_offers_v1'
+
+
+class ContentLine(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    product_id: str = Field(min_length=3, max_length=40)
+    variant_id: str = Field(pattern=r'^[A-Za-z0-9_-]{1,40}$')
+    modifier_id: str = Field(default='', pattern=r'^[A-Za-z0-9_-]{0,40}$')
+    quantity: int = Field(strict=True, ge=1, le=30)
 
 
 class Plan(BaseModel):
@@ -20,10 +28,15 @@ class Plan(BaseModel):
     delivery_included: bool = Field(strict=True)
     enabled: bool = Field(strict=True, default=False)
 
+    contents: list[ContentLine] = Field(default_factory=list, max_length=30)
+
     @model_validator(mode='after')
     def weekly_limit(self):
         if self.cadence == 'weekly' and self.deliveries > 7:
             raise ValueError('Weekly plans allow at most seven deliveries')
+        keys = [(x.product_id, x.variant_id, x.modifier_id) for x in self.contents]
+        if len(keys) != len(set(keys)):
+            raise ValueError('Duplicate content line')
         return self
 
 
@@ -52,15 +65,49 @@ def read(conn):
     return {'revision': doc['revision'], 'offers': offers.model_dump()}
 
 
-def update(conn, revision, offers):
+def choices(products):
+    result = []
+    for product in products:
+        cfg = options.read_options(product)
+        for variant in options.package_options(product, include_unavailable=True, cfg=cfg):
+            for mod in [None, *[m for m in cfg['modifiers'] if m['enabled'] and
+                                (not m['variant_ids'] or variant['id'] in m['variant_ids'])]]:
+                result.append({'product_id': product['id'], 'variant_id': variant['id'],
+                               'modifier_id': mod['id'] if mod else '',
+                               'label': product['name'] + ' · ' + variant['name'] + ' · ' +
+                               str(variant['weight']) + ' ' + product['unit'] +
+                               (' · ' + mod['name'] if mod else '')})
+    return result
+
+
+def resolve_contents(plan, products):
+    rows = []
+    for line in plan['contents']:
+        product = products.get(line['product_id'])
+        if not product:
+            raise HTTPException(409, 'أحد منتجات الباقة غير متاح')
+        _, variant, mods = options.resolve(product, line['variant_id'],
+                                           [line['modifier_id']] if line['modifier_id'] else [])
+        rows.append({'name': product['name'], 'variant_name': variant['name'],
+                     'weight': variant['weight'], 'unit': product['unit'], 'quantity': line['quantity'],
+                     'modifiers': [m['name'] for m in mods]})
+    return rows
+
+
+def update(conn, revision, offers, products):
     before = read(conn)
     if before['revision'] != revision:
         raise HTTPException(409, 'تغيرت الباقات، حدّثها قبل الحفظ')
-    config_documents.write_items(conn, KEY, [offers.model_dump()])
+    value = offers.model_dump()
+    eligible = {p['id']: p for p in products}
+    for plan in value['plans']:
+        if plan['enabled']:
+            resolve_contents(plan, eligible)
+    config_documents.write_items(conn, KEY, [value])
     return before, read(conn)
 
 
-def public(conn):
+def public(conn, products):
     # Invalid legacy/manual settings never break the normal product catalog.
     try:
         offers = read(conn)['offers']
@@ -68,9 +115,24 @@ def public(conn):
         return None
     if not offers['enabled']:
         return None
+    plans = []
+    eligible = {p['id']: p for p in products}
+    for plan in offers['plans']:
+        if not plan['enabled']:
+            continue
+        try:
+            contents = resolve_contents(plan, eligible)
+        except (HTTPException, ValueError, KeyError, TypeError):
+            continue
+        visible = {k: v for k, v in plan.items() if k != 'contents'}
+        if contents:
+            visible['contents'] = contents
+        plans.append(visible)
+    if not plans:
+        return None
     return {
         'headline': offers['headline'],
         'description': offers['description'],
         'mode': 'inquiry',
-        'plans': [p for p in offers['plans'] if p['enabled']],
+        'plans': plans,
     }

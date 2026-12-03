@@ -85,7 +85,19 @@ function renderSubscriptionOffers(catalog){
     const link=document.createElement('a');link.className='button outline';link.target='_blank';link.rel='noopener noreferrer';
     link.textContent='استفسر عن الباقة';
     link.href=contact+'?text='+encodeURIComponent('مرحبًا، أرغب بالاستفسار عن باقة '+plan.name+' ('+plan.id+')');
-    card.append(title,desc,price,deliveries,link);cards.append(card);
+    card.append(title,desc,price,deliveries);
+    if(Array.isArray(plan.contents)&&plan.contents.length){
+      const heading=document.createElement('p');heading.textContent='محتويات كل توصيل:';
+      const list=document.createElement('ul');
+      for(const item of plan.contents){
+        const row=document.createElement('li');
+        row.textContent=item.name+' · '+item.variant_name+' · '+item.weight+' '+item.unit+' × '+item.quantity+
+          (item.modifiers?.length?' · '+item.modifiers.join('، '):'');
+        list.append(row);
+      }
+      card.append(heading,list);
+    }
+    card.append(link);cards.append(card);
   }
   root.hidden=false;
 }
