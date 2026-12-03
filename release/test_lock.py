@@ -45,7 +45,12 @@ def check_python(root, name, document=None):
     require(sha(raw) == contract['sha256'] and sha(evidence) == contract['evidenceSha256'], 'Python evidence digest mismatch')
     ev = json.loads(evidence)
     rows = pins(raw)
-    require(ev['status'] == 'PASS' and ev['platform'] == contract['platform'] == 'linux/amd64' and ev['python'] == contract['python'] == '3.12.16', 'Python evidence platform/status mismatch')
+    status_pair = (ev['status'], contract['status'])
+    require(status_pair == ('PASS', 'OWNER_REPORTED_HASHED_INSTALL_PASS') or
+            (status_pair == ('REGISTRY_METADATA_CANDIDATE', 'REGISTRY_METADATA_CANDIDATE')
+             and doc['complete'] is False), 'Python evidence status mismatch')
+    require(ev['platform'] == contract['platform'] == 'linux/amd64' and
+            ev['python'] == contract['python'] == '3.12.16', 'Python evidence platform mismatch')
     require(ev['lockSha256'] == sha(raw) and ev['count'] == contract['packageCount'] == len(rows) == len(ev['packages']), 'Python evidence count/hash mismatch')
     require(rows == {x['name']: (x['version'], x['sha256']) for x in ev['packages']}, 'wheel evidence inventory mismatch')
     declared = doc['dependencies']

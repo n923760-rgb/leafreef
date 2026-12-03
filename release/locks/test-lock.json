@@ -81,16 +81,16 @@
     "packageLock": "release/locks/npm/package-lock.json",
     "status": "REQUIRED_IN_FROZEN_CANDIDATE"
   },
-  "blockedReason": "Python closure supplied; Node/npm lock acquisition, runner/browser toolchain and real qualification outstanding.",
+  "blockedReason": "Updated Pillow wheel metadata verified; clean hash-enforced installation and full CI required.",
   "blockedEvidence": [
-    "No real CI for R4; browser binaries and hosted runner image not immutable."
+    "Updated candidate test installation and execution not yet evidenced; hosted runner/browser reproducibility remains incomplete."
   ],
   "pythonClosure": {
-    "status": "OWNER_REPORTED_HASHED_INSTALL_PASS",
+    "status": "REGISTRY_METADATA_CANDIDATE",
     "path": "release/locks/test-linux-amd64.txt",
-    "sha256": "2abe04a92d21d39829d6db72a47f826125617e10f729001ddf9ba4cdbbb3b398",
+    "sha256": "81e5c8f117d2e8c136e60dcd73d5dedb7139e04853f3e7055da7b16964f22322",
     "evidencePath": "release/locks/test-wheel-evidence.json",
-    "evidenceSha256": "29bd63b4037702961cef1204ef636124544482e55af520552365e9397e4b3dd6",
+    "evidenceSha256": "96b25d7ec39814c58fe19fb9735c62c668416f9d018909dfc17ef44fa0c60ac4",
     "platform": "linux/amd64",
     "python": "3.12.16",
     "packageCount": 35
@@ -260,12 +260,12 @@
     },
     {
       "name": "pillow",
-      "declared": "==12.3.0",
-      "resolved": "12.3.0",
+      "declared": "==13.0.0",
+      "resolved": "13.0.0",
       "hashes": [
-        "sha256:78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91"
+        "sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca"
       ],
-      "wheel": "pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+      "wheel": "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
     },
     {
       "name": "playwright",

@@ -1,5 +1,5 @@
 {
-  "status": "PASS",
+  "status": "REGISTRY_METADATA_CANDIDATE",
   "python": "3.12.16",
   "platform": "linux/amd64",
   "count": 35,
@@ -114,9 +114,10 @@
     },
     {
       "name": "pillow",
-      "version": "12.3.0",
-      "filename": "pillow-12.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91"
+      "version": "13.0.0",
+      "filename": "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca",
+      "source": "pypi-release-metadata"
     },
     {
       "name": "playwright",
@@ -215,5 +216,5 @@
       "sha256": "505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf"
     }
   ],
-  "lockSha256": "2abe04a92d21d39829d6db72a47f826125617e10f729001ddf9ba4cdbbb3b398"
+  "lockSha256": "81e5c8f117d2e8c136e60dcd73d5dedb7139e04853f3e7055da7b16964f22322"
 }
