@@ -1,5 +1,6 @@
 """Chromium acceptance on synthetic local data only; never accesses the live store."""
 from io import BytesIO
+import json
 import os
 import re
 from pathlib import Path
@@ -72,6 +73,70 @@ def check_csrf_retry(page, api, product_id):
         page.evaluate('() => { window.restoreTestClock(); delete window.restoreTestClock; }')
         page.remove_listener('request', observe_token)
     print('PASS: authenticated_browser_refresh_and_scoped_retry')
+
+
+def record_lab_performance(browser, base):
+    """Bounded cold-context observations, not a production Web Vitals certification."""
+    samples = []
+    for width in (390, 1280):
+        context = browser.new_context(viewport={'width':width,'height':900}, reduced_motion='reduce')
+        try:
+            context.add_init_script("""() => {
+                const metrics = {lcp_ms:null,cls:null,session:0,first:null,last:null};
+                window.__leafreefLab = metrics;
+                const types = PerformanceObserver.supportedEntryTypes || [];
+                if (types.includes('largest-contentful-paint')) {
+                    new PerformanceObserver(list => {
+                        for (const entry of list.getEntries()) metrics.lcp_ms = entry.startTime;
+                    }).observe({type:'largest-contentful-paint',buffered:true});
+                }
+                if (types.includes('layout-shift')) {
+                    metrics.cls = 0;
+                    new PerformanceObserver(list => {
+                        for (const entry of list.getEntries()) {
+                            if (entry.hadRecentInput) continue;
+                            if (metrics.first===null || entry.startTime-metrics.last>=1000 ||
+                                entry.startTime-metrics.first>=5000) {
+                                metrics.first=entry.startTime;metrics.session=0;
+                            }
+                            metrics.session+=entry.value;metrics.last=entry.startTime;
+                            metrics.cls=Math.max(metrics.cls,metrics.session);
+                        }
+                    }).observe({type:'layout-shift',buffered:true});
+                }
+            }""")
+            page = context.new_page()
+            page.goto(base, wait_until='load')
+            expect(page.locator('.product')).to_have_count(4)
+            page.evaluate('document.fonts.ready')
+            page.locator('#landingMedia img').evaluate('img=>img.decode()')
+            # A fixed observation window, not a readiness wait or a timing gate.
+            page.wait_for_timeout(1000)
+            sample = page.evaluate("""() => {
+                const nav = performance.getEntriesByType('navigation')[0];
+                const resources = performance.getEntriesByType('resource');
+                return {lcp_ms:window.__leafreefLab.lcp_ms, cls:window.__leafreefLab.cls,
+                    dom_content_loaded_ms:nav.domContentLoadedEventEnd,
+                    response_start_ms:nav.responseStart,
+                    resource_count:resources.length,
+                    resource_transfer_bytes:resources.reduce((n,e)=>n+e.transferSize,0)};
+            }""")
+            assert sample['resource_count'] > 0
+            for key, value in sample.items():
+                assert value is None or (isinstance(value, (int,float)) and value >= 0), key
+            samples.append({'viewport_width':width, **sample})
+        finally:
+            context.close()
+    shots = Path('browser-evidence')
+    shots.mkdir(exist_ok=True)
+    report = {'scope':'local synthetic Chromium; fresh context per viewport; no throttling',
+              'observation':'until catalog, fonts and hero image are ready plus one second',
+              'samples':samples, 'inp_ms':None,
+              'limitations':['single sample per viewport','four synthetic products',
+                             'not production or field data','no INP measurement']}
+    (shots/'storefront-lab-performance.json').write_text(json.dumps(report, indent=2, allow_nan=False)+'\n', encoding='utf-8')
+    print('PASS: lab performance evidence recorded; no field Web Vitals claim')
+
 
 def check_published_appearance(page, api, base):
     """Exercise published appearance on real browser layouts, then restore baseline."""
@@ -164,6 +229,7 @@ def main():
                 api.put('/api/admin/config',json={'shop_active':False,'whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000','announcement_text':'إعلان اختبار المتجر · استخدم كود الخصم: LEAF10','announcement_enabled':True}).raise_for_status()
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
+                    record_lab_performance(browser, base)
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
                     errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
