@@ -466,3 +466,12 @@
 .storePage[data-reading="large"] .cartPanel .basketTotal { font-size:16px; }
 .storePage[data-reading="large"] .productsGrid .productBody { min-width:0; }
 .storePage[data-reading="large"] .productsGrid .pBottom { flex-wrap:wrap; }
+
+/* Subscription offers: informational cards; no checkout controls. */
+.subscriptionOffers:not([hidden]){margin:1.25rem 0;padding:1.25rem;border:1px solid #dce5da;background:#eef4eb;border-radius:18px}
+.subscriptionOffers h2,.subscriptionPlan h3{margin:0 0 .5rem}
+.subscriptionPlanCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:1rem 0}
+.subscriptionPlan{min-width:0;padding:1rem;background:#fff;border:1px solid #dce5da;border-radius:14px;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:.5rem}
+.subscriptionPlan p{margin:0}
+.subscriptionPlan strong{color:#294936;font-size:1.125rem}
+.subscriptionPlan a{min-height:44px;margin-top:auto;text-align:center}

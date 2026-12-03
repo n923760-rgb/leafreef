@@ -22,6 +22,7 @@ from . import notifications
 from . import coupons
 from . import banners
 from . import storefront_appearance
+from . import subscriptions
 from . import media_upload
 from . import media_paths
 from . import csrf
@@ -337,6 +338,7 @@ def catalog():
         accounts=transfer_accounts.available(conn,cfg)
         banner_items=banners.public(conn)
         appearance=storefront_appearance.public_snapshot(conn)
+        offers=subscriptions.public(conn)
     visible_cats = {c['id'] for c in categories}
     products = [p for p in products if p['cat'] in visible_cats]
     for p in products:
@@ -385,7 +387,7 @@ def catalog():
     }
     storefront.update(appearance)
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
-    return {'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
+    return {**({'subscription_offers':offers} if offers and active and cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']) else {}), 'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'cities':[z for z in zones if not z['district']], 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
@@ -1467,6 +1469,20 @@ async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: 
             result=banners.save(conn,doc)
     # Retain previous files: they may appear in backup snapshots.
     return result
+
+
+@app.get('/api/admin/subscription-offers')
+def subscription_offers_read(_: bool=Depends(auth)):
+    with db() as conn:
+        return subscriptions.read(conn)
+
+
+@app.put('/api/admin/subscription-offers')
+def subscription_offers_update(edit: subscriptions.Offers, revision: str, _: bool=Depends(auth)):
+    with db() as conn:
+        before, result = subscriptions.update(conn, revision, edit)
+        audit(conn, 'subscription_offers_updated', 'subscription_offers', before['offers'], result['offers'])
+        return result
 
 
 @app.get('/api/admin/appearance')

@@ -1,6 +1,17 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const script=fs.readFileSync(path.join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../app/static/shop-catalog.js'),'utf8')+fs.readFileSync(path.join(__dirname,'../app/static/landing.js'),'utf8');
-function fixture(){const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',innerHTML:'',hidden:false,removeAttribute(name){delete this[name];}});return nodes.get(id);};const context=vm.createContext({Intl,document:{getElementById:node}});vm.runInContext(script,context);return {node,render:data=>{context.catalog=data;vm.runInContext('renderLanding(catalog)',context);}};}
+function fixture(){
+ const nodes=new Map();
+ const element=tag=>({tagName:tag,textContent:'',innerHTML:'',hidden:false,children:[],
+   removeAttribute(name){delete this[name];},
+   replaceChildren(...children){this.children=children;this.innerHTML='';},
+   append(...children){this.children.push(...children);}
+ });
+ const node=id=>{if(!nodes.has(id))nodes.set(id,element('div'));return nodes.get(id);};
+ const context=vm.createContext({Intl,document:{getElementById:node,createElement:element}});
+ vm.runInContext(script,context);
+ return {node,render:data=>{context.catalog=data;vm.runInContext('renderLanding(catalog)',context);}};
+}
 test('floating contact follows the configured WhatsApp link and hides blank owner policies',()=>{
  const {node,render}=fixture();render({contact_url:'https://wa.me/966500000000',products:[],storefront:{}});
  assert.equal(node('landingMedia').hidden,true);
@@ -112,4 +123,26 @@ test('journey renders only validated published image paths',()=>{
  render({products:[],storefront:{journey_enabled:true,journey_steps:['اختيار','تجهيز'],journey_images:{'journey-1':'/media/'+ 'a'.repeat(32)+'.webp','journey-2':'https://invalid.example/image'}}});
  assert.match(node('journeySteps').innerHTML,/class="journeyPhoto"/);
  assert.doesNotMatch(node('journeySteps').innerHTML,/invalid.example/);
+});
+
+test('subscription offers are opt-in, use literal text and only a validated WhatsApp contact',()=>{
+ const {node,render}=fixture();
+ const plan={id:'weekly',name:'<b>باقة</b>',description:'<img onerror=x>',cadence:'weekly',deliveries:2,price_halalas:10050,delivery_included:false};
+ const offers={mode:'inquiry',headline:'اشتراكات',description:'باقات',plans:[plan]};
+ const active={products:[],shop_active:true,contact_url:'https://wa.me/966500000000',subscription_offers:offers};
+ render(active);
+ const cards=node('subscriptionPlanCards');
+ assert.equal(node('subscriptionOffers').hidden,false);
+ assert.equal(cards.children.length,1);
+ const [title,description,price,deliveries,link]=cards.children[0].children;
+ assert.equal(title.textContent,plan.name);
+ assert.equal(description.textContent,plan.description);
+ assert.match(price.textContent,/أسبوع/);
+ assert.match(deliveries.textContent,/2/);
+ assert.match(link.href,/^https:\/\/wa\.me\/966500000000\?text=/);
+ assert.match(decodeURIComponent(link.href),/<b>باقة<\/b>/);
+ assert.equal(link.rel,'noopener noreferrer');
+ for(const next of [{...active,shop_active:false},{...active,contact_url:'javascript:alert(1)'},{...active,subscription_offers:{...offers,plans:[]}},{products:[]}]){
+   render(next);assert.equal(node('subscriptionOffers').hidden,true);assert.equal(cards.children.length,0);
+ }
 });
