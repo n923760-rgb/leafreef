@@ -5,7 +5,7 @@
   if(!root)return;
   const url='/api/admin/subscription-offers';
   const fields=el('subscriptionOffersFields'),list=el('subscriptionOffersList');
-  let doc=null,busy=false,dirty=false,choices=[];
+  let doc=null,busy=false,dirty=false,choices=[],cities=[];
   const status=message=>{el('subscriptionOffersStatus').textContent=message;};
   function contentRow(container,line={},label='منتج لكل توصيل'){
     const row=document.createElement('fieldset');
@@ -69,6 +69,25 @@
     };
     sync();
   }
+  function renderCityCoverage(row, cityIds){
+    const restrict=row.querySelector('[data-restrict-cities]');
+    const group=row.querySelector('[data-plan-cities]');
+    const cityOptions=[...cities];
+    for(const id of cityIds){
+      if(!cities.some(city=>city.id===id))cityOptions.push({id,city:'مدينة غير موجودة ('+id+')',enabled:false});
+    }
+    for(const city of cityOptions){
+      const label=document.createElement('label');label.className='inlineOption';
+      const checkbox=document.createElement('input');
+      checkbox.type='checkbox';checkbox.value=city.id;checkbox.checked=cityIds.includes(city.id);
+      label.append(checkbox,city.city+(city.enabled?'':' (غير مفعّلة)'));
+      group.append(label);
+    }
+    restrict.checked=cityIds.length>0;
+    function syncCoverage(){group.hidden=!restrict.checked;group.disabled=!restrict.checked;}
+    restrict.addEventListener('change',syncCoverage);
+    syncCoverage();
+  }
   function planRow(plan){
     const row=document.createElement('fieldset');
     row.className='appearanceGroup';
@@ -81,6 +100,8 @@
       '<label>إجمالي السعر (ر.س)<input data-field="price_halalas" type="number" min="0.01" max="10000" step="0.01" required></label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="delivery_included"> السعر شامل التوصيل</label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="enabled"> إظهار الباقة</label>'+
+      '<label class="inlineOption"><input type="checkbox" data-restrict-cities> تخصيص مدن التوصيل لهذه الباقة</label>'+
+      '<fieldset data-plan-cities hidden disabled><legend>مدن التوصيل لهذه الباقة</legend></fieldset>'+
       '<div data-contents></div><button type="button" class="button secondary" data-add-content>+ منتج لكل توصيل</button>'+
       '<label class="inlineOption"><input type="checkbox" data-flexible> العميل يختار من قائمة منتجات</label>'+
       '<fieldset data-selection hidden disabled><legend>اختيارات العميل في كل توصيل</legend>'+
@@ -118,6 +139,7 @@
       contentRow(choiceRows,{},'خيار للعميل');dirty=true;
       choiceRows.lastElementChild.querySelector('select').focus();
     };
+    renderCityCoverage(row,plan.city_ids||[]);
     renderDeliveryMenus(row,plan.delivery_menus||[]);
     list.append(row);
   }
@@ -138,7 +160,7 @@
   async function load(){
     if(busy||dirty&&!confirm('تجاهل تعديلات الباقات غير المحفوظة؟'))return;
     busy=true;fields.disabled=true;
-    try{[doc,choices]=await Promise.all([call(url),call(url+'/choices')]);render();status('تم تحميل الباقات.');}
+    try{[doc,choices,cities]=await Promise.all([call(url),call(url+'/choices'),call(url+'/cities')]);render();status('تم تحميل الباقات.');}
     catch(error){status(error.message);}
     finally{busy=false;fields.disabled=!doc;}
   }
@@ -159,6 +181,11 @@
       return;
     }
     for(const row of list.children){
+      if(row.querySelector('[data-restrict-cities]').checked&&!row.querySelector('[data-plan-cities] input:checked')){
+        status('اختر مدينة واحدة على الأقل للباقة.');
+        row.querySelector('[data-restrict-cities]').focus();
+        return;
+      }
       if(row.querySelector('[data-rotate]').checked){
         const menus=Array.from(row.querySelector('[data-delivery-menus]').children);
         if(menus.length!==Number(row.querySelector('[data-field=deliveries]').value)||
@@ -181,6 +208,8 @@
         cadence:get('cadence').value,deliveries:Number(get('deliveries').value),
         price_halalas:Math.round(Number(get('price_halalas').value)*100),
         delivery_included:get('delivery_included').checked,enabled:get('enabled').checked,
+        city_ids:row.querySelector('[data-restrict-cities]').checked?
+          Array.from(row.querySelectorAll('[data-plan-cities] input:checked'),input=>input.value):[],
         contents:readContents(row.querySelector('[data-contents]')),
         selection:row.querySelector('[data-flexible]').checked?{
           pick_count:Number(row.querySelector('[data-pick-count]').value),

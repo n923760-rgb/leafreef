@@ -225,12 +225,16 @@ def check_subscription_offers(page, api, base):
         menu.locator('[data-add-item]').click()
         menu.locator('[data-choice]').select_option(index=4)
         menu.locator('[data-quantity]').fill(str(index+2))
+    row.locator('[data-restrict-cities]').check()
+    row.locator('[data-plan-cities]').get_by_label('مدينة اختبار', exact=True).check()
     page.locator('#subscriptionOffersEnabled').check()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Subscription editor overflow'
     page.once('dialog',lambda dialog:dialog.accept())
     page.locator('#subscriptionOffersSave').click()
     expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ الباقات')
     saved = api.get(url).json()
+    first_city = next(city for city in api.get('/api/catalog').json()['cities'] if city['city']=='مدينة اختبار')
+    assert saved['offers']['plans'][0]['city_ids']==[first_city['id']]
     assert saved['offers']['plans'][0]['price_halalas']==10050
     assert saved['offers']['plans'][0]['contents'][0]['quantity']==2
     assert len(saved['offers']['plans'][0]['selection']['choices'])==2
@@ -272,7 +276,7 @@ def check_subscription_offers(page, api, base):
             assert link.bounding_box()['height']>=44
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Subscription overflow at {width}'
             page.screenshot(path=f'browser-evidence/subscription-offers-{width}.png')
-        fixed = {**saved['offers']['plans'][0], 'selection':None, 'delivery_menus':[]}
+        fixed = {**saved['offers']['plans'][0], 'selection':None, 'delivery_menus':[], 'city_ids':[]}
         updated = api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'plans':[fixed]})
         updated.raise_for_status()
         saved = updated.json()
@@ -280,6 +284,7 @@ def check_subscription_offers(page, api, base):
         city=page.locator('.subscriptionCity select')
         link=page.locator('.subscriptionPlan a')
         expect(city).to_be_visible()
+        expect(city.locator('option')).to_have_count(3)
         assert link.get_attribute('href') is None
         city.select_option(label='مدينة اختبار')
         assert 'مدينة التوصيل: مدينة اختبار' in parse_qs(urlsplit(link.get_attribute('href')).query)['text'][0]
@@ -640,7 +645,14 @@ def main():
                     settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
                               'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000'}
                     api.put('/api/admin/config',json=settings).raise_for_status()
-                    check_subscription_offers(page, api, base)
+                    second_city={'city':'مدينة اشتراكات ثانية','fee_halalas':1200,'enabled':True}
+                    created=api.post('/api/admin/cities',json=second_city)
+                    created.raise_for_status()
+                    try:
+                        check_subscription_offers(page, api, base)
+                    finally:
+                        second_city['enabled']=False
+                        api.put('/api/admin/cities/'+created.json()['id'],json=second_city).raise_for_status()
                     # Storefront focus: restore to the exact opener (name vs photo)
                     # after a plain close and after a quantity-change re-render,
                     # for both button kinds, asserted on the full selector.

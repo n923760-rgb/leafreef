@@ -167,6 +167,8 @@ function renderSubscriptionOffers(catalog){
   document.getElementById('subscriptionOffersTitle').textContent=offers.headline;
   document.getElementById('subscriptionOffersIntro').textContent=offers.description;
   for(const plan of offers.plans){
+    const availableCities=plan.city_ids?cities.filter(city=>plan.city_ids.includes(city.id)):cities;
+    if(!availableCities.length)continue;
     const card=document.createElement('article');card.className='subscriptionPlan';
     const title=document.createElement('h3');title.textContent=plan.name;
     const desc=document.createElement('p');desc.textContent=plan.description;
@@ -181,8 +183,8 @@ function renderSubscriptionOffers(catalog){
       card.append(heading,subscriptionItems(plan.contents));
     }
     if(plan.delivery_menus?.length)renderSubscriptionDeliveryMenus(card,plan.delivery_menus);
-    renderSubscriptionInquiry(card,plan,cities,contact,price.textContent,deliveryTerms);
+    renderSubscriptionInquiry(card,plan,availableCities,contact,price.textContent,deliveryTerms);
     cards.append(card);
   }
-  root.hidden=false;
+  root.hidden=!cards.children.length;
 }

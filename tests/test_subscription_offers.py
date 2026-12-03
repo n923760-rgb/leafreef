@@ -153,13 +153,50 @@ def rotation_lifecycle(c):
     assert c.get(URL, auth=AUTH).json() == saved.json()
 
 
+def coverage_lifecycle(c):
+    assert c.get(URL+'/cities').status_code == 401
+    city_url = '/api/admin/cities'
+    city = {'city':'مدينة تغطية الاشتراك', 'fee_halalas':1000, 'enabled':True}
+    created = c.post(city_url, auth=AUTH, json=city)
+    assert created.status_code == 200, created.text
+    city_id = created.json()['id']
+    other = c.post(city_url, auth=AUTH, json=dict(city, city='مدينة للاختبار العام'))
+    assert other.status_code == 200, other.text
+    assert any(row['id'] == city_id for row in c.get(URL+'/cities', auth=AUTH).json())
+    base = c.get(URL, auth=AUTH).json()
+
+    def save(ids):
+        return c.put(URL, auth=AUTH, params={'revision':base['revision']}, json={
+            **base['offers'], 'plans':[dict(PLAN, city_ids=ids), dict(PLAN, id='all-cities')],
+        })
+
+    assert save([city_id,city_id]).status_code == 422
+    assert save(['unknown-city']).status_code == 409
+    result = save([city_id])
+    assert result.status_code == 200, result.text
+
+    def public_plans():
+        return {plan['id']:plan for plan in c.get('/api/catalog').json()['subscription_offers']['plans']}
+
+    plans = public_plans()
+    assert plans[PLAN['id']]['city_ids'] == [city_id]
+    assert 'city_ids' not in plans['all-cities']
+    assert c.put(city_url+'/'+city_id, auth=AUTH, json=dict(city, enabled=False)).status_code == 200
+    assert set(public_plans()) == {'all-cities'}
+    assert c.get(URL, auth=AUTH).json() == result.json()
+    assert c.put(city_url+'/'+city_id, auth=AUTH, json=city).status_code == 200
+    assert public_plans()[PLAN['id']]['city_ids'] == [city_id]
+
+
 def test_subscription_offers_sqlite(sqlite_client):
     lifecycle(sqlite_client)
     flexible_lifecycle(sqlite_client)
     rotation_lifecycle(sqlite_client)
+    coverage_lifecycle(sqlite_client)
 
 
 def test_subscription_offers_postgres(pg_client):
     lifecycle(pg_client)
     flexible_lifecycle(pg_client)
     rotation_lifecycle(pg_client)
+    coverage_lifecycle(pg_client)

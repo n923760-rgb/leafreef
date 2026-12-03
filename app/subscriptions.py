@@ -26,6 +26,7 @@ class Selection(BaseModel):
     choices: list[ContentLine] = Field(min_length=1, max_length=24)
 
 
+CityId = Annotated[str, Field(min_length=1, max_length=80)]
 DeliveryMenu = Annotated[list[ContentLine], Field(min_length=1, max_length=12)]
 
 
@@ -42,12 +43,15 @@ class Plan(BaseModel):
 
     contents: list[ContentLine] = Field(default_factory=list, max_length=30)
     selection: Selection | None = None
+    city_ids: list[CityId] = Field(default_factory=list, max_length=100)
     delivery_menus: list[DeliveryMenu] = Field(default_factory=list, max_length=31)
 
     @model_validator(mode='after')
     def validate_contents(self):
         if self.cadence == 'weekly' and self.deliveries > 7:
             raise ValueError('Weekly plans allow at most seven deliveries')
+        if len(self.city_ids) != len(set(self.city_ids)):
+            raise ValueError('اختر كل مدينة مرة واحدة')
         lines = self.contents
         if self.selection:
             if self.selection.pick_count > len(self.selection.choices):
@@ -127,13 +131,15 @@ def resolve_selection(selection, products):
     return {'pick_count': selection['pick_count'], 'choices': choices}
 
 
-def update(conn, revision, offers, products):
+def update(conn, revision, offers, products, city_ids):
     before = read(conn)
     if before['revision'] != revision:
         raise HTTPException(409, 'تغيرت الباقات، حدّثها قبل الحفظ')
     value = offers.model_dump()
     eligible = {p['id']: p for p in products}
     for plan in value['plans']:
+        if set(plan['city_ids']) - city_ids:
+            raise HTTPException(409, 'إحدى مدن الباقة غير موجودة في إعدادات التوصيل')
         if not plan['enabled']:
             continue
         selection = plan['selection']
@@ -145,7 +151,7 @@ def update(conn, revision, offers, products):
     return before, read(conn)
 
 
-def public(conn, products):
+def public(conn, products, cities):
     # Invalid legacy/manual settings never break the normal product catalog.
     try:
         offers = read(conn)['offers']
@@ -155,8 +161,10 @@ def public(conn, products):
         return None
     plans = []
     eligible = {p['id']: p for p in products}
+    active_city_ids = {city['id'] for city in cities}
     for plan in offers['plans']:
-        if not plan['enabled']:
+        covered_cities = active_city_ids.intersection(plan['city_ids'])
+        if not plan['enabled'] or (plan['city_ids'] and not covered_cities):
             continue
         try:
             contents = [resolve_line(line, eligible) for line in plan['contents']]
@@ -165,13 +173,15 @@ def public(conn, products):
                               for menu in plan['delivery_menus']]
         except (HTTPException, ValueError, KeyError, TypeError):
             continue
-        visible = {k: v for k, v in plan.items() if k not in ('contents', 'selection', 'delivery_menus')}
+        visible = {k: v for k, v in plan.items() if k not in ('contents', 'selection', 'delivery_menus', 'city_ids')}
         if contents:
             visible['contents'] = contents
         if selection:
             visible['selection'] = selection
         if delivery_menus:
             visible['delivery_menus'] = delivery_menus
+        if covered_cities:
+            visible['city_ids'] = sorted(covered_cities)
         plans.append(visible)
     if not plans:
         return None
