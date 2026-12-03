@@ -81,7 +81,7 @@ def record_lab_performance(browser, base):
     for width in (390, 1280):
         context = browser.new_context(viewport={'width':width,'height':900}, reduced_motion='reduce')
         try:
-            context.add_init_script("""() => {
+            context.add_init_script("""(() => {
                 const metrics = {lcp_ms:null,cls:null,session:0,first:null,last:null};
                 window.__leafreefLab = metrics;
                 const types = PerformanceObserver.supportedEntryTypes || [];
@@ -104,9 +104,10 @@ def record_lab_performance(browser, base):
                         }
                     }).observe({type:'layout-shift',buffered:true});
                 }
-            }""")
+            })();""")
             page = context.new_page()
             page.goto(base, wait_until='load')
+            assert page.evaluate("typeof window.__leafreefLab === 'object' && window.__leafreefLab !== null"), "Performance observers were not initialized"
             expect(page.locator('.product')).to_have_count(4)
             page.evaluate('document.fonts.ready')
             page.locator('#landingMedia img').evaluate('img=>img.decode()')
