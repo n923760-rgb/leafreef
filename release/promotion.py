@@ -12,6 +12,7 @@ import shutil
 import stat
 import subprocess
 import tarfile
+import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -45,7 +46,7 @@ def archive_identity(path, tag, image_id):
     found = {}
     seen = set()
     total = 0
-    with tarfile.open(path, 'r|gz') as archive:
+    with tarfile.open(path, 'r|*') as archive:
         for member in archive:
             name = member.name
             pure = PurePosixPath(name)
@@ -72,6 +73,7 @@ def archive_identity(path, tag, image_id):
     layers = entry.get('Layers')
     eb.require(isinstance(layers, list) and layers and all(isinstance(p, str) and p in seen for p in layers),
                'saved image layers missing')
+    return json.loads(found[config])
 
 
 def new_output(root, out):
@@ -163,6 +165,49 @@ def verify_main(root, source, qualification_id, notification_id):
             for workflow, rid in ((eb.QUAL, qualification_id), (eb.NOTIFY, notification_id))]
 
 
+def verify_loaded_image(root, out, metadata, image_report):
+    """Verify CI config identity separately from the daemon-local runtime ID.
+
+    The containerd image store can identify a single-platform image by its OCI
+    manifest digest. Only accept that alternate ID after proving the same
+    config bytes and ordered diff IDs through a fresh local Docker save.
+    """
+    tag, expected_id = metadata['tag'], metadata['imageId']
+    before = json.loads(eb.execute(['docker', 'image', 'inspect', tag]))
+    eb.require(len(before) == 1, 'ambiguous loaded image')
+    before = before[0]
+    local_id = before['Id']
+    eb.require(re.fullmatch(r'sha256:[0-9a-f]{64}', local_id), 'invalid local runtime image ID')
+    if local_id != expected_id:
+        descriptor = before.get('Descriptor') or {}
+        eb.require(descriptor.get('digest') == local_id and
+                   descriptor.get('mediaType') == 'application/vnd.oci.image.manifest.v1+json',
+                   'alternate image ID is not a single OCI manifest')
+        expected_config = archive_identity(out / ARCHIVE, tag, expected_id)
+        with tempfile.TemporaryDirectory(prefix='local-image-', dir=out) as tmp:
+            saved = Path(tmp) / 'image.tar'
+            subprocess.run(['docker', 'image', 'save', '-o', str(saved), tag],
+                           check=True, timeout=600)
+            local_config = archive_identity(saved, tag, expected_id)
+        expected_layers = expected_config.get('rootfs', {}).get('diff_ids')
+        eb.require(isinstance(expected_layers, list) and bool(expected_layers) and
+                   all(isinstance(layer, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', layer)
+                       for layer in expected_layers) and
+                   expected_config == local_config and
+                   before.get('RootFS', {}).get('Layers') == expected_layers,
+                   'loaded image config or ordered root filesystem differs')
+    actual = check_image.check(root, tag, metadata['source']['commit'],
+                               metadata['source']['tree'], '7.1.0')
+    eb.require(actual == dict(image_report, imageId=local_id),
+               'loaded image differs from tested image')
+    after = json.loads(eb.execute(['docker', 'image', 'inspect', tag]))
+    eb.require(len(after) == 1 and after[0]['Id'] == local_id and
+               after[0].get('RootFS') == before.get('RootFS') and
+               after[0].get('Descriptor') == before.get('Descriptor'),
+               'candidate image changed during verification')
+    return local_id
+
+
 def download_and_verify(root, out, qualification_id, notification_id, load=False):
     source = eb.source_identity(root)
     runs = verify_main(root, source, qualification_id, notification_id)
@@ -189,6 +234,7 @@ def download_and_verify(root, out, qualification_id, notification_id, load=False
     eb.require([r['run_attempt'] for r in latest] == [r['run_attempt'] for r in runs],
                'CI attempt changed')
     archive_zip.unlink()
+    local_id = None
     if load:
         # Do not accidentally import into a remotely selected Docker daemon.
         eb.require(not os.environ.get('DOCKER_CONTEXT') and
@@ -198,14 +244,16 @@ def download_and_verify(root, out, qualification_id, notification_id, load=False
         # Import only a unique candidate tag; no Compose, container or volume commands.
         existing = eb.execute(['docker', 'image', 'ls', '--no-trunc', '--filter',
                                'reference=' + metadata['tag'], '--format', '{{.ID}}']).decode().splitlines()
-        eb.require(not existing or set(existing) == {metadata['imageId']}, 'candidate tag collision')
+        if existing:
+            eb.require(len(set(existing)) == 1, 'candidate tag collision')
+            eb.require(verify_loaded_image(root, out, metadata, image_report) == existing[0],
+                       'candidate tag collision')
         subprocess.run(['docker', 'load', '-i', str(out / ARCHIVE)], check=True, timeout=600)
-        actual = check_image.check(root, metadata['tag'], source['commit'], source['tree'], '7.1.0')
-        eb.require(actual == image_report, 'loaded image differs from tested image')
+        local_id = verify_loaded_image(root, out, metadata, image_report)
     report = {'status': 'QUALIFIED_IMAGE_VERIFIED', 'source': source, 'imageId': metadata['imageId'],
               'tag': metadata['tag'], 'artifactId': artifact['id'], 'artifactDigest': artifact['digest'],
               'archiveSha256': metadata['archiveSha256'], 'manifestSha256': aggregation['manifestSha256'],
-              'loaded': load, 'deployed': False, 'releaseQualified': False}
+              'localImageId': local_id, 'loaded': load, 'deployed': False, 'releaseQualified': False}
     (out / 'promotion-review.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     print(json.dumps(report, indent=2))
 

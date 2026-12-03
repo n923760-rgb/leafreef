@@ -5,6 +5,8 @@ import json
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -85,3 +87,45 @@ class PromotionTransportTests(unittest.TestCase):
             p.write_text(json.dumps(dict(metadata, **{key: value})))
             with self.assertRaises(ValueError):
                 promotion.check_transport(self.root, self.source, self.run, 'e'*64, self.image_id)
+
+    def test_loaded_oci_manifest_id_requires_exact_config_and_layers(self):
+        layers = ['sha256:'+'e'*64]
+        self.config = json.dumps({'architecture':'amd64','os':'linux',
+                                  'rootfs':{'type':'layers','diff_ids':layers}}).encode()
+        self.digest = hashlib.sha256(self.config).hexdigest()
+        self.image_id = 'sha256:' + self.digest
+        original = self.make_image()
+        local_id = 'sha256:'+'f'*64
+        row = {'Id':local_id, 'Descriptor':{'digest':local_id,
+               'mediaType':'application/vnd.oci.image.manifest.v1+json'},
+               'RootFS':{'Layers':layers}}
+        metadata = {'tag':self.tag,'imageId':self.image_id,'source':self.source}
+        report = {'imageId':self.image_id,'platform':'linux/amd64','packages':[]}
+        def save(args, **kwargs):
+            shutil.copyfile(original, args[args.index('-o')+1])
+        with patch.object(promotion.eb,'execute',side_effect=lambda *args: json.dumps([row]).encode()), \
+             patch.object(promotion.subprocess,'run',side_effect=save), \
+             patch.object(promotion.check_image,'check',return_value=dict(report,imageId=local_id)):
+            self.assertEqual(promotion.verify_loaded_image(self.root,self.root,metadata,report),local_id)
+            for wrong in ('descriptor','layers','report','archive'):
+                with self.subTest(wrong=wrong):
+                    if wrong == 'descriptor':
+                        row['Descriptor']['digest'] = 'sha256:'+'0'*64
+                    elif wrong == 'layers':
+                        row['RootFS']['Layers'] = ['sha256:'+'0'*64]
+                    elif wrong == 'report':
+                        promotion.check_image.check.return_value = dict(report,imageId=local_id,packages=[{'name':'wrong'}])
+                    else:
+                        # Original config bytes stay verified; only local save is changed.
+                        invalid = self.root/'bad.tar'
+                        with tarfile.open(invalid,'w') as out:
+                            payload=b'[]'
+                            item=tarfile.TarInfo('manifest.json');item.size=len(payload)
+                            out.addfile(item,io.BytesIO(payload))
+                        promotion.subprocess.run.side_effect=lambda args,**kwargs: shutil.copyfile(invalid,args[args.index('-o')+1])
+                    with self.assertRaises(ValueError):
+                        promotion.verify_loaded_image(self.root,self.root,metadata,report)
+                    row['Descriptor']['digest'] = local_id
+                    row['RootFS']['Layers'] = layers
+                    promotion.eb.execute.return_value = json.dumps([row]).encode()
+                    promotion.check_image.check.return_value = dict(report,imageId=local_id)
