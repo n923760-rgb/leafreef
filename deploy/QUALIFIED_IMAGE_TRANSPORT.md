@@ -34,3 +34,7 @@ destination before treating disaster recovery as complete.
 The existing Docker integration test rehearses forward and reverse application
 image switches using a disposable derivative of the tested image and a synthetic
 manual order. This does not exercise production configuration or data.
+
+### Daemon-local image identity
+
+A loaded image may expose an OCI manifest digest instead of the CI config digest (containerd image store). The verifier preserves the CI `imageId` and independently records `localImageId` for runtime comparisons. For alternate IDs it requires a single OCI manifest descriptor matching the daemon ID, a new local Docker save whose config SHA-256 matches the original archive, identical ordered RootFS diff IDs, the full application/dependency probe, and stable tag identity. Existing tag collisions are verified before loading. Rollout uses only the verified local ID. This does not relax archive or CI identity checks and does not assert reproducible builds.

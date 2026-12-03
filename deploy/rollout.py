@@ -241,12 +241,14 @@ def main():
         download_and_verify(ROOT, out / 'qualified', a.qualification_run, a.notification_run, load=True)
         review = json.loads((out / 'qualified' / 'promotion-review.json').read_text())
         require(review['source'] == source and review['loaded'] is True, 'promotion not verified')
-        target = review['imageId']
+        target = review['localImageId']
+        require(isinstance(target, str) and re.fullmatch(r'sha256:[a-f0-9]{64}', target),
+                'verified local image identity missing')
         require(target != a.expected_current_image, 'candidate is already deployed')
         candidate = override_command(command, env, model, review['tag'], out / 'qualified-image.override.json')
         require(image_id(candidate, env, review['tag']) == target, 'candidate image ID differs')
         report = {'status': 'ROLLOUT_PLAN_VERIFIED', 'source': source, 'oldImage': a.expected_current_image,
-                  'candidateImage': target, 'candidateTag': review['tag'],
+                  'candidateImage': target, 'qualifiedConfigImage': review['imageId'], 'candidateTag': review['tag'],
                   'override': str(out / 'qualified-image.override.json'), 'deployed': False}
         (out / 'rollout-report.json').write_text(json.dumps(report, indent=2) + '\n')
         if a.apply:
