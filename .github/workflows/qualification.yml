@@ -108,15 +108,15 @@ jobs:
           LEAFREEF_ALLOW_LIVE_PAYMENTS: '0'
         run: |
           mkdir -p release/evidence/junit
-          python -m pytest tests/test_postgres_orders.py tests/test_native_postgres_migration.py tests/test_pg_migration_acceptance.py tests/test_pg_upload_outcome_acceptance.py tests/test_pg_upload_http_acceptance.py tests/test_native_postgres_restore.py::test_native_backup_restore tests/test_native_postgres_disconnect.py::test_native_checkout_disconnect_retry_is_exactly_once tests/test_banners.py::test_banner_postgres tests/test_coupons.py::test_coupon_postgres tests/test_coupons.py::test_concurrent_capacity_postgres tests/test_checkout_rules.py::test_postgres_quote_and_checkout_share_eligibility_errors tests/test_checkout_rules.py::test_postgres_quote_does_not_reserve_inventory_and_checkout_uses_same_price tests/test_shared_content_helpers.py::test_shared_config_write_postgres -q -rs --junitxml=release/evidence/junit/native-results.xml
+          python -m pytest tests/test_postgres_orders.py tests/test_native_postgres_migration.py tests/test_pg_migration_acceptance.py tests/test_pg_upload_outcome_acceptance.py tests/test_pg_upload_http_acceptance.py tests/test_native_postgres_restore.py::test_native_backup_restore tests/test_native_postgres_disconnect.py::test_native_checkout_disconnect_retry_is_exactly_once tests/test_banners.py::test_banner_postgres tests/test_coupons.py::test_coupon_postgres tests/test_coupons.py::test_concurrent_capacity_postgres tests/test_checkout_rules.py::test_postgres_quote_and_checkout_share_eligibility_errors tests/test_checkout_rules.py::test_postgres_quote_does_not_reserve_inventory_and_checkout_uses_same_price tests/test_shared_content_helpers.py::test_shared_config_write_postgres tests/test_subscription_offers.py::test_subscription_offers_postgres -q -rs --junitxml=release/evidence/junit/native-results.xml
       - name: Reject empty or skipped qualification
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
           cases = ET.parse('release/evidence/junit/native-results.xml').findall('.//testcase')
-          assert len(cases) == 73, 'Expected all 73 native cases'
+          assert len(cases) == 74, 'Expected all 74 native cases'
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
-          print('PASS: all 73 native PostgreSQL cases ran without skips')
+          print('PASS: all 74 native PostgreSQL cases ran without skips')
           PY
       - name: Sanitize native PostgreSQL JUnit evidence
         id: sanitize_evidence

@@ -45,7 +45,7 @@ LOCK_REQUIRED_KEYS = {
     "test": ("lockFormat", "dependencyClass", "complete", "resolutionModel", "suites"),
 }
 from generate_release_manifest import REQUIRED_SUITES, JUNIT_TO_SUITE, parse_junit  # noqa: E402
-SUITE_CASE_GATES = {"native-postgres": 73, "container": 1, "backup": 1, "browser": 4,
+SUITE_CASE_GATES = {"native-postgres": 74, "container": 1, "backup": 1, "browser": 4,
                     "notification": 15, "ops": 13, "notification-browser": 1}
 # Suites whose value depends on zero skips. The python/node suites keep their
 # existing environment-gated skips (database/browser), which stay visible in the

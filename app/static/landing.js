@@ -59,4 +59,33 @@ function renderLanding(catalog){
   if (catalog.contact_url) contact.href = catalog.contact_url;
   else contact.removeAttribute('href');
   contact.hidden = !catalog.contact_url;
+  renderSubscriptionOffers(catalog);
+}
+
+function renderSubscriptionOffers(catalog){
+  const root=document.getElementById('subscriptionOffers');
+  if(!root)return;
+  const offers=catalog.subscription_offers;
+  const cards=document.getElementById('subscriptionPlanCards');
+  const contact=catalog.contact_url;
+  cards.replaceChildren();
+  root.hidden=true;
+  if(!catalog.shop_active||offers?.mode!=='inquiry'||!Array.isArray(offers.plans)||!offers.plans.length||
+     typeof contact!=='string'||!/^https:\/\/wa\.me\/9665[0-9]{8}$/.test(contact))return;
+  document.getElementById('subscriptionOffersTitle').textContent=offers.headline;
+  document.getElementById('subscriptionOffersIntro').textContent=offers.description;
+  for(const plan of offers.plans){
+    const card=document.createElement('article');card.className='subscriptionPlan';
+    const title=document.createElement('h3');title.textContent=plan.name;
+    const desc=document.createElement('p');desc.textContent=plan.description;
+    const price=document.createElement('strong');
+    price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='weekly'?' / أسبوع':' / شهر');
+    const deliveries=document.createElement('p');
+    deliveries.textContent='عدد التوصيلات: '+plan.deliveries+' · '+(plan.delivery_included?'شامل التوصيل':'التوصيل يُحدد عند التواصل');
+    const link=document.createElement('a');link.className='button outline';link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent='استفسر عن الباقة';
+    link.href=contact+'?text='+encodeURIComponent('مرحبًا، أرغب بالاستفسار عن باقة '+plan.name+' ('+plan.id+')');
+    card.append(title,desc,price,deliveries,link);cards.append(card);
+  }
+  root.hidden=false;
 }
