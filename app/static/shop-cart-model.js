@@ -43,7 +43,7 @@ function cartItems(){
   return lines.map(({key,qty,packageKey})=>{
     const selected=resolveChoice(key),raw=app.cart[key],p=selected||{...(toProduct(key)||{name:'منتج غير متاح',weight:0,unit:'جم'}),id:key,price_halalas:0};
     const expected=typeof raw==='object'?raw.unit_halalas:p.price_halalas;
-    return {p,qty,available:!!selected&&p.price_halalas>0&&(p.stock==null||demandByPackage.get(packageKey)<=p.stock),price_changed:expected!==p.price_halalas};
+    return {p,qty,previous_unit_halalas:expected,available:!!selected&&p.price_halalas>0&&(p.stock==null||demandByPackage.get(packageKey)<=p.stock),price_changed:expected!==p.price_halalas};
   });
 }
 function cartBlocked(){return cartItems().some(x=>!x.available||x.price_changed);}
