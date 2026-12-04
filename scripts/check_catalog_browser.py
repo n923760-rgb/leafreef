@@ -310,11 +310,27 @@ def check_subscription_offers(page, api, base):
         expect(page.locator('.subscriptionCity select')).to_have_value('')
         expect(page.locator('.subscriptionSelection input').first).not_to_be_checked()
         assert page.locator('.subscriptionPlan a').get_attribute('href') is None
+        page.goto(base+'/admin#admin/settings',wait_until='load')
+        page.locator('#subscriptionOffersSettings > summary').click()
+        rows=page.locator('#subscriptionOffersList > fieldset')
+        rows.first.locator('[data-duplicate-plan]').click()
+        expect(rows).to_have_count(2)
+        expect(rows.last.locator('[data-field=name]')).to_be_focused()
+        expect(rows.last.locator('[data-field=enabled]')).not_to_be_checked()
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.locator('#subscriptionOffersSave').click()
+        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ الباقات')
+        saved=api.get(url).json()
+        source,duplicate=saved['offers']['plans']
+        assert duplicate['id']!=source['id']
+        assert duplicate=={**source,'id':duplicate['id'],'name':'نسخة من '+source['name'],'enabled':False}
+        assert api.get('/api/catalog').json()['subscription_offers']['plans'][0]['id']==source['id']
+        assert len(api.get('/api/catalog').json()['subscription_offers']['plans'])==1
         fixed = {**saved['offers']['plans'][0], 'selection':None, 'delivery_menus':[], 'city_ids':[]}
         updated = api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'banner_enabled':False,'plans':[fixed]})
         updated.raise_for_status()
         saved = updated.json()
-        page.reload(wait_until='load')
+        page.goto(base,wait_until='load')
         city=page.locator('.subscriptionCity select')
         link=page.locator('.subscriptionPlan a')
         expect(city).to_be_visible()

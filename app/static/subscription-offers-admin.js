@@ -123,7 +123,7 @@
     (button.disabled?opposite:button).focus();
     status('ترتيب الباقة الآن '+(Array.from(list.children).indexOf(row)+1)+' من '+list.children.length+'. احفظ الترتيب.');
   }
-  function planRow(plan){
+  function planRow(plan,source=null){
     const row=document.createElement('fieldset');
     row.className='appearanceGroup';
     row.dataset.planId=plan.id;
@@ -149,6 +149,7 @@
       '<fieldset data-rotation hidden disabled><legend>جدول محتويات التوصيلات</legend>'+
       '<div data-delivery-menus></div><button type="button" class="button secondary" data-add-menu>+ إضافة توصيل</button>'+
       '<button type="button" class="button outline" data-remove-menu>إزالة التوصيل الأخير</button></fieldset>'+
+      '<button type="button" class="button secondary" data-duplicate-plan>تكرار الباقة</button>'+
       '<button type="button" class="button secondary" data-share-plan>نسخ رابط الباقة</button>'+
       '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>';
     for(const input of row.querySelectorAll('[data-field]')){
@@ -156,6 +157,7 @@
       if(input.type==='checkbox')input.checked=plan[key]===true;
       else input.value=key==='price_halalas'?money(plan[key]):(plan[key]??'');
     }
+    row.querySelector('[data-duplicate-plan]').onclick=()=>duplicatePlan(row);
     row.querySelector('[data-share-plan]').onclick=()=>copyPlanLink(plan.id);
     row.querySelector('[data-plan-up]').onclick=()=>movePlan(row,'up');
     row.querySelector('[data-plan-down]').onclick=()=>movePlan(row,'down');
@@ -185,7 +187,9 @@
     };
     renderCityCoverage(row,plan.city_ids||[]);
     renderDeliveryMenus(row,plan.delivery_menus||[]);
-    list.append(row);
+    if(source)source.after(row);
+    else list.append(row);
+    return row;
   }
   function readContents(container){
     return Array.from(container.children,entry=>{
@@ -193,13 +197,73 @@
       return {product_id,variant_id,modifier_id,quantity:Number(entry.querySelector('input').value)};
     });
   }
+  function validControls(scope){
+    for(const control of scope.querySelectorAll('input,textarea,select')){
+      if(!control.willValidate||control.validity.valid)continue;
+      const menu=control.closest('[data-delivery-menus] > details');
+      if(menu)menu.open=true;
+      control.reportValidity();
+      return false;
+    }
+    return true;
+  }
+  function validPlanStructure(row){
+    if(row.querySelector('[data-restrict-cities]').checked&&!row.querySelector('[data-plan-cities] input:checked')){
+      status('اختر مدينة واحدة على الأقل للباقة.');
+      row.querySelector('[data-restrict-cities]').focus();
+      return false;
+    }
+    if(row.querySelector('[data-rotate]').checked){
+      const menus=Array.from(row.querySelector('[data-delivery-menus]').children);
+      if(menus.length!==Number(row.querySelector('[data-field=deliveries]').value)||
+         menus.some(menu=>!menu.querySelector('[data-menu-contents]').children.length)){
+        status('أضف قائمة منتجات لكل توصيل حسب العدد المحدد.');
+        row.querySelector('[data-rotate]').focus();
+        return false;
+      }
+    }
+    if(row.querySelector('[data-flexible]').checked &&
+       row.querySelector('[data-choices]').children.length<Number(row.querySelector('[data-pick-count]').value)){
+      status('أضف خيارات بعدد الاختيارات المطلوبة على الأقل.');
+      row.querySelector('[data-add-choice]').focus();
+      return false;
+    }
+    return true;
+  }
+  function readPlan(row){
+    const get=key=>row.querySelector('[data-field="'+key+'"]');
+    return {id:row.dataset.planId,name:get('name').value.trim(),description:get('description').value.trim(),
+      cadence:get('cadence').value,deliveries:Number(get('deliveries').value),
+      price_halalas:Math.round(Number(get('price_halalas').value)*100),
+      delivery_included:get('delivery_included').checked,enabled:get('enabled').checked,
+      city_ids:row.querySelector('[data-restrict-cities]').checked?
+        Array.from(row.querySelectorAll('[data-plan-cities] input:checked'),input=>input.value):[],
+      contents:readContents(row.querySelector('[data-contents]')),
+      selection:row.querySelector('[data-flexible]').checked?{
+        pick_count:Number(row.querySelector('[data-pick-count]').value),
+        choices:readContents(row.querySelector('[data-choices]'))
+      }:null,
+      delivery_menus:row.querySelector('[data-rotate]').checked?
+        Array.from(row.querySelectorAll('[data-menu-contents]'),readContents):[]};
+  }
+  function duplicatePlan(row){
+    if(list.children.length>=20){status('يمكن إضافة 20 باقة كحد أقصى.');return;}
+    if(!validControls(row)||!validPlanStructure(row))return;
+    const plan=readPlan(row);
+    const name='نسخة من '+[...plan.name].slice(0,72).join('');
+    const copy=planRow({...plan,id:crypto.randomUUID(),name,enabled:false},row);
+    dirty=true;
+    updatePlanOrderControls();
+    copy.querySelector('[data-field=name]').focus();
+    status('أُضيفت نسخة مخفية. عدّلها ثم احفظ الباقات.');
+  }
   function render(){
     el('subscriptionOffersEnabled').checked=doc.offers.enabled;
     el('subscriptionBannerEnabled').checked=doc.offers.banner_enabled===true;
     el('subscriptionOffersHeadline').value=doc.offers.headline;
     el('subscriptionOffersDescription').value=doc.offers.description;
     list.replaceChildren();
-    doc.offers.plans.forEach(planRow);
+    doc.offers.plans.forEach(plan=>planRow(plan));
     updatePlanOrderControls();
     dirty=false;
   }
@@ -225,51 +289,8 @@
   fields.addEventListener('input',()=>{dirty=true;});
   el('subscriptionOffersSave').onclick=async()=>{
     if(busy||!doc)return;
-    for(const control of fields.querySelectorAll('input,textarea,select')){
-      if(!control.willValidate||control.validity.valid)continue;
-      const menu=control.closest('[data-delivery-menus] > details');
-      if(menu)menu.open=true;
-      control.reportValidity();
-      return;
-    }
-    for(const row of list.children){
-      if(row.querySelector('[data-restrict-cities]').checked&&!row.querySelector('[data-plan-cities] input:checked')){
-        status('اختر مدينة واحدة على الأقل للباقة.');
-        row.querySelector('[data-restrict-cities]').focus();
-        return;
-      }
-      if(row.querySelector('[data-rotate]').checked){
-        const menus=Array.from(row.querySelector('[data-delivery-menus]').children);
-        if(menus.length!==Number(row.querySelector('[data-field=deliveries]').value)||
-           menus.some(menu=>!menu.querySelector('[data-menu-contents]').children.length)){
-          status('أضف قائمة منتجات لكل توصيل حسب العدد المحدد.');
-          row.querySelector('[data-rotate]').focus();
-          return;
-        }
-      }
-      if(row.querySelector('[data-flexible]').checked &&
-         row.querySelector('[data-choices]').children.length<Number(row.querySelector('[data-pick-count]').value)){
-        status('أضف خيارات بعدد الاختيارات المطلوبة على الأقل.');
-        row.querySelector('[data-add-choice]').focus();
-        return;
-      }
-    }
-    const plans=Array.from(list.children,row=>{
-      const get=key=>row.querySelector('[data-field="'+key+'"]');
-      return {id:row.dataset.planId,name:get('name').value.trim(),description:get('description').value.trim(),
-        cadence:get('cadence').value,deliveries:Number(get('deliveries').value),
-        price_halalas:Math.round(Number(get('price_halalas').value)*100),
-        delivery_included:get('delivery_included').checked,enabled:get('enabled').checked,
-        city_ids:row.querySelector('[data-restrict-cities]').checked?
-          Array.from(row.querySelectorAll('[data-plan-cities] input:checked'),input=>input.value):[],
-        contents:readContents(row.querySelector('[data-contents]')),
-        selection:row.querySelector('[data-flexible]').checked?{
-          pick_count:Number(row.querySelector('[data-pick-count]').value),
-          choices:readContents(row.querySelector('[data-choices]'))
-        }:null,
-        delivery_menus:row.querySelector('[data-rotate]').checked?
-          Array.from(row.querySelectorAll('[data-menu-contents]'),readContents):[]};
-    });
+    if(!validControls(fields)||!Array.from(list.children).every(validPlanStructure))return;
+    const plans=Array.from(list.children,readPlan);
     const offers={enabled:el('subscriptionOffersEnabled').checked,
       banner_enabled:el('subscriptionBannerEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
       description:el('subscriptionOffersDescription').value.trim(),plans};
