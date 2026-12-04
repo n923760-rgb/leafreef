@@ -27,10 +27,9 @@ function openSharedProduct(){
   }catch{}
 }
 async function copyStorefrontLink(parameter,id,confirmation){
-  const url=new URL('/',location.origin);url.searchParams.set(parameter,id);
   try{
     if(typeof navigator==='undefined'||!navigator.clipboard?.writeText)throw Error('Clipboard not supported');
-    await navigator.clipboard.writeText(url.toString());
+    await navigator.clipboard.writeText(storefrontLink(parameter,id));
     toast(confirmation);
   }catch{toast('تعذر نسخ الرابط من المتصفح');}
 }

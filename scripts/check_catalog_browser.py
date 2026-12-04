@@ -225,6 +225,9 @@ def check_subscription_offers(page, api, base):
         menu.locator('[data-add-item]').click()
         menu.locator('[data-choice]').select_option(index=4)
         menu.locator('[data-quantity]').fill(str(index+2))
+    page.context.grant_permissions(['clipboard-read','clipboard-write'],origin=base)
+    row.locator('[data-share-plan]').click()
+    expect(page.locator('#subscriptionOffersStatus')).to_contain_text('احفظ تعديلات الباقات أولًا')
     row.locator('[data-restrict-cities]').check()
     row.locator('[data-plan-cities]').get_by_label('مدينة اختبار', exact=True).check()
     page.locator('#subscriptionOffersEnabled').check()
@@ -240,6 +243,11 @@ def check_subscription_offers(page, api, base):
     assert len(saved['offers']['plans'][0]['selection']['choices'])==2
     assert [menu[0]['quantity'] for menu in saved['offers']['plans'][0]['delivery_menus']]==[3,4]
     try:
+        row.locator('[data-share-plan]').click()
+        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم نسخ رابط الباقة')
+        admin_shared=page.evaluate('navigator.clipboard.readText()')
+        assert urlsplit(admin_shared).path=='/'
+        assert parse_qs(urlsplit(admin_shared).query)=={'plan':[saved['offers']['plans'][0]['id']]}
         for width in (320,390,1280):
             page.set_viewport_size({'width':width,'height':900})
             page.goto(base,wait_until='load')
@@ -276,13 +284,13 @@ def check_subscription_offers(page, api, base):
             assert link.bounding_box()['height']>=44
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Subscription overflow at {width}'
             page.screenshot(path=f'browser-evidence/subscription-offers-{width}.png')
-        page.context.grant_permissions(['clipboard-read','clipboard-write'],origin=base)
         city=page.locator('.subscriptionCity select')
         city.select_option(label='مدينة اختبار')
         page.locator('.subscriptionSelection input').first.check()
         page.get_by_role('button',name='نسخ رابط باقة اختبار أسبوعية').click()
         expect(page.locator('#toast')).to_contain_text('تم نسخ رابط الباقة')
         shared=page.evaluate('navigator.clipboard.readText()')
+        assert shared==admin_shared
         assert urlsplit(shared).path=='/'
         assert parse_qs(urlsplit(shared).query)=={'plan':[saved['offers']['plans'][0]['id']]}
         page.set_viewport_size({'width':390,'height':900})

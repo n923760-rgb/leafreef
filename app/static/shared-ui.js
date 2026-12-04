@@ -3,3 +3,9 @@
 const esc = v=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 // Public display only; administration uses editable decimal fields.
 const formatCustomerMoney = n=>new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' ر.س';
+
+function storefrontLink(parameter,id){
+  const url=new URL('/',location.origin);
+  url.searchParams.set(parameter,id);
+  return url.toString();
+}
