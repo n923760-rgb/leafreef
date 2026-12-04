@@ -156,6 +156,8 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
 function renderSubscriptionOffers(catalog){
   const root=document.getElementById('subscriptionOffers');
   if(!root)return;
+  const banner=document.getElementById('subscriptionBanner');
+  if(banner)banner.hidden=true;
   const offers=catalog.subscription_offers;
   const cards=document.getElementById('subscriptionPlanCards');
   const contact=catalog.contact_url;
@@ -166,6 +168,7 @@ function renderSubscriptionOffers(catalog){
      !cities.length||typeof contact!=='string'||!/^https:\/\/wa\.me\/9665[0-9]{8}$/.test(contact))return;
   document.getElementById('subscriptionOffersTitle').textContent=offers.headline;
   document.getElementById('subscriptionOffersIntro').textContent=offers.description;
+  const cadences=new Set();
   for(const plan of offers.plans){
     const availableCities=plan.city_ids?cities.filter(city=>plan.city_ids.includes(city.id)):cities;
     if(!availableCities.length)continue;
@@ -192,6 +195,13 @@ function renderSubscriptionOffers(catalog){
     share.setAttribute('aria-label','نسخ رابط '+plan.name);
     share.addEventListener('click',()=>copyStorefrontLink('plan',plan.id,'تم نسخ رابط الباقة'));
     card.append(share);cards.append(card);
+    cadences.add(plan.cadence);
   }
   root.hidden=!cards.children.length;
+  if(banner&&!root.hidden&&offers.banner_enabled===true){
+    const weekly=cadences.has('weekly'),monthly=cadences.has('monthly');
+    document.getElementById('subscriptionBannerLabel').textContent=weekly&&monthly?
+      'اشتراكات أسبوعية أو شهرية':weekly?'اشتراكات أسبوعية':'اشتراكات شهرية';
+    banner.hidden=false;
+  }
 }

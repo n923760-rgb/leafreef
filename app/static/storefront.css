@@ -490,3 +490,6 @@
 
 .subscriptionPlan h3{scroll-margin-block-start:6rem}
 .subscriptionShare{min-height:44px;align-self:flex-start}
+
+.subscriptionBanner:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:44px;margin:1rem 0;padding:.6rem 1rem;border:1px solid #dce5da;border-radius:12px;background:#e8efe3;color:#294936;font-weight:700}
+#subscriptionOffersTitle{scroll-margin-block-start:6rem}

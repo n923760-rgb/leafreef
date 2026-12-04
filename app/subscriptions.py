@@ -69,6 +69,7 @@ class Plan(BaseModel):
 
 
 class Offers(BaseModel):
+    banner_enabled: bool = Field(strict=True, default=False)
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     enabled: bool = Field(strict=True, default=False)
     headline: str = Field(default='اشتراكات ليف ريف', min_length=2, max_length=80)
@@ -189,5 +190,6 @@ def public(conn, products, cities):
         'headline': offers['headline'],
         'description': offers['description'],
         'mode': 'inquiry',
+        'banner_enabled': offers['banner_enabled'],
         'plans': plans,
     }
