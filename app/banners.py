@@ -9,9 +9,15 @@ from typing import Literal
 
 KEY = 'storefront_banners_v1'
 LIMIT = 6
+STORAGE_LIMIT = 30
 RIYADH = timezone(timedelta(hours=3))
 LOCAL_MINUTE = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}"
 SCHEDULE_FIELDS = ("starts_at", "ends_at")
+
+
+class ArchiveEdit(BaseModel):
+    revision: str = Field(max_length=64)
+    archived: bool
 
 
 class VisibilityEdit(BaseModel):
@@ -79,6 +85,23 @@ def find(doc, bid):
     return item
 
 
+def require_editable(item):
+    if item.get('archived'):
+        raise HTTPException(409, 'استعد البنر من الأرشيف قبل تعديله')
+    return item
+
+
+def active_count(doc):
+    return sum(not item.get('archived') for item in doc['items'])
+
+
+def require_slot(doc, *, adding=False):
+    if active_count(doc) >= LIMIT:
+        raise HTTPException(409, 'الحد الأقصى ستة بنرات خارج الأرشيف')
+    if adding and len(doc['items']) >= STORAGE_LIMIT:
+        raise HTTPException(409, 'الحد الأقصى 30 بنرًا بما فيها الأرشيف')
+
+
 def save(conn, doc):
     config_documents.write_items(conn, KEY, doc['items'])
     return read(conn)
@@ -94,6 +117,8 @@ def validate_activation(enabled, item):
 
 
 def visibility_state(item, now):
+    if item.get('archived'):
+        return 'archived'
     if not item['enabled'] or not has_banner_image(item):
         return 'hidden'
     if item.get('ends_at') and now >= item['ends_at']:
@@ -105,7 +130,7 @@ def visibility_state(item, now):
 
 def admin_view(doc):
     now = current_riyadh_minute()
-    return {**doc, 'items': [
+    return {**doc, 'can_add': active_count(doc) < LIMIT and len(doc['items']) < STORAGE_LIMIT, 'items': [
         {**item, 'visibility_state': visibility_state(item, now)} for item in doc['items']
     ]}
 
@@ -114,6 +139,6 @@ def public(conn):
     now = current_riyadh_minute()
     items = sorted(read(conn)['items'], key=lambda item: (item['sort'], item['id']))
     return [
-        {key: value for key, value in item.items() if key not in SCHEDULE_FIELDS}
+        {key: value for key, value in item.items() if key not in (*SCHEDULE_FIELDS, 'archived')}
         for item in items if visibility_state(item, now) == 'visible'
     ]

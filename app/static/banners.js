@@ -50,21 +50,31 @@
     const visibilityButton=el('bannerQuickVisibility');
     visibilityButton.hidden=!item?.image;
     visibilityButton.textContent=item?.enabled?'إخفاء البنر':'تفعيل البنر';
+    el('bannerArchive').hidden=!item;
     el('bannerDuplicate').hidden=!item;
-    el('bannerDuplicate').disabled=doc.items.length>=6;
+    el('bannerDuplicate').disabled=!doc.can_add;
     el('bannerEditorTitle').textContent=item?'تعديل البنر':'بنر جديد';
     preview();
   }
   const visibilityLabels={hidden:'مخفي',scheduled:'مجدول',visible:'ظاهر الآن',ended:'منتهي'};
   function list(){
-    const box=el('bannerList');box.replaceChildren();
+    const box=el('bannerList'), archive=el('bannerArchivedItems');
+    box.replaceChildren();archive.replaceChildren();
     for(const item of [...doc.items].sort((a,b)=>a.sort-b.sort||a.id.localeCompare(b.id))){
       const row=document.createElement('button');row.type='button';row.className='button outline bannerListItem';
-      row.textContent=item.title+' · '+(visibilityLabels[item.visibility_state]||'الحالة غير متاحة')+' · ترتيب '+item.sort;
-      row.onclick=()=>{if(!busy&&confirmDiscard())edit(item);};box.append(row);
+      if(item.archived){
+        row.className='button outline';
+        row.textContent='استعادة '+item.title;
+        row.onclick=()=>setArchive(item,false);
+        archive.append(row);
+      }else{
+        row.textContent=item.title+' · '+(visibilityLabels[item.visibility_state]||'الحالة غير متاحة')+' · ترتيب '+item.sort;
+        row.onclick=()=>{if(!busy&&confirmDiscard())edit(item);};box.append(row);
+      }
     }
-    if(!doc.items.length)box.textContent='لا توجد بنرات مصورة بعد.';
-    el('bannerNew').disabled=doc.items.length>=6||busy;
+    if(!box.childElementCount)box.textContent='لا توجد بنرات خارج الأرشيف.';
+    if(!archive.childElementCount)archive.textContent='لا توجد بنرات مؤرشفة.';
+    el('bannerNew').disabled=!doc.can_add||busy;
   }
   let dirty=false;
   function confirmDiscard(){if(dirty&&!window.confirm('ترك التعديلات غير المحفوظة؟'))return false;dirty=false;return true;}
@@ -73,11 +83,27 @@
     busy=true;el('bannerFields').disabled=true;
     try{doc=await request('');list();edit(null);status('تتحدّث حالة الظهور عند الحفظ أو تحديث القائمة.');}
     catch(error){status(error.message);}
-    finally{busy=false;el('bannerFields').disabled=!doc;el('bannerNew').disabled=!doc||doc.items.length>=6;}
+    finally{busy=false;el('bannerFields').disabled=!doc;el('bannerNew').disabled=!doc||!doc.can_add;}
   }
   root.addEventListener('toggle',()=>{if(root.open&&!doc)load();});
   el('bannerRefresh').onclick=load;
   el('bannerNew').onclick=()=>{if(!busy&&confirmDiscard())edit(null);};
+  async function setArchive(item, archived){
+    if(busy||!item)return;
+    if(dirty){status('احفظ تعديلات البنر أولًا.');return;}
+    busy=true;el('bannerFields').disabled=true;
+    try{
+      doc=await request('/'+item.id+'/archive','PATCH',{revision:doc.revision,archived});
+      list();
+      if(archived){edit(null);el('bannerArchiveList').open=true;}
+      else edit(doc.items.find(candidate=>candidate.id===item.id));
+      status(archived?'تمت أرشفة البنر':'استُعيد البنر كمسودة مخفية');
+    }catch(error){status(error.message);}
+    finally{
+      busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=!doc.can_add;
+    }
+  }
+  el('bannerArchive').onclick=()=>setArchive(doc.items.find(item=>item.id===selected),true);
   el('bannerQuickVisibility').onclick=async()=>{
     const item=doc?.items.find(candidate=>candidate.id===selected);
     if(busy||!item)return;
@@ -90,12 +116,12 @@
       status('حُدّث ظهور البنر · '+visibilityLabels[saved.visibility_state]);
     }catch(error){status(error.message);}
     finally{
-      busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;
+      busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=!doc.can_add;
       el('bannerQuickVisibility').focus();
     }
   };
   el('bannerDuplicate').onclick=async()=>{
-    if(busy||!selected||doc.items.length>=6)return;
+    if(busy||!selected||!doc.can_add)return;
     if(dirty&&!window.confirm('نسخ البنر المحفوظ وترك التعديلات غير المحفوظة؟'))return;
     busy=true;el('bannerFields').disabled=true;
     try{
@@ -105,7 +131,7 @@
       status('تم النسخ كمسودة مخفية');
     }catch(error){status(error.message);}
     finally{
-      busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;
+      busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=!doc.can_add;
     }
   };
   el('bannerForm').addEventListener('input',()=>{dirty=true;preview();});
@@ -142,6 +168,6 @@
       dirty=false;list();edit(saved);
       status('حُفظ البنر · '+(visibilityLabels[saved.visibility_state]||'الحالة غير متاحة'));
     }catch(error){list();status((created?'حُفظت مسودة مخفية. ':'')+error.message+' — تعديلاتك باقية؛ عند تعارض التعديل حدّث القائمة.');}
-    finally{busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;}
+    finally{busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=!doc.can_add;}
   });
 })();

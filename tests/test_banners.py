@@ -210,3 +210,47 @@ def test_quick_visibility_preserves_the_saved_banner(client):
     payload.update(enabled=True, revision=hidden.json()['revision'])
     assert client.patch(visibility, auth=AUTH, json=payload).json()['items'] == saved['items']
     assert len(client.get('/api/catalog').json()['banners']) == 1
+
+
+def test_archive_frees_a_slot_and_restore_is_hidden(client, tmp_path):
+    from scripts.data_archive import backup, restore
+
+    doc = client.post('/api/admin/banners', auth=AUTH, json=values(client)).json()
+    bid = doc['items'][0]['id']
+    path = '/api/admin/banners/' + bid
+    client.post(path + '/image', params={'revision': doc['revision']}, auth=AUTH,
+                files={'image': ('banner.png', png(), 'image/png')}).raise_for_status()
+    saved = client.put(path, auth=AUTH, json=values(client, enabled=True, ends_at='2099-01-01T09:00')).json()
+    for index in range(5):
+        client.post('/api/admin/banners', auth=AUTH, json=values(client, title=str(index))).raise_for_status()
+
+    def archive_request(item_path, archived):
+        current = client.get('/api/admin/banners', auth=AUTH).json()
+        return client.patch(item_path+'/archive', auth=AUTH,
+                            json={'revision': current['revision'], 'archived': archived})
+
+    archived = archive_request(path, True)
+    archived.raise_for_status()
+    draft = archived.json()['items'][0]
+    assert draft == {**saved['items'][0], 'archived': True, 'enabled': False, 'visibility_state': 'archived'}
+    assert archived.json()['can_add'] is True
+    assert client.get('/api/catalog').json()['banners'] == []
+    assert client.put(path, auth=AUTH, json=values(client, enabled=True)).status_code == 409
+    assert client.patch(path+'/visibility', auth=AUTH,
+                        json={'revision': archived.json()['revision'], 'enabled': True}).status_code == 409
+
+    new = client.post('/api/admin/banners', auth=AUTH, json=values(client, title='جديد')).json()
+    assert len(new['items']) == 7 and new['can_add'] is False
+    assert archive_request(path, False).status_code == 409
+    archive = tmp_path/'archive.zip'
+    destination = tmp_path/'restored'
+    backup(m.DB_PATH, m.MEDIA_PATH, archive)
+    restore(archive, destination)
+    assert (destination/draft['image'].removeprefix('/')).is_file()
+
+    archive_request('/api/admin/banners/'+new['items'][-1]['id'], True).raise_for_status()
+    restored = archive_request(path, False)
+    restored.raise_for_status()
+    item = restored.json()['items'][0]
+    assert item == {**draft, 'archived': False, 'visibility_state': 'hidden'}
+    assert client.get('/api/catalog').json()['banners'] == []
