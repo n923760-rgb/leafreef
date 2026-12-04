@@ -336,3 +336,81 @@ test('compact dialog: one weight label, quiet preparation, small share, clear to
  assert.match(total,/class="lineTotal"/);
  assert.ok(total.includes(run('money(1100)')));
 });
+
+
+test('catalog search matches reordered Arabic words, package sizes, and available preparation',async()=>{
+ const {run,node}=await fixture();
+ run(`const item=app.catalog.products[0]; item.name='بصل أحمر'; item.id='ITEM-50';
+ item.options={package_mode:'explicit',variants:[
+   {id:'regular',enabled:true,weight:150,price_halalas:550,name:'عبوة عائلية'},
+   {id:'large',enabled:true,stock:0,weight:250,price_halalas:700,name:'عبوة كبيرة'}
+ ],modifiers:[
+   {enabled:true,name:'مكعبات',extra_halalas:0,variant_ids:['regular']},
+   {enabled:true,name:'شرائح',extra_halalas:0,variant_ids:['large']},
+   {enabled:false,name:'مفروم',variant_ids:[]}
+ ]};
+ app.query='١٥٠جم مكعبات أحمر';productUI();`);
+ assert.match(node('productsGrid').innerHTML,/بصل أحمر/);
+ for(const query of ['شرائح بصل','مفروم بصل','٥٠جم بصل']){
+  run('app.query='+JSON.stringify(query)+';productUI()');
+  assert.doesNotMatch(node('productsGrid').innerHTML,/class="product"/);
+ }
+ assert.equal(run("normalizeSearch('۱۵۰جم')"),'150 جم');
+ run("app.query='ITEM-50';productUI()");
+ assert.match(node('productsGrid').innerHTML,/بصل أحمر/);
+ run("app.query='لا يطابق'");
+ run("app.category='basics';productUI()");
+ assert.match(node('productsGrid').innerHTML,/id="searchAllCategories"/);
+});
+
+test('catalog search ranks exact names ahead of description and category matches',async()=>{
+ const {run,node}=await fixture();
+ run(`const seed=app.catalog.products[0];
+ app.catalog.products=[{...seed,id:'description',name:'خلطة',description:'بصل'},
+   {...seed,id:'phrase',name:'بصل أحمر'},seed];
+ app.query='بصل';productUI();`);
+ const html=node('productsGrid').innerHTML;
+ assert.ok(html.indexOf('data-product="onion"')<html.indexOf('data-product="phrase"'));
+ assert.ok(html.indexOf('data-product="phrase"')<html.indexOf('data-product="description"'));
+});
+
+
+test('package cards show the minimum with available preparation and retain the final selection price',async()=>{
+ const {node,run}=await fixture();
+ run(`app.catalog.products[0].options={package_mode:'explicit',
+ variants:[{id:'large',name:'عائلية',weight:500,price_halalas:1000,enabled:true},
+           {id:'small',name:'صغيرة',weight:150,price_halalas:500,enabled:true}],
+ modifiers:[{id:'cut',name:'شرائح',enabled:true,extra_halalas:200,variant_ids:['large']},
+            {id:'dice',name:'مكعبات',enabled:true,extra_halalas:100,variant_ids:['large']},
+            {id:'off',name:'مخفي',enabled:false,extra_halalas:0,variant_ids:['large']}]};
+ showProduct('onion');`);
+ const html=node('customerProductContent').innerHTML;
+ assert.ok(html.includes('عائلية · يبدأ من '+run('money(1100)')));
+ assert.ok(html.includes('صغيرة · '+run('money(500)')));
+ assert.ok(html.includes('سعر العبوة بعد التجهيز'));
+ assert.ok(html.includes('<strong class="price">'+run('money(1200)')+'</strong>'));
+ run("app.selection.mid='dice';showProduct('onion')");
+ assert.ok(node('customerProductContent').innerHTML.includes('<strong class="price">'+run('money(1100)')+'</strong>'));
+ run("app.catalog.products[0].options.variants.pop();showProduct('onion')");
+ assert.match(node('customerProductContent').innerHTML,/عائلية · 500 جم \/ عبوة/);
+});
+
+
+test('shared stock disables increase for all preparations and reopens after decreasing quantity',async()=>{
+ const {run,node}=await fixture();
+ run(`app.catalog.products[0].options={stock:2,modifiers:[
+   {id:'cut',name:'شرائح',extra_halalas:0,enabled:true},
+   {id:'dice',name:'مكعبات',extra_halalas:0,enabled:true}
+ ]};
+ updateQty('onion|default|cut',2);
+ app.selection={pid:'onion',vid:'default',mid:'dice'};showProduct('onion');`);
+ assert.match(node('customerProductContent').innerHTML,/disabled>وصلت للكمية المتاحة/);
+ assert.match(node('cartLines').innerHTML,/data-delta="1" disabled/);
+ assert.doesNotMatch(node('cartLines').innerHTML,/data-delta="-1" disabled/);
+ run("updateQty('onion|default|dice',1)");
+ assert.equal(run('count()'),2);
+ run("updateQty('onion|default|cut',-1)");
+ assert.doesNotMatch(node('customerProductContent').innerHTML,/وصلت للكمية المتاحة/);
+ run("updateQty('onion|default|dice',1)");
+ assert.equal(run('count()'),2);
+});

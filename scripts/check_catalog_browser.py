@@ -529,6 +529,18 @@ def main():
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
                         print(f'PASS: store_and_photo_layout_{width}')
+                    page.set_viewport_size({'width':320,'height':900})
+                    page.locator('#search').fill('١ الصور ١٥٠جم')
+                    expect(page.locator('.product')).to_have_count(1)
+                    expect(page.locator('.productName')).to_have_text('منتج اختبار الصور 1')
+                    page.locator('#categories [data-category="basics"]').click()
+                    page.locator('#search').fill('غير متوفر')
+                    page.locator('#searchAllCategories').click()
+                    expect(page.locator('#search')).to_have_value('غير متوفر')
+                    expect(page.locator('#search')).to_be_focused()
+                    expect(page.locator('#categories [data-category="all"]')).to_have_attribute('aria-pressed','true')
+                    page.locator('#resetFilters').click()
+                    expect(page.locator('.product')).to_have_count(4)
                     check_published_appearance(page, api, base)
                     expect(page.locator('#storeAnnouncement')).to_be_visible()
                     expect(page.locator('#announcementTrack > span')).to_have_count(2)
@@ -843,6 +855,13 @@ def main():
                     mid=weighted['options']['modifiers'][0]['id']
                     page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
                     page.locator('input[name="modifierChoice"][value="'+mid+'"]').check()
+                    selected_price = (weighted['options']['variants'][0]['price_halalas']+
+                                      weighted['options']['modifiers'][0]['extra_halalas'])
+                    expected_price = page.evaluate('amount => formatCustomerMoney(amount)', selected_price)
+                    expect(page.locator('#customerProductContent .priceBlock')).to_contain_text('سعر العبوة بعد التجهيز')
+                    expect(page.locator('#customerProductContent .priceBlock .price')).to_have_text(expected_price)
+                    expect(page.locator('.choiceCard',has=page.locator('input[name="variantChoice"][value="'+vid+'"]'))).to_contain_text(expected_price)
+
                     shots=Path('browser-evidence')
                     shots.mkdir(exist_ok=True)
                     for shot_width in (320,390,768,1440):
@@ -859,6 +878,15 @@ def main():
                     expect(page.locator('#customerProduct .qtyRow')).to_be_visible()
                     page.locator('#customerProduct button[data-delta="1"]').click()
                     expect(page.locator('#customerProduct .lineTotal')).to_be_visible()
+                    page.evaluate("(pid) => { toProduct(pid).options.variants[0].stock=2; showProduct(pid); }", ids[1])
+                    expect(page.locator('#customerProduct button[data-delta="1"]')).to_be_disabled()
+                    expect(page.locator('#customerProduct')).to_contain_text('وصلت للكمية المتاحة')
+                    page.locator('#customerProduct button[data-delta="-1"]').click()
+                    expect(page.locator('#customerProduct button[data-delta="1"]')).to_be_enabled()
+                    page.locator('#customerProduct button[data-delta="1"]').click()
+                    expect(page.locator('#customerProduct button[data-delta="-1"]')).to_be_focused()
+                    page.evaluate("(pid) => { toProduct(pid).options.variants[0].stock=null; showProduct(pid); }", ids[1])
+
                     for cart_width in (320,390):
                         page.set_viewport_size({'width':cart_width,'height':900})
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')
