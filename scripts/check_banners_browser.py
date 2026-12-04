@@ -68,6 +68,23 @@ def main():
                 expect(action).to_have_attribute('href', '#catalogStart')
                 action.press('Enter')
                 expect(store.locator('#catalogStart')).to_be_focused()
+                page.locator('#bannerActionCategory').select_option('basics')
+                page.locator('#bannerForm button[type=submit]').click()
+                expect(page.locator('#bannerStatus')).to_have_text('حُفظ البنر وسيظهر للعميل')
+                store.goto(base)
+                expect(action).to_have_attribute('href','#catalogStart')
+                with httpx.Client(base_url=base, auth=('qa',password),
+                                  headers={'Origin':base}, trust_env=False) as admin_api:
+                    admin_api.put('/api/admin/products/BAS-ONI-150',
+                                  json={'price_halalas':500, 'enabled':True}).raise_for_status()
+                store.goto(base)
+                expect(action).to_have_attribute('href','/?category=basics#catalogStart')
+                action.press('Enter')
+                expect(store.locator('#categories [data-category="basics"]')).to_have_attribute('aria-pressed','true')
+                expect(store.locator('#catalogStart')).to_be_focused()
+                store.goto(base+'/?category=unavailable#catalogStart')
+                expect(store.locator('#categories [data-category="all"]')).to_have_attribute('aria-pressed','true')
+
                 page.set_viewport_size({'width':390,'height':900})
                 page.locator('#bannerSchedule > summary').click()
                 page.locator('#bannerStartsAt').fill('2099-01-01T09:00')

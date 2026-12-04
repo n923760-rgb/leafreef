@@ -239,7 +239,13 @@ function renderAnnouncement(value){
 
 async function init(){$('catalogDelivery').hidden=true;$('productsGrid').setAttribute('aria-busy','true');try{const res=await fetch('/api/catalog',{cache:'no-store'});if(!res.ok)throw Error();app.catalog=await res.json();
   if(typeof renderLanding==='function')renderLanding(app.catalog);
-  if(typeof renderBanners==='function')renderBanners(app.catalog.banners,$('storeBanners'));
+  const currentPage=typeof location!=='undefined'&&location.href?new URL(location.href):null;
+  const bannerCategory=currentPage?.searchParams.get('category');
+  if(bannerCategory)app.category=bannerCategory;
+  if(typeof renderBanners==='function'){
+    const populated=new Set(app.catalog.products.map(product=>product.cat));
+    renderBanners(app.catalog.banners,$('storeBanners'),populated);
+  }
   const copy=app.catalog.storefront||{};
   $('storeHeadline').textContent=copy.headline||'خضار مقطّعة، جاهزة للطبخ';
   $('storeSubtitle').textContent=copy.subtitle||'وفّر وقت التقطيع.';
@@ -248,7 +254,14 @@ async function init(){$('catalogDelivery').hidden=true;$('productsGrid').setAttr
   $('storePromoText').textContent=copy.promo_text||'';
   $('storePromoText').hidden=!copy.promo_text;
   $('storePromo').hidden=!(copy.promo_enabled&&copy.promo_title?.trim());
-  renderAnnouncement(app.catalog.announcement);categoryUI();productUI();setupForm();cartUI();renderCatalogDelivery();if(!openSharedSubscription())openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
+  renderAnnouncement(app.catalog.announcement);categoryUI();productUI();setupForm();cartUI();renderCatalogDelivery();if(!openSharedSubscription()){
+    if(bannerCategory&&currentPage.hash==='#catalogStart'){
+      const catalogStart=$('catalogStart');
+      catalogStart.focus({preventScroll:true});
+      catalogStart.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    openSharedProduct();
+  }}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
 $('categories').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;app.category=b.dataset.category;document.querySelectorAll('#categories button').forEach(el=>{const active=el.dataset.category===app.category;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});productUI();b.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});$('categoryTitle').scrollIntoView({block:'start',behavior:'auto'});});
 document.addEventListener('click', event => {
   if (!event.target.closest('#backToProducts')) return;
