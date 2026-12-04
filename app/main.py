@@ -1446,6 +1446,22 @@ def banner_create(payload: banners.Edit, _: bool=Depends(auth)):
         return banners.admin_view(banners.save(conn,doc))
 
 
+@app.post('/api/admin/banners/{bid}/duplicate')
+def banner_duplicate(bid: str, revision: str, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc = banners.checked(conn, revision)
+        source = banners.find(doc, bid)
+        if len(doc['items']) >= banners.LIMIT:
+            raise HTTPException(409, 'الحد الأقصى ستة بنرات')
+        copy = {key: value for key, value in source.items() if key not in banners.SCHEDULE_FIELDS}
+        suffix = ' (نسخة)'
+        copy.update(id=uuid.uuid4().hex, title=source['title'][:90-len(suffix)].rstrip()+suffix, enabled=False)
+        doc['items'].append(copy)
+        audit(conn, 'banner_duplicated', copy['id'], None, copy)
+        return banners.admin_view(banners.save(conn, doc))
+
+
 @app.put('/api/admin/banners/{bid}')
 def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
     with db() as conn:

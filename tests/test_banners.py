@@ -158,3 +158,33 @@ def test_banner_category_can_be_changed_or_cleared(client):
     assert client.put(path, auth=AUTH, json=values(client, action_category_id='missing')).status_code == 400
     assert client.put(path, auth=AUTH,
                       json=values(client, action_category_id=None)).json()['items'][0]['action_category_id'] is None
+
+
+def test_banner_duplicate_reuses_image_and_settings_without_schedule_or_publication(client):
+    doc = client.post('/api/admin/banners', auth=AUTH, json=values(client)).json()
+    path = '/api/admin/banners/' + doc['items'][0]['id']
+    client.post(path + '/image', params={'revision': doc['revision']}, auth=AUTH,
+                files={'image': ('banner.png', png(), 'image/png')}).raise_for_status()
+    saved = client.put(path, auth=AUTH, json=values(
+        client, title='ع' * 90, enabled=True, starts_at='2000-01-01T09:00',
+        ends_at='2099-01-01T09:00', action_label='تسوّق', action_category_id='basics',
+        sort=7, position='top', fit='contain')).json()
+    params = {'revision': saved['revision']}
+    duplicate_path = path + '/duplicate'
+    assert client.post(duplicate_path, params=params).status_code == 401
+    response = client.post(duplicate_path, params=params, auth=AUTH)
+    response.raise_for_status()
+    original, draft = response.json()['items']
+    assert original == saved['items'][0]
+    assert draft['id'] != original['id']
+    assert len(draft['title']) == 90 and draft['title'].endswith(' (نسخة)')
+    for field in ('image', 'text', 'alt', 'fit', 'position', 'sort', 'action_label', 'action_category_id'):
+        assert draft[field] == original[field]
+    assert draft['enabled'] is False and draft['visibility_state'] == 'hidden'
+    assert 'starts_at' not in draft and 'ends_at' not in draft
+    assert [item['id'] for item in client.get('/api/catalog').json()['banners']] == [original['id']]
+    assert client.post(duplicate_path, params=params, auth=AUTH).status_code == 409
+    for index in range(4):
+        client.post('/api/admin/banners', json=values(client, title=str(index)), auth=AUTH).raise_for_status()
+    latest = client.get('/api/admin/banners', auth=AUTH).json()['revision']
+    assert client.post(duplicate_path, params={'revision': latest}, auth=AUTH).status_code == 409

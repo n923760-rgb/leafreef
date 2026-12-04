@@ -47,6 +47,8 @@
     el('bannerStartsAt').value=item?.starts_at||'';
     el('bannerEndsAt').value=item?.ends_at||'';
     el('bannerSchedule').open=!!(item?.starts_at||item?.ends_at);
+    el('bannerDuplicate').hidden=!item;
+    el('bannerDuplicate').disabled=doc.items.length>=6;
     el('bannerEditorTitle').textContent=item?'تعديل البنر':'بنر جديد';
     preview();
   }
@@ -73,6 +75,20 @@
   root.addEventListener('toggle',()=>{if(root.open&&!doc)load();});
   el('bannerRefresh').onclick=load;
   el('bannerNew').onclick=()=>{if(!busy&&confirmDiscard())edit(null);};
+  el('bannerDuplicate').onclick=async()=>{
+    if(busy||!selected||doc.items.length>=6)return;
+    if(dirty&&!window.confirm('نسخ البنر المحفوظ وترك التعديلات غير المحفوظة؟'))return;
+    busy=true;el('bannerFields').disabled=true;
+    try{
+      const previousIds=new Set(doc.items.map(item=>item.id));
+      doc=await request('/'+selected+'/duplicate?revision='+encodeURIComponent(doc.revision),'POST');
+      dirty=false;list();edit(doc.items.find(item=>!previousIds.has(item.id)));
+      status('تم النسخ كمسودة مخفية');
+    }catch(error){status(error.message);}
+    finally{
+      busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;
+    }
+  };
   el('bannerForm').addEventListener('input',()=>{dirty=true;preview();});
   el('bannerFile').addEventListener('change',()=>{dirty=true;preview();});
   window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
