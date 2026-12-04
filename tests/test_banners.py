@@ -102,7 +102,8 @@ def test_hidden_banner_survives_offline_archive(client,tmp_path):
     assert (destination/path).read_bytes()==(m.MEDIA_PATH/path.split('/')[-1]).read_bytes()
     with sqlite3.connect(destination/'leafreef.db') as conn:
         saved=json.loads(conn.execute('SELECT value FROM config WHERE key=?',(m.banners.KEY,)).fetchone()[0])
-    assert saved==doc['items'] and not saved[0]['enabled']
+    assert saved==[{key: value for key, value in item.items() if key != 'visibility_state'}
+                   for item in doc['items']] and not saved[0]['enabled']
 
 
 def test_schedule_boundaries_and_legacy_updates(client, monkeypatch):
@@ -118,12 +119,17 @@ def test_schedule_boundaries_and_legacy_updates(client, monkeypatch):
     legacy.raise_for_status()
     assert legacy.json()['items'][0]['starts_at'] == start
     assert legacy.json()['items'][0]['ends_at'] == end
-    for now, visible in [('2027-01-09T08:59', False), (start, True),
-                         ('2027-01-09T09:59', True), (end, False)]:
+    for now, state in [('2027-01-09T08:59', 'scheduled'), (start, 'visible'),
+                       ('2027-01-09T09:59', 'visible'), (end, 'ended')]:
         monkeypatch.setattr(m.banners, 'current_riyadh_minute', lambda: now)
         response = client.get('/api/catalog')
         assert response.headers['cache-control'] == 'no-store'
-        assert bool(response.json()['banners']) is visible
+        published = response.json()['banners']
+        assert bool(published) is (state == 'visible')
+        assert all('visibility_state' not in item for item in published)
+        admin = client.get('/api/admin/banners', auth=AUTH).json()
+        assert admin['items'][0]['visibility_state'] == state
+        assert admin['revision'] == legacy.json()['revision']
 
     assert client.put(path, auth=AUTH, json=values(client, starts_at=end)).status_code == 400
     assert client.put(path, auth=AUTH, json=values(client, starts_at='2027-02-30T09:00')).status_code == 422

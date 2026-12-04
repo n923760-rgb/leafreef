@@ -50,11 +50,12 @@
     el('bannerEditorTitle').textContent=item?'تعديل البنر':'بنر جديد';
     preview();
   }
+  const visibilityLabels={hidden:'مخفي',scheduled:'مجدول',visible:'ظاهر الآن',ended:'منتهي'};
   function list(){
     const box=el('bannerList');box.replaceChildren();
     for(const item of [...doc.items].sort((a,b)=>a.sort-b.sort||a.id.localeCompare(b.id))){
       const row=document.createElement('button');row.type='button';row.className='button outline bannerListItem';
-      row.textContent=item.title+' · '+(item.enabled?(item.starts_at||item.ends_at?'مفعّل بجدول':'ظاهر'):'مخفي')+' · ترتيب '+item.sort;
+      row.textContent=item.title+' · '+(visibilityLabels[item.visibility_state]||'الحالة غير متاحة')+' · ترتيب '+item.sort;
       row.onclick=()=>{if(!busy&&confirmDiscard())edit(item);};box.append(row);
     }
     if(!doc.items.length)box.textContent='لا توجد بنرات مصورة بعد.';
@@ -65,7 +66,7 @@
   async function load(){
     if(busy||!confirmDiscard())return;
     busy=true;el('bannerFields').disabled=true;
-    try{doc=await request('');list();edit(null);status('حتى ٦ بنرات. الإخفاء يحتفظ بالصورة والإعدادات.');}
+    try{doc=await request('');list();edit(null);status('تتحدّث حالة الظهور عند الحفظ أو تحديث القائمة.');}
     catch(error){status(error.message);}
     finally{busy=false;el('bannerFields').disabled=!doc;el('bannerNew').disabled=!doc||doc.items.length>=6;}
   }
@@ -85,7 +86,6 @@
     values.action_label=el('bannerActionLabel').value.trim()||null;
     values.starts_at=el('bannerStartsAt').value||null;
     values.ends_at=el('bannerEndsAt').value||null;
-    const scheduled=values.starts_at||values.ends_at;
     if(values.starts_at&&values.ends_at&&values.starts_at>=values.ends_at){status('وقت انتهاء البنر يجب أن يكون بعد وقت بدايته');return;}
     if(!values.title){status('اكتب عنوان البنر');return;}
     if(values.enabled&&!file&&!doc.items.find(x=>x.id===selected)?.image){status('ارفع صورة قبل إظهار البنر');return;}
@@ -103,7 +103,9 @@
         el('bannerFile').value='';
       }
       doc=await request('/'+selected,'PUT',{...values,revision:doc.revision});
-      dirty=false;list();edit(doc.items.find(x=>x.id===selected));status('حُفظ البنر'+(values.enabled?(scheduled?' وسيظهر خلال الموعد المحدد':' وسيظهر للعميل'):' وهو مخفي'));
+      const saved=doc.items.find(x=>x.id===selected);
+      dirty=false;list();edit(saved);
+      status('حُفظ البنر · '+(visibilityLabels[saved.visibility_state]||'الحالة غير متاحة'));
     }catch(error){list();status((created?'حُفظت مسودة مخفية. ':'')+error.message+' — تعديلاتك باقية؛ عند تعارض التعديل حدّث القائمة.');}
     finally{busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;}
   });
