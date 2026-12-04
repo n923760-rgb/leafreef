@@ -49,7 +49,17 @@ function openSharedSubscription(){
   title.focus({preventScroll:true});
   return true;
 }
-function qtyUI(p){if(!p.product_id&&hasOptions(p)){if(!firstAvailablePackage(p))return '<button class="addBtn" disabled>نفدت الكمية</button>';return `<button class="addBtn" data-product="${esc(p.id)}">${opts(p).variants.some(v=>v.enabled)?'اختر العبوة':'اختر التجهيز'}</button>`;}const qty=Number(storedQty(p.id)||0);if(!qty&&(p.stock===0||(!p.product_id&&opts(p).stock===0)))return '<button class="addBtn" disabled>نفدت الكمية</button>';return qty?`<div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b><button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1">+</button></div>`:`<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`}
+function qtyUI(p,inCart=false){
+  if(!inCart&&!p.product_id&&hasOptions(p)){
+    if(!firstAvailablePackage(p))return '<button class="addBtn" disabled>نفدت الكمية</button>';
+    return `<button class="addBtn" data-product="${esc(p.id)}">${opts(p).variants.some(v=>v.enabled)?'اختر العبوة':'اختر التجهيز'}</button>`;
+  }
+  const qty=storedQty(p.id),limit=quantityLimit(p.id,p.product_id?p:resolveChoice(p.id));
+  const increase=`<button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1"${limit?' disabled':''}>+</button>`;
+  if(qty)return `<div><div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b>${increase}</div>${limit?`<small class="micro">${limit}</small>`:''}</div>`;
+  return limit?`<button class="addBtn" disabled>${limit}</button>`:
+    `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`;
+}
 function categoryUI(){
   const populatedCategoryIds = new Set(app.catalog.products.map(product => product.cat));
   const visibleCategories = app.catalog.categories.filter(category => populatedCategoryIds.has(category.id));
@@ -134,18 +144,21 @@ function calcUI(){
 }
 let cartEditingKey=null;
 function cartUI(){const items=cartItems();if(!items.length)setCheckoutStep(false);
-  $('cartLines').innerHTML=items.length?items.map(({p,qty,available,price_changed})=>`<div class="cartItem"><div><strong>${esc(p.name)}</strong><small>${weightLabel(p.weight,p.unit)} × ${qty}${p.choice_label?' · '+esc(p.choice_label):''}</small><div class="cartPrice">${money(p.price_halalas*qty)}</div>${!available?'<small class="optionError">الخيار أو الكمية لم تعد متاحة؛ احذف البند أو قلّل الكمية.</small>':''}${price_changed?'<small class="optionError">تغير السعر؛ يلزم اعتماده قبل المتابعة.</small>':''}</div><div>${qtyUI(p)}${toProduct(p.id)&&hasOptions(toProduct(p.id))?`<button type="button" class="textButton" data-edit-choice="${esc(p.id)}">تعديل الخيارات</button>`:''}<button class="removeLine" data-remove="${esc(p.id)}">إزالة</button></div></div>`).join(''):'<div class="emptyState">سلتك فارغة. اختر منتجًا لبدء الطلب.</div>';
+  $('cartLines').innerHTML=items.length?items.map(({p,qty,available,price_changed})=>`<div class="cartItem"><div><strong>${esc(p.name)}</strong><small>${weightLabel(p.weight,p.unit)} × ${qty}${p.choice_label?' · '+esc(p.choice_label):''}</small><div class="cartPrice">${money(p.price_halalas*qty)}</div>${!available?'<small class="optionError">الخيار أو الكمية لم تعد متاحة؛ احذف البند أو قلّل الكمية.</small>':''}${price_changed?'<small class="optionError">تغير السعر؛ يلزم اعتماده قبل المتابعة.</small>':''}</div><div>${qtyUI(p,true)}${toProduct(p.id)&&hasOptions(toProduct(p.id))?`<button type="button" class="textButton" data-edit-choice="${esc(p.id)}">تعديل الخيارات</button>`:''}<button class="removeLine" data-remove="${esc(p.id)}">إزالة</button></div></div>`).join(''):'<div class="emptyState">سلتك فارغة. اختر منتجًا لبدء الطلب.</div>';
   if(items.some(x=>x.price_changed))$('cartLines').innerHTML+='<button id="acceptCartPrices" class="button secondary full">اعتماد الأسعار الحالية</button>';
   calcUI();
 }
 function updateQty(id,delta){
   const p=resolveChoice(id);if(delta>0&&(!app.catalog.shop_active||!p||!p.price_halalas))return;
   const q=storedQty(id)||0,v=Math.min(30,Math.max(0,q+delta));
-  if(delta>0&&p.stock!=null){const other=cartItems().filter(x=>x.p.id!==id&&decodeKey(x.p.id).pid===p.product_id&&decodeKey(x.p.id).vid===p.variant_id).reduce((n,x)=>n+x.qty,0);if(v+other>p.stock)return toast('الكمية المتاحة لا تكفي');}
+  if(delta>0){
+    const limit=quantityLimit(id,p,v-q||1);
+    if(limit)return toast(limit);
+  }
   if(v)app.cart[id]={qty:v,unit_halalas:typeof app.cart[id]==='object'?app.cart[id].unit_halalas:p.price_halalas};else delete app.cart[id];
   const focused=document.activeElement,scope=$('customerProduct').open?$('customerProduct'):$('cartOverlay').hidden?$('productsGrid'):$('cartLines');
   saveCart();productUI();cartUI();if($('customerProduct').open)showProduct(decodeKey(id).pid);
-  if(focused?.dataset?.delta){const candidates=[...scope.querySelectorAll('button[data-id]')];(candidates.find(b=>b.dataset.id===id&&b.dataset.delta===String(delta))||candidates.find(b=>b.dataset.id===id))?.focus();}
+  if(focused?.dataset?.delta){const candidates=[...scope.querySelectorAll('button[data-id]:not(:disabled)')];(candidates.find(b=>b.dataset.id===id&&b.dataset.delta===String(delta))||candidates.find(b=>b.dataset.id===id))?.focus();}
   if(delta>0&&v>q)toast('أُضيف '+p.name+' إلى السلة');
 }
 function cartChoiceError(message){const el=$('cartChoiceError');if(el){el.textContent=message;el.hidden=false;}else toast(message);}
@@ -162,7 +175,7 @@ function saveCartChoice(){
   const quantity=storedQty(old),merged=quantity+(key===old?0:storedQty(key));
   if(!quantity||!selected||selected.price_halalas<=0)return cartChoiceError('الخيار غير متاح');
   if(merged>30)return cartChoiceError('الحد الأقصى 30 عبوة للصنف نفسه');
-  const other=cartItems().filter(x=>x.p.id!==old&&x.p.id!==key&&decodeKey(x.p.id).pid===sel.pid&&decodeKey(x.p.id).vid===sel.vid).reduce((n,x)=>n+x.qty,0);
+  const other=selected.stock==null?0:cartPackageQuantity(key,[old,key]);
   if(selected.stock!=null&&merged+other>selected.stock)return cartChoiceError('الكمية المتاحة لا تكفي؛ لم تتغير السلة');
   delete app.cart[old];app.cart[key]={qty:merged,unit_halalas:selected.price_halalas};
   saveCart();productUI();cartUI();$('customerProduct').close();

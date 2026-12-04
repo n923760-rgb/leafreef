@@ -394,3 +394,23 @@ test('package cards show the minimum with available preparation and retain the f
  run("app.catalog.products[0].options.variants.pop();showProduct('onion')");
  assert.match(node('customerProductContent').innerHTML,/عائلية · 500 جم \/ عبوة/);
 });
+
+
+test('shared stock disables increase for all preparations and reopens after decreasing quantity',async()=>{
+ const {run,node}=await fixture();
+ run(`app.catalog.products[0].options={stock:2,modifiers:[
+   {id:'cut',name:'شرائح',extra_halalas:0,enabled:true},
+   {id:'dice',name:'مكعبات',extra_halalas:0,enabled:true}
+ ]};
+ updateQty('onion|default|cut',2);
+ app.selection={pid:'onion',vid:'default',mid:'dice'};showProduct('onion');`);
+ assert.match(node('customerProductContent').innerHTML,/disabled>وصلت للكمية المتاحة/);
+ assert.match(node('cartLines').innerHTML,/data-delta="1" disabled/);
+ assert.doesNotMatch(node('cartLines').innerHTML,/data-delta="-1" disabled/);
+ run("updateQty('onion|default|dice',1)");
+ assert.equal(run('count()'),2);
+ run("updateQty('onion|default|cut',-1)");
+ assert.doesNotMatch(node('customerProductContent').innerHTML,/وصلت للكمية المتاحة/);
+ run("updateQty('onion|default|dice',1)");
+ assert.equal(run('count()'),2);
+});
