@@ -45,7 +45,7 @@ def check_database(path):
         if row:
             try:
                 items = json.loads(row[0])
-                if not isinstance(items, list) or len(items) > 6:
+                if not isinstance(items, list) or len(items) > 30:
                     raise ValueError()
                 for item in items:
                     image = item['image']

@@ -1432,7 +1432,7 @@ def banner_create(payload: banners.Edit, _: bool=Depends(auth)):
     with db() as conn:
         database.begin_write(conn)
         doc=banners.checked(conn,payload.revision)
-        if len(doc['items'])>=banners.LIMIT:raise HTTPException(409,'الحد الأقصى ستة بنرات')
+        banners.require_slot(doc, adding=True)
         item={**payload.model_dump(exclude={'revision'}, exclude_none=True),'id':uuid.uuid4().hex,'image':''}
         item.update(title=item['title'].strip(),text=item['text'].strip(),alt=item['alt'].strip())
         if not item['title']:raise HTTPException(400,'اكتب عنوان البنر')
@@ -1451,9 +1451,8 @@ def banner_duplicate(bid: str, revision: str, _: bool=Depends(auth)):
     with db() as conn:
         database.begin_write(conn)
         doc = banners.checked(conn, revision)
-        source = banners.find(doc, bid)
-        if len(doc['items']) >= banners.LIMIT:
-            raise HTTPException(409, 'الحد الأقصى ستة بنرات')
+        source = banners.require_editable(banners.find(doc, bid))
+        banners.require_slot(doc, adding=True)
         copy = {key: value for key, value in source.items() if key not in banners.SCHEDULE_FIELDS}
         suffix = ' (نسخة)'
         copy.update(id=uuid.uuid4().hex, title=source['title'][:90-len(suffix)].rstrip()+suffix, enabled=False)
@@ -1462,15 +1461,32 @@ def banner_duplicate(bid: str, revision: str, _: bool=Depends(auth)):
         return banners.admin_view(banners.save(conn, doc))
 
 
+@app.patch('/api/admin/banners/{bid}/archive')
+def banner_set_archive(bid: str, payload: banners.ArchiveEdit, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc = banners.checked(conn, payload.revision)
+        item = banners.find(doc, bid)
+        if bool(item.get('archived')) != payload.archived:
+            if not payload.archived:
+                banners.require_slot(doc)
+            old = dict(item)
+            item.update(archived=payload.archived, enabled=False)
+            action = 'banner_archived' if payload.archived else 'banner_restored'
+            audit(conn, action, bid, old, item)
+            doc = banners.save(conn, doc)
+        return banners.admin_view(doc)
+
+
 @app.put('/api/admin/banners/{bid}')
 def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
     with db() as conn:
         database.begin_write(conn)
-        doc=banners.checked(conn,payload.revision);item=banners.find(doc,bid);old=dict(item)
+        doc=banners.checked(conn,payload.revision);item=banners.require_editable(banners.find(doc,bid));old=dict(item)
         values=payload.model_dump(exclude={'revision'})
         for key in ('title','text','alt'):values[key]=values[key].strip()
         if not values['title']:raise HTTPException(400,'اكتب عنوان البنر')
-        if values['enabled'] and not item['image']:raise HTTPException(400,'ارفع صورة قبل إظهار البنر')
+        banners.validate_activation(values['enabled'], item)
         for field in (*banners.SCHEDULE_FIELDS, 'action_label', 'action_category_id'):
             if field not in payload.model_fields_set:
                 values.pop(field)
@@ -1483,14 +1499,29 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
         return banners.admin_view(banners.save(conn,doc))
 
 
+@app.patch('/api/admin/banners/{bid}/visibility')
+def banner_set_visibility(bid: str, payload: banners.VisibilityEdit, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc = banners.checked(conn, payload.revision)
+        item = banners.require_editable(banners.find(doc, bid))
+        banners.validate_activation(payload.enabled, item)
+        if item['enabled'] != payload.enabled:
+            old = dict(item)
+            item['enabled'] = payload.enabled
+            audit(conn, 'banner_visibility_updated', bid, old, item)
+            doc = banners.save(conn, doc)
+        return banners.admin_view(doc)
+
+
 @app.post('/api/admin/banners/{bid}/image')
 async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: bool=Depends(auth)):
     with db() as conn:
-        banners.find(banners.checked(conn,revision),bid)
+        banners.require_editable(banners.find(banners.checked(conn,revision),bid))
     async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1600) as (image_url, _):
         with db() as conn:
             database.begin_write(conn)
-            doc=banners.checked(conn,revision);item=banners.find(doc,bid);old=dict(item)
+            doc=banners.checked(conn,revision);item=banners.require_editable(banners.find(doc,bid));old=dict(item)
             item['image']=image_url
             audit(conn,'banner_image_updated',bid,old,item)
             result=banners.save(conn,doc)
