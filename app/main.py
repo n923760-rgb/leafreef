@@ -1436,6 +1436,8 @@ def banner_create(payload: banners.Edit, _: bool=Depends(auth)):
         item={**payload.model_dump(exclude={'revision'}, exclude_none=True),'id':uuid.uuid4().hex,'image':''}
         item.update(title=item['title'].strip(),text=item['text'].strip(),alt=item['alt'].strip())
         if not item['title']:raise HTTPException(400,'اكتب عنوان البنر')
+        if item.get('action_category_id'):
+            require_assignable_category(conn, item['action_category_id'])
         banners.validate_schedule(item)
         # New banners remain drafts until an image is uploaded and explicitly shown.
         item['enabled']=False
@@ -1453,9 +1455,12 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
         for key in ('title','text','alt'):values[key]=values[key].strip()
         if not values['title']:raise HTTPException(400,'اكتب عنوان البنر')
         if values['enabled'] and not item['image']:raise HTTPException(400,'ارفع صورة قبل إظهار البنر')
-        for field in (*banners.SCHEDULE_FIELDS, 'action_label'):
+        for field in (*banners.SCHEDULE_FIELDS, 'action_label', 'action_category_id'):
             if field not in payload.model_fields_set:
                 values.pop(field)
+        category_id = values.get('action_category_id')
+        if category_id and category_id != item.get('action_category_id'):
+            require_assignable_category(conn, category_id)
         banners.validate_schedule({**item, **values})
         item.update(values)
         audit(conn,'banner_updated',bid,old,item)

@@ -23,6 +23,7 @@ class Edit(BaseModel):
     sort: int = Field(default=0, ge=0, le=99)
     fit: Literal['cover', 'contain'] = 'cover'
     position: Literal['center', 'top', 'bottom'] = 'center'
+    action_category_id: str | None = Field(default=None, min_length=1, max_length=25)
     action_label: str | None = Field(default=None, max_length=40)
     starts_at: str | None = None
     ends_at: str | None = None

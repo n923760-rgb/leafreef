@@ -142,3 +142,13 @@ def test_action_label_is_optional_and_preserved_for_legacy_editors(client):
     assert client.put(path, auth=AUTH, json=values(client, action_label='x' * 41)).status_code == 422
     client.put(path, auth=AUTH, json=values(client, enabled=True, action_label=None)).raise_for_status()
     assert client.get('/api/catalog').json()['banners'][0]['action_label'] is None
+
+
+def test_banner_category_can_be_changed_or_cleared(client):
+    doc = client.post('/api/admin/banners', auth=AUTH,
+                      json=values(client, action_category_id='basics')).json()
+    path = '/api/admin/banners/' + doc['items'][0]['id']
+    assert client.put(path, auth=AUTH, json=values(client)).json()['items'][0]['action_category_id'] == 'basics'
+    assert client.put(path, auth=AUTH, json=values(client, action_category_id='missing')).status_code == 400
+    assert client.put(path, auth=AUTH,
+                      json=values(client, action_category_id=None)).json()['items'][0]['action_category_id'] is None

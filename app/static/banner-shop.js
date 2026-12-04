@@ -1,6 +1,6 @@
 'use strict';
 // Shared with runtime acceptance tests. All owner copy is inserted as plain text.
-function renderBanners(items,container){
+function renderBanners(items,container,populatedCategories){
   container.replaceChildren();
   for(const item of (items||[]).slice(0,6)){
     if(!item.enabled||!/^\/media\/[a-f0-9]{32}\.webp$/.test(item.image||''))continue;
@@ -16,7 +16,11 @@ function renderBanners(items,container){
     const label=item.action_label?.trim();
     if(label){
       const action=document.createElement('a');action.className='button primary';
-      action.href='#catalogStart';action.textContent=label;
+      const category=item.action_category_id;
+      action.href=category&&populatedCategories.has(category)
+        ? '/?'+new URLSearchParams({category})+'#catalogStart'
+        : '#catalogStart';
+      action.textContent=label;
       const actions=document.createElement('p');actions.append(action);card.append(actions);
     }
     container.append(card);

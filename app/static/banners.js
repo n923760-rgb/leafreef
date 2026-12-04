@@ -34,6 +34,16 @@
       el(id).value=item?.[key]??({sort:doc?.items.length||0,fit:'cover',position:'center'}[key]??'');
     el('bannerEnabled').checked=!!item?.enabled;
     el('bannerActionLabel').value=item?.action_label||'';
+    const destination=el('bannerActionCategory');
+    const savedCategory=item?.action_category_id||'';
+    destination.replaceChildren(new Option('جميع المنتجات',''));
+    for(const category of (typeof data==='undefined'?[]:data?.categories||[])){
+      if(category.enabled&&!category.archived)destination.add(new Option(category.name,category.id));
+    }
+    if(savedCategory&&![...destination.options].some(option=>option.value===savedCategory)){
+      destination.add(new Option('القسم المحدد غير متاح حاليًا',savedCategory));
+    }
+    destination.value=savedCategory;
     el('bannerStartsAt').value=item?.starts_at||'';
     el('bannerEndsAt').value=item?.ends_at||'';
     el('bannerSchedule').open=!!(item?.starts_at||item?.ends_at);
@@ -71,6 +81,7 @@
     if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3*1024*1024)){status('اختر JPG أو PNG أو WEBP بحد أقصى 3 ميجابايت');return;}
     const values={title:el('bannerTitle').value.trim(),text:el('bannerText').value.trim(),alt:el('bannerAlt').value.trim(),
       sort:Number(el('bannerSort').value),fit:el('bannerFit').value,position:el('bannerPosition').value,enabled:el('bannerEnabled').checked};
+    values.action_category_id=el('bannerActionCategory').value||null;
     values.action_label=el('bannerActionLabel').value.trim()||null;
     values.starts_at=el('bannerStartsAt').value||null;
     values.ends_at=el('bannerEndsAt').value||null;
