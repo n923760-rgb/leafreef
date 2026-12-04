@@ -414,3 +414,22 @@ test('shared stock disables increase for all preparations and reopens after decr
  run("updateQty('onion|default|dice',1)");
  assert.equal(run('count()'),2);
 });
+
+
+test('cart compares previous and current line totals and only accepts available price updates',async()=>{
+ const {node,run}=await fixture();
+ run(`app.catalog.products.push({...app.catalog.products[0],id:'missing',name:'مخفي'});
+ updateQty('onion',2);updateQty('missing',1);
+ app.catalog.products=app.catalog.products.filter(product=>product.id!=='missing');
+ app.catalog.products[0].price_halalas=650;cartUI();`);
+ const html=node('cartLines').innerHTML;
+ assert.ok(html.includes('<del>'+run('money(1100)')+'</del>'));
+ assert.ok(html.includes('الحالي: '+run('money(1300)')));
+ assert.match(html,/السعر غير متاح/);
+ assert.match(html,/id="acceptCartPrices"/);
+ run('acceptCartPrices()');
+ assert.equal(run('app.cart.onion.unit_halalas'),650);
+ assert.equal(run('app.cart.missing.unit_halalas'),550);
+ assert.equal(run('cartBlocked()'),true);
+ assert.doesNotMatch(node('cartLines').innerHTML,/id="acceptCartPrices"|السابق:/);
+});

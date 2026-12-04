@@ -912,6 +912,13 @@ def main():
                     assert page.locator('#basketCity').bounding_box()['height']>=44
                     page.locator('#basketCity').select_option(cities[0]['id'])
                     expect(page.locator('#basketGrandTotal')).to_have_text(page.evaluate('money(3600)'))
+                    page.evaluate("() => { app.cart[Object.keys(app.cart)[0]].unit_halalas=1200;cartUI(); }")
+                    expect(page.locator('#cartLines .cartPrice del')).to_have_text(page.evaluate('money(2400)'))
+                    expect(page.locator('#cartLines .cartPrice strong')).to_contain_text(page.evaluate('money(2600)'))
+                    expect(page.locator('#continueCheckout')).to_be_disabled()
+                    page.locator('#acceptCartPrices').click()
+                    expect(page.locator('#cartLines .cartPrice del')).to_have_count(0)
+                    expect(page.locator('#continueCheckout')).to_be_focused()
                     page.locator('#continueCheckout').click()
                     expect(page.locator('#basketCity')).not_to_be_visible()
                     expect(page.locator('#deliverySummary')).to_contain_text(cities[0]['city'])
