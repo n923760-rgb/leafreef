@@ -345,8 +345,8 @@ test('catalog search matches reordered Arabic words, package sizes, and availabl
    {id:'regular',enabled:true,weight:150,price_halalas:550,name:'عبوة عائلية'},
    {id:'large',enabled:true,stock:0,weight:250,price_halalas:700,name:'عبوة كبيرة'}
  ],modifiers:[
-   {enabled:true,name:'مكعبات',variant_ids:['regular']},
-   {enabled:true,name:'شرائح',variant_ids:['large']},
+   {enabled:true,name:'مكعبات',extra_halalas:0,variant_ids:['regular']},
+   {enabled:true,name:'شرائح',extra_halalas:0,variant_ids:['large']},
    {enabled:false,name:'مفروم',variant_ids:[]}
  ]};
  app.query='١٥٠جم مكعبات أحمر';productUI();`);
@@ -372,4 +372,25 @@ test('catalog search ranks exact names ahead of description and category matches
  const html=node('productsGrid').innerHTML;
  assert.ok(html.indexOf('data-product="onion"')<html.indexOf('data-product="phrase"'));
  assert.ok(html.indexOf('data-product="phrase"')<html.indexOf('data-product="description"'));
+});
+
+
+test('package cards show the minimum with available preparation and retain the final selection price',async()=>{
+ const {node,run}=await fixture();
+ run(`app.catalog.products[0].options={package_mode:'explicit',
+ variants:[{id:'large',name:'عائلية',weight:500,price_halalas:1000,enabled:true},
+           {id:'small',name:'صغيرة',weight:150,price_halalas:500,enabled:true}],
+ modifiers:[{id:'cut',name:'شرائح',enabled:true,extra_halalas:200,variant_ids:['large']},
+            {id:'dice',name:'مكعبات',enabled:true,extra_halalas:100,variant_ids:['large']},
+            {id:'off',name:'مخفي',enabled:false,extra_halalas:0,variant_ids:['large']}]};
+ showProduct('onion');`);
+ const html=node('customerProductContent').innerHTML;
+ assert.ok(html.includes('عائلية · يبدأ من '+run('money(1100)')));
+ assert.ok(html.includes('صغيرة · '+run('money(500)')));
+ assert.ok(html.includes('سعر العبوة بعد التجهيز'));
+ assert.ok(html.includes('<strong class="price">'+run('money(1200)')+'</strong>'));
+ run("app.selection.mid='dice';showProduct('onion')");
+ assert.ok(node('customerProductContent').innerHTML.includes('<strong class="price">'+run('money(1100)')+'</strong>'));
+ run("app.catalog.products[0].options.variants.pop();showProduct('onion')");
+ assert.match(node('customerProductContent').innerHTML,/عائلية · 500 جم \/ عبوة/);
 });
