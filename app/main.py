@@ -1453,7 +1453,7 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
         for key in ('title','text','alt'):values[key]=values[key].strip()
         if not values['title']:raise HTTPException(400,'اكتب عنوان البنر')
         if values['enabled'] and not item['image']:raise HTTPException(400,'ارفع صورة قبل إظهار البنر')
-        for field in banners.SCHEDULE_FIELDS:
+        for field in (*banners.SCHEDULE_FIELDS, 'action_label'):
             if field not in payload.model_fields_set:
                 values.pop(field)
         banners.validate_schedule({**item, **values})
