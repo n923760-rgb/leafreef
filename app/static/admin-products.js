@@ -8,9 +8,24 @@ function loadCats(){
   $('bulkCategory').innerHTML=choices;
   if(!$('productEditor').open)$('editProductCat').innerHTML=choices;
 }
+function trackedProductStock(p){
+  const options=p.options;
+  if(!options)return [];
+  const packages=options.variants.filter(variant=>variant.enabled);
+  if(options.package_mode!=='explicit')packages.unshift({id:'default',name:'العبوة الأساسية',stock:options.stock});
+  return packages.filter(pack=>Number.isInteger(pack.stock));
+}
+function quickStockMarkup(p){
+  const packages=trackedProductStock(p);
+  if(!packages.length)return '';
+  const draft=quickProductDrafts.get(p.id);
+  const revision=draft?.stockRevision??p.options.revision;
+  return `<details class="rowMore quickStock" ${draft?.stock?'open':''}><summary>المخزون</summary>
+    <div data-stock-revision="${revision}">${packages.map(pack=>`<label>${esc(pack.name)}<input type="number" class="prodStock" data-package="${esc(pack.id)}" aria-label="مخزون ${esc(pack.name)}" min="0" max="1000000" step="1" value="${esc(draft?.stock?.[pack.id]??pack.stock)}"></label>`).join('')}</div></details>`;
+}
 function quickProductValues(p){return quickProductDrafts.get(p.id)||{price:money(p.price_halalas),enabled:!!p.enabled};}
 function quickProductChanged(p,value){
-  try{return toHalalas(value.price)!==(p.price_halalas??null)||value.enabled!==!!p.enabled;}catch{return true;}
+  try{return !!value.stock||toHalalas(value.price)!==(p.price_halalas??null)||value.enabled!==!!p.enabled;}catch{return true;}
 }
 function updateQuickEditsBanner(){
   const n=quickProductDrafts.size;$('quickEditsBanner').hidden=!n;
@@ -22,7 +37,7 @@ function updateQuickProductRow(tr){
   const archived=!!data.products.find(p=>p.id===id)?.archived;
   tr.classList.toggle('quickEdited',dirty);
   tr.querySelector('.quickSaveState').textContent=busy?'جارٍ الحفظ…':dirty?'تعديل غير محفوظ':'';
-  tr.querySelectorAll('.prodPrice,.prodActive').forEach(el=>el.disabled=busy||archived);
+  tr.querySelectorAll('.prodPrice,.prodActive,.prodStock').forEach(el=>el.disabled=busy||archived);
   tr.querySelectorAll('button').forEach(el=>el.disabled=busy);
   const save=tr.querySelector('.productSave');if(save){save.disabled=busy||!dirty;save.hidden=!dirty;}
   const discard=tr.querySelector('.productDiscard');if(discard)discard.hidden=!dirty;
@@ -30,6 +45,15 @@ function updateQuickProductRow(tr){
 function trackQuickProductEdit(tr){
   const id=tr.dataset.pid,p=data.products.find(p=>p.id===id);if(!p||p.archived||quickProductSaving.has(id))return;
   const value={price:tr.querySelector('.prodPrice').value,enabled:tr.querySelector('.prodActive').checked};
+  const stockFields=tr.querySelector('[data-stock-revision]');
+  if(stockFields?.dataset?.stockRevision!==undefined){
+    const stock=Object.fromEntries(Array.from(stockFields.querySelectorAll('.prodStock'),field=>[field.dataset.package,field.value]));
+    const stockChanged=trackedProductStock(p).some(pack=>stock[pack.id]===''||Number(stock[pack.id])!==pack.stock);
+    if(stockChanged){
+      value.stock=stock;
+      value.stockRevision=Number(stockFields.dataset.stockRevision);
+    }
+  }
   if(quickProductChanged(p,value))quickProductDrafts.set(id,value);else quickProductDrafts.delete(id);
   updateQuickProductRow(tr);updateQuickEditsBanner();
 }
@@ -38,13 +62,27 @@ async function saveQuickProduct(tr){
   const value=quickProductDrafts.get(id);
   let saved=false;
   try{
-    const price=toHalalas(value.price);if(value.enabled&&!price)throw Error('السعر مطلوب قبل التفعيل');
+    const p=data.products.find(product=>product.id===id);
+    const price=toHalalas(value.price);
+    const commercialChange=price!==(p.price_halalas??null)||value.enabled!==!!p.enabled;
+    if(commercialChange&&value.enabled&&!price)throw Error('السعر مطلوب قبل التفعيل');
+    const changes=commercialChange?{price_halalas:price,enabled:value.enabled}:{};
+    if(value.stock){
+      if(value.stockRevision!==p.options.revision)throw Error('تغير المخزون؛ ألغِ التعديل وأعد تحميل القائمة');
+      const stock=Object.fromEntries(trackedProductStock(p).map(pack=>{
+        const raw=value.stock[pack.id], quantity=Number(raw);
+        if(!raw?.trim()||!Number.isInteger(quantity)||quantity<0||quantity>1000000)throw Error('كمية المخزون غير صالحة');
+        return [pack.id,quantity];
+      }));
+      changes.options={...p.options,stock:stock.default??p.options.stock,
+        variants:p.options.variants.map(pack=>({...pack,stock:Object.hasOwn(stock,pack.id)?stock[pack.id]:pack.stock}))};
+    }
     quickProductSaving.add(id);updateQuickProductRow(tr);updateQuickEditsBanner();
-    await call('/api/admin/products/'+encodeURIComponent(id),'PUT',{price_halalas:price,enabled:value.enabled});
-    // Update the local saved baseline before a refresh, which can fail offline.
-    const p=data.products.find(p=>p.id===id);if(p){p.price_halalas=price;p.enabled=value.enabled;}
+    await call('/api/admin/products/'+encodeURIComponent(id),'PUT',changes);
+    if(commercialChange){p.price_halalas=price;p.enabled=value.enabled;}
+    if(changes.options)p.options={...changes.options,revision:changes.options.revision+1};
     quickProductDrafts.delete(id);saved=true;
-    await refreshAfterSave('حُفظ السعر والتوفر');
+    await refreshAfterSave(value.stock?'حُفظ المخزون':'حُفظ السعر والتوفر');
   }catch(e){message(e.message,true);}
   finally{
     quickProductSaving.delete(id);
@@ -82,7 +120,7 @@ function drawProducts(){
     <td>${p.unit==='جم'?p.weight+' جم':'بوكس'}</td>
     <td><label class="mobileFieldLabel">سعر العبوة (ر.س)</label><input class="prodPrice" aria-label="سعر ${esc(p.name)}" type="number" step="0.01" min="0" value="${esc(quickProductValues(p).price)}" placeholder="بدون سعر" ${p.archived?'disabled':''}></td>
     <td><span class="mobileFieldLabel">متاح للبيع</span><input class="prodActive" aria-label="توفر ${esc(p.name)}" type="checkbox" ${quickProductValues(p).enabled?'checked':''} ${p.archived?'disabled':''}></td>
-    <td><div class="productControl">${p.archived?'<button class="button secondary productRestore">استعادة</button>':`<button class="button secondary productSave" ${quickProductDrafts.has(p.id)?'':'disabled'}>حفظ السعر والتوفر</button><button type="button" class="textButton productDiscard" aria-label="إلغاء تعديل ${esc(p.name)}" ${quickProductDrafts.has(p.id)?'':'hidden'}>إلغاء التعديل</button><button class="button secondary productEdit">تعديل التفاصيل</button><details class="rowMore"><summary>المزيد</summary><button class="button outline productDuplicate">نسخ المنتج</button><button type="button" class="button outline productDelete">حذف المنتج</button></details>`}</div></td></tr>`).join(''):'<tr><td colspan="5">لا توجد منتجات تطابق التصفية.</td></tr>';
+    <td><div class="productControl">${p.archived?'<button class="button secondary productRestore">استعادة</button>':`<button class="button secondary productSave" ${quickProductDrafts.has(p.id)?'':'disabled'}>حفظ التعديلات</button><button type="button" class="textButton productDiscard" aria-label="إلغاء تعديل ${esc(p.name)}" ${quickProductDrafts.has(p.id)?'':'hidden'}>إلغاء التعديل</button><button class="button secondary productEdit">تعديل التفاصيل</button>${quickStockMarkup(p)}<details class="rowMore"><summary>المزيد</summary><button class="button outline productDuplicate">نسخ المنتج</button><button type="button" class="button outline productDelete">حذف المنتج</button></details>`}</div></td></tr>`).join(''):'<tr><td colspan="5">لا توجد منتجات تطابق التصفية.</td></tr>';
   document.querySelectorAll('#productsRows tr[data-pid]').forEach(updateQuickProductRow);updateQuickEditsBanner();
   if(focusedProduct)focusProductOpener({id:focusedProduct});
 }
@@ -98,7 +136,7 @@ function drawProductDuplicateWarning(){
   target.textContent=matches.length?'تنبيه: يوجد منتج مشابه بنفس الاسم والقسم والوزن: '+matches.slice(0,3).map(p=>p.name+' ('+p.id+')'+(p.archived?' — مؤرشف':'')).join('، ')+(matches.length>3?'، وغيرها':'')+'. راجع الموجود أو استعد المؤرشف بدل إضافة نسخة. التنبيه لا يمنع الحفظ.':'';
 }
 function openProduct(id=null){
-  if(id&&quickProductDrafts.has(id))return message('احفظ تعديل السعر والتوفر أو ألغِه من بطاقة المنتج قبل فتح التفاصيل.',true);
+  if(id&&quickProductDrafts.has(id))return message('احفظ التعديلات أو ألغِها من بطاقة المنتج قبل فتح التفاصيل.',true);
   const p=id?data.products.find(x=>x.id===id):{id:null,name:'',cat:data.categories.find(c=>!c.archived)?.id||'',weight:150,unit:'جم',price_halalas:null,description:'',emoji:'🥬',enabled:false,sort:data.products.length};if(!p)return;
   if(!id&&!p.cat)return message('أضف قسمًا أو استعد قسمًا محذوفًا قبل إضافة منتج.',true);
   $('editProductCat').innerHTML=data.categories.filter(c=>!c.archived||c.id===p.cat).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.archived?' — محذوف':c.enabled===0?' — مخفي':''}</option>`).join('');

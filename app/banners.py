@@ -1,13 +1,17 @@
 """Bounded banner documents in existing config storage; no schema migration."""
+from datetime import datetime, timedelta, timezone
 import re
 
 from fastapi import HTTPException
 from . import config_documents
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
 KEY = 'storefront_banners_v1'
 LIMIT = 6
+RIYADH = timezone(timedelta(hours=3))
+LOCAL_MINUTE = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}"
+SCHEDULE_FIELDS = ("starts_at", "ends_at")
 
 
 class Edit(BaseModel):
@@ -19,6 +23,31 @@ class Edit(BaseModel):
     sort: int = Field(default=0, ge=0, le=99)
     fit: Literal['cover', 'contain'] = 'cover'
     position: Literal['center', 'top', 'bottom'] = 'center'
+    starts_at: str | None = None
+    ends_at: str | None = None
+
+    @field_validator(*SCHEDULE_FIELDS)
+    @classmethod
+    def check_local_minute(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                if not re.fullmatch(LOCAL_MINUTE, value):
+                    raise ValueError
+                datetime.fromisoformat(value)
+            except ValueError:
+                raise ValueError('أدخل تاريخًا ووقتًا صحيحين بتوقيت الرياض') from None
+        return value
+
+
+def validate_schedule(item):
+    start, end = (item.get(field) for field in SCHEDULE_FIELDS)
+    if start and end and start >= end:
+        raise HTTPException(400, 'وقت انتهاء البنر يجب أن يكون بعد وقت بدايته')
+
+
+def current_riyadh_minute():
+    return datetime.now(RIYADH).isoformat(timespec='minutes')[:16]
+
 
 
 def read(conn):
@@ -45,5 +74,12 @@ def save(conn, doc):
 
 
 def public(conn):
-    return [x for x in sorted(read(conn)['items'], key=lambda x: (x['sort'], x['id']))
-            if x['enabled'] and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', x.get('image', ''))]
+    now = current_riyadh_minute()
+    items = sorted(read(conn)['items'], key=lambda item: (item['sort'], item['id']))
+    return [
+        {key: value for key, value in item.items() if key not in SCHEDULE_FIELDS}
+        for item in items
+        if item['enabled'] and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', item.get('image', ''))
+        and (not item.get('starts_at') or item['starts_at'] <= now)
+        and (not item.get('ends_at') or now < item['ends_at'])
+    ]

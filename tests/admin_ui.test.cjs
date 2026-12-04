@@ -70,7 +70,7 @@ function quickEditContext(){
  const nodes=new Map(),messages=[];
  const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{value:id==='productFilter'||id==='categoryFilter'?'all':'',hidden:false,disabled:false,textContent:'',innerHTML:''});return nodes.get(id)},querySelectorAll(){return []}};
  const ctx=vm.createContext({document,data:{products:[{id:'a',name:'أ',price_halalas:500,enabled:false},{id:'b',name:'ب',price_halalas:600,enabled:false}],categories:[]},message:(...v)=>messages.push(v),confirm:()=>true,refreshAfterSave:async()=>{},call:async()=>{}});
- vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;'))+productsSource.slice(productsSource.indexOf('function quickProductValues('),productsSource.indexOf('function openProduct(')),ctx);
+ vm.runInContext(s.slice(0,s.indexOf('let data,editingId=null;'))+productsSource.slice(productsSource.indexOf('function trackedProductStock('),productsSource.indexOf('function openProduct(')),ctx);
  // Other tests exercise actual row markup; these use no detached DOM nodes.
  ctx.updateQuickProductRow=()=>{};
  return {ctx,nodes,messages,run:code=>vm.runInContext(code,ctx)};
@@ -358,4 +358,29 @@ test('admin duplicate signal is a single plain text status and keeps the existin
  assert.equal((doc.match(/id="productEditor"/g)||[]).length,1);
  assert.match(productsSource,/target\.textContent=matches\.length/);
  assert.doesNotMatch(productsSource,/target\.innerHTML=matches\.length/);
+});
+
+
+test('quick stock updates only the inventory document with its original revision',async()=>{
+ const {ctx,run}=quickEditContext();
+ const calls=[];
+ ctx.call=async (...args)=>calls.push(args);
+ ctx.row={dataset:{pid:'a'}};
+ run(`data.products[0].options={revision:4,package_mode:'explicit',stock:9,variants:[
+   {id:'a1',name:'صغير',stock:5,enabled:true},{id:'a2',name:'كبير',stock:7,enabled:false}
+ ],modifiers:[{id:'cut',name:'تقطيع'}]};
+ quickProductDrafts.set('a',{price:'5.00',enabled:false,stock:{a1:'0'},stockRevision:4});`);
+ await run('saveQuickProduct(row)');
+ assert.equal(calls.length,1);
+ assert.deepEqual(Object.keys(calls[0][2]),['options']);
+ assert.equal(calls[0][2].options.revision,4);
+ assert.equal(calls[0][2].options.variants[0].stock,0);
+ assert.equal(calls[0][2].options.variants[1].stock,7);
+ assert.equal(calls[0][2].options.stock,9);
+ assert.equal(calls[0][2].options.modifiers[0].id,'cut');
+ assert.equal(run('data.products[0].options.revision'),5);
+ run(`quickProductDrafts.set('a',{price:'5.00',enabled:false,stock:{a1:'4'},stockRevision:4})`);
+ await run('saveQuickProduct(row)');
+ assert.equal(calls.length,1);
+ assert.equal(run('quickProductDrafts.has("a")'),true);
 });

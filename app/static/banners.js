@@ -29,6 +29,9 @@
     for(const [key,id] of Object.entries({title:'bannerTitle',text:'bannerText',alt:'bannerAlt',sort:'bannerSort',fit:'bannerFit',position:'bannerPosition'}))
       el(id).value=item?.[key]??({sort:doc?.items.length||0,fit:'cover',position:'center'}[key]??'');
     el('bannerEnabled').checked=!!item?.enabled;
+    el('bannerStartsAt').value=item?.starts_at||'';
+    el('bannerEndsAt').value=item?.ends_at||'';
+    el('bannerSchedule').open=!!(item?.starts_at||item?.ends_at);
     el('bannerEditorTitle').textContent=item?'تعديل البنر':'بنر جديد';
     preview();
   }
@@ -36,7 +39,7 @@
     const box=el('bannerList');box.replaceChildren();
     for(const item of [...doc.items].sort((a,b)=>a.sort-b.sort||a.id.localeCompare(b.id))){
       const row=document.createElement('button');row.type='button';row.className='button outline bannerListItem';
-      row.textContent=item.title+' · '+(item.enabled?'ظاهر':'مخفي')+' · ترتيب '+item.sort;
+      row.textContent=item.title+' · '+(item.enabled?(item.starts_at||item.ends_at?'مفعّل بجدول':'ظاهر'):'مخفي')+' · ترتيب '+item.sort;
       row.onclick=()=>{if(!busy&&confirmDiscard())edit(item);};box.append(row);
     }
     if(!doc.items.length)box.textContent='لا توجد بنرات مصورة بعد.';
@@ -63,6 +66,10 @@
     if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3*1024*1024)){status('اختر JPG أو PNG أو WEBP بحد أقصى 3 ميجابايت');return;}
     const values={title:el('bannerTitle').value.trim(),text:el('bannerText').value.trim(),alt:el('bannerAlt').value.trim(),
       sort:Number(el('bannerSort').value),fit:el('bannerFit').value,position:el('bannerPosition').value,enabled:el('bannerEnabled').checked};
+    values.starts_at=el('bannerStartsAt').value||null;
+    values.ends_at=el('bannerEndsAt').value||null;
+    const scheduled=values.starts_at||values.ends_at;
+    if(values.starts_at&&values.ends_at&&values.starts_at>=values.ends_at){status('وقت انتهاء البنر يجب أن يكون بعد وقت بدايته');return;}
     if(!values.title){status('اكتب عنوان البنر');return;}
     if(values.enabled&&!file&&!doc.items.find(x=>x.id===selected)?.image){status('ارفع صورة قبل إظهار البنر');return;}
     busy=true;el('bannerFields').disabled=true;status('جارٍ الحفظ…');
@@ -79,7 +86,7 @@
         el('bannerFile').value='';
       }
       doc=await request('/'+selected,'PUT',{...values,revision:doc.revision});
-      dirty=false;list();edit(doc.items.find(x=>x.id===selected));status('حُفظ البنر'+(values.enabled?' وسيظهر للعميل':' وهو مخفي'));
+      dirty=false;list();edit(doc.items.find(x=>x.id===selected));status('حُفظ البنر'+(values.enabled?(scheduled?' وسيظهر خلال الموعد المحدد':' وسيظهر للعميل'):' وهو مخفي'));
     }catch(error){list();status((created?'حُفظت مسودة مخفية. ':'')+error.message+' — تعديلاتك باقية؛ عند تعارض التعديل حدّث القائمة.');}
     finally{busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;}
   });
