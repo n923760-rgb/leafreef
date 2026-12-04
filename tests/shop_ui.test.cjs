@@ -336,3 +336,40 @@ test('compact dialog: one weight label, quiet preparation, small share, clear to
  assert.match(total,/class="lineTotal"/);
  assert.ok(total.includes(run('money(1100)')));
 });
+
+
+test('catalog search matches reordered Arabic words, package sizes, and available preparation',async()=>{
+ const {run,node}=await fixture();
+ run(`const item=app.catalog.products[0]; item.name='بصل أحمر'; item.id='ITEM-50';
+ item.options={package_mode:'explicit',variants:[
+   {id:'regular',enabled:true,weight:150,price_halalas:550,name:'عبوة عائلية'},
+   {id:'large',enabled:true,stock:0,weight:250,price_halalas:700,name:'عبوة كبيرة'}
+ ],modifiers:[
+   {enabled:true,name:'مكعبات',variant_ids:['regular']},
+   {enabled:true,name:'شرائح',variant_ids:['large']},
+   {enabled:false,name:'مفروم',variant_ids:[]}
+ ]};
+ app.query='١٥٠جم مكعبات أحمر';productUI();`);
+ assert.match(node('productsGrid').innerHTML,/بصل أحمر/);
+ for(const query of ['شرائح بصل','مفروم بصل','٥٠جم بصل']){
+  run('app.query='+JSON.stringify(query)+';productUI()');
+  assert.doesNotMatch(node('productsGrid').innerHTML,/class="product"/);
+ }
+ assert.equal(run("normalizeSearch('۱۵۰جم')"),'150 جم');
+ run("app.query='ITEM-50';productUI()");
+ assert.match(node('productsGrid').innerHTML,/بصل أحمر/);
+ run("app.query='لا يطابق'");
+ run("app.category='basics';productUI()");
+ assert.match(node('productsGrid').innerHTML,/id="searchAllCategories"/);
+});
+
+test('catalog search ranks exact names ahead of description and category matches',async()=>{
+ const {run,node}=await fixture();
+ run(`const seed=app.catalog.products[0];
+ app.catalog.products=[{...seed,id:'description',name:'خلطة',description:'بصل'},
+   {...seed,id:'phrase',name:'بصل أحمر'},seed];
+ app.query='بصل';productUI();`);
+ const html=node('productsGrid').innerHTML;
+ assert.ok(html.indexOf('data-product="onion"')<html.indexOf('data-product="phrase"'));
+ assert.ok(html.indexOf('data-product="phrase"')<html.indexOf('data-product="description"'));
+});

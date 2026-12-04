@@ -45,4 +45,39 @@ function renderProductCard(product, action){
   </article>`;
 }
 
-function normalizeSearch(value){return String(value).normalize('NFKD').replace(/[\u064b-\u065f\u0670ـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').toLocaleLowerCase('ar').trim();}
+function normalizeSearch(value){
+  return String(value).normalize('NFKD')
+    .replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي')
+    .replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit<='٩'?0x660:0x6f0)))
+    .toLocaleLowerCase('ar').replace(/(\p{L})(?=\d)|(\d)(?=\p{L})/gu,'$& ')
+    .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+
+function searchCatalogProducts(products,categories,query){
+  if(!query)return products;
+  const tokens=query.split(' ');
+  const includesTokens=text=>{
+    const words=text.split(' ');
+    return tokens.every(token=>/^\d+$/.test(token)?words.includes(token):text.includes(token));
+  };
+  const categoryNames=new Map(categories.map(category=>[category.id,category.name]));
+  const matches=[];
+  for(const product of products){
+    const name=normalizeSearch(product.name);
+    let rank;
+    if(name===query)rank=0;
+    else if(includesTokens(name))rank=name.includes(query)?1:2;
+    else{
+      const packages=availablePackages(product).filter(pack=>pack.stock!==0&&pack.price_halalas>0);
+      const packNames=packages.flatMap(pack=>[pack.name,weightLabel(pack.weight,product.unit)]);
+      const prepNames=(product.options?.modifiers||[]).filter(prep=>prep.enabled&&
+        packages.some(pack=>!prep.variant_ids?.length||prep.variant_ids.includes(pack.id))).map(prep=>prep.name);
+      const details=normalizeSearch([name,product.description,categoryNames.get(product.cat),...packNames,...prepNames].join(' '));
+      const code=normalizeSearch(product.id);
+      if(!includesTokens(details)&&!(code===query||code.startsWith(query+' ')))continue;
+      rank=3;
+    }
+    matches.push({product,rank});
+  }
+  return matches.sort((left,right)=>left.rank-right.rank).map(match=>match.product);
+}
