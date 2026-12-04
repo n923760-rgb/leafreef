@@ -26,14 +26,29 @@ function openSharedProduct(){
     if(id&&app.catalog.products.some(p=>p.id===id)){app.selection=null;showProduct(id);}
   }catch{}
 }
-async function copyProductLink(id){
-  if(!toProduct(id)||typeof location==='undefined'||!location.origin)return;
-  const url=new URL('/',location.origin);url.searchParams.set('product',id);
+async function copyStorefrontLink(parameter,id,confirmation){
+  const url=new URL('/',location.origin);url.searchParams.set(parameter,id);
   try{
     if(typeof navigator==='undefined'||!navigator.clipboard?.writeText)throw Error('Clipboard not supported');
     await navigator.clipboard.writeText(url.toString());
-    toast('تم نسخ رابط المنتج');
+    toast(confirmation);
   }catch{toast('تعذر نسخ الرابط من المتصفح');}
+}
+function copyProductLink(id){
+  if(toProduct(id))return copyStorefrontLink('product',id,'تم نسخ رابط المنتج');
+}
+function openSharedSubscription(){
+  if(typeof location==='undefined'||!location.href)return false;
+  const id=new URL(location.href).searchParams.get('plan');
+  if(!id||!/^[a-zA-Z0-9_-]{1,40}$/.test(id))return false;
+  const title=$('subscription-plan-'+id);
+  if(!title){
+    toast('هذه الباقة غير متاحة حاليًا');
+    return false;
+  }
+  title.scrollIntoView({block:'start',behavior:'instant'});
+  title.focus({preventScroll:true});
+  return true;
 }
 function qtyUI(p){if(!p.product_id&&hasOptions(p)){if(!firstAvailablePackage(p))return '<button class="addBtn" disabled>نفدت الكمية</button>';return `<button class="addBtn" data-product="${esc(p.id)}">${opts(p).variants.some(v=>v.enabled)?'اختر العبوة':'اختر التجهيز'}</button>`;}const qty=Number(storedQty(p.id)||0);if(!qty&&(p.stock===0||(!p.product_id&&opts(p).stock===0)))return '<button class="addBtn" disabled>نفدت الكمية</button>';return qty?`<div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b><button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1">+</button></div>`:`<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`}
 function categoryUI(){
@@ -234,7 +249,7 @@ async function init(){$('catalogDelivery').hidden=true;$('productsGrid').setAttr
   $('storePromoText').textContent=copy.promo_text||'';
   $('storePromoText').hidden=!copy.promo_text;
   $('storePromo').hidden=!(copy.promo_enabled&&copy.promo_title?.trim());
-  renderAnnouncement(app.catalog.announcement);categoryUI();productUI();setupForm();cartUI();renderCatalogDelivery();openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
+  renderAnnouncement(app.catalog.announcement);categoryUI();productUI();setupForm();cartUI();renderCatalogDelivery();if(!openSharedSubscription())openSharedProduct();}catch{$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
 $('categories').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;app.category=b.dataset.category;document.querySelectorAll('#categories button').forEach(el=>{const active=el.dataset.category===app.category;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});productUI();b.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});$('categoryTitle').scrollIntoView({block:'start',behavior:'auto'});});
 document.addEventListener('click', event => {
   if (!event.target.closest('#backToProducts')) return;

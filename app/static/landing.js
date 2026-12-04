@@ -171,6 +171,8 @@ function renderSubscriptionOffers(catalog){
     if(!availableCities.length)continue;
     const card=document.createElement('article');card.className='subscriptionPlan';
     const title=document.createElement('h3');title.textContent=plan.name;
+    title.id='subscription-plan-'+plan.id;
+    title.tabIndex=-1;
     const desc=document.createElement('p');desc.textContent=plan.description;
     const price=document.createElement('strong');
     price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='weekly'?' / أسبوع':' / شهر');
@@ -184,7 +186,12 @@ function renderSubscriptionOffers(catalog){
     }
     if(plan.delivery_menus?.length)renderSubscriptionDeliveryMenus(card,plan.delivery_menus);
     renderSubscriptionInquiry(card,plan,availableCities,contact,price.textContent,deliveryTerms);
-    cards.append(card);
+    const share=document.createElement('button');
+    share.type='button';share.className='textButton subscriptionShare';
+    share.textContent='نسخ رابط الباقة';
+    share.setAttribute('aria-label','نسخ رابط '+plan.name);
+    share.addEventListener('click',()=>copyStorefrontLink('plan',plan.id,'تم نسخ رابط الباقة'));
+    card.append(share);cards.append(card);
   }
   root.hidden=!cards.children.length;
 }

@@ -276,6 +276,23 @@ def check_subscription_offers(page, api, base):
             assert link.bounding_box()['height']>=44
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Subscription overflow at {width}'
             page.screenshot(path=f'browser-evidence/subscription-offers-{width}.png')
+        page.context.grant_permissions(['clipboard-read','clipboard-write'],origin=base)
+        city=page.locator('.subscriptionCity select')
+        city.select_option(label='مدينة اختبار')
+        page.locator('.subscriptionSelection input').first.check()
+        page.get_by_role('button',name='نسخ رابط باقة اختبار أسبوعية').click()
+        expect(page.locator('#toast')).to_contain_text('تم نسخ رابط الباقة')
+        shared=page.evaluate('navigator.clipboard.readText()')
+        assert urlsplit(shared).path=='/'
+        assert parse_qs(urlsplit(shared).query)=={'plan':[saved['offers']['plans'][0]['id']]}
+        page.set_viewport_size({'width':390,'height':900})
+        page.goto(shared,wait_until='load')
+        title=page.locator('.subscriptionPlan h3')
+        expect(title).to_be_focused()
+        expect(title).to_be_in_viewport()
+        expect(page.locator('.subscriptionCity select')).to_have_value('')
+        expect(page.locator('.subscriptionSelection input').first).not_to_be_checked()
+        assert page.locator('.subscriptionPlan a').get_attribute('href') is None
         fixed = {**saved['offers']['plans'][0], 'selection':None, 'delivery_menus':[], 'city_ids':[]}
         updated = api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'plans':[fixed]})
         updated.raise_for_status()
@@ -303,7 +320,8 @@ def check_subscription_offers(page, api, base):
     finally:
         api.put(url,params={'revision':saved['revision']},json=original['offers']).raise_for_status()
     page.set_viewport_size({'width':390,'height':900})
-    page.goto(base,wait_until='load')
+    page.goto(shared,wait_until='load')
+    expect(page.locator('#toast')).to_contain_text('هذه الباقة غير متاحة حاليًا')
     expect(page.locator('#subscriptionOffers')).to_be_hidden()
     print('PASS: subscription_offer_admin_inquiry_and_hide')
 
