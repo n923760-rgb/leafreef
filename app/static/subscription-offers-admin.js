@@ -6,7 +6,24 @@
   const url='/api/admin/subscription-offers';
   const fields=el('subscriptionOffersFields'),list=el('subscriptionOffersList');
   let doc=null,busy=false,dirty=false,choices=[],cities=[];
+  let visiblePlanIds;
   const status=message=>{el('subscriptionOffersStatus').textContent=message;};
+  async function loadVisiblePlans(){
+    try{
+      const catalog=await call('/api/catalog');
+      const plans=catalog.cities?.length?catalog.subscription_offers?.plans:[];
+      return new Set((plans||[]).map(plan=>plan.id));
+    }catch{return null;}
+  }
+  async function copyPlanLink(id){
+    if(dirty){status('احفظ تعديلات الباقات أولًا.');return;}
+    if(!visiblePlanIds){status('تعذّر التحقق من ظهور الباقات. حدّث القائمة وحاول مرة أخرى.');return;}
+    if(!visiblePlanIds.has(id)){status('هذه الباقة غير ظاهرة للعملاء حاليًا.');return;}
+    try{
+      await navigator.clipboard.writeText(storefrontLink('plan',id));
+      status('تم نسخ رابط الباقة.');
+    }catch{status('تعذّر نسخ الرابط من المتصفح.');}
+  }
   function contentRow(container,line={},label='منتج لكل توصيل'){
     const row=document.createElement('fieldset');
     row.className='subscriptionContentRow';
@@ -111,12 +128,14 @@
       '<fieldset data-rotation hidden disabled><legend>جدول محتويات التوصيلات</legend>'+
       '<div data-delivery-menus></div><button type="button" class="button secondary" data-add-menu>+ إضافة توصيل</button>'+
       '<button type="button" class="button outline" data-remove-menu>إزالة التوصيل الأخير</button></fieldset>'+
+      '<button type="button" class="button secondary" data-share-plan>نسخ رابط الباقة</button>'+
       '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>';
     for(const input of row.querySelectorAll('[data-field]')){
       const key=input.dataset.field;
       if(input.type==='checkbox')input.checked=plan[key]===true;
       else input.value=key==='price_halalas'?money(plan[key]):(plan[key]??'');
     }
+    row.querySelector('[data-share-plan]').onclick=()=>copyPlanLink(plan.id);
     row.querySelector('[data-delete-plan]').onclick=()=>{if(confirm('حذف الباقة من القائمة؟')){row.remove();dirty=true;}};
     const contents=row.querySelector('[data-contents]');
     (plan.contents||[]).forEach(line=>contentRow(contents,line));
@@ -160,7 +179,12 @@
   async function load(){
     if(busy||dirty&&!confirm('تجاهل تعديلات الباقات غير المحفوظة؟'))return;
     busy=true;fields.disabled=true;
-    try{[doc,choices,cities]=await Promise.all([call(url),call(url+'/choices'),call(url+'/cities')]);render();status('تم تحميل الباقات.');}
+    try{
+      [doc,choices,cities,visiblePlanIds]=await Promise.all([
+        call(url),call(url+'/choices'),call(url+'/cities'),loadVisiblePlans(),
+      ]);
+      render();status('تم تحميل الباقات.');
+    }
     catch(error){status(error.message);}
     finally{busy=false;fields.disabled=!doc;}
   }
@@ -224,6 +248,7 @@
     busy=true;fields.disabled=true;
     try{
       doc=await call(url+'?revision='+encodeURIComponent(doc.revision),'PUT',offers);
+      visiblePlanIds=await loadVisiblePlans();
       render();status('تم حفظ الباقات. لا تُنشأ اشتراكات أو مدفوعات تلقائية.');
     }catch(error){status(error.message);}
     finally{busy=false;fields.disabled=false;}

@@ -18,9 +18,9 @@ test('shared HTML escaping preserves text and escapes all five special character
 test('all customer and administration pages load the shared helpers before dependent scripts',()=>{
  for(const [page,entry] of [['index.html','shop.js'],['admin.html','admin.js'],['status.html','status.js']]){
   const html=read(page);
-  assert.equal((html.match(/src="\/static\/shared-ui\.js\?v=2"/g)||[]).length,1);
+  assert.equal((html.match(/src="\/static\/shared-ui\.js\?v=3"/g)||[]).length,1);
   assert.ok(html.indexOf('/static/shared-ui.js')<html.indexOf('/static/'+entry));
-  assert.match(html,/src="\/static\/shared-ui\.js\?v=2" defer/);
+  assert.match(html,/src="\/static\/shared-ui\.js\?v=3" defer/);
   assert.doesNotMatch(read(entry),/\bconst\s+esc\s*=/);
  }
 });
