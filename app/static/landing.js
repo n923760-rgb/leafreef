@@ -3,11 +3,6 @@ function renderLanding(catalog){
   const node=id=>document.getElementById(id),copy=catalog.storefront||{};
   if(document.body?.dataset)document.body.dataset.palette=copy.palette==='olive'?'olive':'fresh';
   if(document.body?.dataset)document.body.dataset.reading=copy.reading_size==='large'?'large':'standard';
-  const journeySteps=(copy.journey_steps||[]).filter(step=>typeof step==='string'&&step.trim());
-  const journeyVisible=copy.journey_enabled===true&&journeySteps.length>0;
-  node('preparationJourney').hidden=!journeyVisible;
-  node('journeyTitle').textContent=copy.journey_title?.trim()||'رحلة التجهيز';
-  node('journeySteps').innerHTML=journeyVisible?journeySteps.map((step,index)=>{const image=copy.journey_images?.['journey-'+(index+1)];return `<li>${typeof image==='string'&&/^\/media\/[a-f0-9]{32}\.webp$/.test(image)?`<img class="journeyPhoto" src="${esc(image)}" alt="" loading="lazy" width="320" height="180">`:''}${esc(step)}</li>`;}).join(''):'';
   const media = node('landingMedia');
   const ids=copy.featured_ids||[],selected=ids.map(id=>catalog.products.find(p=>p.id===id)).filter(Boolean);
   const photographedProduct = copy.hero_photo_mode === 'none' ? null : (

@@ -80,21 +80,6 @@ test('landing prefers an owner-selected featured photo and falls back safely',()
 });
 
 
-test('preparation journey is opt-in, escapes owner steps and clears when hidden',()=>{
-  const {node,render}=fixture();
-  render({products:[],storefront:{}});
-  assert.equal(node('preparationJourney').hidden,true);
-  render({products:[],storefront:{journey_enabled:true,journey_title:'<b>رحلتنا</b>',journey_steps:['اختيار','<img onerror=x>']}});
-  assert.equal(node('preparationJourney').hidden,false);
-  assert.equal(node('journeyTitle').textContent,'<b>رحلتنا</b>');
-  assert.equal(node('journeySteps').innerHTML,'<li>اختيار</li><li>&lt;img onerror=x&gt;</li>');
-  render({products:[],storefront:{journey_enabled:false,journey_steps:['اختيار']}});
-  assert.equal(node('preparationJourney').hidden,true);
-  assert.equal(node('journeySteps').innerHTML,'');
-  render({products:[],storefront:{journey_enabled:true,journey_steps:[' ']}});
-  assert.equal(node('preparationJourney').hidden,true);
-});
-
 test('text-only hero never renders a product photo',()=>{
  const {node,render}=fixture();
  const products=[{id:'a',name:'بصل',image:'/static/a.webp'}];
@@ -120,13 +105,6 @@ test('optional hero CTA exists only when published and enabled, with escaped tex
  assert.equal(node('heroActions').hidden,true);
 });
 
-
-test('journey renders only validated published image paths',()=>{
- const {node,render}=fixture();
- render({products:[],storefront:{journey_enabled:true,journey_steps:['اختيار','تجهيز'],journey_images:{'journey-1':'/media/'+ 'a'.repeat(32)+'.webp','journey-2':'https://invalid.example/image'}}});
- assert.match(node('journeySteps').innerHTML,/class="journeyPhoto"/);
- assert.doesNotMatch(node('journeySteps').innerHTML,/invalid.example/);
-});
 
 test('subscription offers are opt-in, use literal text and only a validated WhatsApp contact',()=>{
  const {node,render}=fixture();
