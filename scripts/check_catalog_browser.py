@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from PIL import Image
@@ -212,32 +213,179 @@ def check_subscription_offers(page, api, base):
     content=row.locator('.subscriptionContentRow')
     content.locator('[data-choice]').select_option(index=1)
     content.locator('[data-quantity]').fill('2')
+    row.locator('[data-flexible]').check()
+    row.locator('[data-add-choice]').click()
+    row.locator('[data-add-choice]').click()
+    for index, choice in enumerate(row.locator('[data-choices] [data-choice]').all(), start=2):
+        choice.select_option(index=index)
+    row.locator('[data-rotate]').check()
+    row.locator('[data-add-menu]').click()
+    row.locator('[data-add-menu]').click()
+    for index, menu in enumerate(row.locator('[data-delivery-menus] > details').all(), start=1):
+        menu.locator('[data-add-item]').click()
+        menu.locator('[data-choice]').select_option(index=4)
+        menu.locator('[data-quantity]').fill(str(index+2))
+    page.context.grant_permissions(['clipboard-read','clipboard-write'],origin=base)
+    row.locator('[data-share-plan]').click()
+    expect(page.locator('#subscriptionOffersStatus')).to_contain_text('احفظ تعديلات الباقات أولًا')
+    row.locator('[data-restrict-cities]').check()
+    row.locator('[data-plan-cities]').get_by_label('مدينة اختبار', exact=True).check()
     page.locator('#subscriptionOffersEnabled').check()
+    expect(page.locator('#subscriptionBannerEnabled')).not_to_be_checked()
+    page.locator('#subscriptionBannerEnabled').check()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Subscription editor overflow'
     page.once('dialog',lambda dialog:dialog.accept())
     page.locator('#subscriptionOffersSave').click()
     expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ الباقات')
     saved = api.get(url).json()
+    first_city = next(city for city in api.get('/api/catalog').json()['cities'] if city['city']=='مدينة اختبار')
+    assert saved['offers']['plans'][0]['city_ids']==[first_city['id']]
+    assert saved['offers']['banner_enabled'] is True
     assert saved['offers']['plans'][0]['price_halalas']==10050
     assert saved['offers']['plans'][0]['contents'][0]['quantity']==2
+    assert len(saved['offers']['plans'][0]['selection']['choices'])==2
+    assert [menu[0]['quantity'] for menu in saved['offers']['plans'][0]['delivery_menus']]==[3,4]
     try:
+        row.locator('[data-share-plan]').click()
+        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم نسخ رابط الباقة')
+        admin_shared=page.evaluate('navigator.clipboard.readText()')
+        assert urlsplit(admin_shared).path=='/'
+        assert parse_qs(urlsplit(admin_shared).query)=={'plan':[saved['offers']['plans'][0]['id']]}
         for width in (320,390,1280):
             page.set_viewport_size({'width':width,'height':900})
             page.goto(base,wait_until='load')
             expect(page.locator('#subscriptionOffers')).to_be_visible()
+            banner=page.locator('#subscriptionBanner')
+            expect(banner).to_have_text('اشتراكات أسبوعية←')
+            assert banner.bounding_box()['height']>=44
+            banner.click()
+            expect(page.locator('#subscriptionOffersTitle')).to_be_focused()
+            expect(page.locator('#subscriptionOffersTitle')).to_be_in_viewport()
             expect(page.locator('.subscriptionPlan')).to_have_count(1)
             expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
-            expect(page.locator('.subscriptionPlan li')).to_contain_text('× 2')
+            expect(page.locator('.subscriptionPlan > ul li')).to_contain_text('× 2')
+            menus=page.locator('.subscriptionDeliveryMenus details')
+            expect(menus).to_have_count(2)
+            expect(menus.first.locator('li')).to_contain_text('× 3')
+            expect(menus.last.locator('li')).to_be_hidden()
+            menus.last.locator('summary').click()
+            expect(menus.last.locator('li')).to_contain_text('× 4')
             link=page.locator('.subscriptionPlan a')
-            assert link.get_attribute('href').startswith('https://wa.me/966500000000?text=')
+            choices=page.locator('.subscriptionSelection input')
+            assert link.get_attribute('href') is None
+            choices.first.check()
+            expect(choices.last).to_be_disabled()
+            assert link.get_attribute('href') is None
+            city=page.locator('.subscriptionCity select')
+            expect(city.locator('option')).to_have_count(2)
+            city.select_option(label='مدينة اختبار')
+            inquiry = urlsplit(link.get_attribute('href'))
+            assert (inquiry.scheme, inquiry.netloc, inquiry.path) == ('https','wa.me','/966500000000')
+            message = parse_qs(inquiry.query)['text'][0]
+            assert 'مدينة التوصيل: مدينة اختبار' in message
+            assert page.locator('.subscriptionPlan strong').inner_text() in message
+            assert 'عدد التوصيلات: 2 · التوصيل يُحدد عند التواصل' in message
+            assert choices.first.locator('..').inner_text() in message
+            assert choices.last.locator('..').inner_text() not in message
+            choices.first.uncheck()
+            expect(choices.last).to_be_enabled()
+            assert link.get_attribute('href') is None
             assert link.bounding_box()['height']>=44
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Subscription overflow at {width}'
             page.screenshot(path=f'browser-evidence/subscription-offers-{width}.png')
+        city=page.locator('.subscriptionCity select')
+        city.select_option(label='مدينة اختبار')
+        page.locator('.subscriptionSelection input').first.check()
+        page.get_by_role('button',name='نسخ رابط باقة اختبار أسبوعية').click()
+        expect(page.locator('#toast')).to_contain_text('تم نسخ رابط الباقة')
+        shared=page.evaluate('navigator.clipboard.readText()')
+        assert shared==admin_shared
+        assert urlsplit(shared).path=='/'
+        assert parse_qs(urlsplit(shared).query)=={'plan':[saved['offers']['plans'][0]['id']]}
+        page.set_viewport_size({'width':390,'height':900})
+        page.goto(shared,wait_until='load')
+        title=page.locator('.subscriptionPlan h3')
+        expect(title).to_be_focused()
+        expect(title).to_be_in_viewport()
+        expect(page.locator('.subscriptionCity select')).to_have_value('')
+        expect(page.locator('.subscriptionSelection input').first).not_to_be_checked()
+        assert page.locator('.subscriptionPlan a').get_attribute('href') is None
+        page.goto(base+'/admin#admin/settings',wait_until='load')
+        page.locator('#subscriptionOffersSettings > summary').click()
+        rows=page.locator('#subscriptionOffersList > fieldset')
+        rows.first.locator('[data-duplicate-plan]').click()
+        expect(rows).to_have_count(2)
+        expect(rows.last.locator('[data-field=name]')).to_be_focused()
+        expect(rows.last.locator('[data-field=enabled]')).not_to_be_checked()
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.locator('#subscriptionOffersSave').click()
+        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ الباقات')
+        saved=api.get(url).json()
+        source,duplicate=saved['offers']['plans']
+        assert duplicate['id']!=source['id']
+        assert duplicate=={**source,'id':duplicate['id'],'name':'نسخة من '+source['name'],'enabled':False}
+        assert api.get('/api/catalog').json()['subscription_offers']['plans'][0]['id']==source['id']
+        assert len(api.get('/api/catalog').json()['subscription_offers']['plans'])==1
+        fixed = {**saved['offers']['plans'][0], 'selection':None, 'delivery_menus':[], 'city_ids':[]}
+        updated = api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'banner_enabled':False,'plans':[fixed]})
+        updated.raise_for_status()
+        saved = updated.json()
+        page.goto(base,wait_until='load')
+        city=page.locator('.subscriptionCity select')
+        link=page.locator('.subscriptionPlan a')
+        expect(city).to_be_visible()
+        expect(page.locator('#subscriptionBanner')).to_be_hidden()
+        expect(city.locator('option')).to_have_count(3)
+        assert link.get_attribute('href') is None
+        city.select_option(label='مدينة اختبار')
+        assert 'مدينة التوصيل: مدينة اختبار' in parse_qs(urlsplit(link.get_attribute('href')).query)['text'][0]
         assert len(api.get('/api/admin/data').json()['orders'])==count
+        def empty_delivery_cities(route):
+            response=route.fetch()
+            route.fulfill(response=response,json={**response.json(),'cities':[]})
+        page.route('**/api/catalog',empty_delivery_cities)
+        try:
+            page.reload(wait_until='load')
+            expect(page.locator('.productName').first).to_be_visible()
+            expect(page.locator('#subscriptionOffers')).to_be_hidden()
+            expect(page.locator('.subscriptionPlan')).to_have_count(0)
+        finally:
+            page.unroute('**/api/catalog',empty_delivery_cities)
+        page.set_viewport_size({'width':390,'height':900})
+        page.goto(base+'/admin#admin/settings',wait_until='load')
+        page.locator('#subscriptionOffersSettings > summary').click()
+        rows=page.locator('#subscriptionOffersList > fieldset')
+        expect(rows).to_have_count(1)
+        expect(rows.first.locator('[data-plan-up]')).to_be_disabled()
+        expect(rows.first.locator('[data-plan-down]')).to_be_disabled()
+        page.locator('#subscriptionOfferAdd').click()
+        added=rows.last
+        added.locator('[data-field=name]').fill('باقة اختبار شهرية')
+        added.locator('[data-field=description]').fill('خضار مجهزة للتجربة')
+        added.locator('[data-field=cadence]').select_option('monthly')
+        added.locator('[data-field=price_halalas]').fill('200.00')
+        added.locator('[data-field=enabled]').check()
+        added.locator('[data-plan-up]').press('Enter')
+        expect(rows.first.locator('[data-field=name]')).to_have_value('باقة اختبار شهرية')
+        expect(rows.first.locator('[data-plan-down]')).to_be_focused()
+        rows.first.locator('[data-plan-down]').press('Enter')
+        expect(rows.last.locator('[data-field=name]')).to_have_value('باقة اختبار شهرية')
+        expect(rows.last.locator('[data-plan-up]')).to_be_focused()
+        rows.last.locator('[data-plan-up]').press('Enter')
+        expect(rows.first.locator('[data-field=description]')).to_have_value('خضار مجهزة للتجربة')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.locator('#subscriptionOffersSave').click()
+        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ الباقات')
+        saved=api.get(url).json()
+        assert [plan['name'] for plan in saved['offers']['plans']]==['باقة اختبار شهرية','باقة اختبار أسبوعية']
+        page.goto(base,wait_until='load')
+        expect(page.locator('.subscriptionPlan h3')).to_have_text(['باقة اختبار شهرية','باقة اختبار أسبوعية'])
     finally:
         api.put(url,params={'revision':saved['revision']},json=original['offers']).raise_for_status()
     page.set_viewport_size({'width':390,'height':900})
-    page.goto(base,wait_until='load')
+    page.goto(shared,wait_until='load')
+    expect(page.locator('#toast')).to_contain_text('هذه الباقة غير متاحة حاليًا')
     expect(page.locator('#subscriptionOffers')).to_be_hidden()
     print('PASS: subscription_offer_admin_inquiry_and_hide')
 
@@ -579,7 +727,14 @@ def main():
                     settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
                               'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000'}
                     api.put('/api/admin/config',json=settings).raise_for_status()
-                    check_subscription_offers(page, api, base)
+                    second_city={'city':'مدينة اشتراكات ثانية','fee_halalas':1200,'enabled':True}
+                    created=api.post('/api/admin/cities',json=second_city)
+                    created.raise_for_status()
+                    try:
+                        check_subscription_offers(page, api, base)
+                    finally:
+                        second_city['enabled']=False
+                        api.put('/api/admin/cities/'+created.json()['id'],json=second_city).raise_for_status()
                     # Storefront focus: restore to the exact opener (name vs photo)
                     # after a plain close and after a quantity-change re-render,
                     # for both button kinds, asserted on the full selector.

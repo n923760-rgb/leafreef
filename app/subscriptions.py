@@ -1,5 +1,5 @@
 """Owner-managed subscription offers; inquiry only, no orders or recurring charges."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -16,6 +16,19 @@ class ContentLine(BaseModel):
     modifier_id: str = Field(default='', pattern=r'^[A-Za-z0-9_-]{0,40}$')
     quantity: int = Field(strict=True, ge=1, le=30)
 
+    def key(self):
+        return self.product_id, self.variant_id, self.modifier_id
+
+
+class Selection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    pick_count: int = Field(strict=True, ge=1, le=6)
+    choices: list[ContentLine] = Field(min_length=1, max_length=24)
+
+
+CityId = Annotated[str, Field(min_length=1, max_length=80)]
+DeliveryMenu = Annotated[list[ContentLine], Field(min_length=1, max_length=12)]
+
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
@@ -29,18 +42,34 @@ class Plan(BaseModel):
     enabled: bool = Field(strict=True, default=False)
 
     contents: list[ContentLine] = Field(default_factory=list, max_length=30)
+    selection: Selection | None = None
+    city_ids: list[CityId] = Field(default_factory=list, max_length=100)
+    delivery_menus: list[DeliveryMenu] = Field(default_factory=list, max_length=31)
 
     @model_validator(mode='after')
-    def weekly_limit(self):
+    def validate_contents(self):
         if self.cadence == 'weekly' and self.deliveries > 7:
             raise ValueError('Weekly plans allow at most seven deliveries')
-        keys = [(x.product_id, x.variant_id, x.modifier_id) for x in self.contents]
-        if len(keys) != len(set(keys)):
-            raise ValueError('Duplicate content line')
+        if len(self.city_ids) != len(set(self.city_ids)):
+            raise ValueError('اختر كل مدينة مرة واحدة')
+        lines = self.contents
+        if self.selection:
+            if self.selection.pick_count > len(self.selection.choices):
+                raise ValueError('أضف خيارات بعدد الاختيارات المطلوبة على الأقل')
+            lines = [*lines, *self.selection.choices]
+        keys = {line.key() for line in lines}
+        if len(lines) != len(keys):
+            raise ValueError('لا تكرر نفس المنتج والعبوة والتجهيز في الباقة')
+        if self.delivery_menus and len(self.delivery_menus) != self.deliveries:
+            raise ValueError('أضف محتويات لكل توصيل في الفترة')
+        for menu in self.delivery_menus:
+            if len(keys | {line.key() for line in menu}) != len(keys) + len(menu):
+                raise ValueError('لا تكرر المنتج والعبوة والتجهيز داخل التوصيل أو مع محتويات الباقة المشتركة')
         return self
 
 
 class Offers(BaseModel):
+    banner_enabled: bool = Field(strict=True, default=False)
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     enabled: bool = Field(strict=True, default=False)
     headline: str = Field(default='اشتراكات ليف ريف', min_length=2, max_length=80)
@@ -80,34 +109,50 @@ def choices(products):
     return result
 
 
-def resolve_contents(plan, products):
-    rows = []
-    for line in plan['contents']:
-        product = products.get(line['product_id'])
-        if not product:
-            raise HTTPException(409, 'أحد منتجات الباقة غير متاح')
-        _, variant, mods = options.resolve(product, line['variant_id'],
-                                           [line['modifier_id']] if line['modifier_id'] else [])
-        rows.append({'name': product['name'], 'variant_name': variant['name'],
-                     'weight': variant['weight'], 'unit': product['unit'], 'quantity': line['quantity'],
-                     'modifiers': [m['name'] for m in mods]})
-    return rows
+def resolve_line(line, products):
+    product = products.get(line['product_id'])
+    if not product:
+        raise HTTPException(409, 'أحد منتجات الباقة غير متاح')
+    modifier_ids = [line['modifier_id']] if line['modifier_id'] else []
+    _, variant, mods = options.resolve(product, line['variant_id'], modifier_ids)
+    return {'name': product['name'], 'variant_name': variant['name'],
+            'weight': variant['weight'], 'unit': product['unit'], 'quantity': line['quantity'],
+            'modifiers': [m['name'] for m in mods]}
 
 
-def update(conn, revision, offers, products):
+def resolve_selection(selection, products):
+    choices = []
+    for line in selection['choices']:
+        try:
+            choices.append(resolve_line(line, products))
+        except HTTPException:
+            continue
+    if len(choices) < selection['pick_count']:
+        raise HTTPException(409, 'الخيارات المتاحة أقل من العدد المطلوب للباقة')
+    return {'pick_count': selection['pick_count'], 'choices': choices}
+
+
+def update(conn, revision, offers, products, city_ids):
     before = read(conn)
     if before['revision'] != revision:
         raise HTTPException(409, 'تغيرت الباقات، حدّثها قبل الحفظ')
     value = offers.model_dump()
     eligible = {p['id']: p for p in products}
     for plan in value['plans']:
-        if plan['enabled']:
-            resolve_contents(plan, eligible)
+        if set(plan['city_ids']) - city_ids:
+            raise HTTPException(409, 'إحدى مدن الباقة غير موجودة في إعدادات التوصيل')
+        if not plan['enabled']:
+            continue
+        selection = plan['selection']
+        common = [*plan['contents'], *(selection['choices'] if selection else [])]
+        for menu in [common, *plan['delivery_menus']]:
+            for line in menu:
+                resolve_line(line, eligible)
     config_documents.write_items(conn, KEY, [value])
     return before, read(conn)
 
 
-def public(conn, products):
+def public(conn, products, cities):
     # Invalid legacy/manual settings never break the normal product catalog.
     try:
         offers = read(conn)['offers']
@@ -117,16 +162,27 @@ def public(conn, products):
         return None
     plans = []
     eligible = {p['id']: p for p in products}
+    active_city_ids = {city['id'] for city in cities}
     for plan in offers['plans']:
-        if not plan['enabled']:
+        covered_cities = active_city_ids.intersection(plan['city_ids'])
+        if not plan['enabled'] or (plan['city_ids'] and not covered_cities):
             continue
         try:
-            contents = resolve_contents(plan, eligible)
+            contents = [resolve_line(line, eligible) for line in plan['contents']]
+            selection = resolve_selection(plan['selection'], eligible) if plan['selection'] else None
+            delivery_menus = [[resolve_line(line, eligible) for line in menu]
+                              for menu in plan['delivery_menus']]
         except (HTTPException, ValueError, KeyError, TypeError):
             continue
-        visible = {k: v for k, v in plan.items() if k != 'contents'}
+        visible = {k: v for k, v in plan.items() if k not in ('contents', 'selection', 'delivery_menus', 'city_ids')}
         if contents:
             visible['contents'] = contents
+        if selection:
+            visible['selection'] = selection
+        if delivery_menus:
+            visible['delivery_menus'] = delivery_menus
+        if covered_cities:
+            visible['city_ids'] = sorted(covered_cities)
         plans.append(visible)
     if not plans:
         return None
@@ -134,5 +190,6 @@ def public(conn, products):
         'headline': offers['headline'],
         'description': offers['description'],
         'mode': 'inquiry',
+        'banner_enabled': offers['banner_enabled'],
         'plans': plans,
     }
