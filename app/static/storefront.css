@@ -367,32 +367,29 @@
 }
 
 
-/* Owner-controlled preparation story; hidden until real content is approved. */
 .preparationJourney {
   margin-block: 12px 18px;
-  padding: clamp(12px, 3vw, 22px);
+  padding: clamp(10px, 2vw, 16px) clamp(14px, 3vw, 22px);
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--pale);
   color: var(--green);
 }
-.preparationJourney[hidden] { display: none; }
-.preparationJourney h2 { margin: 0 0 10px; font-size: 20px; overflow-wrap: anywhere; }
-.preparationJourney ol {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
-  gap: 8px 20px;
+.preparationJourney h2 { margin: 0 0 4px; font-size: 1.125rem; }
+.preparationJourney ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: clamp(16px, 3vw, 30px);
+  row-gap: 2px;
   margin: 0;
-  padding-inline-start: 1.5em;
+  padding-inline-start: 1em;
 }
-.preparationJourney li { padding: 4px 0; line-height: 1.6; overflow-wrap: anywhere; }
-.preparationJourney li::marker { color: #376748; font-weight: 700; }
+.preparationJourney li { line-height: 1.5; }
+.preparationJourney li::marker { color: var(--green); }
 
 /* An optional CTA must not consume space before publication. */
 #heroShopButton[hidden] { display: none !important; }
 #heroShopButton:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 18px; background: var(--green); color: var(--surface); border-radius: 12px; text-decoration: none; }
-
-.journeyPhoto { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; border-radius:10px; margin-bottom:8px; }
 
 .storePage .appearanceHidden { display:none !important; }
 

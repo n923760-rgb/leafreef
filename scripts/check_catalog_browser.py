@@ -148,6 +148,8 @@ def check_published_appearance(page, api, base):
         ('palette', {'palette':'olive'}),
         ('reading', {'reading_size':'large'}),
         ('button', {'label':'تسوّق الآن', 'enabled':True}),
+        ('sections', {'order':['preparationJourney','storeBanners','storePromo'],
+                      'hidden':['preparationJourney']}),
     ):
         response = api.put(url+'/'+endpoint, params={'revision':doc['revision']}, json=payload)
         response.raise_for_status()
@@ -163,6 +165,7 @@ def check_published_appearance(page, api, base):
             page.goto(base,wait_until='load')
             expect(page.locator('body')).to_have_attribute('data-palette','olive')
             expect(page.locator('body')).to_have_attribute('data-reading','large')
+            expect(page.locator('#preparationJourney')).to_be_hidden()
             expect(page.locator('.product')).to_have_count(4)
             page.evaluate('document.fonts.ready')
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Large reading overflow at {width}'
@@ -188,6 +191,7 @@ def check_published_appearance(page, api, base):
     expect(page.locator('body')).to_have_attribute('data-palette','fresh')
     expect(page.locator('body')).to_have_attribute('data-reading','standard')
     expect(page.locator('#heroShopButton')).to_have_count(0)
+    expect(page.locator('#preparationJourney')).to_be_visible()
     print('PASS: appearance_restore_in_browser')
 
 
@@ -200,6 +204,22 @@ def check_subscription_offers(page, api, base):
     page.set_viewport_size({'width':390,'height':900})
     page.goto(base+'/admin#admin/settings',wait_until='load')
     expect(page.locator('#panel-settings')).to_be_visible()
+    settings = page.locator('#panel-settings')
+    expect(settings.locator('.settingsGroup > h3')).to_have_text(
+        ['الطلبات والتوصيل', 'الاشتراكات والعروض', 'واجهة المتجر']
+    )
+    expect(settings.locator('#operationsSettingsHeading')).to_be_in_viewport()
+    expect(settings.locator('#cfg-whatsapp')).to_be_visible()
+    expect(settings.locator('#storefrontJourneySettings')).to_have_count(0)
+    expect(settings.locator('#appearance-journey-1-file')).to_have_count(0)
+    settings.locator('#appearanceSettings > summary').click()
+    expect(settings.locator('#appearanceFields')).to_be_enabled()
+    settings.locator('#appearance-hide-preparationJourney').locator(
+        'xpath=ancestor::details[1]/summary'
+    ).click()
+    expect(settings.locator('#appearance-hide-preparationJourney')).to_be_visible()
+    settings.locator('#appearanceSettings > summary').click()
+
     page.locator('#subscriptionOffersSettings > summary').click()
     expect(page.locator('#subscriptionOffersFields')).to_be_enabled()
     page.locator('#subscriptionOfferAdd').click()
@@ -445,6 +465,10 @@ def main():
                         assert page.locator('#landingMedia img').get_attribute('src') == page.locator('.pImage img').first.get_attribute('src')
                         page.locator('#landingMedia img').evaluate('img=>img.decode()')
                         expect(page.locator('#search')).to_be_in_viewport()
+                        journey = page.locator('#preparationJourney')
+                        expect(journey).to_be_visible()
+                        expect(journey.get_by_role('heading')).to_have_text('من التجهيز إلى مطبخك')
+                        expect(journey.get_by_role('listitem')).to_have_count(3)
                         expect(page.locator('#announcementTrack > span')).to_have_count(2)
                         assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر · استخدم كود الخصم: LEAF10'
                         page.locator('.pImage img').evaluate_all('(imgs)=>Promise.all(imgs.map(i=>i.decode()))')
@@ -938,10 +962,17 @@ def main():
                             expect(page.locator('#panel-'+panel)).to_be_visible()
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Admin {panel} overflow at {review_width}'
                             if panel=='settings':
-                                announcement=page.locator('#cfg-announcement_text')
+                                announcement_settings = page.locator('#announcementSettings > summary')
+                                announcement = page.locator('#cfg-announcement_text')
+                                expect(announcement).to_be_hidden()
+                                announcement_settings.click()
+                                expect(announcement).to_be_visible()
                                 assert announcement.bounding_box()['height']>=112
                                 assert announcement.evaluate("e=>parseFloat(getComputedStyle(e).fontSize)>=16")
                                 assert announcement.evaluate("e=>{const p=e.parentElement,s=getComputedStyle(p);return Math.abs(e.offsetWidth-(p.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)))<=1}"), 'Announcement must use available card width'
+                                announcement_settings.click()
+                                expect(announcement).to_be_hidden()
+                                page.locator('#panel-settings > h2').scroll_into_view_if_needed()
                             page.screenshot(path=str(shots/f'admin-{panel}-{review_width}.png'))
                     print('PASS: admin_home_products_orders_settings_320_390_768_1440')
                     assert not errors

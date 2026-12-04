@@ -281,3 +281,8 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .adminPage .appearanceDraftPreview[data-palette="olive"] #appearanceDraftButton { background:#3d492b; }
 
 .adminPage .appearanceDraftPreview[data-reading="large"] :is(li,#appearanceDraftButton,.micro) { font-size:17px; }
+
+.settingsGroup { margin-block: 20px 26px; }
+.settingsGroup > h3 { margin: 0 0 10px; color: var(--green); font-size: 1.125rem; }
+.settingsGroup > .settingsCard { margin-block: 8px; }
+.settingsGroup > details > summary { min-block-size: 44px; align-content: center; }

@@ -3,7 +3,7 @@
   const root=document.getElementById('appearanceSettings');
   if(!root)return;
   const el=id=>document.getElementById(id);
-  const slots=['desktop','mobile','journey-1','journey-2','journey-3','journey-4'];
+  const slots=['desktop','mobile'];
   let doc=null,busy=false;
   const urls=new Map();
   const status=msg=>{el('appearanceStatus').textContent=msg;};
