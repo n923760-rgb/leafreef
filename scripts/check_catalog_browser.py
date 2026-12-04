@@ -878,6 +878,15 @@ def main():
                     expect(page.locator('#customerProduct .qtyRow')).to_be_visible()
                     page.locator('#customerProduct button[data-delta="1"]').click()
                     expect(page.locator('#customerProduct .lineTotal')).to_be_visible()
+                    page.evaluate("(pid) => { toProduct(pid).options.variants[0].stock=2; showProduct(pid); }", ids[1])
+                    expect(page.locator('#customerProduct button[data-delta="1"]')).to_be_disabled()
+                    expect(page.locator('#customerProduct')).to_contain_text('وصلت للكمية المتاحة')
+                    page.locator('#customerProduct button[data-delta="-1"]').click()
+                    expect(page.locator('#customerProduct button[data-delta="1"]')).to_be_enabled()
+                    page.locator('#customerProduct button[data-delta="1"]').click()
+                    expect(page.locator('#customerProduct button[data-delta="-1"]')).to_be_focused()
+                    page.evaluate("(pid) => { toProduct(pid).options.variants[0].stock=null; showProduct(pid); }", ids[1])
+
                     for cart_width in (320,390):
                         page.set_viewport_size({'width':cart_width,'height':900})
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=d.scrollHeight')

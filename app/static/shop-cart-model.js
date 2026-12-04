@@ -14,6 +14,23 @@ function resolveChoice(key){
   return {...p,id:key,product_id:pid,variant_id:vid,modifier_ids:mid?[mid]:[],weight:v.weight,stock:v.stock,price_halalas:v.price_halalas+(m?.extra_halalas||0),choice_label:[vid!=='default'?v.name:'',m?.name||''].filter(Boolean).join(' · ')};
 }
 function storedQty(key){const raw=app.cart[key],q=typeof raw==='object'&&raw?raw.qty:raw;return Number.isInteger(q)&&q>0&&q<=30?q:0;}
+function cartPackageQuantity(key, excluded=[]){
+  const {pid,vid}=decodeKey(key);
+  let quantity=0;
+  for(const other of Object.keys(app.cart)){
+    if(excluded.includes(other))continue;
+    const choice=decodeKey(other);
+    if(choice.pid===pid&&choice.vid===vid)quantity+=storedQty(other);
+  }
+  return quantity;
+}
+function quantityLimit(key,selection,increase=1){
+  if(!selection||selection.price_halalas<=0)return 'الخيار غير متاح';
+  if(selection.stock===0)return 'نفدت الكمية';
+  if(storedQty(key)+increase>30)return 'الحد الأقصى 30 عبوة';
+  if(selection.stock!=null&&cartPackageQuantity(key)+increase>selection.stock)return 'وصلت للكمية المتاحة';
+  return '';
+}
 function cartItems(){
   // Aggregate demand once, including all preparation choices of the same package.
   const demandByPackage=new Map(),lines=[];
