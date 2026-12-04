@@ -23,8 +23,14 @@ class Edit(BaseModel):
     sort: int = Field(default=0, ge=0, le=99)
     fit: Literal['cover', 'contain'] = 'cover'
     position: Literal['center', 'top', 'bottom'] = 'center'
+    action_label: str | None = Field(default=None, max_length=40)
     starts_at: str | None = None
     ends_at: str | None = None
+
+    @field_validator('action_label')
+    @classmethod
+    def clean_action_label(cls, value: str | None) -> str | None:
+        return (value or '').strip() or None
 
     @field_validator(*SCHEDULE_FIELDS)
     @classmethod

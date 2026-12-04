@@ -13,6 +13,12 @@ function renderBanners(items,container){
     const title=document.createElement('h2');title.textContent=item.title;
     card.append(img,title);
     if(item.text){const p=document.createElement('p');p.textContent=item.text;card.append(p);}
+    const label=item.action_label?.trim();
+    if(label){
+      const action=document.createElement('a');action.className='button primary';
+      action.href='#catalogStart';action.textContent=label;
+      const actions=document.createElement('p');actions.append(action);card.append(actions);
+    }
     container.append(card);
   }
   container.hidden=!container.childElementCount;

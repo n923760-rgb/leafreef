@@ -129,3 +129,16 @@ def test_schedule_boundaries_and_legacy_updates(client, monkeypatch):
     assert client.put(path, auth=AUTH, json=values(client, starts_at='2027-02-30T09:00')).status_code == 422
     client.put(path, auth=AUTH, json=values(client, enabled=True, starts_at=None, ends_at=None)).raise_for_status()
     assert len(client.get('/api/catalog').json()['banners']) == 1
+
+
+def test_action_label_is_optional_and_preserved_for_legacy_editors(client):
+    doc = client.post('/api/admin/banners', auth=AUTH, json=values(client)).json()
+    path = '/api/admin/banners/' + doc['items'][0]['id']
+    client.post(path + '/image', params={'revision': doc['revision']}, auth=AUTH,
+                files={'image': ('banner.png', png(), 'image/png')}).raise_for_status()
+    client.put(path, auth=AUTH, json=values(client, enabled=True, action_label='  تسوّق الآن  ')).raise_for_status()
+    client.put(path, auth=AUTH, json=values(client, enabled=True)).raise_for_status()
+    assert client.get('/api/catalog').json()['banners'][0]['action_label'] == 'تسوّق الآن'
+    assert client.put(path, auth=AUTH, json=values(client, action_label='x' * 41)).status_code == 422
+    client.put(path, auth=AUTH, json=values(client, enabled=True, action_label=None)).raise_for_status()
+    assert client.get('/api/catalog').json()['banners'][0]['action_label'] is None

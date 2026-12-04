@@ -22,6 +22,10 @@
     img.style.objectFit=el('bannerFit').value;img.style.objectPosition=el('bannerPosition').value;
     el('bannerPreviewTitle').textContent=el('bannerTitle').value||'عنوان البنر';
     el('bannerPreviewText').textContent=el('bannerText').value;
+    const action=el('bannerPreviewAction');
+    const actionLabel=el('bannerActionLabel').value.trim();
+    action.firstElementChild.textContent=actionLabel;
+    action.hidden=!actionLabel;
   }
   function edit(item){
     selected=item?.id||null;
@@ -29,6 +33,7 @@
     for(const [key,id] of Object.entries({title:'bannerTitle',text:'bannerText',alt:'bannerAlt',sort:'bannerSort',fit:'bannerFit',position:'bannerPosition'}))
       el(id).value=item?.[key]??({sort:doc?.items.length||0,fit:'cover',position:'center'}[key]??'');
     el('bannerEnabled').checked=!!item?.enabled;
+    el('bannerActionLabel').value=item?.action_label||'';
     el('bannerStartsAt').value=item?.starts_at||'';
     el('bannerEndsAt').value=item?.ends_at||'';
     el('bannerSchedule').open=!!(item?.starts_at||item?.ends_at);
@@ -66,6 +71,7 @@
     if(file&&(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>3*1024*1024)){status('اختر JPG أو PNG أو WEBP بحد أقصى 3 ميجابايت');return;}
     const values={title:el('bannerTitle').value.trim(),text:el('bannerText').value.trim(),alt:el('bannerAlt').value.trim(),
       sort:Number(el('bannerSort').value),fit:el('bannerFit').value,position:el('bannerPosition').value,enabled:el('bannerEnabled').checked};
+    values.action_label=el('bannerActionLabel').value.trim()||null;
     values.starts_at=el('bannerStartsAt').value||null;
     values.ends_at=el('bannerEndsAt').value||null;
     const scheduled=values.starts_at||values.ends_at;
