@@ -855,6 +855,13 @@ def main():
                     mid=weighted['options']['modifiers'][0]['id']
                     page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
                     page.locator('input[name="modifierChoice"][value="'+mid+'"]').check()
+                    selected_price = (weighted['options']['variants'][0]['price_halalas']+
+                                      weighted['options']['modifiers'][0]['extra_halalas'])
+                    expected_price = page.evaluate('amount => formatCustomerMoney(amount)', selected_price)
+                    expect(page.locator('#customerProductContent .priceBlock')).to_contain_text('سعر العبوة بعد التجهيز')
+                    expect(page.locator('#customerProductContent .priceBlock .price')).to_have_text(expected_price)
+                    expect(page.locator('.choiceCard',has=page.locator('input[name="variantChoice"][value="'+vid+'"]'))).to_contain_text(expected_price)
+
                     shots=Path('browser-evidence')
                     shots.mkdir(exist_ok=True)
                     for shot_width in (320,390,768,1440):
