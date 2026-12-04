@@ -19,8 +19,8 @@
     img.hidden=!src;
     drawPreview();
   }
-  const defaultOrder='preparationJourney,storeBanners,storePromo';
-  const orderValue=()=>doc?.hero.sections?.join(',')||defaultOrder;
+  const defaultOrder='storeBanners,storePromo';
+  const orderValue=()=>doc?.hero.sections?.filter(id=>id!=='preparationJourney').join(',')||defaultOrder;
   const hideIds=['preparationJourney','storeBanners','storePromo','featuredSection'];
   const hiddenValue=()=>hideIds.filter(id=>el('appearance-hide-'+id).checked);
   function drawPreview(){
@@ -44,7 +44,7 @@
     const hidden=new Set(hiddenValue());
     const list=el('appearanceDraftSections');
     list.replaceChildren();
-    for(const id of [...el('appearanceSectionOrder').value.split(','),'catalog','featuredSection']){
+    for(const id of [...el('appearanceSectionOrder').value.split(','),'catalog','featuredSection','preparationJourney']){
       if(!Object.hasOwn(names,id)||hidden.has(id))continue;
       const item=document.createElement('li');item.textContent=names[id];list.append(item);
     }
@@ -65,7 +65,7 @@
     finally{busy=false;el('appearanceFields').disabled=false;}
   }
   el('appearanceSectionSave').onclick=()=>saveDraft('sections',
-    ()=>({order:el('appearanceSectionOrder').value.split(','),hidden:hiddenValue()}),'حُفظ ترتيب الأقسام كمسودة.');
+    ()=>({order:[...el('appearanceSectionOrder').value.split(','),'preparationJourney'],hidden:hiddenValue()}),'حُفظ ترتيب الأقسام كمسودة.');
   function drawButton(){
     el('appearanceButtonLabel').value=doc.hero.button?.label??'تسوق الآن';
     el('appearanceButtonEnabled').checked=!!doc.hero.button?.enabled;

@@ -502,6 +502,7 @@ def main():
                         expect(journey).to_be_visible()
                         expect(journey.get_by_role('heading')).to_have_text('من التجهيز إلى مطبخك')
                         expect(journey.get_by_role('listitem')).to_have_count(3)
+                        assert journey.evaluate("section => Boolean(section.compareDocumentPosition(document.getElementById('productsGrid')) & Node.DOCUMENT_POSITION_PRECEDING)")
                         expect(page.locator('#announcementTrack > span')).to_have_count(2)
                         assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر · استخدم كود الخصم: LEAF10'
                         page.locator('.pImage img').evaluate_all('(imgs)=>Promise.all(imgs.map(i=>i.decode()))')

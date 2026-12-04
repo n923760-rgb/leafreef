@@ -5,6 +5,7 @@ function applySectionLayout(order){
   const anchor=document.getElementById('catalogStart');
   if(!anchor?.parentNode)return;
   for(const id of ids){
+    if(id==='preparationJourney')continue;
     const section=document.getElementById(id);
     if(section&&section.parentNode===anchor.parentNode)anchor.parentNode.insertBefore(section,anchor);
   }
