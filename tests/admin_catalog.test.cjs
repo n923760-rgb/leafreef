@@ -15,7 +15,7 @@ test('catalog controllers load without DOM or network side effects',()=>{
 });
 test('catalog scripts load once before administration startup',()=>{
  const html=read('admin.html');
- for(const [file,version,names] of [['admin-products.js','transport-2',['drawProducts','saveProduct','collectOptions']],['admin-categories.js','1',['drawCategories','saveCategory']]]){
+ for(const [file,version,names] of [['admin-products.js','quick-stock-1',['drawProducts','saveProduct','collectOptions']],['admin-categories.js','1',['drawCategories','saveCategory']]]){
   const src='/static/'+file;
   assert.equal(html.split(src).length-1,1);
   assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));

@@ -634,6 +634,15 @@ def main():
                     page.wait_for_function('(old) => !old.isConnected', arg=old_opener)
                     expect(opener).to_be_focused()
                     print('PASS: product_editor_restores_focus_to_replaced_opener')
+                    row.locator('.quickStock > summary').click()
+                    stock_field = row.locator('.prodStock[data-package="default"]')
+                    expect(stock_field).to_have_value('7')
+                    stock_field.fill('8')
+                    row.locator('.productSave').click()
+                    expect(row.locator('.productSave')).to_be_hidden()
+                    assert next(p for p in api.get('/api/admin/data').json()['products']
+                                if p['id']==ids[0])['options']['stock']==8
+
                     page.reload(wait_until='load')
                     page.locator('[data-panel="products"]').click()
                     page.locator(f'[data-pid="{ids[0]}"] .productEdit').click()
@@ -643,7 +652,7 @@ def main():
                     page.locator('#productEditor details.editorExtras', has=page.locator('#trackBaseStock')).locator('summary').click()
                     expect(page.locator('#trackBaseStock')).to_be_visible()
                     expect(page.locator('#trackBaseStock')).to_be_checked()
-                    expect(page.locator('#baseStock')).to_have_value('7')
+                    expect(page.locator('#baseStock')).to_have_value('8')
                     page.locator('#trackBaseStock').uncheck()
                     page.locator('#saveProductDetails').click()
                     expect(page.locator('#productEditor')).not_to_be_visible()
