@@ -123,6 +123,54 @@
     (button.disabled?opposite:button).focus();
     status('ترتيب الباقة الآن '+(Array.from(list.children).indexOf(row)+1)+' من '+list.children.length+'. احفظ الترتيب.');
   }
+  function renderContributionEstimate(row){
+    const estimate=document.createElement('details');
+    estimate.className='appearanceGroup';
+    estimate.dataset.contributionEstimate='';
+    estimate.innerHTML='<summary>حاسبة هامش المساهمة</summary>'+
+      '<p class="micro">أدخل التكلفة الفعلية لكل توصيل. هذه الأرقام للتقدير ولا تُحفظ.</p>'+
+      '<label>عدد المشتركين المتوقع<input data-estimate-count type="number" min="1" max="10000" value="1"></label>'+
+      '<label>تكلفة المنتجات لكل توصيل (ر.س)<input data-estimate-cost type="number" min="0" max="10000" step="0.01"></label>'+
+      '<label>تكلفة التجهيز لكل توصيل (ر.س)<input data-estimate-cost type="number" min="0" max="10000" step="0.01"></label>'+
+      '<label>تكلفة التغليف لكل توصيل (ر.س)<input data-estimate-cost type="number" min="0" max="10000" step="0.01"></label>'+
+      '<label>تكلفة التوصيل الفعلية لكل توصيل (ر.س)<input data-estimate-cost type="number" min="0" max="10000" step="0.01"></label>'+
+      '<p class="micro">الحساب يعتمد على سعر الباقة المعروض. أدخل صفرًا للتكلفة غير المنطبقة.</p>'+
+      '<div role="status"><p data-estimate-state>أكمل حقول الحاسبة لعرض التقدير.</p>'+
+      '<dl data-estimate-results hidden>'+
+      '<dt>إيراد الباقات في الفترة</dt><dd data-estimate-revenue></dd>'+
+      '<dt>التكلفة المتغيرة في الفترة</dt><dd data-estimate-total-cost></dd>'+
+      '<dt>هامش المساهمة في الفترة</dt><dd data-estimate-contribution></dd>'+
+      '<dt>نسبة هامش المساهمة</dt><dd data-estimate-rate></dd></dl></div>'+
+      '<p class="micro">الهامش قبل المصاريف الثابتة والضرائب ورسوم الدفع والهدر غير المحتسب.</p>';
+    const price=row.querySelector('[data-field=price_halalas]');
+    const deliveries=row.querySelector('[data-field=deliveries]');
+    const cadence=row.querySelector('[data-field=cadence]');
+    const count=estimate.querySelector('[data-estimate-count]');
+    const costs=Array.from(estimate.querySelectorAll('[data-estimate-cost]'));
+    const state=estimate.querySelector('[data-estimate-state]');
+    const results=estimate.querySelector('[data-estimate-results]');
+    const rateFormat=new Intl.NumberFormat('ar-SA',{style:'percent',maximumFractionDigits:1});
+    function refreshContribution(){
+      const valid=[price,deliveries,count,...costs].every(input=>input.value!==''&&input.validity.valid) &&
+        (cadence.value!=='weekly'||deliveries.valueAsNumber<=7);
+      results.hidden=!valid;
+      state.hidden=valid;
+      if(!valid)return;
+      const customers=count.valueAsNumber;
+      const revenue=Math.round(price.valueAsNumber*100)*customers;
+      const costPerDelivery=costs.reduce((sum,input)=>sum+Math.round(input.valueAsNumber*100),0);
+      const totalCost=costPerDelivery*deliveries.valueAsNumber*customers;
+      const contribution=revenue-totalCost;
+      estimate.querySelector('[data-estimate-revenue]').textContent=formatCustomerMoney(revenue);
+      estimate.querySelector('[data-estimate-total-cost]').textContent=formatCustomerMoney(totalCost);
+      estimate.querySelector('[data-estimate-contribution]').textContent=formatCustomerMoney(contribution);
+      estimate.querySelector('[data-estimate-rate]').textContent=rateFormat.format(contribution/revenue);
+    }
+    row.addEventListener('input',refreshContribution);
+    row.addEventListener('change',refreshContribution);
+    price.closest('label').after(estimate);
+    refreshContribution();
+  }
   function planRow(plan,source=null){
     const row=document.createElement('fieldset');
     row.className='appearanceGroup';
@@ -185,6 +233,7 @@
       contentRow(choiceRows,{},'خيار للعميل');dirty=true;
       choiceRows.lastElementChild.querySelector('select').focus();
     };
+    renderContributionEstimate(row);
     renderCityCoverage(row,plan.city_ids||[]);
     renderDeliveryMenus(row,plan.delivery_menus||[]);
     if(source)source.after(row);
@@ -199,7 +248,7 @@
   }
   function validControls(scope){
     for(const control of scope.querySelectorAll('input,textarea,select')){
-      if(!control.willValidate||control.validity.valid)continue;
+      if(control.closest('[data-contribution-estimate]')||!control.willValidate||control.validity.valid)continue;
       const menu=control.closest('[data-delivery-menus] > details');
       if(menu)menu.open=true;
       control.reportValidity();
@@ -286,7 +335,9 @@
     updatePlanOrderControls();
     list.lastElementChild.querySelector('input').focus();
   };
-  fields.addEventListener('input',()=>{dirty=true;});
+  fields.addEventListener('input',event=>{
+    if(!event.target.closest('[data-contribution-estimate]'))dirty=true;
+  });
   el('subscriptionOffersSave').onclick=async()=>{
     if(busy||!doc)return;
     if(!validControls(fields)||!Array.from(list.children).every(validPlanStructure))return;

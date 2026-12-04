@@ -195,6 +195,34 @@ def check_published_appearance(page, api, base):
     print('PASS: appearance_restore_in_browser')
 
 
+def check_subscription_contribution_estimate(page, row):
+    calculator = row.locator('[data-contribution-estimate]')
+    calculator.locator('summary').click()
+    results = calculator.locator('[data-estimate-results]')
+    expect(results).to_be_hidden()
+    calculator.locator('[data-estimate-count]').fill('10')
+    costs = calculator.locator('[data-estimate-cost]').all()
+    for field, value in zip(costs, ('25', '8', '5', '10'), strict=True):
+        field.fill(value)
+    expect(results).to_be_visible()
+    for output, halalas in (
+        ('revenue', 100500), ('total-cost', 96000), ('contribution', 4500),
+    ):
+        expected = page.evaluate('value => formatCustomerMoney(value)', halalas)
+        expect(results.locator(f'[data-estimate-{output}]')).to_have_text(expected)
+    rate = page.evaluate(
+        "new Intl.NumberFormat('ar-SA', {style: 'percent', maximumFractionDigits: 1}).format(45 / 1005)"
+    )
+    expect(results.locator('[data-estimate-rate]')).to_have_text(rate)
+    price = row.locator('[data-field=price_halalas]')
+    price.fill('80')
+    loss = page.evaluate('formatCustomerMoney(-16000)')
+    expect(results.locator('[data-estimate-contribution]')).to_have_text(loss)
+    price.fill('100.50')
+    costs[0].fill('-1')
+    expect(results).to_be_hidden()
+
+
 def check_subscription_offers(page, api, base):
     """Exercise the owner editor and inquiry cards without contacting WhatsApp."""
     url = '/api/admin/subscription-offers'
@@ -229,6 +257,7 @@ def check_subscription_offers(page, api, base):
     row.locator('[data-field=deliveries]').fill('2')
     row.locator('[data-field=price_halalas]').fill('100.50')
     row.locator('[data-field=enabled]').check()
+    check_subscription_contribution_estimate(page, row)
     row.locator('[data-add-content]').click()
     content=row.locator('.subscriptionContentRow')
     content.locator('[data-choice]').select_option(index=1)
@@ -262,6 +291,10 @@ def check_subscription_offers(page, api, base):
     assert saved['offers']['plans'][0]['city_ids']==[first_city['id']]
     assert saved['offers']['banner_enabled'] is True
     assert saved['offers']['plans'][0]['price_halalas']==10050
+    row.locator('[data-contribution-estimate] > summary').click()
+    expect(row.locator('[data-estimate-count]')).to_have_value('1')
+    for field in row.locator('[data-estimate-cost]').all():
+        expect(field).to_have_value('')
     assert saved['offers']['plans'][0]['contents'][0]['quantity']==2
     assert len(saved['offers']['plans'][0]['selection']['choices'])==2
     assert [menu[0]['quantity'] for menu in saved['offers']['plans'][0]['delivery_menus']]==[3,4]
