@@ -1424,7 +1424,7 @@ def health():
 @app.get('/api/admin/banners')
 def banner_list(_: bool=Depends(auth)):
     with db() as conn:
-        return banners.read(conn)
+        return banners.admin_view(banners.read(conn))
 
 
 @app.post('/api/admin/banners')
@@ -1443,7 +1443,23 @@ def banner_create(payload: banners.Edit, _: bool=Depends(auth)):
         item['enabled']=False
         doc['items'].append(item)
         audit(conn,'banner_created',item['id'],None,item)
-        return banners.save(conn,doc)
+        return banners.admin_view(banners.save(conn,doc))
+
+
+@app.post('/api/admin/banners/{bid}/duplicate')
+def banner_duplicate(bid: str, revision: str, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc = banners.checked(conn, revision)
+        source = banners.find(doc, bid)
+        if len(doc['items']) >= banners.LIMIT:
+            raise HTTPException(409, 'الحد الأقصى ستة بنرات')
+        copy = {key: value for key, value in source.items() if key not in banners.SCHEDULE_FIELDS}
+        suffix = ' (نسخة)'
+        copy.update(id=uuid.uuid4().hex, title=source['title'][:90-len(suffix)].rstrip()+suffix, enabled=False)
+        doc['items'].append(copy)
+        audit(conn, 'banner_duplicated', copy['id'], None, copy)
+        return banners.admin_view(banners.save(conn, doc))
 
 
 @app.put('/api/admin/banners/{bid}')
@@ -1464,7 +1480,7 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
         banners.validate_schedule({**item, **values})
         item.update(values)
         audit(conn,'banner_updated',bid,old,item)
-        return banners.save(conn,doc)
+        return banners.admin_view(banners.save(conn,doc))
 
 
 @app.post('/api/admin/banners/{bid}/image')
@@ -1479,7 +1495,7 @@ async def banner_image(bid: str, revision: str, image: UploadFile=File(...), _: 
             audit(conn,'banner_image_updated',bid,old,item)
             result=banners.save(conn,doc)
     # Retain previous files: they may appear in backup snapshots.
-    return result
+    return banners.admin_view(result)
 
 
 @app.get('/api/admin/subscription-offers')

@@ -80,13 +80,27 @@ def save(conn, doc):
     return read(conn)
 
 
+def visibility_state(item, now):
+    if not item['enabled'] or not re.fullmatch(r'/media/[a-f0-9]{32}\.webp', item.get('image', '')):
+        return 'hidden'
+    if item.get('ends_at') and now >= item['ends_at']:
+        return 'ended'
+    if item.get('starts_at') and now < item['starts_at']:
+        return 'scheduled'
+    return 'visible'
+
+
+def admin_view(doc):
+    now = current_riyadh_minute()
+    return {**doc, 'items': [
+        {**item, 'visibility_state': visibility_state(item, now)} for item in doc['items']
+    ]}
+
+
 def public(conn):
     now = current_riyadh_minute()
     items = sorted(read(conn)['items'], key=lambda item: (item['sort'], item['id']))
     return [
         {key: value for key, value in item.items() if key not in SCHEDULE_FIELDS}
-        for item in items
-        if item['enabled'] and re.fullmatch(r'/media/[a-f0-9]{32}\.webp', item.get('image', ''))
-        and (not item.get('starts_at') or item['starts_at'] <= now)
-        and (not item.get('ends_at') or now < item['ends_at'])
+        for item in items if visibility_state(item, now) == 'visible'
     ]
