@@ -14,8 +14,12 @@ LOCAL_MINUTE = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}"
 SCHEDULE_FIELDS = ("starts_at", "ends_at")
 
 
-class Edit(BaseModel):
+class VisibilityEdit(BaseModel):
     revision: str = Field(max_length=64)
+    enabled: bool
+
+
+class Edit(VisibilityEdit):
     title: str = Field(min_length=1, max_length=90)
     text: str = Field(default='', max_length=220)
     alt: str = Field(default='', max_length=120)
@@ -80,8 +84,17 @@ def save(conn, doc):
     return read(conn)
 
 
+def has_banner_image(item):
+    return bool(re.fullmatch(r'/media/[a-f0-9]{32}\.webp', item.get('image') or ''))
+
+
+def validate_activation(enabled, item):
+    if enabled and not has_banner_image(item):
+        raise HTTPException(400, 'ارفع صورة قبل إظهار البنر')
+
+
 def visibility_state(item, now):
-    if not item['enabled'] or not re.fullmatch(r'/media/[a-f0-9]{32}\.webp', item.get('image', '')):
+    if not item['enabled'] or not has_banner_image(item):
         return 'hidden'
     if item.get('ends_at') and now >= item['ends_at']:
         return 'ended'

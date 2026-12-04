@@ -188,3 +188,25 @@ def test_banner_duplicate_reuses_image_and_settings_without_schedule_or_publicat
         client.post('/api/admin/banners', json=values(client, title=str(index)), auth=AUTH).raise_for_status()
     latest = client.get('/api/admin/banners', auth=AUTH).json()['revision']
     assert client.post(duplicate_path, params={'revision': latest}, auth=AUTH).status_code == 409
+
+
+def test_quick_visibility_preserves_the_saved_banner(client):
+    doc = client.post('/api/admin/banners', auth=AUTH, json=values(client)).json()
+    path = '/api/admin/banners/' + doc['items'][0]['id']
+    visibility = path + '/visibility'
+    payload = {'enabled': True, 'revision': doc['revision']}
+    assert client.patch(visibility, json=payload).status_code == 401
+    assert client.patch(visibility, auth=AUTH, json=payload).status_code == 400
+    client.post(path + '/image', params={'revision': doc['revision']}, auth=AUTH,
+                files={'image': ('banner.png', png(), 'image/png')}).raise_for_status()
+    saved = client.put(path, auth=AUTH, json=values(client, enabled=True, ends_at='2099-01-01T09:00',
+                                                   action_label='تسوّق', action_category_id='basics')).json()
+    payload = {'enabled': False, 'revision': saved['revision']}
+    hidden = client.patch(visibility, auth=AUTH, json=payload)
+    hidden.raise_for_status()
+    assert hidden.json()['items'][0] == {**saved['items'][0], 'enabled': False, 'visibility_state': 'hidden'}
+    assert client.patch(visibility, auth=AUTH, json=payload).status_code == 409
+    assert client.get('/api/catalog').json()['banners'] == []
+    payload.update(enabled=True, revision=hidden.json()['revision'])
+    assert client.patch(visibility, auth=AUTH, json=payload).json()['items'] == saved['items']
+    assert len(client.get('/api/catalog').json()['banners']) == 1

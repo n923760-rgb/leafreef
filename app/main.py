@@ -1470,7 +1470,7 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
         values=payload.model_dump(exclude={'revision'})
         for key in ('title','text','alt'):values[key]=values[key].strip()
         if not values['title']:raise HTTPException(400,'اكتب عنوان البنر')
-        if values['enabled'] and not item['image']:raise HTTPException(400,'ارفع صورة قبل إظهار البنر')
+        banners.validate_activation(values['enabled'], item)
         for field in (*banners.SCHEDULE_FIELDS, 'action_label', 'action_category_id'):
             if field not in payload.model_fields_set:
                 values.pop(field)
@@ -1481,6 +1481,21 @@ def banner_update(bid: str, payload: banners.Edit, _: bool=Depends(auth)):
         item.update(values)
         audit(conn,'banner_updated',bid,old,item)
         return banners.admin_view(banners.save(conn,doc))
+
+
+@app.patch('/api/admin/banners/{bid}/visibility')
+def banner_set_visibility(bid: str, payload: banners.VisibilityEdit, _: bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        doc = banners.checked(conn, payload.revision)
+        item = banners.find(doc, bid)
+        banners.validate_activation(payload.enabled, item)
+        if item['enabled'] != payload.enabled:
+            old = dict(item)
+            item['enabled'] = payload.enabled
+            audit(conn, 'banner_visibility_updated', bid, old, item)
+            doc = banners.save(conn, doc)
+        return banners.admin_view(doc)
 
 
 @app.post('/api/admin/banners/{bid}/image')

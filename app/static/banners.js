@@ -47,6 +47,9 @@
     el('bannerStartsAt').value=item?.starts_at||'';
     el('bannerEndsAt').value=item?.ends_at||'';
     el('bannerSchedule').open=!!(item?.starts_at||item?.ends_at);
+    const visibilityButton=el('bannerQuickVisibility');
+    visibilityButton.hidden=!item?.image;
+    visibilityButton.textContent=item?.enabled?'إخفاء البنر':'تفعيل البنر';
     el('bannerDuplicate').hidden=!item;
     el('bannerDuplicate').disabled=doc.items.length>=6;
     el('bannerEditorTitle').textContent=item?'تعديل البنر':'بنر جديد';
@@ -75,6 +78,22 @@
   root.addEventListener('toggle',()=>{if(root.open&&!doc)load();});
   el('bannerRefresh').onclick=load;
   el('bannerNew').onclick=()=>{if(!busy&&confirmDiscard())edit(null);};
+  el('bannerQuickVisibility').onclick=async()=>{
+    const item=doc?.items.find(candidate=>candidate.id===selected);
+    if(busy||!item)return;
+    if(dirty){status('احفظ تعديلات البنر أولًا قبل تغيير ظهوره.');return;}
+    busy=true;el('bannerFields').disabled=true;
+    try{
+      doc=await request('/'+selected+'/visibility','PATCH',{revision:doc.revision,enabled:!item.enabled});
+      const saved=doc.items.find(candidate=>candidate.id===selected);
+      list();edit(saved);
+      status('حُدّث ظهور البنر · '+visibilityLabels[saved.visibility_state]);
+    }catch(error){status(error.message);}
+    finally{
+      busy=false;el('bannerFields').disabled=false;el('bannerNew').disabled=doc.items.length>=6;
+      el('bannerQuickVisibility').focus();
+    }
+  };
   el('bannerDuplicate').onclick=async()=>{
     if(busy||!selected||doc.items.length>=6)return;
     if(dirty&&!window.confirm('نسخ البنر المحفوظ وترك التعديلات غير المحفوظة؟'))return;
