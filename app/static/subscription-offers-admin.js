@@ -105,12 +105,33 @@
     restrict.addEventListener('change',syncCoverage);
     syncCoverage();
   }
+  function updatePlanOrderControls(){
+    for(const row of list.children){
+      row.querySelector('[data-plan-up]').disabled=!row.previousElementSibling;
+      row.querySelector('[data-plan-down]').disabled=!row.nextElementSibling;
+    }
+  }
+  function movePlan(row, direction){
+    const sibling=direction==='up'?row.previousElementSibling:row.nextElementSibling;
+    if(!sibling)return;
+    if(direction==='up')list.insertBefore(row,sibling);
+    else list.insertBefore(sibling,row);
+    dirty=true;
+    updatePlanOrderControls();
+    const button=row.querySelector('[data-plan-'+direction+']');
+    const opposite=row.querySelector(direction==='up'?'[data-plan-down]':'[data-plan-up]');
+    (button.disabled?opposite:button).focus();
+    status('ترتيب الباقة الآن '+(Array.from(list.children).indexOf(row)+1)+' من '+list.children.length+'. احفظ الترتيب.');
+  }
   function planRow(plan){
     const row=document.createElement('fieldset');
     row.className='appearanceGroup';
     row.dataset.planId=plan.id;
     row.innerHTML='<legend>باقة اشتراك</legend>'+
       '<label>اسم الباقة<input data-field="name" maxlength="80" required></label>'+
+      '<div role="group" aria-label="ترتيب عرض الباقة">'+
+      '<button type="button" class="button outline" data-plan-up>نقل للأعلى</button> '+
+      '<button type="button" class="button outline" data-plan-down>نقل للأسفل</button></div>'+
       '<label>محتويات الباقة وتفاصيلها<textarea data-field="description" maxlength="400" required></textarea>'+
       '<label>الفترة<select data-field="cadence"><option value="weekly">أسبوعية</option><option value="monthly">شهرية</option></select></label>'+
       '<label>عدد التوصيلات في الفترة<input data-field="deliveries" type="number" min="1" max="31" step="1" required></label>'+
@@ -136,7 +157,11 @@
       else input.value=key==='price_halalas'?money(plan[key]):(plan[key]??'');
     }
     row.querySelector('[data-share-plan]').onclick=()=>copyPlanLink(plan.id);
-    row.querySelector('[data-delete-plan]').onclick=()=>{if(confirm('حذف الباقة من القائمة؟')){row.remove();dirty=true;}};
+    row.querySelector('[data-plan-up]').onclick=()=>movePlan(row,'up');
+    row.querySelector('[data-plan-down]').onclick=()=>movePlan(row,'down');
+    row.querySelector('[data-delete-plan]').onclick=()=>{
+      if(confirm('حذف الباقة من القائمة؟')){row.remove();dirty=true;updatePlanOrderControls();}
+    };
     const contents=row.querySelector('[data-contents]');
     (plan.contents||[]).forEach(line=>contentRow(contents,line));
     row.querySelector('[data-add-content]').onclick=()=>{
@@ -175,6 +200,7 @@
     el('subscriptionOffersDescription').value=doc.offers.description;
     list.replaceChildren();
     doc.offers.plans.forEach(planRow);
+    updatePlanOrderControls();
     dirty=false;
   }
   async function load(){
@@ -193,6 +219,7 @@
     if(list.children.length>=20){status('يمكن إضافة 20 باقة كحد أقصى.');return;}
     planRow({id:crypto.randomUUID(),cadence:'weekly',deliveries:1,enabled:false,delivery_included:false});
     dirty=true;
+    updatePlanOrderControls();
     list.lastElementChild.querySelector('input').focus();
   };
   fields.addEventListener('input',()=>{dirty=true;});
