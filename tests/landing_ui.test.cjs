@@ -135,6 +135,8 @@ test('subscription offers are opt-in, use literal text and only a validated What
  const active={products:[],shop_active:true,contact_url:'https://wa.me/966500000000',cities:[{id:'abha',city:'أبها'}],subscription_offers:offers};
  render(active);
  const cards=node('subscriptionPlanCards');
+ const banner=node('subscriptionBanner');
+ assert.equal(banner.hidden,true);
  assert.equal(node('subscriptionOffers').hidden,false);
  assert.equal(cards.children.length,1);
  const card=cards.children[0];
@@ -152,7 +154,18 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.match(decodeURIComponent(link.href),/<b>باقة<\/b>/);
  assert.match(decodeURIComponent(link.href),/مدينة التوصيل: أبها/);
  assert.equal(link.rel,'noopener noreferrer');
+ for(const [plans,label] of [
+   [[plan],'اشتراكات أسبوعية'],
+   [[{...plan,cadence:'monthly'}],'اشتراكات شهرية'],
+   [[plan,{...plan,id:'monthly',cadence:'monthly'}],'اشتراكات أسبوعية أو شهرية'],
+   [[plan,{...plan,id:'monthly',cadence:'monthly',city_ids:['khamis']}],'اشتراكات أسبوعية'],
+ ]){
+   render({...active,subscription_offers:{...offers,banner_enabled:true,plans}});
+   assert.equal(banner.hidden,false);
+   assert.equal(node('subscriptionBannerLabel').textContent,label);
+ }
  for(const next of [{...active,cities:[]},{...active,shop_active:false},{...active,contact_url:'javascript:alert(1)'},{...active,subscription_offers:{...offers,plans:[]}},{products:[]}]){
    render(next);assert.equal(node('subscriptionOffers').hidden,true);assert.equal(cards.children.length,0);
+   assert.equal(banner.hidden,true);
  }
 });

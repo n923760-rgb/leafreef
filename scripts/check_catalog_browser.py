@@ -231,6 +231,8 @@ def check_subscription_offers(page, api, base):
     row.locator('[data-restrict-cities]').check()
     row.locator('[data-plan-cities]').get_by_label('مدينة اختبار', exact=True).check()
     page.locator('#subscriptionOffersEnabled').check()
+    expect(page.locator('#subscriptionBannerEnabled')).not_to_be_checked()
+    page.locator('#subscriptionBannerEnabled').check()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Subscription editor overflow'
     page.once('dialog',lambda dialog:dialog.accept())
     page.locator('#subscriptionOffersSave').click()
@@ -238,6 +240,7 @@ def check_subscription_offers(page, api, base):
     saved = api.get(url).json()
     first_city = next(city for city in api.get('/api/catalog').json()['cities'] if city['city']=='مدينة اختبار')
     assert saved['offers']['plans'][0]['city_ids']==[first_city['id']]
+    assert saved['offers']['banner_enabled'] is True
     assert saved['offers']['plans'][0]['price_halalas']==10050
     assert saved['offers']['plans'][0]['contents'][0]['quantity']==2
     assert len(saved['offers']['plans'][0]['selection']['choices'])==2
@@ -252,6 +255,12 @@ def check_subscription_offers(page, api, base):
             page.set_viewport_size({'width':width,'height':900})
             page.goto(base,wait_until='load')
             expect(page.locator('#subscriptionOffers')).to_be_visible()
+            banner=page.locator('#subscriptionBanner')
+            expect(banner).to_have_text('اشتراكات أسبوعية←')
+            assert banner.bounding_box()['height']>=44
+            banner.click()
+            expect(page.locator('#subscriptionOffersTitle')).to_be_focused()
+            expect(page.locator('#subscriptionOffersTitle')).to_be_in_viewport()
             expect(page.locator('.subscriptionPlan')).to_have_count(1)
             expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
             expect(page.locator('.subscriptionPlan > ul li')).to_contain_text('× 2')
@@ -302,13 +311,14 @@ def check_subscription_offers(page, api, base):
         expect(page.locator('.subscriptionSelection input').first).not_to_be_checked()
         assert page.locator('.subscriptionPlan a').get_attribute('href') is None
         fixed = {**saved['offers']['plans'][0], 'selection':None, 'delivery_menus':[], 'city_ids':[]}
-        updated = api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'plans':[fixed]})
+        updated = api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'banner_enabled':False,'plans':[fixed]})
         updated.raise_for_status()
         saved = updated.json()
         page.reload(wait_until='load')
         city=page.locator('.subscriptionCity select')
         link=page.locator('.subscriptionPlan a')
         expect(city).to_be_visible()
+        expect(page.locator('#subscriptionBanner')).to_be_hidden()
         expect(city.locator('option')).to_have_count(3)
         assert link.get_attribute('href') is None
         city.select_option(label='مدينة اختبار')

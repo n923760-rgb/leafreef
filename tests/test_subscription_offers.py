@@ -14,6 +14,7 @@ def lifecycle(c):
     assert c.get(URL).status_code == 401
     original = c.get(URL, auth=AUTH).json()
     assert original['offers']['enabled'] is False
+    assert original['offers']['banner_enabled'] is False
     assert 'subscription_offers' not in c.get('/api/catalog').json()
     body = {'enabled':True,'headline':'اشتراكات ليف ريف','description':'باقات أسبوعية وشهرية',
             'plans':[PLAN, dict(PLAN,id='hidden',enabled=False)]}
@@ -21,7 +22,7 @@ def lifecycle(c):
     for invalid in (dict(body,plans=[PLAN,PLAN]),dict(body,plans=[]),
                     dict(body,plans=[dict(PLAN,price_halalas=1.5)]),
                     dict(body,plans=[dict(PLAN,deliveries=8)]),
-                    dict(body,plans=[dict(PLAN,price_halalas=0)])):
+                    dict(body,plans=[dict(PLAN,price_halalas=0)]),dict(body,banner_enabled='yes')):
         assert c.put(URL,auth=AUTH,params={'revision':original['revision']},json=invalid).status_code == 422
     with m.db() as conn:
         count = conn.execute('SELECT count(*) FROM orders').fetchone()[0]
@@ -36,6 +37,7 @@ def lifecycle(c):
             conn.execute('UPDATE config SET value=? WHERE key=?',(value,key))
     public=c.get('/api/catalog').json()['subscription_offers']
     assert public['mode']=='inquiry' and public['plans']==[PLAN]
+    assert public['banner_enabled'] is False
     assert c.get(URL+'/choices').status_code==401
     assert c.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'enabled':True,'price_halalas':550}).status_code==200
     explicit_config(c)

@@ -170,6 +170,7 @@
   }
   function render(){
     el('subscriptionOffersEnabled').checked=doc.offers.enabled;
+    el('subscriptionBannerEnabled').checked=doc.offers.banner_enabled===true;
     el('subscriptionOffersHeadline').value=doc.offers.headline;
     el('subscriptionOffersDescription').value=doc.offers.description;
     list.replaceChildren();
@@ -242,7 +243,8 @@
         delivery_menus:row.querySelector('[data-rotate]').checked?
           Array.from(row.querySelectorAll('[data-menu-contents]'),readContents):[]};
     });
-    const offers={enabled:el('subscriptionOffersEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
+    const offers={enabled:el('subscriptionOffersEnabled').checked,
+      banner_enabled:el('subscriptionBannerEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
       description:el('subscriptionOffersDescription').value.trim(),plans};
     if(offers.enabled&&!confirm('اعتماد ظهور الباقات المفعلة للعملاء للاستفسار فقط؟'))return;
     busy=true;fields.disabled=true;
