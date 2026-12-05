@@ -1,0 +1,69 @@
+import sqlite3
+from datetime import datetime, timezone
+import unittest
+
+from app.operations import order_summary
+
+
+class OperationsTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("CREATE TABLE orders (created TEXT, fulfilment_status TEXT, payment_status TEXT)")
+        self.addCleanup(self.conn.close)
+
+    def test_all_orders_and_saudi_day(self):
+        rows = [
+            ("2026-12-04T20:59:59+00:00", "new", "awaiting_transfer"),
+            ("2026-12-04T21:00:00+00:00", "preparing", "paid"),
+            ("2026-12-05T23:59:59+03:00", "delivered", "test_paid"),
+            ("2026-12-05T21:00:00+00:00", "canceled", "awaiting_confirmation"),
+            ("invalid", "canceled", "paid"),
+        ]
+        rows += [("2026-12-01T00:00:00+00:00", "delivered", "paid")] * 300
+        self.conn.executemany("INSERT INTO orders VALUES (?,?,?)", rows)
+        result = order_summary(self.conn, datetime(2026,12,5,12,tzinfo=timezone.utc))
+        expected = dict(total_orders=305, open_orders=2, delivered_orders=301,
+                        preparing_orders=1, new_orders=1, pending_collection_orders=1,
+                        paid_orders=301, today_orders=2, invalid_created_count=1,
+                        local_date="2026-12-05")
+        self.assertEqual(result, expected)
+
+    def test_empty(self):
+        result = order_summary(self.conn, datetime(2026,12,5,tzinfo=timezone.utc))
+        self.assertTrue(all(value == 0 for key,value in result.items() if key != "local_date"))
+
+    def test_naive_clock_rejected(self):
+        with self.assertRaises(ValueError):
+            order_summary(self.conn, datetime(2026,12,5))
+
+
+    def test_admin_query_preserves_old_open_orders(self):
+        # Execute the actual SQL used by admin_data against synthetic history.
+        import ast
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1] / "app" / "main.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        route = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                     and n.name == "admin_data")
+        queries = [n.value for n in ast.walk(route)
+                   if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                   and n.value.startswith("SELECT o.*,")]
+        self.assertEqual(len(queries), 1)
+        self.conn.execute("ALTER TABLE orders ADD COLUMN id TEXT")
+        self.conn.execute("ALTER TABLE orders ADD COLUMN zone_id TEXT")
+        self.conn.execute("ALTER TABLE orders ADD COLUMN district TEXT")
+        self.conn.execute("CREATE TABLE zones (id TEXT, district TEXT, city TEXT)")
+        self.conn.executemany(
+            "INSERT INTO orders (id,created,fulfilment_status,payment_status) VALUES (?,?,?,?)",
+            [(f"recent-{i:03}", "2026-12-05T12:00:00+00:00", "delivered", "paid")
+             for i in range(300)] +
+            [("old-open", "2026-11-01T12:00:00+00:00", "preparing", "paid"),
+             ("old-closed", "2026-11-01T12:00:00+00:00", "delivered", "paid"),
+             ("recent-open", "2026-12-05T13:00:00+00:00", "new", "awaiting_transfer")])
+        ids = [row["id"] for row in self.conn.execute(queries[0])]
+        self.assertEqual(len(ids), 251)
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertIn("old-open", ids)
+        self.assertNotIn("old-closed", ids)
+        self.assertEqual(ids[0], "recent-open")

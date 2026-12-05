@@ -105,7 +105,7 @@ function drawOrders(){
     const payMatch=payment==='all'||(payment==='review'?orderNeedsReview(o):payment==='pending'?['awaiting_payment','awaiting_transfer','awaiting_confirmation'].includes(o.payment_status):payment==='other'?!['paid','test_paid','awaiting_payment','awaiting_transfer','awaiting_confirmation'].includes(o.payment_status):o.payment_status===payment);
     return matches&&(filter==='all'||o.fulfilment_status===filter)&&payMatch;
   });
-  $('orderCount').textContent=`عرض ${orders.length} من ${data.orders.length} طلب (آخر 250 طلبًا)`;
+  $('orderCount').textContent=`عرض ${orders.length} من ${data.orders.length} طلب (جميع المفتوحة وأحدث 250 طلبًا)`;
   $('ordersRows').innerHTML=orders.length?orders.map(o=>{
     if(['whatsapp','bank'].includes(o.method))return manualOrderMarkup(o);
     const payPending=['awaiting_transfer','awaiting_confirmation','awaiting_payment'].includes(o.payment_status);
