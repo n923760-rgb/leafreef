@@ -1,0 +1,73 @@
+"""Owner-only read routes for the optional, explicitly installed subscription schema."""
+from contextlib import contextmanager
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query, Path
+
+from .subscription_schema import SUBSCRIPTION_TABLES
+from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries
+
+
+@contextmanager
+def subscription_read_cursor(connection):
+    # The normal app adapter uses qmark SQL and dict rows. Subscription helpers
+    # deliberately use native PostgreSQL bound parameters and tuple rows.
+    from psycopg.rows import tuple_row
+    with connection.connection.cursor(row_factory=tuple_row) as cursor:
+        yield cursor
+
+
+def subscription_schema_ready(cursor):
+    rows = cursor.execute(
+        """SELECT c.relname FROM pg_catalog.pg_class c
+           JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+           WHERE n.nspname=current_schema() AND c.relkind IN ('r','p')
+             AND c.relname::text=ANY(%s) AND pg_catalog.has_table_privilege(c.oid,'SELECT')""",
+        (list(SUBSCRIPTION_TABLES),)).fetchall()
+    return {row[0] for row in rows} == set(SUBSCRIPTION_TABLES)
+
+
+def make_subscription_admin_router(db, auth, enabled):
+    router = APIRouter(prefix="/api/admin/subscription-contracts", dependencies=[Depends(auth)])
+
+    def unavailable():
+        return HTTPException(503, "إدارة الاشتراكات غير جاهزة حاليًا")
+
+    def read(operation):
+        if not enabled():
+            raise unavailable()
+        try:
+            with db() as connection, subscription_read_cursor(connection) as cursor:
+                if not subscription_schema_ready(cursor):
+                    raise unavailable()
+                return operation(cursor)
+        except (RuntimeError, ValueError, TypeError):
+            # Never return driver details, financial document blobs or stored PII.
+            raise unavailable() from None
+
+    @router.get("/availability")
+    def availability():
+        try:
+            return read(lambda cursor: {"ready": True})
+        except HTTPException as error:
+            if error.status_code != 503:
+                raise
+            return {"ready": False}
+
+    @router.get("")
+    def contracts(status: Literal["pending", "active", "paused", "canceled"] | None = None,
+                  after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+                  limit: int = Query(25, ge=1, le=100)):
+        return read(lambda cursor: list_contracts(cursor, status=status, after=after, limit=limit))
+
+    @router.get("/{contract_id}/cycles")
+    def cycles(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+               after: int | None = Query(None, ge=0, le=2147483647),
+               limit: int = Query(25, ge=1, le=100)):
+        return read(lambda cursor: list_contract_cycles(cursor, contract_id, after_index=after, limit=limit))
+
+    @router.get("/{contract_id}/cycles/{cycle_id}/deliveries")
+    def deliveries(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+                   cycle_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")):
+        return read(lambda cursor: list_cycle_deliveries(cursor, contract_id, cycle_id))
+
+    return router
