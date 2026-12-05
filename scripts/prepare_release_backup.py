@@ -17,6 +17,18 @@ import uuid
 
 TABLES = ('categories','products','zones','config','orders','order_events','audit_log',
           'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
+SUBSCRIPTION_TABLES = ('subscription_customers','subscription_contracts','subscription_cycles',
+                       'subscription_deliveries','subscription_payments','subscription_events')
+
+
+def verified_tables(actual):
+    names = set(actual or [])
+    for allowed in (TABLES, TABLES + SUBSCRIPTION_TABLES):
+        if names == set(allowed):
+            return allowed
+    raise BackupError('Unexpected or incomplete tables in the application schema')
+
+
 IMAGE_PROBE = """import hashlib,json,sys
 from pathlib import Path
 root=Path(sys.argv[1]);names=json.loads(sys.argv[2]);result={}
@@ -75,13 +87,14 @@ def environment(info):
 
 
 def table_name(schema,name):
-    require(bool(re.fullmatch(r'leafreef_[a-z][a-z0-9_]{0,53}',schema)) and name in TABLES,'Unsafe table scope')
+    require(bool(re.fullmatch(r'leafreef_[a-z][a-z0-9_]{0,53}',schema)) and name in TABLES + SUBSCRIPTION_TABLES,'Unsafe table scope')
     return '"'+schema+'"."'+name+'"'
 
 
-def summary_sql(schema,export=False):
+def summary_sql(schema,export=False,*,tables=TABLES):
+    tables = verified_tables(tables)
     parts=[]
-    for name in TABLES:
+    for name in tables:
         table=table_name(schema,name)
         parts.append("'"+name+"',(SELECT json_build_object('rows',count(*),'sha256',"
             "encode(sha256(convert_to(coalesce(string_agg(row_to_json(t)::text,chr(10) "
@@ -120,16 +133,19 @@ def read_line(process,seconds=45):
 
 
 def dump_snapshot(pg_id,user,database,schema,path):
+    table_name(schema, TABLES[0])  # Validate before interpolating the catalog query.
     process=subprocess.Popen(docker_args(*pg_args(pg_id,user,database)),stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=docker_env())
     try:
         command=("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n"
             "SET LOCAL statement_timeout='20s';\nSET LOCAL idle_in_transaction_session_timeout='180s';\n"+
-            summary_sql(schema,True)+'\n')
+            "SELECT coalesce(json_agg(tablename ORDER BY tablename),'[]') FROM pg_tables WHERE schemaname='"+schema+"';\n")
         process.stdin.write(command.encode());process.stdin.flush()
+        tables=verified_tables(read_line(process))
+        process.stdin.write((summary_sql(schema,True,tables=tables)+'\n').encode());process.stdin.flush()
         expected=read_line(process)
         require(expected['readonly'] is True and expected['server_major']==17,'Expected read-only PostgreSQL 17 snapshot')
-        require(set(expected['actual_tables'])==set(TABLES),'Unexpected tables in the application schema')
+        require(set(expected['actual_tables'])==set(tables),'Unexpected tables in the application schema')
         snapshot=expected['snapshot']
         require(bool(re.fullmatch(r'[a-fA-F0-9-]{1,80}',snapshot or '')),'Invalid snapshot identifier')
         with path.open('xb') as output:
@@ -180,16 +196,16 @@ def restore_rehearsal(image,dump,schema,expected,project):
             call(*pg_args(cid,'leafreef_verify','leafreef_verify','pg_restore'),
                 '--no-owner','--no-privileges','--exit-on-error','--single-transaction',stdin=source)
         actual=json.loads(call(*pg_args(cid,'leafreef_verify','leafreef_verify'),
-            '--command=BEGIN READ ONLY; '+summary_sql(schema)+' ROLLBACK;'))
+            '--command=BEGIN READ ONLY; '+summary_sql(schema,tables=verified_tables(expected['actual_tables']))+' ROLLBACK;'))
         require(actual['readonly'] is True and actual['tables']==expected['tables'],
             'Restored table counts or content hashes do not match the exported snapshot')
-        require(set(actual['actual_tables'])==set(TABLES) and actual['sequences_ready'] is True,
+        require(set(actual['actual_tables'])==set(expected['actual_tables']) and actual['sequences_ready'] is True,
             'Restored schema or identity sequences failed validation')
         info=inspect(cid)
         require(info['HostConfig']['NetworkMode']=='none' and
                 all(m.get('Type')=='tmpfs' for m in info['Mounts']),
             'Unexpected restore network or host mounts')
-        return {'tables_verified':len(TABLES),'content_hashes_match':True,'identity_sequences_ready':True,
+        return {'tables_verified':len(expected['actual_tables']),'content_hashes_match':True,'identity_sequences_ready':True,
                 'isolated_network':True,'source_writes_paused':False}
     finally:
         if cid and re.fullmatch(r'[a-f0-9]{64}',cid):
