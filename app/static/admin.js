@@ -104,10 +104,6 @@ window.addEventListener('popstate',restoreAdminRoute);
 window.addEventListener('hashchange',restoreAdminRoute);
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-panel]');if(b)goPanel(b.dataset.panel);});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)goPanel(b.dataset.go);});
-function recentOrdersMarkup(orders){
-  const recent=[...orders].sort((a,b)=>(Date.parse(b.created)||0)-(Date.parse(a.created)||0)).slice(0,5);
-  return recent.length?recent.map(o=>`<button type="button" class="recentOrder" data-home-order="${esc(o.id)}" aria-label="فتح الطلب ${esc(o.id)}"><span><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}${o.district?' · '+esc(o.district):''}</small></span><span class="recentOrderMeta"><strong>${money(o.total)} ر.س</strong><small>${esc(STATES[o.fulfilment_status]||o.fulfilment_status)}</small></span></button>`).join(''):'<div class="homeEmpty"><span aria-hidden="true">☷</span><strong>لا توجد طلبات بعد</strong><p>تظهر الطلبات الجديدة هنا عند وصولها.</p></div>';
-}
 function openOperationShortcut(action){
   if(action==='subscriptions'){
     if(!goPanel('settings'))return;
@@ -127,6 +123,10 @@ function openOperationShortcut(action){
 $('operationSummary').addEventListener('click',e=>{
   const button=e.target.closest('[data-operation-action]');if(button)openOperationShortcut(button.dataset.operationAction);
 });
+function recentOrdersMarkup(orders){
+  const recent=[...orders].sort((a,b)=>(Date.parse(b.created)||0)-(Date.parse(a.created)||0)).slice(0,5);
+  return recent.length?recent.map(o=>`<button type="button" class="recentOrder" data-home-order="${esc(o.id)}" aria-label="فتح الطلب ${esc(o.id)}"><span><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}${o.district?' · '+esc(o.district):''}</small></span><span class="recentOrderMeta"><strong>${money(o.total)} ر.س</strong><small>${esc(STATES[o.fulfilment_status]||o.fulfilment_status)}</small></span></button>`).join(''):'<div class="homeEmpty"><span aria-hidden="true">☷</span><strong>لا توجد طلبات بعد</strong><p>تظهر الطلبات الجديدة هنا عند وصولها.</p></div>';
+}
 function drawHome(){
   const summary=data.operations_summary;
   const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['طلبات مدفوعة','paid_orders']];
