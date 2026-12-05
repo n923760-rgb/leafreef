@@ -4,14 +4,27 @@ async function fixture(overrides={}){const nodes=new Map();const get=id=>{if(!no
   setAttribute(name,value){this.attrs[name]=value;},
   removeAttribute(name){delete this.attrs[name];},
   toggleAttribute(name,force){if(force)this.attrs[name]='';else delete this.attrs[name];}
- });return nodes.get(id);};const responses=[{ok:true,json:async()=>({id:'ABC',status:'awaiting_transfer',fulfilment:'preparing',method:'bank',total:1500,transfer_account:{name:'محفظة',owner:'المستفيد',reference:'0500000000'}})}];const context=vm.createContext({document:{getElementById:get},URL,URLSearchParams,location:{origin:'https://store.example',search:'?ref=ABC&token=test&extra=discard'},Intl,Date,sessionStorage:{getItem(){throw Error('blocked')}},fetch:async()=>{const r=responses.shift();if(!r)throw Error();return r;},...overrides});vm.runInContext(code,context);await new Promise(r=>setImmediate(r));return {get,responses,run:s=>vm.runInContext(s,context)};}
+ });return nodes.get(id);};
+ const handlers=new Map();
+ const addEventListener=(name,handler)=>handlers.set(name,handler);
+ const document={getElementById:get,addEventListener,visibilityState:'visible'};
+ let now=0;
+ class Clock extends Date{static now(){return now;}}
+ const responses=[{ok:true,json:async()=>({id:'ABC',status:'awaiting_transfer',fulfilment:'preparing',method:'bank',total:1500,transfer_account:{name:'محفظة',owner:'المستفيد',reference:'0500000000'}})}];
+ const context=vm.createContext({document,window:{addEventListener},URL,URLSearchParams,location:{origin:'https://store.example',search:'?ref=ABC&token=test&extra=discard'},Intl,Date:Clock,sessionStorage:{getItem(){throw Error('blocked')}},fetch:async()=>{const r=responses.shift();if(!r)throw Error();return r;},...overrides});
+ vm.runInContext(code,context);
+ await new Promise(r=>setImmediate(r));
+ return {get,responses,document,handlers,setNow:value=>{now=value;},run:s=>vm.runInContext(s,context)};
+}
 test('tracking shows fulfilment and survives blocked session storage',async()=>{const {get}=await fixture();assert.equal(get('fulfilment').textContent,'طلبك قيد التجهيز');assert.match(get('bankDetails').textContent,/0500000000/);assert.equal(get('statusError').hidden,true);});
 test('paid refresh hides transfer instructions and failed refresh allows retry',async()=>{const {get,responses,run}=await fixture();responses.push({ok:true,json:async()=>({id:'ABC',status:'paid',fulfilment:'delivered',method:'bank',total:1500})});await run('refreshStatus()');assert.equal(get('fulfilment').textContent,'تم تسليم طلبك');assert.equal(get('bankDetails').hidden,true);await run('refreshStatus()');assert.equal(get('statusError').hidden,false);assert.equal(get('refreshStatus').disabled,false);});
 test('server contact survives blocked storage and invalid links stay hidden',async()=>{const {get,responses,run}=await fixture();const url='https://wa.me/966500000000?text='+encodeURIComponent('طلب ABC');responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:1500,whatsapp_url:url})});await run('refreshStatus()');assert.equal(get('waLink').hidden,false);assert.equal(get('contactHint').hidden,false);assert.equal(get('waLink').href,url);for(const bad of ['javascript:alert(1)','https://evil.example/?text=ABC']){responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:1500,whatsapp_url:bad})});await run('refreshStatus()');assert.equal(get('waLink').hidden,true);assert.equal(get('contactHint').hidden,true);}});
 
 test('incomplete tracking link has a clear state and releases refresh button',async()=>{
- const nodes=new Map();const get=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,disabled:false,textContent:''});return nodes.get(id)};
- let calls=0;vm.runInNewContext(code,{document:{getElementById:get},URL,URLSearchParams,location:{search:'?ref=ABC'},fetch:async()=>{calls++}});
+ let calls=0;
+ const {get,handlers,setNow}=await fixture({location:{search:'?ref=ABC'},fetch:async()=>{calls++}});
+ setNow(30_000);
+ handlers.get('visibilitychange')();
  assert.equal(calls,0);assert.equal(get('status').textContent,'رابط الطلب غير مكتمل');assert.equal(get('refreshStatus').disabled,false);
 });
 
@@ -72,4 +85,45 @@ test('order progress marks the current and completed states and hides on cancell
  assert.equal(get('orderStep-new').attrs['aria-current'],'step');
  await run('refreshStatus()');
  assert.equal(get('orderProgress').hidden,true);
+});
+
+test('a stale tracking page refreshes once when it becomes visible',async()=>{
+ const {get,responses,document,handlers,setNow}=await fixture();
+ responses.push({ok:true,json:async()=>({id:'ABC',status:'paid',fulfilment:'delivering',method:'bank',total:1500})});
+ const visibilityChanged=handlers.get('visibilitychange');
+ setNow(29_999);
+ visibilityChanged();
+ assert.equal(responses.length,1);
+ setNow(30_000);
+ document.visibilityState='hidden';
+ visibilityChanged();
+ assert.equal(responses.length,1);
+ document.visibilityState='visible';
+ visibilityChanged();
+ handlers.get('pageshow')({persisted:true});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(get('orderStep-delivering').attrs['aria-current'],'step');
+ assert.equal(get('statusError').hidden,true);
+});
+
+test('restoring a cached tracking page respects a recent manual refresh',async()=>{
+ const {get,responses,handlers,setNow,run}=await fixture();
+ const order={id:'ABC',status:'paid',fulfilment:'delivered',method:'bank',total:1500};
+ responses.push({ok:true,json:async()=>order});
+ setNow(10_000);
+ await run('refreshStatus()');
+ assert.equal(get('orderStep-delivered').attrs['aria-current'],'step');
+ setNow(39_999);
+ handlers.get('pageshow')({persisted:true});
+ assert.equal(get('refreshStatus').disabled,false);
+ setNow(40_000);
+ handlers.get('pageshow')({persisted:false});
+ assert.equal(get('refreshStatus').disabled,false);
+ handlers.get('pageshow')({persisted:true});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(get('statusError').hidden,false);
+ responses.push({ok:true,json:async()=>order});
+ await run('refreshStatus()');
+ assert.equal(get('statusError').hidden,true);
+ assert.equal(get('orderStep-delivered').attrs['aria-current'],'step');
 });

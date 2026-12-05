@@ -811,7 +811,15 @@ def main():
                     expect(field).to_be_focused()
                     assert field.evaluate('e=>e.readOnly&&e.selectionEnd===e.value.length')
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-                    for state, label in (('accepted','القبول'),('preparing','التجهيز'),
+                    tracking['fulfilment']='accepted'
+                    page.evaluate("""() => {
+                        const now = Date.now;
+                        Date.now = () => now() + 31_000;
+                        document.dispatchEvent(new Event('visibilitychange'));
+                    }""")
+                    expect(page.locator('#orderProgress [aria-current="step"]')).to_have_text('القبول')
+                    print('PASS: tracking_refresh_on_return_to_visible_page')
+                    for state, label in (('preparing','التجهيز'),
                                          ('delivering','التوصيل'),('delivered','التسليم')):
                         tracking['fulfilment']=state
                         page.locator('#refreshStatus').click()
