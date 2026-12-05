@@ -1,0 +1,121 @@
+"""Read-only subscription management projections; not an HTTP authorization boundary.
+
+Use a trusted PostgreSQL connection with the application schema selected and
+tuple rows. No schema installation, state transition, payment or PII logging.
+"""
+import re
+from .subscription_lifecycle import remaining_balance
+from .subscription_snapshots import PlanDraft, decode_agreement
+
+_STATUSES = frozenset(("pending", "active", "paused", "canceled"))
+
+
+def _identifier(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value):
+        raise ValueError("Invalid subscription identifier")
+    return value
+
+
+def _page_limit(limit):
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("Invalid page size")
+    return limit
+
+
+def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25):
+    """Return bounded owner-only summaries using stable ID keyset pagination.
+
+    Financial totals include only persisted cycles, regardless of contract
+    status. Earliest open delivery includes overdue work; neither field implies
+    automatic renewal, forgiveness of debt, or permission to fulfil.
+    """
+    limit = _page_limit(limit)
+    filters, params = [], []
+    if status is not None:
+        if not isinstance(status, str) or status not in _STATUSES:
+            raise ValueError("Invalid contract status")
+        filters.append("c.status=%s")
+        params.append(status)
+    for column, value in (("c.customer_id", customer_id), ("c.id", after)):
+        if value is not None:
+            filters.append(column + (">%s" if column == "c.id" else "=%s"))
+            params.append(_identifier(value))
+    where = "WHERE " + " AND ".join(filters) if filters else ""
+    params.append(limit + 1)
+    rows = conn.execute(
+        f"""WITH selected AS (
+            SELECT c.id,c.customer_id,c.status,c.terms_json,c.anchor_date,u.name
+            FROM subscription_contracts c JOIN subscription_customers u ON u.id=c.customer_id
+            {where} ORDER BY c.id LIMIT %s
+        ), balances AS (
+            SELECT cy.id,cy.contract_id,cy.due_halalas,
+                COALESCE((SELECT SUM(p.amount_halalas) FROM subscription_payments p
+                          WHERE p.cycle_id=cy.id),0) AS collected
+            FROM subscription_cycles cy JOIN selected s ON s.id=cy.contract_id
+        ), totals AS (
+            SELECT contract_id,COUNT(*) AS cycles,SUM(due_halalas) AS due,
+                SUM(collected) AS collected,
+                SUM(CASE WHEN collected>due_halalas THEN 1 ELSE 0 END) AS invalid
+            FROM balances GROUP BY contract_id
+        )
+        SELECT s.id,s.customer_id,s.status,s.terms_json,s.anchor_date,s.name,
+               COALESCE(t.cycles,0),COALESCE(t.due,0),COALESCE(t.collected,0),
+               COALESCE(t.invalid,0),
+               (SELECT MIN(d.delivery_date) FROM subscription_deliveries d
+                JOIN subscription_cycles cy ON cy.id=d.cycle_id
+                WHERE cy.contract_id=s.id AND d.status IN ('scheduled','preparing','delivering'))
+        FROM selected s LEFT JOIN totals t ON t.contract_id=s.id ORDER BY s.id""",
+        tuple(params)).fetchall()
+    items = []
+    for cid, uid, state, raw, anchor, name, count, due, paid, invalid, earliest in rows[:limit]:
+        if invalid or not 0 <= paid <= due:
+            raise ValueError("Invalid stored subscription balance")
+        agreement = decode_agreement(raw)
+        terms = agreement.terms if isinstance(agreement, PlanDraft) else agreement
+        items.append({
+            "id": cid, "customer_id": uid, "customer_name": name, "status": state,
+            "plan_name": terms.plan_name, "plan_id": terms.plan_id,
+            "cadence": terms.cadence, "anchor_date": anchor,
+            "agreed_cycle_halalas": terms.total_halalas,
+            "cycle_count": count, "scheduled_due_halalas": int(due),
+            "collected_halalas": int(paid), "remaining_halalas": int(due - paid),
+            "earliest_open_delivery": earliest,
+        })
+    return {"items": items, "next_after": items[-1]["id"] if len(rows) > limit else None}
+
+
+def list_contract_cycles(conn, contract_id, *, after_index=None, limit=25):
+    """One contract's persisted financial periods; no payment instrument data."""
+    _identifier(contract_id)
+    limit = _page_limit(limit)
+    if after_index is not None and (type(after_index) is not int or after_index < 0):
+        raise ValueError("Invalid cycle cursor")
+    rows = conn.execute(
+        """SELECT cy.id,cy.cycle_index,cy.start_date,cy.end_date,cy.due_halalas,
+                  COALESCE((SELECT SUM(p.amount_halalas) FROM subscription_payments p
+                            WHERE p.cycle_id=cy.id),0),
+                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id)
+           FROM subscription_cycles cy WHERE cy.contract_id=%s AND cy.cycle_index>%s
+           ORDER BY cy.cycle_index LIMIT %s""",
+        (contract_id, -1 if after_index is None else after_index, limit + 1)).fetchall()
+    items = []
+    for cid, index, start, end, due, paid, delivery_count in rows[:limit]:
+        items.append({"id": cid, "index": index, "start_date": start, "end_date": end,
+                      "due_halalas": due, "collected_halalas": paid,
+                      "remaining_halalas": remaining_balance(due, paid),
+                      "delivery_count": delivery_count})
+    return {"items": items, "next_after": items[-1]["index"] if len(rows) > limit else None}
+
+
+def list_cycle_deliveries(conn, contract_id, cycle_id):
+    """Read delivery dates/states scoped to the owning contract, without addresses."""
+    _identifier(contract_id)
+    _identifier(cycle_id)
+    rows = conn.execute(
+        """SELECT d.id,d.delivery_date,d.status FROM subscription_deliveries d
+           JOIN subscription_cycles cy ON cy.id=d.cycle_id
+           WHERE cy.contract_id=%s AND cy.id=%s ORDER BY d.delivery_date LIMIT 29""",
+        (contract_id, cycle_id)).fetchall()
+    if len(rows) > 28:
+        raise ValueError("Invalid stored delivery count")
+    return [{"id": cid, "date": day, "status": state} for cid, day, state in rows]

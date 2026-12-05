@@ -1,0 +1,99 @@
+"""Portable query qualification and shared native PostgreSQL fixture."""
+import json
+from dataclasses import asdict
+import sqlite3
+import unittest
+
+from app.subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries
+from app.subscription_agreements import AgreementTerms
+from app.subscription_schema import DDL
+from app.subscription_snapshots import PlanDraft, canonical_json
+
+
+class SQLiteAdapter:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def execute(self, query, values=()):
+        return self.conn.execute(query.replace("%s", "?"), values)
+
+
+def seed(conn):
+    for statement in DDL:
+        conn.execute(statement)
+    terms = AgreementTerms("basic", "Basic", "weekly", 2, 5000, True, 0)
+    legacy = canonical_json(asdict(terms))
+    draft = PlanDraft("a"*64, terms, "a", (canonical_json([{"id": "x"}]),)*2)
+    conn.execute("INSERT INTO subscription_customers VALUES (%s,%s,%s,%s)", ("u", "Synthetic", "secret-phone", "now"))
+    for cid, state, raw in (("a", "active", draft.serialize()), ("b", "pending", legacy), ("c", "canceled", legacy)):
+        conn.execute("INSERT INTO subscription_contracts VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                     (cid, "u", "req-"+cid, raw, "2027-01-01", state, "now"))
+    for cid, contract, index, start, end in (("x","a",0,"2027-01-01","2027-01-08"), ("y","a",1,"2027-01-08","2027-01-15"), ("z","c",0,"2027-01-01","2027-01-08")):
+        conn.execute("INSERT INTO subscription_cycles VALUES (%s,%s,%s,%s,%s,%s)", (cid,contract,index,start,end,5000))
+    for pid, cycle, amount in (("p1","x",1000),("p2","x",2000),("p3","y",5000),("p4","z",1000)):
+        conn.execute("INSERT INTO subscription_payments VALUES (%s,%s,%s,%s,%s)", (pid,cycle,"req-"+pid,amount,"now"))
+    for did, cycle, day, state in (("d1","x","2027-01-02","delivered"),("d2","x","2027-01-03","scheduled"),("d3","y","2027-01-09","canceled"),("d4","y","2027-01-10","preparing")):
+        conn.execute("INSERT INTO subscription_deliveries VALUES (%s,%s,%s,%s,%s,%s)", (did,cycle,day,"[]",'{"address":"secret-address"}',state))
+
+
+def assert_projection(test, conn):
+    page = list_contracts(conn, limit=2)
+    test.assertEqual([x["id"] for x in page["items"]], ["a","b"])
+    test.assertEqual(page["next_after"], "b")
+    first, empty = page["items"]
+    test.assertEqual((first["scheduled_due_halalas"], first["collected_halalas"], first["remaining_halalas"], first["cycle_count"]), (10000,8000,2000,2))
+    test.assertEqual(first["earliest_open_delivery"], "2027-01-03")
+    test.assertEqual((empty["remaining_halalas"], empty["agreed_cycle_halalas"], empty["earliest_open_delivery"]), (0,5000,None))
+    canceled = list_contracts(conn, after="b")["items"][0]
+    test.assertEqual((canceled["status"], canceled["remaining_halalas"]), ("canceled",4000))
+    cycles = list_contract_cycles(conn,"a",limit=1)
+    test.assertEqual(cycles["next_after"],0)
+    test.assertEqual((cycles["items"][0]["remaining_halalas"], cycles["items"][0]["delivery_count"]), (2000,2))
+    test.assertEqual(list_contract_cycles(conn,"a",after_index=0)["items"][0]["remaining_halalas"],0)
+    deliveries = list_cycle_deliveries(conn,"a","x")
+    test.assertEqual([d["status"] for d in deliveries], ["delivered","scheduled"])
+    test.assertEqual(list_cycle_deliveries(conn,"b","x"), [])
+    test.assertEqual(list_contracts(conn,status="active",customer_id="u")["items"], [first])
+    test.assertEqual(list_contracts(conn,customer_id="other"), {"items": [], "next_after": None})
+    test.assertNotIn("secret-", json.dumps([page,cycles,deliveries]))
+    test.assertNotIn("terms_json", first)
+
+
+class SubscriptionAdminReadTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.conn = SQLiteAdapter(self.db)
+        seed(self.conn)
+
+    def test_projection_and_pagination(self):
+        self.db.commit()
+        self.db.execute("PRAGMA query_only=ON")
+        assert_projection(self,self.conn)
+
+    def test_invalid_inputs(self):
+        for args in ({"limit": True},{"limit": 101},{"after": "'"},{"status": "unknown"},{"customer_id": []}):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                list_contracts(self.conn,**args)
+        with self.assertRaises(ValueError):
+            list_contract_cycles(self.conn,"a",after_index=True)
+        with self.assertRaises(ValueError):
+            list_cycle_deliveries(self.conn,"a","x;")
+
+    def test_overpayment_not_hidden_by_other_cycles(self):
+        self.conn.execute("INSERT INTO subscription_payments VALUES ('bad','y','bad',1,'now')")
+        with self.assertRaises(ValueError):
+            list_contracts(self.conn)
+        with self.assertRaises(ValueError):
+            list_contract_cycles(self.conn,"a")
+
+
+    def test_empty_and_unknown(self):
+        self.assertEqual(list_contracts(self.conn,status="paused"), {"items": [], "next_after": None})
+        self.assertEqual(list_contract_cycles(self.conn,"missing"), {"items": [], "next_after": None})
+        self.assertEqual(list_cycle_deliveries(self.conn,"missing","missing"), [])
+
+    def test_malformed_snapshot_fails_without_guessing_price(self):
+        self.conn.execute("UPDATE subscription_contracts SET terms_json='{}' WHERE id='a'")
+        with self.assertRaises((ValueError, TypeError)):
+            list_contracts(self.conn)
