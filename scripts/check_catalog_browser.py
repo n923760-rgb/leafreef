@@ -794,6 +794,22 @@ def main():
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                         expect(page.locator('#status')).not_to_be_visible()
                         expect(page.locator('#paymentHeading')).not_to_be_visible()
+                    page.set_viewport_size({'width':320,'height':900})
+                    page.goto(base+'/status?ref=QA-ORDER&token=synthetic&extra=discard#ignored')
+                    context.grant_permissions(['clipboard-read','clipboard-write'],origin=base)
+                    copy_tracking = page.locator('#copyTrackingLink')
+                    expect(copy_tracking).to_be_visible()
+                    copy_tracking.click()
+                    expect(page.locator('#trackingCopyFeedback')).to_have_text('تم نسخ رابط المتابعة.')
+                    expected_tracking_url = base+'/status?ref=QA-ORDER&token=synthetic'
+                    assert page.evaluate('navigator.clipboard.readText()') == expected_tracking_url
+                    page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('denied')}}})")
+                    copy_tracking.click()
+                    field = page.locator('#trackingCopyUrl')
+                    expect(field).to_have_value(expected_tracking_url)
+                    expect(field).to_be_focused()
+                    assert field.evaluate('e=>e.readOnly&&e.selectionEnd===e.value.length')
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                     print('PASS: confirmation_totals_layout_and_order_whatsapp_link')
                     # Full city administration -> checkout -> saved order, synthetic data only.
                     page.goto(base+'/admin#admin/shipping',wait_until='load')
