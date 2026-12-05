@@ -3,8 +3,41 @@ const el=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),ref=params.get('ref'),token=params.get('token');
 const paymentStates={paid:'تم التحقق من الدفع',test_paid:'دفعة اختبار فقط — لم يُحصّل مبلغ حقيقي',refunded:'تم استرداد المبلغ',expired:'انتهت مهلة الفاتورة',canceled:'ألغيت الفاتورة',awaiting_payment:'بانتظار إتمام الدفع',awaiting_transfer:'بانتظار التحقق من التحويل',awaiting_confirmation:'بانتظار تأكيد المتجر',payment_setup_failed:'تعذر تجهيز الدفع؛ تواصل مع المتجر'};
 const fulfilmentStates={new:'استلمنا طلبك — بانتظار قبول المتجر',accepted:'قُبل طلبك',preparing:'طلبك قيد التجهيز',delivering:'طلبك خرج للتوصيل',delivered:'تم تسليم طلبك',canceled:'أُلغي طلبك'};
+function resetTrackingCopy(){
+  el('copyTrackingLink').hidden=true;
+  el('trackingCopyFeedback').hidden=true;
+  el('trackingCopyFallback').hidden=true;
+  el('trackingCopyUrl').value='';
+}
+
+async function copyTrackingLink(){
+  const button=el('copyTrackingLink');
+  if(button.hidden||button.disabled)return;
+  const url=new URL('/status',location.origin);
+  url.searchParams.set('ref',ref);
+  url.searchParams.set('token',token);
+  const feedback=el('trackingCopyFeedback');
+  button.disabled=true;
+  try{
+    await navigator.clipboard.writeText(url.toString());
+    if(button.hidden)return;
+    el('trackingCopyFallback').hidden=true;
+    el('trackingCopyUrl').value='';
+    feedback.textContent='تم نسخ رابط المتابعة.';
+  }catch{
+    if(button.hidden)return;
+    const field=el('trackingCopyUrl');
+    el('trackingCopyFallback').hidden=false;
+    field.value=url.toString();
+    feedback.textContent='انسخ الرابط من الحقل.';
+    field.focus();field.select();
+  }finally{
+    button.disabled=false;
+    if(!button.hidden)feedback.hidden=false;
+  }
+}
 async function refreshStatus(){
- const button=el('refreshStatus');if(button.disabled)return;button.disabled=true;el('statusError').hidden=true;
+ const button=el('refreshStatus');if(button.disabled)return;button.disabled=true;el('statusError').hidden=true;resetTrackingCopy();
  try{
  if(!ref||!token){el('status').textContent='رابط الطلب غير مكتمل';el('fulfilment').textContent='لا توجد معلومات طلب';return;}
 
@@ -36,11 +69,13 @@ async function refreshStatus(){
   }
   if(typeof o.whatsapp_url==='string'&&/^https:\/\/wa\.me\/9665[0-9]{8}\?text=/.test(o.whatsapp_url)&&new URL(o.whatsapp_url).searchParams.get('text')?.includes(o.id)){el('waLink').href=o.whatsapp_url;el('waLink').hidden=false;el('contactHint').hidden=false;}
   el('updatedAt').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA');
+  el('copyTrackingLink').hidden=o.id!==ref;
  }catch{
   el('priceSummary').hidden=true;el('orderedItems').hidden=true;
   el('statusError').hidden=false;el('statusError').textContent='تعذر تحديث الحالة. حاول مرة أخرى.';
   el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;
  }finally{button.disabled=false;}
 }
+el('copyTrackingLink').onclick=copyTrackingLink;
 el('refreshStatus').onclick=refreshStatus;refreshStatus();
 
