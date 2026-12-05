@@ -109,9 +109,13 @@ function recentOrdersMarkup(orders){
   return recent.length?recent.map(o=>`<button type="button" class="recentOrder" data-home-order="${esc(o.id)}" aria-label="فتح الطلب ${esc(o.id)}"><span><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}${o.district?' · '+esc(o.district):''}</small></span><span class="recentOrderMeta"><strong>${money(o.total)} ر.س</strong><small>${esc(STATES[o.fulfilment_status]||o.fulfilment_status)}</small></span></button>`).join(''):'<div class="homeEmpty"><span aria-hidden="true">☷</span><strong>لا توجد طلبات بعد</strong><p>تظهر الطلبات الجديدة هنا عند وصولها.</p></div>';
 }
 function drawHome(){
-  const open=data.orders.filter(o=>!['delivered','canceled'].includes(o.fulfilment_status));
-  const cards=[['طلبات جديدة',open.filter(o=>o.fulfilment_status==='new').length],['طلبات مفتوحة',open.length]];
-  $('operationSummary').innerHTML=cards.map(([label,n])=>`<button data-go="orders" class="metricCard"><span>${label}</span><strong>${n}</strong></button>`).join('');
+  const summary=data.operations_summary;
+  const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['طلبات مدفوعة','paid_orders']];
+  $('operationSummary').innerHTML=cards.map(([label,key])=>{
+    const value=summary?.[key];
+    return `<div class="metricCard"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></div>`;
+  }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
+  (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
   $('recentOrders').innerHTML=recentOrdersMarkup(data.orders);
 }
 $('recentOrders').addEventListener('click',e=>{const b=e.target.closest('[data-home-order]');if(!b)return;$('orderSearch').value=b.dataset.homeOrder;$('orderFilter').value='all';$('orderPaymentFilter').value='all';drawOrders();$('ordersRows').querySelector('.orderCard')?.setAttribute('open','');goPanel('orders');});
