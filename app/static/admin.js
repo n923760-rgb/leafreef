@@ -108,6 +108,25 @@ function recentOrdersMarkup(orders){
   const recent=[...orders].sort((a,b)=>(Date.parse(b.created)||0)-(Date.parse(a.created)||0)).slice(0,5);
   return recent.length?recent.map(o=>`<button type="button" class="recentOrder" data-home-order="${esc(o.id)}" aria-label="فتح الطلب ${esc(o.id)}"><span><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}${o.district?' · '+esc(o.district):''}</small></span><span class="recentOrderMeta"><strong>${money(o.total)} ر.س</strong><small>${esc(STATES[o.fulfilment_status]||o.fulfilment_status)}</small></span></button>`).join(''):'<div class="homeEmpty"><span aria-hidden="true">☷</span><strong>لا توجد طلبات بعد</strong><p>تظهر الطلبات الجديدة هنا عند وصولها.</p></div>';
 }
+function openOperationShortcut(action){
+  if(action==='subscriptions'){
+    if(!goPanel('settings'))return;
+    const target=$('subscriptionOffersSettings');target.open=true;target.scrollIntoView({block:'start'});target.querySelector('summary')?.focus();return;
+  }
+  if(action==='stock'){
+    if(!goPanel('products'))return;
+    $('productSearch').value='';$('categoryFilter').value='all';$('productFilter').value='low';$('productFilters').open=true;drawProducts();return;
+  }
+  if(!['new','pending','preparation'].includes(action)||!goPanel('orders'))return;
+  $('orderSearch').value='';$('orderFilter').value=action==='new'?'new':'all';
+  $('orderPaymentFilter').value=action==='pending'?'pending':'all';drawOrders();
+  if(action==='preparation'){
+    const target=$('preparationSummary').closest('details');target.open=true;target.scrollIntoView({block:'start'});target.querySelector('summary')?.focus();
+  }else $('orderFilter').closest('details').open=true;
+}
+$('operationSummary').addEventListener('click',e=>{
+  const button=e.target.closest('[data-operation-action]');if(button)openOperationShortcut(button.dataset.operationAction);
+});
 function drawHome(){
   const summary=data.operations_summary;
   const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['طلبات مدفوعة','paid_orders']];
@@ -116,6 +135,7 @@ function drawHome(){
     return `<div class="metricCard"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></div>`;
   }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
   (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
+  $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard"><h3>إجراءات سريعة</h3><p class="micro">قوائم الطلبات وكشف التجهيز من أحدث 250 طلبًا محمّلًا.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
   $('recentOrders').innerHTML=recentOrdersMarkup(data.orders);
 }
 $('recentOrders').addEventListener('click',e=>{const b=e.target.closest('[data-home-order]');if(!b)return;$('orderSearch').value=b.dataset.homeOrder;$('orderFilter').value='all';$('orderPaymentFilter').value='all';drawOrders();$('ordersRows').querySelector('.orderCard')?.setAttribute('open','');goPanel('orders');});
