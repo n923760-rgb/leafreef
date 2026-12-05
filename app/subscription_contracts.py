@@ -42,3 +42,26 @@ def create_contract(conn, customer_id: str, request_id: str,
         "INSERT INTO subscription_events (id,contract_id,event_type,created) VALUES (%s,%s,%s,%s)",
         (uuid4().hex, contract_id, "created", now))
     return contract_id
+
+
+def change_contract_status(conn, contract_id: str, expected: str, target: str) -> None:
+    """Serialize lifecycle writers; stale commands fail rather than overwrite status.
+
+    Existing deliveries remain unchanged. Fulfilment and cancellation policy must
+    be handled explicitly before exposing this helper through an endpoint.
+    """
+    from .subscription_lifecycle import validate_contract_transition
+    if not isinstance(contract_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", contract_id):
+        raise ValueError("Invalid contract identifier")
+    validate_contract_transition(expected, target)
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                 ("leafreef-subscription-contract:" + contract_id,))
+    changed = conn.execute(
+        "UPDATE subscription_contracts SET status=%s WHERE id=%s AND status=%s RETURNING id",
+        (target, contract_id, expected)).fetchone()
+    if changed is None:
+        raise ValueError("Contract missing or status changed")
+    conn.execute(
+        "INSERT INTO subscription_events (id,contract_id,event_type,created) VALUES (%s,%s,%s,%s)",
+        (uuid4().hex, contract_id, expected + ":" + target,
+         datetime.now(timezone.utc).isoformat()))
