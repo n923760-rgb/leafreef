@@ -932,6 +932,28 @@ def main():
                     page.locator('.deliveryExtras summary').click()
                     page.locator('#locationUrl').fill('https://maps.app.goo.gl/synthetic')
                     expect(page.locator('#submitOrder')).to_contain_text('إرسال الطلب —')
+                    product_path = '/api/admin/products/'+ids[1]
+                    current_options = next(p['options'] for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[1])
+                    current_options['variants'][0]['stock'] = 1
+                    api.put(product_path,json={'options': current_options}).raise_for_status()
+                    page.locator('#submitOrder').click()
+                    review_notice = page.locator('#basketReviewNotice')
+                    expect(review_notice).to_be_focused()
+                    expect(review_notice).to_contain_text('الكمية المطلوبة غير متوفرة')
+                    expect(page.locator('#cartLines')).to_contain_text('في السلة 2 عبوة من هذا الحجم، والمتاح 1')
+                    expect(page.locator('#continueCheckout')).to_be_disabled()
+                    assert not api.get('/api/admin/data').json()['orders']
+                    page.locator('[data-fit-stock]').click()
+                    expect(page.locator('#cartLines [data-delta="-1"]')).to_be_focused()
+                    expect(page.locator('#cartLines')).not_to_contain_text('المتاح 1')
+                    expect(page.locator('#basketSubtotal')).to_have_text(page.evaluate('money(1300)'))
+                    current_options = next(p['options'] for p in api.get('/api/admin/data').json()['products'] if p['id']==ids[1])
+                    current_options['variants'][0]['stock'] = None
+                    api.put(product_path,json={'options': current_options}).raise_for_status()
+                    page.evaluate('refreshCartCatalog()')
+                    page.locator('#cartLines [data-delta="1"]').click()
+                    page.locator('#continueCheckout').click()
+                    expect(page.locator('#customer')).to_have_value('عميل اختبار')
                     page.locator('#submitOrder').click()
                     page.wait_for_url(re.compile(r'/status\?ref='))
                     expect(page.locator('#priceSummary')).to_be_visible()

@@ -433,3 +433,23 @@ test('cart compares previous and current line totals and only accepts available 
  assert.equal(run('cartBlocked()'),true);
  assert.doesNotMatch(node('cartLines').innerHTML,/id="acceptCartPrices"|السابق:/);
 });
+
+
+test('stock recovery reduces only the chosen preparation and preserves both saved prices',async()=>{
+ const {node,run}=await fixture();
+ node('cartLines').querySelectorAll=()=>[];
+ run(`app.catalog.products[0].options={stock:4,modifiers:[
+   {id:'cut',name:'شرائح',extra_halalas:0,enabled:true},
+   {id:'dice',name:'مكعبات',extra_halalas:100,enabled:true}
+ ]};
+ updateQty('onion|default|cut',2);updateQty('onion|default|dice',2);
+ app.catalog.products[0].options.stock=3;cartUI();`);
+ assert.match(node('cartLines').innerHTML,/في السلة 4 عبوة من هذا الحجم، والمتاح 3/);
+ assert.match(node('cartLines').innerHTML,/data-fit-stock="onion\|default\|dice">خفّض إلى 1/);
+ run("fitCartStock('onion|default|dice')");
+ assert.equal(run("storedQty('onion|default|cut')"),2);
+ assert.equal(run("storedQty('onion|default|dice')"),1);
+ assert.equal(run("app.cart['onion|default|dice'].unit_halalas"),650);
+ assert.equal(run('cartBlocked()'),false);
+ assert.doesNotMatch(node('cartLines').innerHTML,/data-fit-stock/);
+});
