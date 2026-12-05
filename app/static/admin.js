@@ -135,7 +135,7 @@ function drawHome(){
     return `<div class="metricCard"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></div>`;
   }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
   (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
-  $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard"><h3>إجراءات سريعة</h3><p class="micro">قوائم الطلبات وكشف التجهيز من أحدث 250 طلبًا محمّلًا.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
+  $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
   $('recentOrders').innerHTML=recentOrdersMarkup(data.orders);
 }
 $('recentOrders').addEventListener('click',e=>{const b=e.target.closest('[data-home-order]');if(!b)return;$('orderSearch').value=b.dataset.homeOrder;$('orderFilter').value='all';$('orderPaymentFilter').value='all';drawOrders();$('ordersRows').querySelector('.orderCard')?.setAttribute('open','');goPanel('orders');});
@@ -248,7 +248,7 @@ $('applyBulkProducts').onclick=async()=>{if(quickProductDrafts.size||quickProduc
 
 function drawPreparation(){
   const report=preparationSummary((data.orders||[]).filter(o=>!preparationExcluded.has(o.id)));
-  $('preparationSummary').textContent=report.orderCount+' طلب مفتوح مختار من أحدث '+data.orders.length+' طلبًا محمّلًا'+(report.invalid?' — توجد بيانات غير مكتملة؛ راجع تفاصيل الطلبات.':'');
+  $('preparationSummary').textContent=report.orderCount+' طلب مفتوح مختار من إجمالي '+data.orders.length+' طلبًا محمّلًا'+(report.invalid?' — توجد بيانات غير مكتملة؛ راجع تفاصيل الطلبات.':'');
   $('copyPreparationReport').disabled=!report.rows.length||!!report.invalid;
   $('preparationRows').innerHTML=report.rows.length?report.rows.map(x=>`<tr><td>${esc(x.name)}<small class="miniLine">${esc([x.variant,x.modifiers].filter(Boolean).join(' · '))}</small></td><td>${esc(formatWeight(x.weight,x.unit))}</td><td><strong>${x.quantity}</strong></td></tr>`).join(''):'<tr><td colspan="3">لا توجد أصناف للتجهيز حاليًا.</td></tr>';
 }
