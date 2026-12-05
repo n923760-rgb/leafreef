@@ -749,7 +749,7 @@ def admin_data(_: bool=Depends(auth)):
         from app.operations import order_summary
         operations_summary = order_summary(conn)
         archived=archived_category_ids(conn)
-        orders=[dict(r) for r in conn.execute("SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id ORDER BY o.created DESC LIMIT 250")]
+        orders=[dict(r) for r in conn.execute("SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id WHERE o.fulfilment_status IN ('new','accepted','preparing','delivering') OR o.id IN (SELECT id FROM orders ORDER BY created DESC,id DESC LIMIT 250) ORDER BY o.created DESC,o.id DESC")]
         discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
         for saved in orders:saved['discount']=discounts.get(saved['id'])
         zones=[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')]
