@@ -4,19 +4,10 @@ No write, checkout, reservation, or activation occurs here. Callers must read
 eligible products and active city rows in the same trusted transaction, and
 obtain explicit agreement to the resulting price before creating a contract.
 """
-from dataclasses import dataclass
 import json
 from . import subscriptions
 from .subscription_agreements import AgreementTerms
-
-
-@dataclass(frozen=True, slots=True)
-class PlanDraft:
-    revision: str
-    terms: AgreementTerms
-    city_id: str
-    # Immutable, separately resolved snapshot for each delivery.
-    delivery_snapshots: tuple[str, ...]
+from .subscription_snapshots import PlanDraft
 
 
 def prepare_plan_draft(conn, plan_id: str, revision: str, city_id: str,
