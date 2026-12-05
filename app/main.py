@@ -24,6 +24,7 @@ from . import banners
 from . import storefront_appearance
 from . import subscriptions
 from .subscription_admin_api import make_subscription_admin_router
+from .subscription_enrollment_api import make_subscription_enrollment_router
 from . import media_upload
 from . import media_paths
 from . import csrf
@@ -1565,6 +1566,22 @@ def subscription_cities(conn):
     )]
 
 
+def subscription_enrollment_cities(conn):
+    return [dict(row) for row in conn.execute(
+        "SELECT id,district,enabled,fee_halalas FROM zones WHERE district='' ORDER BY id"
+    )]
+
+
+# A separate mutation gate; the existing admin prefix protects POST with CSRF.
+app.include_router(make_subscription_enrollment_router(
+    db, auth, lambda: (
+        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
+        and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
+    ), lambda: ADMIN_PASS, subscription_eligible_products, subscription_enrollment_cities
+))
+
+
 @app.get('/api/admin/subscription-offers/cities')
 def subscription_offers_cities(_: bool=Depends(auth)):
     with db() as conn:
@@ -1688,4 +1705,5 @@ def whatsapp_notification_status(_: bool=Depends(auth)):
             notifications.Settings.load();configured=True
         except ValueError:configured=False
         return {'enabled':notifications.enabled(),'configured':configured,'items':notifications.summary(conn)}
+
 
