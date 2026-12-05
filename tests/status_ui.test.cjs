@@ -1,6 +1,10 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../app/static/status.js'),'utf8');
-async function fixture(overrides={}){const nodes=new Map();const get=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,disabled:false,textContent:''});return nodes.get(id);};const responses=[{ok:true,json:async()=>({id:'ABC',status:'awaiting_transfer',fulfilment:'preparing',method:'bank',total:1500,transfer_account:{name:'محفظة',owner:'المستفيد',reference:'0500000000'}})}];const context=vm.createContext({document:{getElementById:get},URL,URLSearchParams,location:{origin:'https://store.example',search:'?ref=ABC&token=test&extra=discard'},Intl,Date,sessionStorage:{getItem(){throw Error('blocked')}},fetch:async()=>{const r=responses.shift();if(!r)throw Error();return r;},...overrides});vm.runInContext(code,context);await new Promise(r=>setImmediate(r));return {get,responses,run:s=>vm.runInContext(s,context)};}
+async function fixture(overrides={}){const nodes=new Map();const get=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,disabled:false,textContent:'',attrs:{},
+  setAttribute(name,value){this.attrs[name]=value;},
+  removeAttribute(name){delete this.attrs[name];},
+  toggleAttribute(name,force){if(force)this.attrs[name]='';else delete this.attrs[name];}
+ });return nodes.get(id);};const responses=[{ok:true,json:async()=>({id:'ABC',status:'awaiting_transfer',fulfilment:'preparing',method:'bank',total:1500,transfer_account:{name:'محفظة',owner:'المستفيد',reference:'0500000000'}})}];const context=vm.createContext({document:{getElementById:get},URL,URLSearchParams,location:{origin:'https://store.example',search:'?ref=ABC&token=test&extra=discard'},Intl,Date,sessionStorage:{getItem(){throw Error('blocked')}},fetch:async()=>{const r=responses.shift();if(!r)throw Error();return r;},...overrides});vm.runInContext(code,context);await new Promise(r=>setImmediate(r));return {get,responses,run:s=>vm.runInContext(s,context)};}
 test('tracking shows fulfilment and survives blocked session storage',async()=>{const {get}=await fixture();assert.equal(get('fulfilment').textContent,'طلبك قيد التجهيز');assert.match(get('bankDetails').textContent,/0500000000/);assert.equal(get('statusError').hidden,true);});
 test('paid refresh hides transfer instructions and failed refresh allows retry',async()=>{const {get,responses,run}=await fixture();responses.push({ok:true,json:async()=>({id:'ABC',status:'paid',fulfilment:'delivered',method:'bank',total:1500})});await run('refreshStatus()');assert.equal(get('fulfilment').textContent,'تم تسليم طلبك');assert.equal(get('bankDetails').hidden,true);await run('refreshStatus()');assert.equal(get('statusError').hidden,false);assert.equal(get('refreshStatus').disabled,false);});
 test('server contact survives blocked storage and invalid links stay hidden',async()=>{const {get,responses,run}=await fixture();const url='https://wa.me/966500000000?text='+encodeURIComponent('طلب ABC');responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:1500,whatsapp_url:url})});await run('refreshStatus()');assert.equal(get('waLink').hidden,false);assert.equal(get('contactHint').hidden,false);assert.equal(get('waLink').href,url);for(const bad of ['javascript:alert(1)','https://evil.example/?text=ABC']){responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:1500,whatsapp_url:bad})});await run('refreshStatus()');assert.equal(get('waLink').hidden,true);assert.equal(get('contactHint').hidden,true);}});
@@ -47,4 +51,25 @@ test('tracking copy offers a selected read-only field when copying is denied',as
  await run('refreshStatus()');
  assert.equal(field.value,'');
  assert.equal(get('trackingCopyFallback').hidden,true);
+});
+
+
+test('order progress marks the current and completed states and hides on cancellation or failure',async()=>{
+ const {get,responses,run}=await fixture();
+ const push=fulfilment=>responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment,method:'whatsapp',total:1500})});
+ assert.equal(get('orderProgress').hidden,false);
+ assert.equal(get('orderStep-preparing').attrs['aria-current'],'step');
+ assert.ok(Object.hasOwn(get('orderStep-accepted').attrs,'data-complete'));
+ assert.equal(get('orderStep-delivering').attrs['aria-current'],undefined);
+ push('delivered');await run('refreshStatus()');
+ assert.equal(get('orderStep-delivered').attrs['aria-current'],'step');
+ assert.ok(Object.hasOwn(get('orderStep-delivering').attrs,'data-complete'));
+ push('canceled');await run('refreshStatus()');
+ assert.equal(get('orderProgress').hidden,true);
+ assert.equal(get('orderStep-delivered').attrs['aria-current'],undefined);
+ assert.equal(get('fulfilment').textContent,'أُلغي طلبك');
+ push('new');await run('refreshStatus()');
+ assert.equal(get('orderStep-new').attrs['aria-current'],'step');
+ await run('refreshStatus()');
+ assert.equal(get('orderProgress').hidden,true);
 });

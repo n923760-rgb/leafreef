@@ -791,6 +791,7 @@ def main():
                         expect(page.locator('#priceSummary')).to_be_visible()
                         expect(page.locator('#orderTitle')).to_have_text('استلمنا طلبك')
                         expect(page.locator('#waLink')).to_have_attribute('href',tracking['whatsapp_url'])
+                        expect(page.locator('#orderProgress [aria-current="step"]')).to_have_text('الاستلام')
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                         expect(page.locator('#status')).not_to_be_visible()
                         expect(page.locator('#paymentHeading')).not_to_be_visible()
@@ -810,6 +811,17 @@ def main():
                     expect(field).to_be_focused()
                     assert field.evaluate('e=>e.readOnly&&e.selectionEnd===e.value.length')
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    for state, label in (('accepted','القبول'),('preparing','التجهيز'),
+                                         ('delivering','التوصيل'),('delivered','التسليم')):
+                        tracking['fulfilment']=state
+                        page.locator('#refreshStatus').click()
+                        expect(page.locator('#orderProgress [aria-current="step"]')).to_have_text(label)
+                        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    expect(page.locator('#orderProgress [data-complete]')).to_have_count(4)
+                    tracking['fulfilment']='canceled'
+                    page.locator('#refreshStatus').click()
+                    expect(page.locator('#orderProgress')).to_be_hidden()
+                    expect(page.locator('#fulfilment')).to_have_text('أُلغي طلبك')
                     print('PASS: confirmation_totals_layout_and_order_whatsapp_link')
                     # Full city administration -> checkout -> saved order, synthetic data only.
                     page.goto(base+'/admin#admin/shipping',wait_until='load')
