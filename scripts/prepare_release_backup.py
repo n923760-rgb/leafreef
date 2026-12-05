@@ -159,6 +159,9 @@ def dump_snapshot(pg_id,user,database,schema,path):
             process.wait(timeout=10)
         except (BrokenPipeError,OSError,subprocess.TimeoutExpired):
             process.kill();process.wait(timeout=5)
+        finally:
+            process.stdin.close()
+            process.stdout.close()
 
 
 def private_json(path,value):
