@@ -1,0 +1,3 @@
+# OpenSSL security remediation — 2026-12-05
+
+Owner Trivy scan of qualified main 81da2fe: 53 HIGH findings, 13 distinct CVEs, zero CRITICAL; six fixable findings across libssl3t64, openssl and openssl-provider-legacy (CVE-2026-107494 and CVE-2026-124709). Candidate pins all three to scanner-reported 3.5.10-1~deb13u1 using signed APT repositories and verifies installed versions. Existing base digest, libzstd and Python locks retained. Availability and remediation must be established by successful build and fresh scan, not assumed from scanner metadata. No ignore list, production changes or database changes. Full CI, exact image promotion, fresh scan, review of remaining findings, backup/restore and explicit deployment approval required. Production NO_GO pending gates.
