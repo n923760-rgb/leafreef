@@ -746,6 +746,8 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
 @app.get('/api/admin/data')
 def admin_data(_: bool=Depends(auth)):
     with db() as conn:
+        from app.operations import order_summary
+        operations_summary = order_summary(conn)
         archived=archived_category_ids(conn)
         orders=[dict(r) for r in conn.execute("SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id ORDER BY o.created DESC LIMIT 250")]
         discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
@@ -758,7 +760,7 @@ def admin_data(_: bool=Depends(auth)):
                 'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
                 'zones':zones,
                 'cities':[z for z in zones if z['district']==''],
-                'orders':orders}
+                'orders':orders, 'operations_summary':operations_summary}
 
 
 SOCIAL_PLATFORMS = {'tiktok': 'تيك توك', 'instagram': 'إنستغرام', 'snapchat': 'سناب شات'}
