@@ -250,3 +250,41 @@ LEFT JOIN pg_catalog.pg_am am ON am.oid = c.relam
 WHERE n.nspname = %s AND (i.indrelid = %s::regclass OR c.relname = %s)
 ORDER BY c.relname
 """
+
+
+def apply_subscription_schema(conn, schema, *, dry_run=True):
+    """Initial installation only; refuse existing or partial subscription schemas.
+
+    Caller must own the transaction and use an isolated qualification database
+    until backup, runtime grants and schema verification are qualified.
+    """
+    from app.subscription_schema import DDL, SUBSCRIPTION_TABLES
+
+    validate_schema(schema)
+    qualified = quote_identifier(schema)
+    if not dry_run:
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(current_database() || %s,0))",
+                     ("." + schema,))
+    rows = conn.execute(
+        "SELECT c.relname FROM pg_catalog.pg_class c "
+        "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace "
+        "WHERE n.nspname=%s", (schema,)
+    ).fetchall()
+    occupied = {row["relname"] for row in rows}
+    if occupied.intersection(SUBSCRIPTION_TABLES):
+        raise MigrationError("Subscription relations already exist; refusing unverified installation")
+    if not {"orders", "config", "products"}.issubset(occupied):
+        raise MigrationError("Required existing application relations are missing")
+    if not dry_run:
+        # DDL is static and reviewed; scope both tables and foreign keys.
+        for statement in DDL:
+            scoped = re.sub(
+                r"(CREATE TABLE |REFERENCES )(subscription_[a-z]+)",
+                lambda match: match[1] + qualified + "." + quote_identifier(match[2]),
+                statement,
+            )
+            conn.execute(scoped)
+        for table in SUBSCRIPTION_TABLES:
+            conn.execute("SELECT * FROM " + qualified + "." + quote_identifier(table) + " LIMIT 0")
+    return {"migration": "002_subscription_schema", "action": "create",
+            "reason": "Initial subscription schema installation", "applied": not dry_run}
