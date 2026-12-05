@@ -6,10 +6,12 @@ import re
 from uuid import uuid4
 
 from .subscription_agreements import AgreementTerms
+from .subscription_snapshots import PlanDraft
 
 
 def create_contract(conn, customer_id: str, request_id: str,
-                    terms: AgreementTerms, anchor: date) -> str:
+                    terms: AgreementTerms | PlanDraft, anchor: date,
+                    *, accepted_fingerprint: str | None = None) -> str:
     """Create a pending contract from owner-approved terms, never from browser pricing.
 
     Requires a READ COMMITTED transaction with a trusted application search path.
@@ -17,9 +19,16 @@ def create_contract(conn, customer_id: str, request_id: str,
     for value in (customer_id, request_id):
         if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value):
             raise ValueError("Invalid contract identifier")
-    if not isinstance(terms, AgreementTerms) or type(anchor) is not date:
+    if type(anchor) is not date:
         raise ValueError("Invalid agreement")
-    snapshot = json.dumps(asdict(terms), sort_keys=True, ensure_ascii=False)
+    if isinstance(terms, PlanDraft):
+        if accepted_fingerprint != terms.fingerprint(anchor):
+            raise ValueError("Agreement acceptance mismatch")
+        snapshot = terms.serialize()
+    elif isinstance(terms, AgreementTerms) and accepted_fingerprint is None:
+        snapshot = json.dumps(asdict(terms), sort_keys=True, ensure_ascii=False)
+    else:
+        raise ValueError("Invalid agreement")
     conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                  ("leafreef-subscription-contract-request:" + request_id,))
     existing = conn.execute(
