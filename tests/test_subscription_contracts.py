@@ -4,7 +4,7 @@ from dataclasses import asdict
 import json
 from unittest.mock import Mock
 from app.subscription_agreements import AgreementTerms
-from app.subscription_contracts import create_contract
+from app.subscription_contracts import create_contract, change_contract_status
 
 
 class ContractCreationTests(unittest.TestCase):
@@ -43,3 +43,27 @@ class ContractCreationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.create()
         self.assertEqual(self.conn.execute.call_count, 3)
+
+
+class ContractStatusTests(unittest.TestCase):
+    def test_success(self):
+        conn = Mock()
+        conn.execute.return_value.fetchone.return_value = ("contract",)
+        change_contract_status(conn, "contract", "active", "paused")
+        calls = conn.execute.call_args_list
+        self.assertIn("pg_advisory_xact_lock", calls[0].args[0])
+        self.assertEqual(calls[1].args[1], ("paused", "contract", "active"))
+        self.assertEqual(calls[2].args[1][1:3], ("contract", "active:paused"))
+
+    def test_stale(self):
+        conn = Mock()
+        conn.execute.return_value.fetchone.return_value = None
+        with self.assertRaises(ValueError):
+            change_contract_status(conn, "contract", "active", "paused")
+        self.assertEqual(conn.execute.call_count, 2)
+
+    def test_terminal(self):
+        conn = Mock()
+        with self.assertRaises(ValueError):
+            change_contract_status(conn, "contract", "canceled", "active")
+        conn.execute.assert_not_called()
