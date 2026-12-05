@@ -54,7 +54,12 @@ async function requestCouponQuote(cart,code,sequence){
     const data=await response.json();
     if(sequence!==couponState.sequence||couponState.key!==couponKey())return;
     if(!response.ok){
-      $('couponMessage').textContent=typeof data.detail==='string'?data.detail:'تعذر تطبيق الكود؛ تحقق من شروطه.';
+      if(['availability_changed','price_changed'].includes(data.detail?.code)){
+        const refreshed=await refreshCartCatalog(()=>sequence===couponState.sequence&&couponState.key===couponKey());
+        if(refreshed&&!$('cartOverlay').hidden)returnToCartForReview(data.detail.message);
+      }else{
+        $('couponMessage').textContent=typeof data.detail==='string'?data.detail:'تعذر تطبيق الكود؛ تحقق من شروطه.';
+      }
       return;
     }
     if(!data.coupon||!Number.isSafeInteger(data.total)||data.total<0)throw Error('Invalid coupon quote');

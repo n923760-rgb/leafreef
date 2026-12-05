@@ -544,7 +544,8 @@ def checkout_quote(request: Request, payload: CartQuote):
             p=products[line.id]
             _,variant,mods,price=product_options.resolve_priced_line(p,line)
             key=(line.id,line.variant_id);demand[key]=demand.get(key,0)+line.quantity
-            if variant['stock'] is not None and demand[key]>variant['stock']:raise HTTPException(409,'الكمية المطلوبة غير متوفرة')
+            if variant['stock'] is not None and demand[key] > variant['stock']:
+                raise product_options.availability_changed('الكمية المطلوبة غير متوفرة للعبوة المختارة')
             subtotal+=price*line.quantity
         values=checkout_rules.priced_amounts(conn, payload.coupon_code, subtotal, zone, cfg)
         # Do not expose internal coupon IDs or the private coupon document.

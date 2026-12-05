@@ -135,6 +135,10 @@ def configure(conn, pid, current, value):
     write_options(conn, pid, cfg)
 
 
+def availability_changed(message):
+    return HTTPException(409, {'code': 'availability_changed', 'message': message})
+
+
 def resolve(p, variant_id='default', modifier_ids=()):
     cfg = read_options(p)
     if variant_id == 'default':
@@ -160,7 +164,12 @@ def resolve(p, variant_id='default', modifier_ids=()):
 
 def resolve_priced_line(p, line):
     """Resolve and validate the server price without changing inventory."""
-    cfg, variant, mods = resolve(p, line.variant_id, line.modifier_ids)
+    try:
+        cfg, variant, mods = resolve(p, line.variant_id, line.modifier_ids)
+    except HTTPException as error:
+        if error.status_code != 409:
+            raise
+        raise availability_changed(error.detail) from None
     unit_price = variant['price_halalas'] + sum(m['extra_halalas'] for m in mods)
     if line.expected_unit_halalas is not None and line.expected_unit_halalas != unit_price:
         raise HTTPException(409, {'code': 'price_changed', 'message': 'تغير السعر؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
@@ -172,7 +181,7 @@ def reserve(conn, p, line):
     tracked = variant['stock'] is not None
     if tracked:
         if variant['stock'] < line.quantity:
-            raise HTTPException(409, 'الكمية المطلوبة غير متوفرة للعبوة المختارة')
+            raise availability_changed('الكمية المطلوبة غير متوفرة للعبوة المختارة')
         if line.variant_id == 'default':
             cfg['stock'] -= line.quantity
         else:

@@ -112,7 +112,12 @@ def test_preparation_methods_share_stock_and_failure_rolls_back(client):
     zone=enable(client);config(client,stock=1)
     value=purchase(zone,variant='default',mod='',price=550)
     value['items'].append(purchase(zone,variant='default',price=650)['items'][0])
-    assert client.post('/api/checkout',json=value).status_code==409
+    quoted = client.post('/api/checkout/quote', json={'zone_id':zone,'items':value['items']})
+    assert quoted.status_code == 409
+    result = client.post('/api/checkout', json=value)
+    assert result.status_code == 409
+    assert quoted.json()['detail'] == result.json()['detail']
+    assert result.json()['detail']['code'] == 'availability_changed'
     assert options(client)['stock']==1
     with sqlite3.connect(m.DB_PATH) as conn:
         assert conn.execute('SELECT count(*) FROM orders').fetchone()[0]==0

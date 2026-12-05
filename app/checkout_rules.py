@@ -21,7 +21,7 @@ def purchasable_product(conn, product_id, archived_categories):
     ).fetchone()
     if (not product or product['cat'] in archived_categories
             or not product_options.has_sale_option(dict(product))):
-        raise HTTPException(409, 'هناك منتج غير متاح أو لم يحدد سعره')
+        raise product_options.availability_changed('هناك منتج غير متاح أو لم يحدد سعره')
     return product
 
 
