@@ -1,0 +1,53 @@
+"""Explicit cycle scheduling; caller supplies approved fulfilment snapshots.
+
+Caller owns a READ COMMITTED transaction, authorization and trusted search path.
+No automatic renewal, payment or inventory mutation.
+"""
+from datetime import date
+import json
+import re
+from uuid import uuid4
+from .subscription_agreements import AgreementTerms
+from .subscription_lifecycle import build_cycle
+
+
+def schedule_cycle(conn, contract_id: str, index: int, dates: list[date],
+                   contents: list, address: dict) -> str:
+    if not isinstance(contract_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", contract_id):
+        raise ValueError("Invalid contract identifier")
+    if type(index) is not int or index < 0:
+        raise ValueError("Invalid cycle index")
+    if not isinstance(contents, list) or not contents or not isinstance(address, dict) or not address:
+        raise ValueError("Approved fulfilment snapshots required")
+    items = json.dumps(contents, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    destination = json.dumps(address, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                 ("leafreef-subscription-contract:" + contract_id,))
+    row = conn.execute(
+        "SELECT terms_json,anchor_date,status FROM subscription_contracts WHERE id=%s",
+        (contract_id,)).fetchone()
+    if row is None:
+        raise ValueError("Unknown contract")
+    terms = AgreementTerms(**json.loads(row[0]))
+    cycle = build_cycle(terms, date.fromisoformat(row[1]), index, dates, status=row[2])
+    existing = conn.execute(
+        "SELECT id,start_date,end_date,due_halalas FROM subscription_cycles WHERE contract_id=%s AND cycle_index=%s",
+        (contract_id, index)).fetchone()
+    if existing:
+        saved = conn.execute(
+            "SELECT delivery_date,contents_json,address_json FROM subscription_deliveries WHERE cycle_id=%s ORDER BY delivery_date",
+            (existing[0],)).fetchall()
+        desired = [(day.isoformat(), items, destination) for day in cycle.deliveries]
+        if list(map(tuple, saved)) != desired or tuple(existing[1:]) != (
+                cycle.start.isoformat(), cycle.end.isoformat(), cycle.due_halalas):
+            raise ValueError("Cycle schedule conflict")
+        return existing[0]
+    cycle_id = uuid4().hex
+    conn.execute(
+        "INSERT INTO subscription_cycles (id,contract_id,cycle_index,start_date,end_date,due_halalas) VALUES (%s,%s,%s,%s,%s,%s)",
+        (cycle_id, contract_id, index, cycle.start.isoformat(), cycle.end.isoformat(), cycle.due_halalas))
+    for day in cycle.deliveries:
+        conn.execute(
+            "INSERT INTO subscription_deliveries (id,cycle_id,delivery_date,contents_json,address_json,status) VALUES (%s,%s,%s,%s,%s,'scheduled')",
+            (uuid4().hex, cycle_id, day.isoformat(), items, destination))
+    return cycle_id
