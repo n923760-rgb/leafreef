@@ -4,6 +4,8 @@ const params=new URLSearchParams(location.search),ref=params.get('ref'),token=pa
 const paymentStates={paid:'تم التحقق من الدفع',test_paid:'دفعة اختبار فقط — لم يُحصّل مبلغ حقيقي',refunded:'تم استرداد المبلغ',expired:'انتهت مهلة الفاتورة',canceled:'ألغيت الفاتورة',awaiting_payment:'بانتظار إتمام الدفع',awaiting_transfer:'بانتظار التحقق من التحويل',awaiting_confirmation:'بانتظار تأكيد المتجر',payment_setup_failed:'تعذر تجهيز الدفع؛ تواصل مع المتجر'};
 const fulfilmentStates={new:'استلمنا طلبك — بانتظار قبول المتجر',accepted:'قُبل طلبك',preparing:'طلبك قيد التجهيز',delivering:'طلبك خرج للتوصيل',delivered:'تم تسليم طلبك',canceled:'أُلغي طلبك'};
 const fulfilmentProgress=['new','accepted','preparing','delivering','delivered'];
+const resumeRefreshDelayMs=30_000;
+let lastStatusRequestAt=-Infinity;
 function renderOrderProgress(state){
   const current=fulfilmentProgress.indexOf(state);
   el('orderProgress').hidden=current<0;
@@ -53,6 +55,7 @@ async function refreshStatus(){
  try{
  if(!ref||!token){el('status').textContent='رابط الطلب غير مكتمل';el('fulfilment').textContent='لا توجد معلومات طلب';return;}
 
+  lastStatusRequestAt=Date.now();
   const response=await fetch('/api/orders/'+encodeURIComponent(ref)+'?token='+encodeURIComponent(token),{cache:'no-store'});
   if(!response.ok)throw Error();const o=await response.json();
   el('number').textContent='#'+o.id;el('status').textContent=paymentStates[o.status]||'الحالة قيد المراجعة';el('fulfilment').textContent=fulfilmentStates[o.fulfilment]||'حالة التجهيز غير متاحة';
@@ -90,6 +93,16 @@ async function refreshStatus(){
   el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;
  }finally{button.disabled=false;}
 }
+function refreshOnReturn(){
+  if(!ref||!token||document.visibilityState!=='visible')return;
+  if(Date.now()-lastStatusRequestAt>=resumeRefreshDelayMs)refreshStatus();
+}
+
 el('copyTrackingLink').onclick=copyTrackingLink;
-el('refreshStatus').onclick=refreshStatus;refreshStatus();
+el('refreshStatus').onclick=refreshStatus;
+document.addEventListener('visibilitychange',refreshOnReturn);
+window.addEventListener('pageshow',event=>{
+  if(event.persisted)refreshOnReturn();
+});
+refreshStatus();
 
