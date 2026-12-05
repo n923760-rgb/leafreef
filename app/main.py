@@ -23,6 +23,7 @@ from . import coupons
 from . import banners
 from . import storefront_appearance
 from . import subscriptions
+from .subscription_admin_api import make_subscription_admin_router
 from . import media_upload
 from . import media_paths
 from . import csrf
@@ -193,6 +194,13 @@ async def auth(request: Request):
     if not valid:
         raise HTTPException(401,'غير مصرح',headers={'WWW-Authenticate':'Basic realm="Leafreef Administration"'})
     return True
+
+
+# Explicit opt-in, independent of storefront offers, checkout and payment gates.
+app.include_router(make_subscription_admin_router(db, auth, lambda: (
+    DB_BACKEND in ('postgres-preview', 'postgres-manual')
+    and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
+)))
 
 
 def apply_security_headers(req: Request, resp):
@@ -1680,3 +1688,4 @@ def whatsapp_notification_status(_: bool=Depends(auth)):
             notifications.Settings.load();configured=True
         except ValueError:configured=False
         return {'enabled':notifications.enabled(),'configured':configured,'items':notifications.summary(conn)}
+

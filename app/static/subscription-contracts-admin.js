@@ -1,0 +1,110 @@
+'use strict';
+(() => {
+  const el=id=>document.getElementById(id);
+  const root=el('subscriptionContractsSettings');
+  if(!root)return;
+  const base='/api/admin/subscription-contracts';
+  const labels={pending:'بانتظار التفعيل',active:'نشط',paused:'متوقف مؤقتًا',canceled:'ملغى',
+    scheduled:'مجدول',preparing:'قيد التجهيز',delivering:'قيد التوصيل',delivered:'تم التوصيل'};
+  const label=s=>labels[s]||'غير معروف';
+  const sar=n=>Number.isSafeInteger(n)&&n>=0?money(n)+' ر.س':'غير متاح';
+  const list=el('subscriptionContractList'),detail=el('subscriptionContractDetail');
+  const cycleList=el('subscriptionCycleList'),deliveryList=el('subscriptionDeliveryList');
+  const next=el('subscriptionContractNext'),cycleNext=el('subscriptionCycleNext');
+  let revision=0,cycleRevision=0,deliveryRevision=0,after=null,cycleAfter=null,selected=null;
+  function node(tag,text,className){
+    const item=document.createElement(tag);
+    if(text!==undefined)item.textContent=text;
+    if(className)item.className=className;
+    return item;
+  }
+  function action(text,run){
+    const button=node('button',text,'button outline');
+    button.type='button';button.addEventListener('click',run);return button;
+  }
+  function clearDetail(){
+    ++cycleRevision;++deliveryRevision;selected=null;cycleAfter=null;
+    detail.hidden=true;cycleList.replaceChildren();deliveryList.replaceChildren();
+    cycleNext.hidden=true;el('subscriptionCycleStatus').textContent='';
+  }
+  function drawContract(c){
+    const card=node('article',undefined,'settingsCard');
+    card.append(node('h3',c.customer_name),node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')+' · '+label(c.status)),
+      node('p','سعر الدورة المتفق عليه: '+sar(c.agreed_cycle_halalas),'micro'),
+      node('p','مستحق: '+sar(c.scheduled_due_halalas)+' · محصل: '+sar(c.collected_halalas)),
+      node('p','متبقي: '+sar(c.remaining_halalas)),
+      node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'micro'),
+      action('عرض الدورات',()=>openCycles(c)));
+    return card;
+  }
+  async function loadContracts(cursor=null){
+    const serial=++revision;clearDetail();list.replaceChildren();next.hidden=true;after=null;
+    const status=el('subscriptionContractStatus');status.textContent='جارٍ التحميل…';
+    const params=new URLSearchParams({limit:'15'});
+    const filter=el('subscriptionContractFilter').value;
+    if(filter)params.set('status',filter);
+    if(cursor)params.set('after',cursor);
+    try{
+      const page=await call(base+'?'+params);
+      if(serial!==revision||!root.open)return;
+      list.replaceChildren(...page.items.map(drawContract));
+      status.textContent=page.items.length?'':'لا توجد عقود مطابقة.';
+      after=page.next_after;next.hidden=!after;
+    }catch{
+      if(serial!==revision)return;
+      status.textContent='تعذّر تحميل العقود. حدّث القائمة للمحاولة مجددًا.';
+    }
+  }
+  function openCycles(c){
+    clearDetail();selected=c.id;detail.hidden=false;
+    el('subscriptionContractDetailTitle').textContent='دورات اشتراك '+c.customer_name;
+    el('subscriptionContractDetailTitle').focus();loadCycles();
+  }
+  async function loadCycles(cursor=null){
+    if(!selected)return;
+    const serial=++cycleRevision,contract=selected;
+    ++deliveryRevision;cycleList.replaceChildren();deliveryList.replaceChildren();cycleNext.hidden=true;
+    const status=el('subscriptionCycleStatus');status.textContent='جارٍ تحميل الدورات…';
+    const params=new URLSearchParams({limit:'15'});
+    if(cursor!==null)params.set('after',String(cursor));
+    try{
+      const page=await call(base+'/'+encodeURIComponent(contract)+'/cycles?'+params);
+      if(serial!==cycleRevision||selected!==contract||!root.open)return;
+      cycleList.replaceChildren(...page.items.map(c=>{
+        const card=node('article',undefined,'settingsCard');
+        card.append(node('h4','الدورة '+(c.index+1)),
+          node('p',c.start_date+' — '+c.end_date+' (نهاية غير مشمولة)','micro'),
+          node('p','مستحق: '+sar(c.due_halalas)+' · محصل: '+sar(c.collected_halalas)),
+          node('p','متبقي: '+sar(c.remaining_halalas)),
+          action('عرض الشحنات ('+c.delivery_count+')',()=>loadDeliveries(contract,c.id)));
+        return card;
+      }));
+      status.textContent=page.items.length?'':'لا توجد دورات مسجلة.';
+      cycleAfter=page.next_after;cycleNext.hidden=cycleAfter===null;
+    }catch{
+      if(serial!==cycleRevision)return;
+      status.textContent='تعذّر تحميل الدورات. أعد اختيار العقد.';
+    }
+  }
+  async function loadDeliveries(contract,cycle){
+    const serial=++deliveryRevision;deliveryList.textContent='جارٍ تحميل الشحنات…';
+    try{
+      const rows=await call(base+'/'+encodeURIComponent(contract)+'/cycles/'+encodeURIComponent(cycle)+'/deliveries');
+      if(serial!==deliveryRevision||selected!==contract||!root.open)return;
+      deliveryList.replaceChildren(node('h4','شحنات الدورة المختارة'));
+      if(!rows.length)deliveryList.append(node('p','لا توجد شحنات.'));
+      for(const d of rows)deliveryList.append(node('p',d.date+' · '+label(d.status)));
+    }catch{
+      if(serial===deliveryRevision)deliveryList.textContent='تعذّر تحميل الشحنات. حاول مرة أخرى.';
+    }
+  }
+  root.addEventListener('toggle',()=>{
+    if(root.open&&!root.hidden)loadContracts();
+    else{++revision;clearDetail();list.replaceChildren();next.hidden=true;el('subscriptionContractStatus').textContent='';}
+  });
+  el('subscriptionContractFilter').addEventListener('change',()=>loadContracts());
+  el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
+  next.addEventListener('click',()=>{if(after)loadContracts(after);});
+  cycleNext.addEventListener('click',()=>{if(cycleAfter!==null)loadCycles(cycleAfter);});
+  call(base+'/availability').then(value=>{root.hidden=value.ready!==true;}).catch(()=>{root.hidden=true;});
+})();

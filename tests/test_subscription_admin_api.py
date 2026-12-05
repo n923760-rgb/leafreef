@@ -1,0 +1,89 @@
+"""Admin API boundary tests without a running store."""
+from contextlib import contextmanager
+import sqlite3
+import unittest
+from unittest.mock import patch
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.testclient import TestClient
+from app.subscription_admin_api import make_subscription_admin_router
+from test_subscription_admin_read import SQLiteAdapter, seed
+
+BASE = "/api/admin/subscription-contracts"
+
+
+def owner_auth_fixture(authorization: str | None = Header(None)):
+    if authorization != "test-owner":
+        raise HTTPException(401)
+
+
+class SubscriptionAdminAPITests(unittest.TestCase):
+    def setUp(self):
+        self.sql = sqlite3.connect(":memory:", check_same_thread=False)
+        self.addCleanup(self.sql.close)
+        self.conn = SQLiteAdapter(self.sql)
+        seed(self.conn)
+        self.enabled = True
+        self.ready = True
+        self.calls = 0
+
+        @contextmanager
+        def db():
+            self.calls += 1
+            yield self.conn
+
+        @contextmanager
+        def read_cursor(connection):
+            yield connection
+
+        cursor_patch = patch("app.subscription_admin_api.subscription_read_cursor", read_cursor)
+        ready_patch = patch("app.subscription_admin_api.subscription_schema_ready", lambda _: self.ready)
+        for patcher in (cursor_patch, ready_patch):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        app = FastAPI()
+        app.include_router(make_subscription_admin_router(db, owner_auth_fixture, lambda: self.enabled))
+        self.client = TestClient(app)
+        self.headers = {"Authorization": "test-owner"}
+
+    def get(self, suffix=""):
+        return self.client.get(BASE + suffix, headers=self.headers)
+
+    def test_auth_before_reads(self):
+        for suffix in ("", "/availability", "/a/cycles", "/a/cycles/x/deliveries"):
+            self.assertEqual(self.client.get(BASE + suffix).status_code, 401)
+        self.assertEqual(self.calls, 0)
+
+    def test_disabled_no_db(self):
+        self.enabled = False
+        self.assertEqual(self.get("/availability").json(), {"ready": False})
+        self.assertEqual(self.get().status_code, 503)
+        self.assertEqual(self.calls, 0)
+
+    def test_incomplete_schema_not_empty_success(self):
+        self.ready = False
+        self.assertEqual(self.get("/availability").json(), {"ready": False})
+        self.assertEqual(self.get().status_code, 503)
+
+    def test_contract_projection_and_scoped_deliveries(self):
+        self.assertEqual(self.get("/availability").json(), {"ready": True})
+        result = self.get("?status=active")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["items"][0]["remaining_halalas"], 2000)
+        self.assertNotIn("secret-phone", result.text)
+        self.assertEqual(self.get("/a/cycles?limit=1").json()["next_after"], 0)
+        response = self.get("/a/cycles/x/deliveries")
+        self.assertEqual(len(response.json()), 2)
+        self.assertNotIn("secret-address", response.text)
+        self.assertEqual(self.get("/b/cycles/x/deliveries").json(), [])
+
+    def test_invalid_and_mutation(self):
+        for suffix in ("?limit=101", "?status=other", "/a/cycles?after=-1", "/a/cycles?after=99999999999"):
+            self.assertEqual(self.get(suffix).status_code, 422)
+        self.assertEqual(self.client.post(BASE, headers=self.headers).status_code, 405)
+        self.assertEqual(self.calls, 0)
+
+    def test_invalid_data_sanitized(self):
+        self.conn.execute("UPDATE subscription_contracts SET terms_json='{}' WHERE id='a'")
+        response = self.get()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"detail": "إدارة الاشتراكات غير جاهزة حاليًا"})
