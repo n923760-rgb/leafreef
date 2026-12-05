@@ -3,3 +3,35 @@
 .resultCard #trackingCopyUrl{min-inline-size:0;inline-size:100%}
 
 .resultCard .trackingActions{display:flex;flex-wrap:wrap;gap:8px}
+
+.orderProgress:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  list-style: none;
+  padding: 12px 6px;
+  margin: 12px 0 20px;
+  border: 1px solid #e0e9d9;
+  border-radius: 12px;
+  background: #f2f7ee;
+  color: #465d48;
+  text-align: center;
+  font-size: clamp(.75rem, 3vw, .9rem);
+}
+.orderProgress li::before {
+  content: "";
+  display: block;
+  inline-size: 10px;
+  block-size: 10px;
+  margin: 0 auto 6px;
+  border: 1px solid #607a60;
+  border-radius: 50%;
+}
+.orderProgress li[data-complete]::before { background: #245844; border-color: #245844; }
+.orderProgress li[aria-current="step"] { color: #245844; font-weight: 700; }
+.orderProgress li[aria-current="step"]::before {
+  background: #245844;
+  border-color: #245844;
+  outline: 1px solid #245844;
+  outline-offset: 2px;
+}

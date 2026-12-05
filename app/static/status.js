@@ -3,6 +3,18 @@ const el=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),ref=params.get('ref'),token=params.get('token');
 const paymentStates={paid:'تم التحقق من الدفع',test_paid:'دفعة اختبار فقط — لم يُحصّل مبلغ حقيقي',refunded:'تم استرداد المبلغ',expired:'انتهت مهلة الفاتورة',canceled:'ألغيت الفاتورة',awaiting_payment:'بانتظار إتمام الدفع',awaiting_transfer:'بانتظار التحقق من التحويل',awaiting_confirmation:'بانتظار تأكيد المتجر',payment_setup_failed:'تعذر تجهيز الدفع؛ تواصل مع المتجر'};
 const fulfilmentStates={new:'استلمنا طلبك — بانتظار قبول المتجر',accepted:'قُبل طلبك',preparing:'طلبك قيد التجهيز',delivering:'طلبك خرج للتوصيل',delivered:'تم تسليم طلبك',canceled:'أُلغي طلبك'};
+const fulfilmentProgress=['new','accepted','preparing','delivering','delivered'];
+function renderOrderProgress(state){
+  const current=fulfilmentProgress.indexOf(state);
+  el('orderProgress').hidden=current<0;
+  for(const [index,step] of fulfilmentProgress.entries()){
+    const item=el('orderStep-'+step);
+    item.toggleAttribute('data-complete',index<current);
+    if(index===current)item.setAttribute('aria-current','step');
+    else item.removeAttribute('aria-current');
+  }
+}
+
 function resetTrackingCopy(){
   el('copyTrackingLink').hidden=true;
   el('trackingCopyFeedback').hidden=true;
@@ -70,7 +82,9 @@ async function refreshStatus(){
   if(typeof o.whatsapp_url==='string'&&/^https:\/\/wa\.me\/9665[0-9]{8}\?text=/.test(o.whatsapp_url)&&new URL(o.whatsapp_url).searchParams.get('text')?.includes(o.id)){el('waLink').href=o.whatsapp_url;el('waLink').hidden=false;el('contactHint').hidden=false;}
   el('updatedAt').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-SA');
   el('copyTrackingLink').hidden=o.id!==ref;
+  renderOrderProgress(o.id===ref?o.fulfilment:null);
  }catch{
+  renderOrderProgress(null);
   el('priceSummary').hidden=true;el('orderedItems').hidden=true;
   el('statusError').hidden=false;el('statusError').textContent='تعذر تحديث الحالة. حاول مرة أخرى.';
   el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;
