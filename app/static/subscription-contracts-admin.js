@@ -171,8 +171,12 @@
   el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
   next.addEventListener('click',()=>{if(after)loadContracts(after);});
   cycleNext.addEventListener('click',()=>{if(cycleAfter!==null)loadCycles(cycleAfter);});
-  call('/api/admin/subscription-status/availability').then(v=>{
-    statusReady=v.ready===true;if(statusReady&&root.open&&!root.hidden)loadContracts();
-  }).catch(()=>{statusReady=false;});
-  call(base+'/availability').then(value=>{root.hidden=value.ready!==true;}).catch(()=>{root.hidden=true;});
+  call(base+'/availability').then(async value=>{
+    if(value.ready!==true)return;
+    try{
+      const v=await call('/api/admin/subscription-status/availability');
+      statusReady=v.ready===true;
+    }catch{statusReady=false;}
+    root.hidden=false;
+  }).catch(()=>{root.hidden=true;});
 })();
