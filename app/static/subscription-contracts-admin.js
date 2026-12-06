@@ -27,6 +27,23 @@
     detail.hidden=true;cycleList.replaceChildren();deliveryList.replaceChildren();
     cycleNext.hidden=true;el('subscriptionCycleStatus').textContent='';
   }
+  let statusReady=false,statusBusy=false;
+  async function changeStatus(c,target){
+    if(!statusReady||statusBusy)return;
+    const message='تغيير حالة اشتراك '+c.customer_name+' إلى '+label(target)+'؟ لن تُلغى الشحنات أو تُرد المبالغ تلقائيًا.';
+    if(!window.confirm(message))return;
+    statusBusy=true;
+    try{
+      const result=await call('/api/admin/subscription-status/'+encodeURIComponent(c.id),'POST',
+        {expected:c.status,target,confirmed:true});
+      if(result.status!==target)throw Error();
+      await loadContracts();
+      el('subscriptionContractStatus').textContent='تم تغيير حالة الاشتراك.';
+    }catch{
+      await loadContracts();
+      el('subscriptionContractStatus').textContent='تعذّر تأكيد تغيير الحالة. راجع الحالة الحالية والشحنات المفتوحة قبل إعادة المحاولة.';
+    }finally{statusBusy=false;}
+  }
   function drawContract(c){
     const card=node('article',undefined,'settingsCard');
     card.append(node('h3',c.customer_name),node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')+' · '+label(c.status)),
@@ -37,6 +54,11 @@
       action('عرض الدورات',()=>openCycles(c)));
     if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id)));
     if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id)));
+    if(statusReady){
+      if(c.status==='active')card.append(action('إيقاف مؤقت',()=>changeStatus(c,'paused')));
+      if(c.status==='paused')card.append(action('استئناف الاشتراك',()=>changeStatus(c,'active')));
+      if(['pending','active','paused'].includes(c.status))card.append(action('إلغاء الاشتراك',()=>changeStatus(c,'canceled')));
+    }
     return card;
   }
   async function loadContracts(cursor=null){
@@ -125,5 +147,8 @@
   el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
   next.addEventListener('click',()=>{if(after)loadContracts(after);});
   cycleNext.addEventListener('click',()=>{if(cycleAfter!==null)loadCycles(cycleAfter);});
+  call('/api/admin/subscription-status/availability').then(v=>{
+    statusReady=v.ready===true;if(statusReady&&root.open&&!root.hidden)loadContracts();
+  }).catch(()=>{statusReady=false;});
   call(base+'/availability').then(value=>{root.hidden=value.ready!==true;}).catch(()=>{root.hidden=true;});
 })();
