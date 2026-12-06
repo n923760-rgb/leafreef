@@ -78,7 +78,10 @@
           node('p','مستحق: '+sar(c.due_halalas)+' · محصل: '+sar(c.collected_halalas)),
           node('p','متبقي: '+sar(c.remaining_halalas)),
           action('عرض الشحنات ('+c.delivery_count+')',()=>loadDeliveries(contract,c.id)));
-        if(c.remaining_halalas>0&&typeof window!=='undefined'&&window.leafreefCollection?.available())card.append(action('تسجيل دفعة',()=>window.leafreefCollection.open(contract,c)));
+        if(typeof window!=='undefined'&&window.leafreefCollection?.available()){
+          card.append(action('سجل الدفعات',()=>loadPayments(contract,c.id)));
+          if(c.remaining_halalas>0)card.append(action('تسجيل دفعة',()=>window.leafreefCollection.open(contract,c)));
+        }
         return card;
       }));
       status.textContent=page.items.length?'':'لا توجد دورات مسجلة.';
@@ -86,6 +89,19 @@
     }catch{
       if(serial!==cycleRevision)return;
       status.textContent='تعذّر تحميل الدورات. أعد اختيار العقد.';
+    }
+  }
+  async function loadPayments(contract,cycle){
+    const serial=++deliveryRevision;deliveryList.textContent='جارٍ تحميل الدفعات…';
+    try{
+      const result=await call('/api/admin/subscription-collection/'+encodeURIComponent(contract)+'/'+encodeURIComponent(cycle)+'/payments');
+      if(serial!==deliveryRevision||selected!==contract||!root.open)return;
+      deliveryList.replaceChildren(node('h4','سجل دفعات الدورة'));
+      if(!result.items.length)deliveryList.append(node('p','لا توجد دفعات مسجلة.'));
+      for(const p of result.items)deliveryList.append(node('p',sar(p.amount_halalas)+' · '+p.created+' · '+p.id));
+      if(result.truncated)deliveryList.append(node('p','يُعرض أحدث 100 دفعة فقط.'));
+    }catch{
+      if(serial===deliveryRevision)deliveryList.textContent='تعذّر تحميل الدفعات. حاول مرة أخرى.';
     }
   }
   async function loadDeliveries(contract,cycle){
