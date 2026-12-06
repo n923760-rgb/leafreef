@@ -12,7 +12,7 @@
   function controls(){
     fields.disabled=busy||!!pending||!preview;
     save.disabled=busy||(!pending&&(!preview||!confirm.checked));
-    save.textContent=pending?'إعادة المحاولة بنفس الجدول':verb();
+    save.textContent=pending?'إعادة محاولة '+(mode==='renewal'?'التجديد':'التفعيل')+' بنفس الجدول':verb();
   }
   function dateAt(start,offset){
     const d=new Date(start+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+offset);
@@ -41,7 +41,7 @@
         label.append(input);el('activationDates').append(label);
       }
       status('راجع المواعيد المقترحة وعدّلها حسب اتفاق العميل.');
-    }catch{status('تعذّر تحميل اتفاق صالح للتفعيل.');}
+    }catch{status('تعذّر تحميل اتفاق صالح لـ'+verb()+'.');}
     finally{controls();}
   }
   el('activationForm').addEventListener('input',event=>{if(event.target!==confirm)confirm.checked=false;controls();});
@@ -55,7 +55,7 @@
       if(new Set(dates).size!==dates.length){status('اختر تاريخًا مختلفًا لكل توصيل.');return;}
       pending={id:preview.contract_id,base:endpoints[mode],body:{...(mode==='renewal'?{index:preview.index}:{}),dates,city_id:preview.city_id,address:el('activationAddress').value.trim(),confirmed:true}};
     }
-    busy=true;controls();status('جارٍ التفعيل…');
+    busy=true;controls();status('جارٍ '+verb()+'…');
     try{
       const response=await adminFetch(pending.base+'/'+encodeURIComponent(pending.id),'POST',pending.body);
       if(!response.ok){
@@ -69,7 +69,7 @@
       pending=null;uncertain=false;preview=null;el('activationAddress').value='';confirm.checked=false;
       el('activationDates').replaceChildren();status(mode==='renewal'?'تم التجديد وجدولة الدورة التالية.':'تم التفعيل وجدولة الدورة الأولى.');
       el('subscriptionContractRefresh').click();
-    }catch{uncertain=true;status('لم يتم التحقق من نتيجة التفعيل. أعد المحاولة بنفس الجدول، أو راجع العقد قبل بدء عملية أخرى.');}
+    }catch{uncertain=true;status('لم يتم التحقق من نتيجة '+verb()+'. أعد المحاولة بنفس الجدول، أو راجع العقد قبل بدء عملية أخرى.');}
     finally{busy=false;controls();}
   });
   window.addEventListener('beforeunload',event=>{if(pending){event.preventDefault();event.returnValue='';}});
