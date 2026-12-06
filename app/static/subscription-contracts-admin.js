@@ -78,6 +78,7 @@
           node('p','مستحق: '+sar(c.due_halalas)+' · محصل: '+sar(c.collected_halalas)),
           node('p','متبقي: '+sar(c.remaining_halalas)),
           action('عرض الشحنات ('+c.delivery_count+')',()=>loadDeliveries(contract,c.id)));
+        if(c.remaining_halalas>0&&typeof window!=='undefined'&&window.leafreefCollection?.available())card.append(action('تسجيل دفعة',()=>window.leafreefCollection.open(contract,c)));
         return card;
       }));
       status.textContent=page.items.length?'':'لا توجد دورات مسجلة.';
