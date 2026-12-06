@@ -1,5 +1,8 @@
 """Explicit owner activation; no automatic scheduling or payment."""
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+from .subscription_snapshots import PlanDraft, decode_agreement
+from .subscription_cycles import cycle_boundary
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -62,6 +65,28 @@ def make_subscription_activation_router(db, auth, enabled):
             return operate(lambda cursor: {"ready": True})
         except HTTPException:
             return {"ready": False}
+
+    @router.get("/{contract_id}/preview")
+    def activation_preview(contract_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")]):
+        def preview(cursor):
+            row = cursor.execute(
+                "SELECT terms_json,anchor_date,status FROM subscription_contracts WHERE id=%s",
+                (contract_id,)).fetchone()
+            if row is None or row[2] != "pending":
+                raise ValueError("Contract not pending")
+            draft = decode_agreement(row[0])
+            anchor = date.fromisoformat(row[1])
+            if not isinstance(draft, PlanDraft) or anchor < datetime.now(ZoneInfo("Asia/Riyadh")).date():
+                raise ValueError("Agreement requires reconciliation")
+            if cursor.execute("SELECT id FROM subscription_cycles WHERE contract_id=%s AND cycle_index=0",
+                              (contract_id,)).fetchone() is not None:
+                raise ValueError("Existing cycle requires reconciliation")
+            return {"contract_id": contract_id, "city_id": draft.city_id,
+                    "start_date": anchor.isoformat(),
+                    "end_date": cycle_boundary(anchor, draft.terms.cadence, 1).isoformat(),
+                    "delivery_count": draft.terms.deliveries,
+                    "due_halalas": draft.terms.total_halalas}
+        return operate(preview)
 
     @router.post("/{contract_id}")
     def activate(request: ActivationRequest,
