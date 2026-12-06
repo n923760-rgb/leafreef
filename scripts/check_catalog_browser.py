@@ -252,11 +252,22 @@ def check_subscription_offers(page, api, base):
     expect(page.locator('#subscriptionOffersFields')).to_be_enabled()
     page.locator('#subscriptionOfferAdd').click()
     row = page.locator('#subscriptionOffersList > fieldset')
+    save = page.locator('#subscriptionOffersSave')
+    status = page.locator('#subscriptionOffersStatus')
+    # Invalid drafts must explain the problem and leave the saved revision untouched.
+    save.click()
+    expect(status).to_contain_text('راجع')
+    assert api.get(url).json() == original
     row.locator('[data-field=name]').fill('باقة اختبار أسبوعية')
     row.locator('[data-field=description]').fill('خضار مجهزة للاختبار')
     row.locator('[data-field=deliveries]').fill('2')
     row.locator('[data-field=price_halalas]').fill('100.50')
     row.locator('[data-field=enabled]').check()
+    row.locator('[data-field=deliveries]').fill('8')
+    save.click()
+    expect(status).to_contain_text('سبعة توصيلات')
+    assert api.get(url).json() == original
+    row.locator('[data-field=deliveries]').fill('2')
     check_subscription_contribution_estimate(page, row)
     row.locator('[data-add-content]').click()
     content=row.locator('.subscriptionContentRow')
