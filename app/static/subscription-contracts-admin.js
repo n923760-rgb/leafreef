@@ -61,8 +61,32 @@
     }
     return card;
   }
+  async function loadSummary(serial){
+    const metrics=el('subscriptionSummaryMetrics'),status=el('subscriptionSummaryStatus');
+    if(!metrics||!status)return;
+    metrics.replaceChildren();status.textContent='جارٍ تحميل المؤشرات…';
+    try{
+      const summary=await call(base+'/summary');
+      if(serial!==revision||!root.open)return;
+      const fields=[['active','اشتراكات نشطة'],['pending','بانتظار التفعيل'],['paused','متوقفة مؤقتًا'],
+        ['renewal_due','تجديد خلال 7 أيام'],['renewal_overdue','تجاوزت موعد التجديد'],
+        ['open_deliveries_today','توصيلات اليوم المفتوحة'],['contracts_with_balance','عقود عليها مبالغ متبقية'],
+        ['due_halalas','إجمالي المستحقات',true],['collected_halalas','إجمالي المحصل',true],
+        ['remaining_halalas','إجمالي المتبقي',true]];
+      if(fields.some(([key])=>!Number.isSafeInteger(summary[key])||summary[key]<0))throw Error();
+      for(const [key,label,financial] of fields){
+        const item=node('div',undefined,'settingsCard');
+        item.append(node('dt',label,'micro'),node('dd',financial?sar(summary[key]):String(summary[key])));
+        metrics.append(item);
+      }
+      status.textContent='المؤشرات حتى '+summary.as_of+' · إجماليات جميع الدورات المسجلة';
+    }catch{
+      if(serial===revision&&root.open)status.textContent='تعذّر تحميل المؤشرات. حدّث القائمة للمحاولة.';
+    }
+  }
   async function loadContracts(cursor=null){
     const serial=++revision;clearDetail();list.replaceChildren();next.hidden=true;after=null;
+    void loadSummary(serial);
     const status=el('subscriptionContractStatus');status.textContent='جارٍ التحميل…';
     const params=new URLSearchParams({limit:'15'});
     const filter=el('subscriptionContractFilter').value;
