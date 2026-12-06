@@ -4,7 +4,7 @@
   if(!root)return;
   const el=id=>document.getElementById(id);
   const base='/api/admin/subscription-activation';
-  let ready=false,busy=false,preview=null,pending=null,serial=0;
+  let ready=false,busy=false,preview=null,pending=null,serial=0,uncertain=false;
   const status=t=>{el('activationStatus').textContent=t;};
   const fields=el('activationFields'), confirm=el('activationConfirmed'), save=el('activationSave');
   function controls(){
@@ -41,7 +41,7 @@
     }catch{status('تعذّر تحميل اتفاق صالح للتفعيل.');}
     finally{controls();}
   }
-  el('activationForm').addEventListener('input',()=>{confirm.checked=false;controls();});
+  el('activationForm').addEventListener('input',event=>{if(event.target!==confirm)confirm.checked=false;controls();});
   confirm.addEventListener('change',controls);
   el('activationForm').addEventListener('submit',async event=>{
     event.preventDefault();
@@ -54,15 +54,22 @@
     }
     busy=true;controls();status('جارٍ التفعيل…');
     try{
-      const result=await call(base+'/'+encodeURIComponent(pending.id),'POST',pending.body);
+      const response=await adminFetch(base+'/'+encodeURIComponent(pending.id),'POST',pending.body);
+      if(!response.ok){
+        if(!uncertain&&[409,422].includes(response.status)){
+          pending=null;confirm.checked=false;status('راجع المواعيد والعنوان وحالة العقد قبل إعادة المحاولة.');return;
+        }
+        throw Error();
+      }
+      const result=await response.json();
       if(typeof result.cycle_id!=='string'||!result.cycle_id)throw Error();
-      pending=null;preview=null;el('activationAddress').value='';confirm.checked=false;
+      pending=null;uncertain=false;preview=null;el('activationAddress').value='';confirm.checked=false;
       el('activationDates').replaceChildren();status('تم التفعيل وجدولة الدورة الأولى.');
       el('subscriptionContractRefresh').click();
-    }catch{status('لم يتم التحقق من نتيجة التفعيل. أعد المحاولة بنفس الجدول، أو راجع العقد قبل بدء عملية أخرى.');}
+    }catch{uncertain=true;status('لم يتم التحقق من نتيجة التفعيل. أعد المحاولة بنفس الجدول، أو راجع العقد قبل بدء عملية أخرى.');}
     finally{busy=false;controls();}
   });
   window.addEventListener('beforeunload',event=>{if(pending){event.preventDefault();event.returnValue='';}});
   window.leafreefActivation={open,available:()=>ready};
-  call(base+'/availability').then(v=>{ready=v.ready===true;}).catch(()=>{ready=false;});
+  call(base+'/availability').then(v=>{ready=v.ready===true;if(ready&&el('subscriptionContractsSettings').open)el('subscriptionContractRefresh').click();}).catch(()=>{ready=false;});
 })();
