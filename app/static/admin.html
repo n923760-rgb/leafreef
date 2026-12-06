@@ -51,6 +51,24 @@
 <details class="settingsCard" id="subscriptionContractsSettings" hidden>
 <summary>المشتركون والعقود</summary>
 <p class="micro">قراءة فقط. المستحقات تخص الدورات المسجلة، وليست توقعات المبيعات. لا يغيّر هذا العرض حالة الاشتراك أو التحصيل.</p>
+<details id="subscriptionEnrollmentSettings" hidden class="settingsCard">
+<summary>إضافة مشترك جديد</summary>
+<p class="micro">تسجيل اتفاق العميل فقط، دون تفعيل أو تحصيل.</p>
+<button type="button" class="button outline" id="enrollmentRefresh">تحديث الباقات</button>
+<form id="enrollmentForm" autocomplete="off"><fieldset id="enrollmentFields" disabled><legend>بيانات الاشتراك</legend>
+<label for="enrollmentName">اسم العميل</label><input id="enrollmentName" required minlength="2" maxlength="80">
+<label for="enrollmentPhone">رقم الجوال</label><input id="enrollmentPhone" type="tel" dir="ltr" required maxlength="20">
+<label for="enrollmentPlan">الباقة</label><select id="enrollmentPlan" required></select>
+<label for="enrollmentCity">المدينة</label><select id="enrollmentCity" required></select>
+<label for="enrollmentAnchor">تاريخ البداية</label><input id="enrollmentAnchor" type="date" required>
+<div id="enrollmentChoices"></div>
+<button type="submit" class="button primary full" id="enrollmentQuote" disabled>معاينة الاتفاق والسعر</button>
+</fieldset></form>
+<section id="enrollmentPreview" hidden><div id="enrollmentTerms"></div>
+<label class="inlineOption"><input id="enrollmentConfirmed" type="checkbox"> وافق العميل على تفاصيل الاتفاق والسعر</label>
+<button type="button" class="button primary full" id="enrollmentAccept" disabled>حفظ العقد بانتظار التفعيل</button></section>
+<p id="enrollmentStatus" role="status" aria-live="polite"></p>
+</details>
 <label for="subscriptionContractFilter">حالة الاشتراك</label>
 <select id="subscriptionContractFilter"><option value="">الكل</option><option value="active">نشط</option><option value="pending">بانتظار التفعيل</option><option value="paused">متوقف مؤقتًا</option><option value="canceled">ملغى</option></select>
 <button type="button" class="button outline" id="subscriptionContractRefresh">تحديث العقود</button>
@@ -85,6 +103,6 @@
 </section>
 <p id="settingsSaveState" class="micro" role="status"></p><button class="button primary full" id="saveSettings">حفظ الإعدادات</button>
 <dialog id="transferAccountEditor" class="productDialog" aria-labelledby="transferEditorTitle"><form id="transferAccountForm"><div class="dialogHeading"><h2 id="transferEditorTitle">إضافة حساب</h2><button type="button" class="roundClose" id="closeTransferEditor" aria-label="إغلاق">✕</button></div><label for="accountName">اسم البنك أو المحفظة</label><input id="accountName" required minlength="2" maxlength="90"><label for="accountOwner">اسم المستفيد</label><input id="accountOwner" required minlength="2" maxlength="90"><label for="accountReference">الآيبان أو رقم الجوال</label><input id="accountReference" required dir="ltr" minlength="3" maxlength="64" autocomplete="off"><label class="inlineOption"><input id="accountEnabled" type="checkbox"> متاح للعميل</label><p id="transferEditorError" role="alert"></p><button type="submit" class="button primary full" id="addTransferAccount">حفظ الحساب</button></form></dialog></section>
-<section id="panel-audit" class="adminPanel hidden"><button class="textButton" data-go="settings">→ الإعدادات</button><h2>سجل التغييرات</h2><p class="micro">آخر 80 تغييرًا، بما فيها المنتجات والأقسام وأكواد الخصم. يُحفظ السجل في قاعدة البيانات.</p><div class="tableScroll"><table><thead><tr><th>التاريخ</th><th>الإجراء</th><th>العنصر</th><th>تفاصيل التغيير</th></tr></thead><tbody id="auditRows"></tbody></table></div></section></main><script src="/static/shared-ui.js?v=3" defer></script><script src="/static/admin-helpers.js?v=1" defer></script><script src="/static/admin-orders.js?v=1" defer></script><script src="/static/admin-products.js?v=quick-stock-1" defer></script><script src="/static/admin-categories.js?v=1" defer></script><script src="/static/admin-settings.js?v=4" defer></script><script src="/static/admin.js?v=quick-stock-1" defer></script><script src="/static/banners.js?v=archive-1" defer></script><script src="/static/notifications.js?v=1" defer></script><script src="/static/coupons.js?v=admin-transport-1" defer></script><script src="/static/appearance.js?v=fixed-journey-2" defer></script><script src="/static/subscription-offers-admin.js?v=10" defer></script><script src="/static/subscription-contracts-admin.js?v=1" defer></script></body></html>
+<section id="panel-audit" class="adminPanel hidden"><button class="textButton" data-go="settings">→ الإعدادات</button><h2>سجل التغييرات</h2><p class="micro">آخر 80 تغييرًا، بما فيها المنتجات والأقسام وأكواد الخصم. يُحفظ السجل في قاعدة البيانات.</p><div class="tableScroll"><table><thead><tr><th>التاريخ</th><th>الإجراء</th><th>العنصر</th><th>تفاصيل التغيير</th></tr></thead><tbody id="auditRows"></tbody></table></div></section></main><script src="/static/shared-ui.js?v=3" defer></script><script src="/static/admin-helpers.js?v=1" defer></script><script src="/static/admin-orders.js?v=1" defer></script><script src="/static/admin-products.js?v=quick-stock-1" defer></script><script src="/static/admin-categories.js?v=1" defer></script><script src="/static/admin-settings.js?v=4" defer></script><script src="/static/admin.js?v=quick-stock-1" defer></script><script src="/static/banners.js?v=archive-1" defer></script><script src="/static/notifications.js?v=1" defer></script><script src="/static/coupons.js?v=admin-transport-1" defer></script><script src="/static/appearance.js?v=fixed-journey-2" defer></script><script src="/static/subscription-offers-admin.js?v=10" defer></script><script src="/static/subscription-contracts-admin.js?v=1" defer></script><script src="/static/subscription-enrollment-admin.js?v=1" defer></script></body></html>
 
 
