@@ -292,3 +292,14 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .subscriptionSummaryMetrics>.settingsCard{margin:0;min-width:0;padding:12px}
 .subscriptionSummaryMetrics dt{line-height:1.5}
 .subscriptionSummaryMetrics dd{margin:6px 0 0;font-size:1.2rem;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+/* Daily subscription report: no wide table or customer contact data. */
+.subscriptionDailyCard{min-width:0}
+.subscriptionDailyControls{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.subscriptionDailyControls>div{min-width:0;flex:1 1 145px}
+.subscriptionDailyControls input{max-width:100%;width:100%}
+.subscriptionDailyRow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e7dd;padding:10px 0;min-width:0;overflow-wrap:anywhere}
+.subscriptionDailyRow>div{flex:1 1 155px;min-width:0}
+.subscriptionDailyRow p{margin:4px 0}
+.subscriptionDailyRow strong{font-variant-numeric:tabular-nums}
+.subscriptionDailyRow code{display:block;font-size:.75rem;overflow-wrap:anywhere;direction:ltr;text-align:start}
