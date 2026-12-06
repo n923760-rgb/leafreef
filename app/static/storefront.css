@@ -490,3 +490,6 @@
 
 .subscriptionBanner:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:44px;margin:1rem 0;padding:.6rem 1rem;border:1px solid #dce5da;border-radius:12px;background:#e8efe3;color:#294936;font-weight:700}
 #subscriptionOffersTitle{scroll-margin-block-start:6rem}
+
+.subscriptionPlan .subscriptionEstimate{padding:.75rem;background:#eef4eb;border-radius:10px;color:#294936;line-height:1.65;overflow-wrap:anywhere}
+.subscriptionPlan .subscriptionInquiryNote{font-size:.875rem;color:#647067;line-height:1.6}
