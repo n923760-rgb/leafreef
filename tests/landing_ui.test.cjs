@@ -118,7 +118,7 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.equal(node('subscriptionOffers').hidden,false);
  assert.equal(cards.children.length,1);
  const card=cards.children[0];
- const [title,description,price,deliveries,cityLabel,link]=card.children;
+ const [title,description,price,deliveries,cityLabel,estimate,note,link]=card.children;
  assert.equal(title.textContent,plan.name);
  assert.equal(description.textContent,plan.description);
  assert.match(price.textContent,/أسبوع/);
@@ -132,6 +132,9 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.match(decodeURIComponent(link.href),/<b>باقة<\/b>/);
  assert.match(decodeURIComponent(link.href),/مدينة التوصيل: أبها/);
  assert.equal(link.rel,'noopener noreferrer');
+ assert.match(estimate.textContent,/يحتاجان إلى تأكيد/);
+ assert.match(note.textContent,/لا ينشئ اشتراكًا ولا يتطلب الدفع/);
+ assert.doesNotMatch(decodeURIComponent(link.href),/الإجمالي التقديري للدورة:/);
  for(const [plans,label] of [
    [[plan],'اشتراكات أسبوعية'],
    [[{...plan,cadence:'monthly'}],'اشتراكات شهرية'],
@@ -146,4 +149,45 @@ test('subscription offers are opt-in, use literal text and only a validated What
    render(next);assert.equal(node('subscriptionOffers').hidden,true);assert.equal(cards.children.length,0);
    assert.equal(banner.hidden,true);
  }
+});
+
+test('subscription estimates recalculate per city, include delivery only once and never guess missing fees',()=>{
+ const {node,render}=fixture();
+ const plan={id:'weekly',name:'باقة',description:'خضار',cadence:'weekly',deliveries:2,price_halalas:10050,delivery_included:false};
+ const cities=[{id:'a',city:'أبها',fee_halalas:1000},{id:'k',city:'خميس مشيط',fee_halalas:1500},{id:'free',city:'مجاني',fee_halalas:0},{id:'bad',city:'غير معروف',fee_halalas:-1}];
+ const data={products:[],shop_active:true,contact_url:'https://wa.me/966500000000',cities,subscription_offers:{mode:'inquiry',plans:[plan]}};
+ function verify(included){
+  render({...data,subscription_offers:{mode:'inquiry',plans:[{...plan,delivery_included:included}]}});
+  const card=node('subscriptionPlanCards').children[0];
+  const city=card.children.find(n=>n.className==='subscriptionCity').children[1];
+  const estimate=card.children.find(n=>n.className==='subscriptionEstimate');
+  const link=card.children.find(n=>n.tagName==='a');
+  assert.match(estimate.textContent,/اختر المدينة/);
+  assert.equal(link.href,undefined);
+  for(const [id,total] of [['a',included?10050:12050],['k',included?10050:13050],['free',10050],['bad',included?10050:null]]){
+   city.value=id;card.change();
+   const message=new URL(link.href).searchParams.get('text');
+   if(total===null){assert.match(estimate.textContent,/تأكيد/);assert.doesNotMatch(message,/الإجمالي التقديري للدورة:/);}
+   else {
+    const normalized=estimate.textContent.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.');
+    assert.match(normalized,new RegExp('الإجمالي التقديري للدورة:.*'+(total/100).toFixed(2).replace('.', '\\.')));
+    assert.ok(message.includes(estimate.textContent.split(' · ').at(-1)));
+   }
+  }
+  city.value='';card.change();assert.equal(link.href,undefined);
+ }
+ verify(false);verify(true);
+});
+
+test('subscription inquiry requires exactly the requested choices and clears stale link on deselection',()=>{
+ const {node,render}=fixture();
+ const item={name:'خضار',variant_name:'عبوة',weight:150,unit:'جم',quantity:1,modifiers:[]};
+ render({products:[],shop_active:true,contact_url:'https://wa.me/966500000000',cities:[{id:'a',city:'أبها',fee_halalas:1000}],subscription_offers:{mode:'inquiry',plans:[{id:'pick',name:'باقة',cadence:'monthly',deliveries:4,price_halalas:10000,selection:{pick_count:1,choices:[item,{...item,name:'فواكه'}]}}]}});
+ const card=node('subscriptionPlanCards').children[0],group=card.children.find(n=>n.tagName==='fieldset');
+ const checks=group.children.filter(n=>n.tagName==='label').map(n=>n.children[0]);
+ const city=card.children.find(n=>n.className==='subscriptionCity').children[1],link=card.children.find(n=>n.tagName==='a');
+ city.value='a';card.change();assert.equal(link.href,undefined);
+ checks[0].checked=true;group.change();card.change();assert.equal(checks[1].disabled,true);
+ assert.match(decodeURIComponent(link.href),/اختيارات كل توصيل:\nخضار/);
+ checks[0].checked=false;group.change();card.change();assert.equal(checks[1].disabled,false);assert.equal(link.href,undefined);
 });
