@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Path
 
 from .subscription_schema import SUBSCRIPTION_TABLES
+from .subscription_dashboard import subscription_summary
 from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries
 
 
@@ -58,6 +59,10 @@ def make_subscription_admin_router(db, auth, enabled):
                   after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                   limit: int = Query(25, ge=1, le=100)):
         return read(lambda cursor: list_contracts(cursor, status=status, after=after, limit=limit))
+
+    @router.get("/summary")
+    def summary():
+        return read(subscription_summary)
 
     @router.get("/{contract_id}/cycles")
     def cycles(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
