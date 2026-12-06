@@ -10,7 +10,8 @@
   const delivery=el('subscriptionDailyDeliveryDetails'),copy=el('subscriptionDailyCopy');
   const copyStatus=el('subscriptionDailyCopyStatus');
   const PAGE_SIZE=25;
-  let serial=0,report=null,prepPage=0,deliveryPage=0;
+  let serial=0,report=null,prepPage=0,deliveryPage=0,deliveryEnabled=false;
+  const operations=()=>typeof window==='undefined'?null:window.leafreefDeliveryOperations;
   const visible=()=>parent.open&&!parent.hidden&&root.open;
   const count=n=>Number.isSafeInteger(n)&&n>=0;
   const positive=n=>count(n)&&n>0;
@@ -45,7 +46,7 @@
       p.total_weight===p.weight*p.quantity&&Array.isArray(p.modifiers)&&p.modifiers.every(text));
   }
   function clear(){
-    ++serial;report=null;prepPage=0;deliveryPage=0;
+    ++serial;report=null;prepPage=0;deliveryPage=0;deliveryEnabled=false;operations()?.reset();
     metrics.replaceChildren();prep.hidden=true;delivery.hidden=true;
     el('subscriptionDailyPrepRows').replaceChildren();el('subscriptionDailyDeliveryRows').replaceChildren();
     copy.disabled=true;copyStatus.textContent='';status.textContent='';
@@ -90,7 +91,13 @@
       desc.append(node('strong',d.date+' · '+labels[d.status]),
         node('p',[d.overdue?'متأخرة':'',d.requires_review?'تحتاج مراجعة':''].filter(Boolean).join(' · '),'micro'),
         node('code',d.id));
-      card.append(desc);list.append(card);
+      card.append(desc);
+      if(deliveryEnabled&&!d.requires_review&&id(d.contract_id)&&id(d.cycle_id)){
+        const button=node('button','تفاصيل الشحنة','button outline');
+        button.type='button';button.addEventListener('click',()=>operations()?.open(d,message=>{if(visible())return load(message);}));
+        card.append(button);
+      }
+      list.append(card);
     }
   }
   function clean(v){
@@ -108,7 +115,7 @@
       if(report===current&&visible())copyStatus.textContent='تعذّر النسخ. يمكنك تحديد نص الكشف ونسخه يدويًا.';
     }
   }
-  async function load(){
+  async function load(message){
     if(!visible())return;
     clear();
     const current=serial,requested=day.value;
@@ -121,18 +128,23 @@
       for(const [key,label] of Object.entries(labels))metric(label,r.counts[key]);
       metric('متأخرة',r.overdue);
       delivery.hidden=false;renderDelivery();
+      const ops=operations();
+      if(ops)void ops.ready().then(ready=>{
+        if(current===serial&&visible()&&report===r){deliveryEnabled=ready===true;renderDelivery();}
+      }).catch(()=>{});
       if(!r.preparation_complete){
-        status.textContent='توجد '+r.requires_review+' شحنة تحتاج مراجعة. كشف الكميات غير مكتمل ولا يمكن نسخه.';
+        status.textContent=(typeof message==='string'?message+' ':'')+'توجد '+r.requires_review+' شحنة تحتاج مراجعة. كشف الكميات غير مكتمل ولا يمكن نسخه.';
         return;
       }
       prep.hidden=false;renderPrep();copy.disabled=!r.preparation.length;
-      status.textContent='الكشف حتى '+r.date+' · يشمل المتأخرات.';
+      status.textContent=(typeof message==='string'?message+' ':'')+'الكشف حتى '+r.date+' · يشمل المتأخرات.';
     }catch{
-      if(current===serial&&visible())status.textContent='تعذّر تحميل كشف صالح. حدّث الكشف للمحاولة مجددًا.';
+      if(current===serial&&visible())status.textContent=(typeof message==='string'?message+' ':'')+'تعذّر تحميل كشف صالح. حدّث الكشف للمحاولة مجددًا.';
     }
   }
   root.addEventListener('toggle',()=>{if(visible())load();else clear();});
   parent.addEventListener('toggle',()=>{if(!parent.open||parent.hidden){root.open=false;clear();}});
+  delivery.addEventListener('toggle',()=>{if(!delivery.open)operations()?.reset();});
   day.addEventListener('change',()=>load());
   el('subscriptionDailyToday').addEventListener('click',()=>{day.value='';load();});
   el('subscriptionDailyRefresh').addEventListener('click',()=>load());

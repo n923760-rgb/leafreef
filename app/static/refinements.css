@@ -303,3 +303,10 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .subscriptionDailyRow p{margin:4px 0}
 .subscriptionDailyRow strong{font-variant-numeric:tabular-nums}
 .subscriptionDailyRow code{display:block;font-size:.75rem;overflow-wrap:anywhere;direction:ltr;text-align:start}
+
+/* Private shipment details: shown on demand, not part of the kitchen report. */
+.subscriptionDeliveryDialog{width:min(100% - 24px,460px);max-height:calc(100% - 24px);overflow:auto;border:1px solid #e2e7dd;border-radius:18px;padding:16px;background:#fff;color:#252d27;overflow-wrap:anywhere}
+.subscriptionDeliveryDialog::backdrop{background:rgba(37,45,39,.45)}
+.subscriptionDeliveryDialog dl{margin:12px 0}
+.subscriptionDeliveryDialog dt{font-size:.85rem;color:#647067;margin-top:10px}
+.subscriptionDeliveryDialog dd{margin:3px 0 0;font-weight:600;white-space:pre-wrap}
