@@ -110,6 +110,14 @@ function renderSubscriptionSelection(card, selection){
   return inputs;
 }
 
+function subscriptionInquiryEstimate(plan, destination){
+  const fee=plan.delivery_included===true?0:destination?.fee_halalas;
+  if(!Number.isSafeInteger(fee)||fee<0||!Number.isSafeInteger(plan.price_halalas)||
+     plan.price_halalas<0||!Number.isSafeInteger(plan.deliveries)||plan.deliveries<1)return null;
+  const shipping=fee*plan.deliveries,total=plan.price_halalas+shipping;
+  return Number.isSafeInteger(shipping)&&Number.isSafeInteger(total)?{fee,shipping,total}:null;
+}
+
 function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryTerms){
   const inputs=plan.selection?renderSubscriptionSelection(card,plan.selection):[];
   const label=document.createElement('label');label.className='subscriptionCity';
@@ -122,12 +130,22 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
   city.value='';
   label.append(city);
 
+  const estimate=document.createElement('p');estimate.className='subscriptionEstimate';
+  estimate.setAttribute('role','status');
+  const explanation=document.createElement('p');explanation.className='subscriptionInquiryNote';
+  explanation.textContent='هذا استفسار فقط، لا ينشئ اشتراكًا ولا يتطلب الدفع. نؤكد التفاصيل والأسعار والمواعيد معك.';
   const link=document.createElement('a');link.className='button outline';
   link.target='_blank';link.rel='noopener noreferrer';
   link.textContent='استفسر عن الباقة';
   function refreshInquiry(){
     const destination=cities.find(entry=>entry.id===city.value);
     const selected=inputs.filter(({input})=>input.checked);
+    const amounts=destination?subscriptionInquiryEstimate(plan,destination):null;
+    const money=value=>formatCustomerMoney(value);
+    estimate.textContent=!destination?'اختر المدينة لمعرفة تكلفة الباقة مع التوصيل.':
+      amounts?'رسوم التوصيل لكل مرة: '+money(amounts.fee)+' · مجموع التوصيل: '+money(amounts.shipping)+
+        ' · الإجمالي التقديري للدورة: '+money(amounts.total):
+      'رسوم التوصيل والإجمالي يحتاجان إلى تأكيد عند التواصل.';
     const ready=Boolean(destination)&&selected.length===(plan.selection?.pick_count??0);
     link.setAttribute('aria-disabled',String(!ready));
     if(!ready){
@@ -140,10 +158,14 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
       'سعر الباقة المعروض: '+price,
       'عدد التوصيلات: '+plan.deliveries+' · '+deliveryTerms,
     ];
+    if(amounts)lines.push('رسوم التوصيل لكل مرة: '+money(amounts.fee),
+      'مجموع التوصيل: '+money(amounts.shipping),'الإجمالي التقديري للدورة: '+money(amounts.total));
+    else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');
     if(selected.length)lines.push('اختيارات كل توصيل:',...selected.map(item=>item.text));
+    lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل الاشتراك.');
     link.href=contact+'?text='+encodeURIComponent(lines.join('\n'));
   }
-  card.append(label,link);
+  card.append(label,estimate,explanation,link);
   card.addEventListener('change',refreshInquiry);
   refreshInquiry();
 }
@@ -175,7 +197,7 @@ function renderSubscriptionOffers(catalog){
     const price=document.createElement('strong');
     price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='weekly'?' / أسبوع':' / شهر');
     const deliveries=document.createElement('p');
-    const deliveryTerms=plan.delivery_included?'شامل التوصيل':'التوصيل يُحدد عند التواصل';
+    const deliveryTerms=plan.delivery_included?'شامل التوصيل':'التوصيل يُحسب حسب المدينة';
     deliveries.textContent='عدد التوصيلات: '+plan.deliveries+' · '+deliveryTerms;
     card.append(title,desc,price,deliveries);
     if(Array.isArray(plan.contents)&&plan.contents.length){
