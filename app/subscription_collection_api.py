@@ -51,6 +51,20 @@ def make_subscription_collection_router(db, auth, enabled):
         except HTTPException:
             return {"ready": False}
 
+    @router.get("/{contract_id}/{cycle_id}/payments")
+    def payments(contract_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")],
+                 cycle_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")]):
+        def action(cursor):
+            if cursor.execute("SELECT id FROM subscription_cycles WHERE id=%s AND contract_id=%s",
+                              (cycle_id, contract_id)).fetchone() is None:
+                raise ValueError("Unknown cycle")
+            rows = cursor.execute(
+                "SELECT id,amount_halalas,created FROM subscription_payments WHERE cycle_id=%s "
+                "ORDER BY created DESC,id DESC LIMIT 101", (cycle_id,)).fetchall()
+            return {"items": [{"id": row[0], "amount_halalas": row[1], "created": row[2]}
+                              for row in rows[:100]], "truncated": len(rows) > 100}
+        return operate(action)
+
     @router.post("/{contract_id}/{cycle_id}")
     def collect(request: CollectionRequest,
                 contract_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")],
