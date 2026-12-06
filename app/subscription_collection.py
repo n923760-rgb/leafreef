@@ -18,6 +18,9 @@ def record_collection(conn, cycle_id: str, request_id: str, amount_halalas: int,
             raise ValueError("Invalid collection identifier")
     if type(amount_halalas) is not int or amount_halalas <= 0:
         raise ValueError("Invalid collection amount")
+    # Serialize request identifiers across cycles before acquiring the cycle lock.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                 ("leafreef-subscription-payment-request:" + request_id,))
     # A transaction-scoped lock serializes all writes for this cycle, without
     # granting UPDATE privileges on immutable cycle records.
     conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
