@@ -35,6 +35,7 @@
       node('p','متبقي: '+sar(c.remaining_halalas)),
       node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'micro'),
       action('عرض الدورات',()=>openCycles(c)));
+    if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id)));
     return card;
   }
   async function loadContracts(cursor=null){
