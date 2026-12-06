@@ -27,6 +27,7 @@ from .subscription_admin_api import make_subscription_admin_router
 from .subscription_enrollment_api import make_subscription_enrollment_router
 from .subscription_activation_api import make_subscription_activation_router
 from .subscription_collection_api import make_subscription_collection_router
+from .subscription_renewal_api import make_subscription_renewal_router
 from . import media_upload
 from . import media_paths
 from . import csrf
@@ -1600,6 +1601,16 @@ app.include_router(make_subscription_collection_router(
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_COLLECTION', '0') == '1'
+    )
+))
+
+
+app.include_router(make_subscription_renewal_router(
+    db, auth, lambda: (
+        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
+        and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
+        and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_RENEWAL', '0') == '1'
     )
 ))
 
