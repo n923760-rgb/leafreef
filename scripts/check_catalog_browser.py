@@ -337,7 +337,18 @@ def check_subscription_offers(page, api, base):
             message = parse_qs(inquiry.query)['text'][0]
             assert 'مدينة التوصيل: مدينة اختبار' in message
             assert page.locator('.subscriptionPlan strong').inner_text() in message
-            assert 'عدد التوصيلات: 2 · التوصيل يُحدد عند التواصل' in message
+            assert 'عدد التوصيلات: 2 · التوصيل يُحسب حسب المدينة' in message
+            fee = first_city['fee_halalas']
+            format_money = lambda amount: page.evaluate('amount => formatCustomerMoney(amount)', amount)
+            for label, amount in (
+                ('رسوم التوصيل لكل مرة', fee),
+                ('مجموع التوصيل', fee * 2),
+                ('الإجمالي التقديري للدورة', 10050 + fee * 2),
+            ):
+                expected = f'{label}: {format_money(amount)}'
+                assert expected in message
+                expect(page.locator('.subscriptionEstimate')).to_contain_text(expected)
+            expect(page.locator('.subscriptionInquiryNote')).to_contain_text('لا ينشئ اشتراكًا ولا يتطلب الدفع')
             assert choices.first.locator('..').inner_text() in message
             assert choices.last.locator('..').inner_text() not in message
             choices.first.uncheck()
