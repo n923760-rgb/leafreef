@@ -13,6 +13,7 @@ from app.subscription_collection import record_collection
 from app.subscription_renewal import renewal_preview, renew_cycle
 from app.subscription_status_management import manage_contract_status
 from app.subscription_dashboard import subscription_summary
+from app.subscription_delivery_operations import advance_delivery
 from test_subscription_enrollment import (
     SECRET, PRODUCTS, CITIES, TODAY, enrollment_fixture, request_for, acceptance_for,
 )
@@ -91,7 +92,62 @@ class ManagementNativeTests(unittest.TestCase):
                 self.assertEqual(cursor.execute("SELECT COUNT(*) FROM subscription_cycles").fetchone(),(2,))
                 self.assertEqual(cursor.execute("SELECT COUNT(*) FROM subscription_deliveries").fetchone(),(4,))
                 self.assertEqual(cursor.execute("SELECT COUNT(*) FROM subscription_payments").fetchone(),(1,))
-                cursor.execute("UPDATE subscription_deliveries SET status='delivered'")
+                deliveries = cursor.execute(
+                    "SELECT id,cycle_id,contents_json,address_json FROM subscription_deliveries ORDER BY id"
+                ).fetchall()
+                cycle_snapshot = cursor.execute(
+                    "SELECT * FROM subscription_cycles ORDER BY id").fetchall()
+                payment_snapshot = cursor.execute(
+                    "SELECT * FROM subscription_payments ORDER BY id").fetchall()
+            delivery_id, cycle_id, _, _ = deliveries[0]
+
+            def prepare(_):
+                with transaction() as cursor:
+                    return advance_delivery(cursor, cid, cycle_id, delivery_id,
+                                            "scheduled", "preparing", confirmed=True)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                self.assertEqual(list(pool.map(prepare, range(2))), ["preparing", "preparing"])
+
+            with transaction() as cursor:
+                with self.assertRaises(ValueError):
+                    advance_delivery(cursor, cid, "wrong-cycle", delivery_id,
+                                     "preparing", "delivering", confirmed=True)
+                with self.assertRaises(ValueError):
+                    manage_contract_status(cursor, cid, "active", "paused", confirmed=True)
+                advance_delivery(cursor, cid, cycle_id, delivery_id,
+                                 "preparing", "delivering", confirmed=True)
+                with self.assertRaises(ValueError):
+                    advance_delivery(cursor, cid, cycle_id, delivery_id,
+                                     "scheduled", "preparing", confirmed=True)
+            # A rolled-back state change must not survive or leave an event.
+            with self.assertRaisesRegex(RuntimeError, "rollback rehearsal"):
+                with transaction() as cursor:
+                    advance_delivery(cursor, cid, cycle_id, delivery_id,
+                                     "delivering", "delivered", confirmed=True)
+                    raise RuntimeError("rollback rehearsal")
+
+            with transaction() as cursor:
+                self.assertEqual(cursor.execute(
+                    "SELECT status FROM subscription_deliveries WHERE id=%s",
+                    (delivery_id,)).fetchone(), ("delivering",))
+                for did, cyid, _, _ in deliveries:
+                    if did != delivery_id:
+                        advance_delivery(cursor, cid, cyid, did,
+                                         "scheduled", "preparing", confirmed=True)
+                        advance_delivery(cursor, cid, cyid, did,
+                                         "preparing", "delivering", confirmed=True)
+                    advance_delivery(cursor, cid, cyid, did,
+                                     "delivering", "delivered", confirmed=True)
+                self.assertEqual(cursor.execute(
+                    "SELECT COUNT(*) FROM subscription_events WHERE event_type LIKE 'delivery:%'"
+                ).fetchone(), (12,))
+                self.assertEqual(cursor.execute(
+                    "SELECT id,cycle_id,contents_json,address_json FROM subscription_deliveries ORDER BY id"
+                ).fetchall(), deliveries)
+                self.assertEqual(cursor.execute("SELECT * FROM subscription_cycles ORDER BY id").fetchall(),
+                                 cycle_snapshot)
+                self.assertEqual(cursor.execute("SELECT * FROM subscription_payments ORDER BY id").fetchall(),
+                                 payment_snapshot)
                 self.assertEqual(manage_contract_status(cursor,cid,"active","paused",confirmed=True),"paused")
                 self.assertEqual(manage_contract_status(cursor,cid,"paused","active",confirmed=True),"active")
                 self.assertEqual(manage_contract_status(cursor,cid,"active","canceled",confirmed=True),"canceled")
