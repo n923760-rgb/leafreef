@@ -286,3 +286,9 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .settingsGroup > h3 { margin: 0 0 10px; color: var(--green); font-size: 1.125rem; }
 .settingsGroup > .settingsCard { margin-block: 8px; }
 .settingsGroup > details > summary { min-block-size: 44px; align-content: center; }
+
+/* Subscription operational summary: responsive, semantic definition list. */
+.subscriptionSummaryMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;margin:12px 0}
+.subscriptionSummaryMetrics>.settingsCard{margin:0;min-width:0;padding:12px}
+.subscriptionSummaryMetrics dt{line-height:1.5}
+.subscriptionSummaryMetrics dd{margin:6px 0 0;font-size:1.2rem;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
