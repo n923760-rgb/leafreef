@@ -1,10 +1,12 @@
 """Owner-only read routes for the optional, explicitly installed subscription schema."""
 from contextlib import contextmanager
+from datetime import date
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Path
 
 from .subscription_schema import SUBSCRIPTION_TABLES
 from .subscription_dashboard import subscription_summary
+from .subscription_daily_operations import daily_subscription_operations
 from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries
 
 
@@ -63,6 +65,10 @@ def make_subscription_admin_router(db, auth, enabled):
     @router.get("/summary")
     def summary():
         return read(subscription_summary)
+
+    @router.get("/daily-operations")
+    def daily_operations(day: date | None = None):
+        return read(lambda cursor: daily_subscription_operations(cursor, day=day))
 
     @router.get("/{contract_id}/cycles")
     def cycles(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
