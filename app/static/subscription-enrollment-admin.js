@@ -26,7 +26,7 @@
     confirmed.disabled=busy||!!pending;
     accept.disabled=busy||(!pending&&(!quote||!confirmed.checked));
     accept.textContent=pending?'إعادة محاولة الحفظ بنفس الاتفاق':'حفظ العقد بانتظار التفعيل';
-    el('enrollmentQuote').disabled=!selectedPlan()||!citySelect.value||checked().length!==needed();
+    el('enrollmentQuote').disabled=busy||!!pending||!metadata||!selectedPlan()||!citySelect.value||checked().length!==needed();
   }
   function invalidate(){
     if(pending)return;
