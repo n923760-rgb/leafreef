@@ -249,14 +249,23 @@
   function validControls(scope){
     for(const control of scope.querySelectorAll('input,textarea,select')){
       if(control.closest('[data-contribution-estimate]')||!control.willValidate||control.validity.valid)continue;
-      const menu=control.closest('[data-delivery-menus] > details');
-      if(menu)menu.open=true;
+      for(let parent=control.parentElement;parent;parent=parent.parentElement){
+        if(parent.tagName==='DETAILS')parent.open=true;
+      }
+      const label=control.closest('label')?.textContent.trim()||control.getAttribute('aria-label')||'الحقل المطلوب';
+      status('راجع '+label+': '+control.validationMessage);
+      control.focus();
       control.reportValidity();
       return false;
     }
     return true;
   }
   function validPlanStructure(row){
+    const cadence=row.querySelector('[data-field=cadence]');
+    const deliveries=row.querySelector('[data-field=deliveries]');
+    if(cadence.value==='weekly'&&Number(deliveries.value)>7){
+      status('الباقة الأسبوعية تسمح بسبعة توصيلات كحد أقصى.');deliveries.focus();return false;
+    }
     if(row.querySelector('[data-restrict-cities]').checked&&!row.querySelector('[data-plan-cities] input:checked')){
       status('اختر مدينة واحدة على الأقل للباقة.');
       row.querySelector('[data-restrict-cities]').focus();
@@ -341,12 +350,18 @@
   el('subscriptionOffersSave').onclick=async()=>{
     if(busy||!doc)return;
     if(!validControls(fields)||!Array.from(list.children).every(validPlanStructure))return;
-    const plans=Array.from(list.children,readPlan);
+    let plans;
+    try{plans=Array.from(list.children,readPlan);}
+    catch{status('تعذّر قراءة محتويات الباقة. راجع المنتجات المختارة وحاول مرة أخرى.');return;}
     const offers={enabled:el('subscriptionOffersEnabled').checked,
       banner_enabled:el('subscriptionBannerEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
       description:el('subscriptionOffersDescription').value.trim(),plans};
+    if(offers.enabled&&!plans.some(plan=>plan.enabled)){
+      status('فعّل باقة واحدة على الأقل، أو أوقف إظهار قسم الاشتراكات قبل الحفظ.');
+      el('subscriptionOffersEnabled').focus();return;
+    }
     if(offers.enabled&&!confirm('اعتماد ظهور الباقات المفعلة للعملاء للاستفسار فقط؟'))return;
-    busy=true;fields.disabled=true;
+    busy=true;fields.disabled=true;status('جارٍ حفظ الباقات…');
     try{
       doc=await call(url+'?revision='+encodeURIComponent(doc.revision),'PUT',offers);
       visiblePlanIds=await loadVisiblePlans();
