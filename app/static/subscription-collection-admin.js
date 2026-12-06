@@ -51,7 +51,7 @@
       if(typeof result.payment_id!=='string'||!result.payment_id)throw Error();
       pending=null;selected=null;uncertain=false;amount.value='';confirm.checked=false;
       status('تم تسجيل التحصيل. المرجع: '+result.payment_id);
-      el('subscriptionContractRefresh').click();
+      try{el('subscriptionContractRefresh').click();}catch{/* Confirmed receipt remains successful even if refresh fails. */}
     }catch{
       uncertain=true;status('نتيجة التحصيل غير مؤكدة. أعد المحاولة بنفس الدفعة ولا تسجل دفعة جديدة. المرجع: '+pending.body.request_id);
     }finally{busy=false;controls();}
