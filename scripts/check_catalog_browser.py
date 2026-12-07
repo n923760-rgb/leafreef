@@ -313,6 +313,18 @@ def check_subscription_offers(page, api, base):
     assert len(independently_saved['offers']['plans']) == 1
     assert independently_saved['offers']['plans'][0]['price_halalas'] == 10050
     expect(draft.locator('[data-field=name]')).to_have_value('')
+    # Global settings can be saved despite an incomplete unsaved plan.
+    display = page.locator('#subscriptionOfferDisplaySettings')
+    expect(display.locator('#subscriptionOffersHeadline')).to_be_hidden()
+    display.locator('summary').click()
+    display.locator('#subscriptionOffersHeadline').fill('اشتراكات اختبار')
+    display.locator('#subscriptionOfferSettingsSave').click()
+    expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ إعدادات العرض')
+    settings_saved = api.get(url).json()
+    assert settings_saved['offers']['headline'] == 'اشتراكات اختبار'
+    assert settings_saved['offers']['plans'] == independently_saved['offers']['plans']
+    assert settings_saved['revision'] != independently_saved['revision']
+    expect(draft.locator('[data-field=name]')).to_have_value('')
     draft.locator('[data-plan-summary]').click()
     expect(draft.locator('[data-field=name]')).to_be_visible()
     page.once('dialog',lambda dialog:dialog.accept())
