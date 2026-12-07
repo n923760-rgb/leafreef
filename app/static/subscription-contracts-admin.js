@@ -47,11 +47,11 @@
   function drawContract(c){
     const card=node('article',undefined,'settingsCard');
     card.append(node('h3',c.customer_name),node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')+' · '+label(c.status)),
-      node('p','سعر الدورة المتفق عليه: '+sar(c.agreed_cycle_halalas),'micro'),
+      node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),
       node('p','مستحق: '+sar(c.scheduled_due_halalas)+' · محصل: '+sar(c.collected_halalas)),
       node('p','متبقي: '+sar(c.remaining_halalas)),
       node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'micro'),
-      action('عرض الدورات',()=>openCycles(c)));
+      action('عرض فترات الاشتراك',()=>openCycles(c)));
     if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id)));
     if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id)));
     if(statusReady){
@@ -70,7 +70,7 @@
       if(serial!==revision||!root.open)return;
       const fields=[['active','اشتراكات نشطة'],['pending','بانتظار التفعيل'],['paused','متوقفة مؤقتًا'],
         ['renewal_due','تجديد خلال 7 أيام'],['renewal_overdue','تجاوزت موعد التجديد'],
-        ['open_deliveries_today','توصيلات اليوم المفتوحة'],['contracts_with_balance','عقود عليها مبالغ متبقية'],
+        ['open_deliveries_today','توصيلات اليوم المفتوحة'],['contracts_with_balance','اشتراكات عليها مبالغ متبقية'],
         ['due_halalas','إجمالي المستحقات',true],['collected_halalas','إجمالي المحصل',true],
         ['remaining_halalas','إجمالي المتبقي',true]];
       if(fields.some(([key])=>!Number.isSafeInteger(summary[key])||summary[key]<0))throw Error();
@@ -96,16 +96,16 @@
       const page=await call(base+'?'+params);
       if(serial!==revision||!root.open)return;
       list.replaceChildren(...page.items.map(drawContract));
-      status.textContent=page.items.length?'':'لا توجد عقود مطابقة.';
+      status.textContent=page.items.length?'':'لا توجد اشتراكات مطابقة.';
       after=page.next_after;next.hidden=!after;
     }catch{
       if(serial!==revision)return;
-      status.textContent='تعذّر تحميل العقود. حدّث القائمة للمحاولة مجددًا.';
+      status.textContent='تعذّر تحميل المشتركين. حدّث القائمة للمحاولة مجددًا.';
     }
   }
   function openCycles(c){
     clearDetail();selected=c.id;detail.hidden=false;
-    el('subscriptionContractDetailTitle').textContent='دورات اشتراك '+c.customer_name;
+    el('subscriptionContractDetailTitle').textContent='فترات اشتراك '+c.customer_name;
     el('subscriptionContractDetailTitle').focus();loadCycles();
   }
   async function loadCycles(cursor=null){
@@ -135,7 +135,7 @@
       cycleAfter=page.next_after;cycleNext.hidden=cycleAfter===null;
     }catch{
       if(serial!==cycleRevision)return;
-      status.textContent='تعذّر تحميل الدورات. أعد اختيار العقد.';
+      status.textContent='تعذّر تحميل الدورات. أعد اختيار المشترك.';
     }
   }
   async function loadPayments(contract,cycle){
