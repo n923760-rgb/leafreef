@@ -171,11 +171,24 @@
     price.closest('label').after(estimate);
     refreshContribution();
   }
+  function openPlan(row){
+    for(const other of list.children){
+      other.querySelector('[data-plan-editor]').open=other===row;
+    }
+  }
+  function revealControl(control){
+    const row=control.closest('[data-plan-id]');
+    if(row)openPlan(row);
+    for(let parent=control.parentElement;parent;parent=parent.parentElement){
+      if(parent.tagName==='DETAILS')parent.open=true;
+    }
+    control.focus();
+  }
   function planRow(plan,source=null){
     const row=document.createElement('fieldset');
     row.className='appearanceGroup';
     row.dataset.planId=plan.id;
-    row.innerHTML='<legend>باقة اشتراك</legend>'+
+    row.innerHTML='<legend>باقة اشتراك</legend><details data-plan-editor class="appearanceGroup"><summary data-plan-summary></summary>'+
       '<label>اسم الباقة<input data-field="name" maxlength="80" required></label>'+
       '<div role="group" aria-label="ترتيب عرض الباقة">'+
       '<button type="button" class="button outline" data-plan-up>نقل للأعلى</button> '+
@@ -186,9 +199,10 @@
       '<label>إجمالي السعر (ر.س)<input data-field="price_halalas" type="number" min="0.01" max="10000" step="0.01" required></label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="delivery_included"> السعر شامل التوصيل</label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="enabled"> إظهار الباقة</label>'+
+      '<div data-contents></div><button type="button" class="button secondary" data-add-content>+ منتج لكل توصيل</button>'+
+      '<details data-plan-advanced class="appearanceGroup"><summary>خيارات متقدمة للباقة</summary>'+
       '<label class="inlineOption"><input type="checkbox" data-restrict-cities> تخصيص مدن التوصيل لهذه الباقة</label>'+
       '<fieldset data-plan-cities hidden disabled><legend>مدن التوصيل لهذه الباقة</legend></fieldset>'+
-      '<div data-contents></div><button type="button" class="button secondary" data-add-content>+ منتج لكل توصيل</button>'+
       '<label class="inlineOption"><input type="checkbox" data-flexible> العميل يختار من قائمة منتجات</label>'+
       '<fieldset data-selection hidden disabled><legend>اختيارات العميل في كل توصيل</legend>'+
       '<label>عدد الخيارات المطلوبة<input data-pick-count type="number" min="1" max="6" step="1" required></label>'+
@@ -196,16 +210,33 @@
       '<label class="inlineOption"><input type="checkbox" data-rotate> محتويات مختلفة لكل توصيل</label>'+
       '<fieldset data-rotation hidden disabled><legend>جدول محتويات التوصيلات</legend>'+
       '<div data-delivery-menus></div><button type="button" class="button secondary" data-add-menu>+ إضافة توصيل</button>'+
-      '<button type="button" class="button outline" data-remove-menu>إزالة التوصيل الأخير</button></fieldset>'+
+      '<button type="button" class="button outline" data-remove-menu>إزالة التوصيل الأخير</button></fieldset></details>'+
       '<button type="button" class="button secondary" data-duplicate-plan>تكرار الباقة</button>'+
       '<button type="button" class="button secondary" data-share-plan>نسخ رابط الباقة</button>'+
       '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>'+
-      '<button type="button" class="button primary full" data-save-plan>حفظ هذه الباقة</button>';
+      '<button type="button" class="button primary full" data-save-plan>حفظ هذه الباقة</button></details>';
     for(const input of row.querySelectorAll('[data-field]')){
       const key=input.dataset.field;
       if(input.type==='checkbox')input.checked=plan[key]===true;
       else input.value=key==='price_halalas'?money(plan[key]):(plan[key]??'');
     }
+    const editor=row.querySelector('[data-plan-editor]');
+    const summary=row.querySelector('[data-plan-summary]');
+    function refreshPlanSummary(){
+      const name=row.querySelector('[data-field=name]').value.trim()||'باقة جديدة';
+      const cadence=row.querySelector('[data-field=cadence]').value==='weekly'?'أسبوعية':'شهرية';
+      const enabled=row.querySelector('[data-field=enabled]').checked?'مفعّلة':'مخفية';
+      summary.textContent=name+' · '+cadence+' · '+enabled;
+    }
+    summary.addEventListener('click',event=>{
+      event.preventDefault();
+      if(busy)return;
+      if(editor.open)editor.open=false;
+      else openPlan(row);
+    });
+    row.addEventListener('input',refreshPlanSummary);
+    row.addEventListener('change',refreshPlanSummary);
+    refreshPlanSummary();
     row.querySelector('[data-save-plan]').onclick=()=>saveOnePlan(row);
     row.querySelector('[data-duplicate-plan]').onclick=()=>duplicatePlan(row);
     row.querySelector('[data-share-plan]').onclick=()=>copyPlanLink(plan.id);
@@ -251,12 +282,9 @@
   function validControls(scope){
     for(const control of scope.querySelectorAll('input,textarea,select')){
       if(control.closest('[data-contribution-estimate]')||!control.willValidate||control.validity.valid)continue;
-      for(let parent=control.parentElement;parent;parent=parent.parentElement){
-        if(parent.tagName==='DETAILS')parent.open=true;
-      }
+      revealControl(control);
       const label=control.closest('label')?.textContent.trim()||control.getAttribute('aria-label')||'الحقل المطلوب';
       status('راجع '+label+': '+control.validationMessage);
-      control.focus();
       control.reportValidity();
       return false;
     }
@@ -266,11 +294,11 @@
     const cadence=row.querySelector('[data-field=cadence]');
     const deliveries=row.querySelector('[data-field=deliveries]');
     if(cadence.value==='weekly'&&Number(deliveries.value)>7){
-      status('الباقة الأسبوعية تسمح بسبعة توصيلات كحد أقصى.');deliveries.focus();return false;
+      status('الباقة الأسبوعية تسمح بسبعة توصيلات كحد أقصى.');revealControl(deliveries);return false;
     }
     if(row.querySelector('[data-restrict-cities]').checked&&!row.querySelector('[data-plan-cities] input:checked')){
       status('اختر مدينة واحدة على الأقل للباقة.');
-      row.querySelector('[data-restrict-cities]').focus();
+      revealControl(row.querySelector('[data-restrict-cities]'));
       return false;
     }
     if(row.querySelector('[data-rotate]').checked){
@@ -278,14 +306,14 @@
       if(menus.length!==Number(row.querySelector('[data-field=deliveries]').value)||
          menus.some(menu=>!menu.querySelector('[data-menu-contents]').children.length)){
         status('أضف قائمة منتجات لكل توصيل حسب العدد المحدد.');
-        row.querySelector('[data-rotate]').focus();
+        revealControl(row.querySelector('[data-rotate]'));
         return false;
       }
     }
     if(row.querySelector('[data-flexible]').checked &&
        row.querySelector('[data-choices]').children.length<Number(row.querySelector('[data-pick-count]').value)){
       status('أضف خيارات بعدد الاختيارات المطلوبة على الأقل.');
-      row.querySelector('[data-add-choice]').focus();
+      revealControl(row.querySelector('[data-add-choice]'));
       return false;
     }
     return true;
@@ -356,6 +384,7 @@
     const copy=planRow({...plan,id:crypto.randomUUID(),name,enabled:false},row);
     dirty=true;
     updatePlanOrderControls();
+    openPlan(copy);
     copy.querySelector('[data-field=name]').focus();
     status('أُضيفت نسخة مخفية. عدّلها ثم احفظ الباقات.');
   }
@@ -386,6 +415,7 @@
     planRow({id:crypto.randomUUID(),cadence:'weekly',deliveries:1,enabled:false,delivery_included:false});
     dirty=true;
     updatePlanOrderControls();
+    openPlan(list.lastElementChild);
     list.lastElementChild.querySelector('input').focus();
   };
   fields.addEventListener('input',event=>{
