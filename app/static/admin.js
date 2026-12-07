@@ -341,3 +341,6 @@ if(settingsShortcuts)settingsShortcuts.addEventListener('click',event=>{
   heading.focus({preventScroll:true});
   heading.scrollIntoView({block:'start'});
 });
+
+const orderTasks=document.querySelector('#panel-orders .adminTaskLinks');
+if(orderTasks)orderTasks.addEventListener('click',event=>{const button=event.target.closest('[data-order-task]');if(!button)return;const target=$(button.dataset.orderTask);if(!target||!orderTasks.parentElement.contains(target))return;target.open=true;target.querySelector('summary')?.focus();target.scrollIntoView({block:'start'});});
