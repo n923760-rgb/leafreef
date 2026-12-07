@@ -342,6 +342,22 @@
     return keys.length===Object.keys(b).length&&keys.every(key=>
       Object.prototype.hasOwnProperty.call(b,key)&&sameValue(a[key],b[key]));
   }
+  function readOfferSettings(){
+    return {enabled:el('subscriptionOffersEnabled').checked,
+      banner_enabled:el('subscriptionBannerEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
+      description:el('subscriptionOffersDescription').value.trim()};
+  }
+  async function persistOffers(offers,{progress,done,bulk=false}){
+    busy=true;fields.disabled=true;status(progress);
+    try{
+      doc=await call(url+'?revision='+encodeURIComponent(doc.revision),'PUT',offers);
+      visiblePlanIds=await loadVisiblePlans();
+      if(bulk)render();
+      else dirty=hasPendingOffers();
+      status(done+(!bulk&&dirty?' توجد تعديلات أخرى غير محفوظة.':''));
+    }catch(error){status(error.message);}
+    finally{busy=false;fields.disabled=false;}
+  }
   function hasPendingOffers(){
     try{
       return !sameValue(Array.from(list.children,readPlan),doc.offers.plans)||
@@ -367,14 +383,7 @@
       status('لا يمكن إخفاء آخر باقة ظاهرة. أوقف عرض القسم واحفظ الإعدادات أولًا.');return;
     }
     if(offers.enabled&&plan.enabled&&!confirm('اعتماد ظهور هذه الباقة للعملاء للاستفسار فقط؟'))return;
-    busy=true;fields.disabled=true;status('جارٍ حفظ هذه الباقة…');
-    try{
-      doc=await call(url+'?revision='+encodeURIComponent(doc.revision),'PUT',offers);
-      visiblePlanIds=await loadVisiblePlans();
-      dirty=hasPendingOffers();
-      status(dirty?'تم حفظ هذه الباقة. توجد تعديلات أخرى غير محفوظة.':'تم حفظ هذه الباقة.');
-    }catch(error){status(error.message);}
-    finally{busy=false;fields.disabled=false;}
+    await persistOffers(offers,{progress:'جارٍ حفظ هذه الباقة…',done:'تم حفظ هذه الباقة.'});
   }
   function duplicatePlan(row){
     if(list.children.length>=20){status('يمكن إضافة 20 باقة كحد أقصى.');return;}
@@ -421,27 +430,29 @@
   fields.addEventListener('input',event=>{
     if(!event.target.closest('[data-contribution-estimate]'))dirty=true;
   });
+  el('subscriptionOfferSettingsSave').onclick=async()=>{
+    if(busy||!doc||!validControls(el('subscriptionOfferDisplaySettings')))return;
+    const offers={...doc.offers,...readOfferSettings()};
+    if(offers.enabled&&!offers.plans.some(plan=>plan.enabled)){
+      status('احفظ باقة مفعّلة أولًا، ثم فعّل عرض الاشتراكات.');
+      el('subscriptionOffersEnabled').focus();return;
+    }
+    if(offers.enabled&&!confirm('اعتماد ظهور الباقات المفعلة للعملاء للاستفسار فقط؟'))return;
+    await persistOffers(offers,{progress:'جارٍ حفظ إعدادات العرض…',done:'تم حفظ إعدادات العرض.'});
+  };
   el('subscriptionOffersSave').onclick=async()=>{
     if(busy||!doc)return;
     if(!validControls(fields)||!Array.from(list.children).every(validPlanStructure))return;
     let plans;
     try{plans=Array.from(list.children,readPlan);}
     catch{status('تعذّر قراءة محتويات الباقة. راجع المنتجات المختارة وحاول مرة أخرى.');return;}
-    const offers={enabled:el('subscriptionOffersEnabled').checked,
-      banner_enabled:el('subscriptionBannerEnabled').checked,headline:el('subscriptionOffersHeadline').value.trim(),
-      description:el('subscriptionOffersDescription').value.trim(),plans};
+    const offers={...readOfferSettings(),plans};
     if(offers.enabled&&!plans.some(plan=>plan.enabled)){
       status('فعّل باقة واحدة على الأقل، أو أوقف إظهار قسم الاشتراكات قبل الحفظ.');
-      el('subscriptionOffersEnabled').focus();return;
+      revealControl(el('subscriptionOffersEnabled'));return;
     }
     if(offers.enabled&&!confirm('اعتماد ظهور الباقات المفعلة للعملاء للاستفسار فقط؟'))return;
-    busy=true;fields.disabled=true;status('جارٍ حفظ الباقات…');
-    try{
-      doc=await call(url+'?revision='+encodeURIComponent(doc.revision),'PUT',offers);
-      visiblePlanIds=await loadVisiblePlans();
-      render();status('تم حفظ الباقات. لا تُنشأ اشتراكات أو مدفوعات تلقائية.');
-    }catch(error){status(error.message);}
-    finally{busy=false;fields.disabled=false;}
+    await persistOffers(offers,{progress:'جارٍ حفظ الباقات…',done:'تم حفظ الباقات. لا تُنشأ اشتراكات أو مدفوعات تلقائية.',bulk:true});
   };
   root.addEventListener('toggle',()=>{if(root.open&&!doc)load();});
   el('subscriptionOffersRefresh').onclick=load;
