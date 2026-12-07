@@ -1646,6 +1646,7 @@ def subscription_offers_cities(_: bool=Depends(auth)):
 @app.put('/api/admin/subscription-offers')
 def subscription_offers_update(edit: subscriptions.Offers, revision: str, _: bool=Depends(auth)):
     with db() as conn:
+        database.begin_write(conn)
         city_ids = {city['id'] for city in subscription_cities(conn)}
         before, result = subscriptions.update(conn, revision, edit, subscription_eligible_products(conn), city_ids)
         audit(conn, 'subscription_offers_updated', 'subscription_offers', before['offers'], result['offers'])

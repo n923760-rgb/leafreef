@@ -148,7 +148,8 @@ def update(conn, revision, offers, products, city_ids):
         for menu in [common, *plan['delivery_menus']]:
             for line in menu:
                 resolve_line(line, eligible)
-    config_documents.write_items(conn, KEY, [value])
+    if not config_documents.replace_items(conn, KEY, [value], before['revision']):
+        raise HTTPException(409, 'تغيرت الباقات، حدّثها قبل الحفظ')
     return before, read(conn)
 
 
