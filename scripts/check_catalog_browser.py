@@ -254,8 +254,13 @@ def check_subscription_offers(page, api, base):
     row = page.locator('#subscriptionOffersList > fieldset')
     save = page.locator('#subscriptionOffersSave')
     status = page.locator('#subscriptionOffersStatus')
-    # Invalid drafts must explain the problem and leave the saved revision untouched.
+    expect(row.locator('[data-plan-editor]')).to_have_attribute('open','')
+    expect(row.locator('[data-plan-advanced]')).not_to_have_attribute('open','')
+    # Invalid drafts must explain the problem, reopen the editor and leave saved data untouched.
+    row.locator('[data-plan-summary]').click()
+    expect(row.locator('[data-field=name]')).to_be_hidden()
     save.click()
+    expect(row.locator('[data-field=name]')).to_be_visible()
     expect(status).to_contain_text('راجع')
     assert api.get(url).json() == original
     row.locator('[data-field=name]').fill('باقة اختبار أسبوعية')
@@ -273,6 +278,7 @@ def check_subscription_offers(page, api, base):
     content=row.locator('.subscriptionContentRow')
     content.locator('[data-choice]').select_option(index=1)
     content.locator('[data-quantity]').fill('2')
+    row.locator('[data-plan-advanced] > summary').click()
     row.locator('[data-flexible]').check()
     row.locator('[data-add-choice]').click()
     row.locator('[data-add-choice]').click()
@@ -294,13 +300,21 @@ def check_subscription_offers(page, api, base):
     page.locator('#subscriptionOfferAdd').click()
     draft = page.locator('#subscriptionOffersList > fieldset').last
     expect(draft.locator('[data-field=name]')).to_have_value('')
-    page.locator('#subscriptionOffersList > fieldset').first.locator('[data-save-plan]').click()
+    first = page.locator('#subscriptionOffersList > fieldset').first
+    expect(first.locator('[data-field=name]')).to_be_hidden()
+    first.locator('[data-plan-summary]').press('Enter')
+    expect(draft.locator('[data-field=name]')).to_be_hidden()
+    expect(first.locator('[data-field=name]')).to_have_value('باقة اختبار أسبوعية')
+    expect(first.locator('[data-plan-summary]')).to_contain_text('باقة اختبار أسبوعية')
+    first.locator('[data-save-plan]').click()
     expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ هذه الباقة')
     independently_saved = api.get(url).json()
     assert independently_saved['offers']['enabled'] is False
     assert len(independently_saved['offers']['plans']) == 1
     assert independently_saved['offers']['plans'][0]['price_halalas'] == 10050
     expect(draft.locator('[data-field=name]')).to_have_value('')
+    draft.locator('[data-plan-summary]').click()
+    expect(draft.locator('[data-field=name]')).to_be_visible()
     page.once('dialog',lambda dialog:dialog.accept())
     draft.locator('[data-delete-plan]').click()
     page.locator('#subscriptionOffersEnabled').check()
@@ -315,6 +329,9 @@ def check_subscription_offers(page, api, base):
     assert saved['offers']['plans'][0]['city_ids']==[first_city['id']]
     assert saved['offers']['banner_enabled'] is True
     assert saved['offers']['plans'][0]['price_halalas']==10050
+    expect(row.locator('[data-field=name]')).to_be_hidden()
+    row.locator('[data-plan-summary]').click()
+    expect(row.locator('[data-plan-advanced]')).not_to_have_attribute('open','')
     row.locator('[data-contribution-estimate] > summary').click()
     expect(row.locator('[data-estimate-count]')).to_have_value('1')
     for field in row.locator('[data-estimate-cost]').all():
@@ -401,7 +418,10 @@ def check_subscription_offers(page, api, base):
         page.goto(base+'/admin#admin/settings',wait_until='load')
         page.locator('#subscriptionOffersSettings > summary').click()
         rows=page.locator('#subscriptionOffersList > fieldset')
+        expect(rows.first.locator('[data-field=name]')).to_be_hidden()
+        rows.first.locator('[data-plan-summary]').click()
         rows.first.locator('[data-duplicate-plan]').click()
+        expect(rows.first.locator('[data-field=name]')).to_be_hidden()
         expect(rows).to_have_count(2)
         expect(rows.last.locator('[data-field=name]')).to_be_focused()
         expect(rows.last.locator('[data-field=enabled]')).not_to_be_checked()
