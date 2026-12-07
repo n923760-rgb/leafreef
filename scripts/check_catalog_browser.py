@@ -234,7 +234,7 @@ def check_subscription_offers(page, api, base):
     expect(page.locator('#panel-settings')).to_be_visible()
     settings = page.locator('#panel-settings')
     expect(settings.locator('.settingsGroup > h3')).to_have_text(
-        ['الطلبات والتوصيل', 'الاشتراكات والعروض', 'واجهة المتجر']
+        ['الطلبات والتوصيل', 'العروض', 'واجهة المتجر']
     )
     expect(settings.locator('#operationsSettingsHeading')).to_be_in_viewport()
     expect(settings.locator('#cfg-whatsapp')).to_be_visible()
@@ -248,6 +248,8 @@ def check_subscription_offers(page, api, base):
     expect(settings.locator('#appearance-hide-preparationJourney')).to_be_visible()
     settings.locator('#appearanceSettings > summary').click()
 
+    page.locator('#tabs [data-panel=subscriptions]').click()
+    expect(page.locator('#panel-subscriptions')).to_be_visible()
     page.locator('#subscriptionOffersSettings > summary').click()
     expect(page.locator('#subscriptionOffersFields')).to_be_enabled()
     page.locator('#subscriptionOfferAdd').click()
@@ -428,6 +430,8 @@ def check_subscription_offers(page, api, base):
         expect(page.locator('.subscriptionSelection input').first).not_to_be_checked()
         assert page.locator('.subscriptionPlan a').get_attribute('href') is None
         page.goto(base+'/admin#admin/settings',wait_until='load')
+        page.locator('#tabs [data-panel=subscriptions]').click()
+        expect(page.locator('#panel-subscriptions')).to_be_visible()
         page.locator('#subscriptionOffersSettings > summary').click()
         rows=page.locator('#subscriptionOffersList > fieldset')
         expect(rows.first.locator('[data-field=name]')).to_be_hidden()
@@ -473,6 +477,8 @@ def check_subscription_offers(page, api, base):
             page.unroute('**/api/catalog',empty_delivery_cities)
         page.set_viewport_size({'width':390,'height':900})
         page.goto(base+'/admin#admin/settings',wait_until='load')
+        page.locator('#tabs [data-panel=subscriptions]').click()
+        expect(page.locator('#panel-subscriptions')).to_be_visible()
         page.locator('#subscriptionOffersSettings > summary').click()
         rows=page.locator('#subscriptionOffersList > fieldset')
         expect(rows).to_have_count(1)
