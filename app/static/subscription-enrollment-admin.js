@@ -25,7 +25,7 @@
     refresh.disabled=busy||!!pending;
     confirmed.disabled=busy||!!pending;
     accept.disabled=busy||(!pending&&(!quote||!confirmed.checked));
-    accept.textContent=pending?'إعادة محاولة الحفظ بنفس الاتفاق':'حفظ العقد بانتظار التفعيل';
+    accept.textContent=pending?'إعادة محاولة الحفظ بنفس الاتفاق':'حفظ الاشتراك بانتظار التفعيل';
     el('enrollmentQuote').disabled=busy||!!pending||!metadata||!selectedPlan()||!citySelect.value||checked().length!==needed();
   }
   function invalidate(){
@@ -122,13 +122,13 @@
   }
   async function save(){
     if(busy||(!pending&&(!quote||!confirmed.checked)))return;
-    pending=pending||quote;busy=true;controls();status('جارٍ حفظ العقد…');
+    pending=pending||quote;busy=true;controls();status('جارٍ حفظ الاشتراك…');
     let result;
     try{
       const response=await adminFetch(base+'/accept','POST',pending);
       if(!response.ok){
         if(!uncertain&&[409,422].includes(response.status)){
-          pending=null;invalidate();status('لم يُحفظ العقد. راجع البيانات وأعد احتساب الاتفاق.');return;
+          pending=null;invalidate();status('لم يُحفظ الاشتراك. راجع البيانات وأعد احتساب الاتفاق.');return;
         }
         throw Error();
       }
@@ -137,11 +137,11 @@
 
     }catch{
       uncertain=true;
-      status('تعذّر التحقق من نتيجة الحفظ. لا تبدأ عقدًا جديدًا أو تغلق الصفحة. أعد المحاولة بنفس الاتفاق. مرجع المحاولة: '+pending.request_id);
+      status('تعذّر التحقق من نتيجة الحفظ. لا تبدأ اشتراكًا جديدًا أو تغلق الصفحة. أعد المحاولة بنفس الاتفاق. مرجع المحاولة: '+pending.request_id);
       return;
     }finally{busy=false;controls();}
     pending=null;uncertain=false;form.reset();planChanged();
-    status('تم حفظ العقد بانتظار التفعيل. المرجع: '+result.contract_id);
+    status('تم حفظ الاشتراك بانتظار التفعيل. المرجع: '+result.contract_id);
     el('subscriptionContractFilter').value='pending';
     el('subscriptionContractRefresh').click();
   }
