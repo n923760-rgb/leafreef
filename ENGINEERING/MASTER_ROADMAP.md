@@ -33,3 +33,13 @@ P0 save failure unconfirmed; diagnose via sanitized HTTP status/validation and r
 - No production deployment, migration, feature gate change or payment activation. Rollback by reverting the relevant PR in a new reviewed change; no schema changes.
 ## Next action
 LR3-03: review subscriber-facing administration terminology and task flow; retain technical contract/cycle identifiers and records. Continue isolated browser and native PostgreSQL qualification. Production diagnosis and owner-approved release remain separate.
+
+## Batch delivery policy — 2026-12-08
+Owner requests faster, accurate, coherent batches rather than micro-PRs. Group changes by shared acceptance goal; develop independent work in parallel only where file/API ownership is clear. Each batch includes implementation, regression coverage, design consistency, evidence and rollback. Do not merge on partial CI; verify exact head and post-merge main. No fixed change count, no unrelated rewrites, no production deployment or gate changes without explicit approval.
+- A: Admin experience (LR3-04): dashboard, products, orders, settings and responsive navigation.
+- B: Subscription experience (LR3-03): plans, subscribers, enrollment, renewal, preparation and collection; preserve all financial and privacy invariants.
+- C: Storefront (LR3-05): catalog-first layout, coherent identity, editable campaigns, fixed preparation journey.
+- D: Shopping (LR3-06): search, options, cart, checkout and tracking.
+- E: Engineering (LR3-07): measured duplication, CSS, performance and security.
+- F: Commercial release (LR3-08/09): exact-image scan, backup/restore, staging, explicit rollout approval.
+Checkpoint: #146 merged 196da42d3f33a3b4c4bcd983b292cfd6cc2907f7; main runs 47910897410 / 47910897316 success. #147 merged f455e9fce6dee300cad720bb3bcd6361a1ab8b90; main runs 47938198707 / 47938198881 success. Dedicated subscriptions panel and feature-aware shortcuts qualified. Production save diagnosis and exact-image security scan remain outstanding.
