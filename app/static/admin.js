@@ -82,10 +82,10 @@ function drawAudit(){
     return `<tr><td>${esc(a.created.slice(0,16).replace('T',' '))}</td><td>${esc(labels[a.action]||a.action)}</td><td>${esc(a.target)}</td><td>${esc(change)}</td></tr>`;
   }).join('')||'<tr><td colspan="4">لا توجد تغييرات مسجلة بعد.</td></tr>';
 }
-function panelFromHash(hash){const name=String(hash||'').replace(/^#admin\//,'');return ['home','orders','products','settings','shipping','audit'].includes(name)?name:'home';}
+function panelFromHash(hash){const name=String(hash||'').replace(/^#admin\//,'');return ['home','orders','products','subscriptions','settings','shipping','audit'].includes(name)?name:'home';}
 function writePanelLocation(name,push){try{const hash='#admin/'+name;if(location.hash!==hash)history[push?'pushState':'replaceState'](null,'',hash);}catch{}}
 function goPanel(name,push=true){
-  if(!['home','orders','products','settings','shipping','audit'].includes(name))return false;
+  if(!['home','orders','products','subscriptions','settings','shipping','audit'].includes(name))return false;
   if(name!=='settings'&&editState.settings){if(!canDiscardChanges(true,confirm))return false;editState.settings=false;drawConfig();$('settingsSaveState').textContent='';}
   const top=['shipping','audit'].includes(name)?'settings':name;
   document.querySelectorAll('#tabs button').forEach(el=>{const active=el.dataset.panel===top;el.classList.toggle('selected',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
@@ -106,7 +106,7 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-panel]');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)goPanel(b.dataset.go);});
 function openOperationShortcut(action){
   if(action==='subscriptions'){
-    if(!goPanel('settings'))return;
+    if(!goPanel('subscriptions'))return;
     const target=$('subscriptionOffersSettings');target.open=true;target.scrollIntoView({block:'start'});target.querySelector('summary')?.focus();return;
   }
   if(action==='stock'){
