@@ -43,7 +43,7 @@
       if(!response.ok){
         if(!uncertain&&[409,422].includes(response.status)){
           pending=null;selected=null;confirm.checked=false;
-          status('لم تُسجل الدفعة. حدّث العقد وراجع الرصيد قبل المحاولة.');return;
+          status('لم تُسجل الدفعة. حدّث الاشتراك وراجع الرصيد قبل المحاولة.');return;
         }
         throw Error();
       }

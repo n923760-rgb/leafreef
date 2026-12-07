@@ -60,7 +60,7 @@
       const response=await adminFetch(pending.base+'/'+encodeURIComponent(pending.id),'POST',pending.body);
       if(!response.ok){
         if(!uncertain&&[409,422].includes(response.status)){
-          pending=null;confirm.checked=false;status('راجع المواعيد والعنوان وحالة العقد قبل إعادة المحاولة.');return;
+          pending=null;confirm.checked=false;status('راجع المواعيد والعنوان وحالة الاشتراك قبل إعادة المحاولة.');return;
         }
         throw Error();
       }
@@ -69,7 +69,7 @@
       pending=null;uncertain=false;preview=null;el('activationAddress').value='';confirm.checked=false;
       el('activationDates').replaceChildren();status(mode==='renewal'?'تم التجديد وجدولة الدورة التالية.':'تم التفعيل وجدولة الدورة الأولى.');
       el('subscriptionContractRefresh').click();
-    }catch{uncertain=true;status('لم يتم التحقق من نتيجة '+verb()+'. أعد المحاولة بنفس الجدول، أو راجع العقد قبل بدء عملية أخرى.');}
+    }catch{uncertain=true;status('لم يتم التحقق من نتيجة '+verb()+'. أعد المحاولة بنفس الجدول، أو راجع الاشتراك قبل بدء عملية أخرى.');}
     finally{busy=false;controls();}
   });
   window.addEventListener('beforeunload',event=>{if(pending){event.preventDefault();event.returnValue='';}});
