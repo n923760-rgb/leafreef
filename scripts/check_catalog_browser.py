@@ -290,6 +290,19 @@ def check_subscription_offers(page, api, base):
     expect(page.locator('#subscriptionOffersStatus')).to_contain_text('احفظ تعديلات الباقات أولًا')
     row.locator('[data-restrict-cities]').check()
     row.locator('[data-plan-cities]').get_by_label('مدينة اختبار', exact=True).check()
+    # Saving one plan must not validate or persist an unrelated incomplete draft.
+    page.locator('#subscriptionOfferAdd').click()
+    draft = page.locator('#subscriptionOffersList > fieldset').last
+    expect(draft.locator('[data-field=name]')).to_have_value('')
+    page.locator('#subscriptionOffersList > fieldset').first.locator('[data-save-plan]').click()
+    expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم حفظ هذه الباقة')
+    independently_saved = api.get(url).json()
+    assert independently_saved['offers']['enabled'] is False
+    assert len(independently_saved['offers']['plans']) == 1
+    assert independently_saved['offers']['plans'][0]['price_halalas'] == 10050
+    expect(draft.locator('[data-field=name]')).to_have_value('')
+    page.once('dialog',lambda dialog:dialog.accept())
+    draft.locator('[data-delete-plan]').click()
     page.locator('#subscriptionOffersEnabled').check()
     expect(page.locator('#subscriptionBannerEnabled')).not_to_be_checked()
     page.locator('#subscriptionBannerEnabled').check()

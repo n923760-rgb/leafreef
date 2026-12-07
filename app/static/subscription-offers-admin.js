@@ -199,12 +199,14 @@
       '<button type="button" class="button outline" data-remove-menu>إزالة التوصيل الأخير</button></fieldset>'+
       '<button type="button" class="button secondary" data-duplicate-plan>تكرار الباقة</button>'+
       '<button type="button" class="button secondary" data-share-plan>نسخ رابط الباقة</button>'+
-      '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>';
+      '<button type="button" class="button outline" data-delete-plan>حذف الباقة</button>'+
+      '<button type="button" class="button primary full" data-save-plan>حفظ هذه الباقة</button>';
     for(const input of row.querySelectorAll('[data-field]')){
       const key=input.dataset.field;
       if(input.type==='checkbox')input.checked=plan[key]===true;
       else input.value=key==='price_halalas'?money(plan[key]):(plan[key]??'');
     }
+    row.querySelector('[data-save-plan]').onclick=()=>saveOnePlan(row);
     row.querySelector('[data-duplicate-plan]').onclick=()=>duplicatePlan(row);
     row.querySelector('[data-share-plan]').onclick=()=>copyPlanLink(plan.id);
     row.querySelector('[data-plan-up]').onclick=()=>movePlan(row,'up');
@@ -303,6 +305,48 @@
       }:null,
       delivery_menus:row.querySelector('[data-rotate]').checked?
         Array.from(row.querySelectorAll('[data-menu-contents]'),readContents):[]};
+  }
+  function sameValue(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+    if(Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(key=>
+      Object.prototype.hasOwnProperty.call(b,key)&&sameValue(a[key],b[key]));
+  }
+  function hasPendingOffers(){
+    try{
+      return !sameValue(Array.from(list.children,readPlan),doc.offers.plans)||
+        el('subscriptionOffersEnabled').checked!==doc.offers.enabled||
+        el('subscriptionBannerEnabled').checked!==Boolean(doc.offers.banner_enabled)||
+        el('subscriptionOffersHeadline').value.trim()!==doc.offers.headline||
+        el('subscriptionOffersDescription').value.trim()!==doc.offers.description;
+    }catch{return true;}
+  }
+  async function saveOnePlan(row){
+    if(busy||!doc||!validControls(row)||!validPlanStructure(row))return;
+    let plan;
+    try{plan=readPlan(row);}
+    catch{status('تعذّر قراءة محتويات الباقة. راجع المنتجات المختارة وحاول مرة أخرى.');return;}
+    const plans=doc.offers.plans.slice();
+    const index=plans.findIndex(item=>item.id===plan.id);
+    if(index<0){
+      if(plans.length>=20){status('يمكن إضافة 20 باقة كحد أقصى.');return;}
+      plans.push(plan);
+    }else plans[index]=plan;
+    const offers={...doc.offers,plans};
+    if(offers.enabled&&!plans.some(item=>item.enabled)){
+      status('لا يمكن إخفاء آخر باقة ظاهرة. أوقف عرض القسم واحفظ الإعدادات أولًا.');return;
+    }
+    if(offers.enabled&&plan.enabled&&!confirm('اعتماد ظهور هذه الباقة للعملاء للاستفسار فقط؟'))return;
+    busy=true;fields.disabled=true;status('جارٍ حفظ هذه الباقة…');
+    try{
+      doc=await call(url+'?revision='+encodeURIComponent(doc.revision),'PUT',offers);
+      visiblePlanIds=await loadVisiblePlans();
+      dirty=hasPendingOffers();
+      status(dirty?'تم حفظ هذه الباقة. توجد تعديلات أخرى غير محفوظة.':'تم حفظ هذه الباقة.');
+    }catch(error){status(error.message);}
+    finally{busy=false;fields.disabled=false;}
   }
   function duplicatePlan(row){
     if(list.children.length>=20){status('يمكن إضافة 20 باقة كحد أقصى.');return;}
