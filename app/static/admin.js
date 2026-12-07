@@ -342,5 +342,10 @@ if(settingsShortcuts)settingsShortcuts.addEventListener('click',event=>{
   heading.scrollIntoView({block:'start'});
 });
 
-const orderTasks=document.querySelector('#panel-orders .adminTaskLinks');
-if(orderTasks)orderTasks.addEventListener('click',event=>{const button=event.target.closest('[data-order-task]');if(!button)return;const target=$(button.dataset.orderTask);if(!target||!orderTasks.parentElement.contains(target))return;target.open=true;target.querySelector('summary')?.focus();target.scrollIntoView({block:'start'});});
+function bindTaskDisclosures(panelId,attribute){
+  const panel=$(panelId),nav=panel?.querySelector('.adminTaskLinks');
+  if(!nav)return;
+  nav.addEventListener('click',event=>{const button=event.target.closest('['+attribute+']');if(!button)return;const target=$(button.getAttribute(attribute));if(!target||!panel.contains(target)||target.tagName!=='DETAILS')return;target.open=true;target.querySelector('summary')?.focus();target.scrollIntoView({block:'start'});});
+}
+bindTaskDisclosures('panel-orders','data-order-task');
+bindTaskDisclosures('panel-products','data-product-task');
