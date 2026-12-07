@@ -324,7 +324,7 @@ $('suggestDescription').onclick=()=>{if($('editProductDescription').value.trim()
 // Shortcuts mirror feature availability, including hidden ancestors.
 const subscriptionShortcuts=document.querySelector('.subscriptionShortcuts');
 if(subscriptionShortcuts){
-  const syncSubscriptionShortcuts=()=>subscriptionShortcuts.querySelectorAll('[data-subscription-target]').forEach(button=>{const target=$(button.dataset.subscriptionTarget);button.hidden=!target||!!target.closest('[hidden]');});
+  const syncSubscriptionShortcuts=()=>subscriptionShortcuts.querySelectorAll('[data-subscription-target]').forEach(button=>{const target=$(button.dataset.subscriptionTarget);const hidden=!target||!!target.closest('[hidden]');if(button.hidden!==hidden)button.hidden=hidden;});
   const subscriptionPanel=$('panel-subscriptions');
   new MutationObserver(syncSubscriptionShortcuts).observe(subscriptionPanel,{subtree:true,attributes:true,attributeFilter:['hidden']});
   syncSubscriptionShortcuts();
