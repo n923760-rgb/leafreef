@@ -320,3 +320,13 @@ $('dismissOrderNotice').onclick=()=>$('newOrderNotice').hidden=true;
 
 $('editProductDescription').addEventListener('input',()=>$('suggestDescription').disabled=!!$('editProductDescription').value.trim());
 $('suggestDescription').onclick=()=>{if($('editProductDescription').value.trim())return;try{const unit=$('editProductUnit').value,weight=weightValue($('editProductWeight').value,unit);$('editProductDescription').value=productDescriptionDraft($('editProductName').value,weight,unit==='بوكس'?'بوكس':'جم');$('suggestDescription').disabled=true;editState.product=true;$('productSaveState').textContent='وصف مقترح؛ راجعه ثم احفظ المنتج';if(!$('productLivePreview').hidden)drawProductPreview();}catch(e){editError(e.message);}};
+
+// Shortcuts mirror feature availability, including hidden ancestors.
+const subscriptionShortcuts=document.querySelector('.subscriptionShortcuts');
+if(subscriptionShortcuts){
+  const syncSubscriptionShortcuts=()=>subscriptionShortcuts.querySelectorAll('[data-subscription-target]').forEach(button=>{const target=$(button.dataset.subscriptionTarget);const hidden=!target||!!target.closest('[hidden]');if(button.hidden!==hidden)button.hidden=hidden;});
+  const subscriptionPanel=$('panel-subscriptions');
+  new MutationObserver(syncSubscriptionShortcuts).observe(subscriptionPanel,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  syncSubscriptionShortcuts();
+  subscriptionShortcuts.addEventListener('click',event=>{const button=event.target.closest('[data-subscription-target]');if(!button||button.hidden)return;const target=$(button.dataset.subscriptionTarget);if(!target||target.closest('[hidden]'))return;for(let parent=target;parent&&parent!==subscriptionPanel;parent=parent.parentElement){if(parent.tagName==='DETAILS')parent.open=true;}target.querySelector('summary')?.focus();target.scrollIntoView({block:'start'});});
+}

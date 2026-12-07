@@ -250,7 +250,11 @@ def check_subscription_offers(page, api, base):
 
     page.locator('#tabs [data-panel=subscriptions]').click()
     expect(page.locator('#panel-subscriptions')).to_be_visible()
-    page.locator('#subscriptionOffersSettings > summary').click()
+    shortcut = page.locator('[data-subscription-target=subscriptionOffersSettings]')
+    expect(shortcut).to_be_visible()
+    shortcut.click()
+    expect(page.locator('#subscriptionOffersSettings')).to_have_attribute('open', '')
+    expect(page.locator('#subscriptionOffersSettings > summary')).to_be_focused()
     expect(page.locator('#subscriptionOffersFields')).to_be_enabled()
     page.locator('#subscriptionOfferAdd').click()
     row = page.locator('#subscriptionOffersList > fieldset')
