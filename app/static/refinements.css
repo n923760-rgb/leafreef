@@ -310,3 +310,18 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .subscriptionDeliveryDialog dl{margin:12px 0}
 .subscriptionDeliveryDialog dt{font-size:.85rem;color:#647067;margin-top:10px}
 .subscriptionDeliveryDialog dd{margin:3px 0 0;font-weight:600;white-space:pre-wrap}
+
+/* Compact subscription plan editor: mobile-sized, wrapping summary targets. */
+.adminPage #subscriptionOffersList > fieldset { min-width:0; }
+.adminPage #subscriptionOffersList [data-plan-editor],
+.adminPage #subscriptionOffersList [data-plan-advanced] { min-width:0; }
+.adminPage #subscriptionOffersList [data-plan-editor] > summary,
+.adminPage #subscriptionOffersList [data-plan-advanced] > summary {
+  cursor:pointer;
+  min-height:44px;
+  align-content:center;
+  font-weight:700;
+  overflow-wrap:anywhere;
+}
+.adminPage #subscriptionOffersList [data-plan-editor][open] > summary,
+.adminPage #subscriptionOffersList [data-plan-advanced][open] > summary { margin-bottom:12px; }
