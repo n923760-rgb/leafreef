@@ -493,3 +493,14 @@
 
 .subscriptionPlan .subscriptionEstimate{padding:.75rem;background:#eef4eb;border-radius:10px;color:#294936;line-height:1.65;overflow-wrap:anywhere}
 .subscriptionPlan .subscriptionInquiryNote{font-size:.875rem;color:#647067;line-height:1.6}
+
+/* Discovery: stable shortcuts independent of published campaign content. */
+.storeQuickLinks{display:flex;flex-wrap:wrap;gap:8px;margin-block:8px 12px}
+.storeQuickLinks a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--green);font-weight:700;text-decoration:none}
+.storeQuickLinks a:first-child{background:var(--green);color:var(--surface);border-color:var(--green)}
+#storeOrderHeading{scroll-margin-block-start:6rem}
+.storePage .subscriptionBanner:not([hidden]){background:var(--pale);color:var(--green);border-color:var(--line);text-decoration:none;overflow-wrap:anywhere}
+.storePage .subscriptionOffers:not([hidden]){background:var(--pale);border-color:var(--line);padding:clamp(12px,3vw,20px)}
+.storePage .subscriptionPlan{background:var(--surface);border-color:var(--line)}
+.storePage .subscriptionPlan strong{color:var(--green)}
+@media(max-width:640px){.storeQuickLinks a{flex:1 1 auto}.storePage .simpleHeader{min-height:76px}.storePage .simpleBrand img{height:68px}}
