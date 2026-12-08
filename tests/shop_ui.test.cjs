@@ -453,3 +453,12 @@ test('stock recovery reduces only the chosen preparation and preserves both save
  assert.equal(run('cartBlocked()'),false);
  assert.doesNotMatch(node('cartLines').innerHTML,/data-fit-stock/);
 });
+
+ test('editing a basket choice previews the original quantity at the new unit price',async()=>{
+ const {node,run}=await fixture();
+ run("app.catalog.products[0].options={stock:5,variants:[{id:'large',name:'كبيرة',enabled:true,weight:500,price_halalas:1200,stock:5}],modifiers:[]};updateQty('onion',2);editCartChoice('onion');app.selection.vid='large';showProduct('onion')");
+ assert.match(node('customerProductContent').innerHTML,/إجمالي العبوات المعدّلة \(2\)/);
+ assert.ok(node('customerProductContent').innerHTML.includes(run('money(2400)')));
+ assert.equal(run('storedQty("onion")'),2);
+ assert.equal(run('storedQty("onion|large|")'),0);
+ });
