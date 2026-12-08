@@ -563,3 +563,24 @@
 .storePage .subscriptionOffers:not([hidden]){background:var(--pale);border-color:var(--line);padding:clamp(12px,3vw,20px)}
 .storePage .subscriptionPlan{background:var(--surface);border-color:var(--line)}
 .storePage .subscriptionPlan strong{color:var(--green)}
+
+/* Simply Fresh: one visual vocabulary across shopping surfaces. */
+.storePage{--ui-radius:16px;--ui-control-radius:12px;--ui-space:12px}
+.storePage :where(.landingHero,.storeFooter,.preparationJourney,.subscriptionOffers){border-radius:var(--ui-radius)}
+.storePage .simpleTools .searchBox{background:var(--surface);border-color:var(--line);border-radius:var(--ui-control-radius);box-shadow:none}
+.storePage .categoryChip:not(.active){background:var(--surface);border-color:var(--line);color:var(--muted)}
+.storePage .categoryChip.active{box-shadow:none}
+.storePage .simpleResults{flex-wrap:wrap;gap:6px var(--ui-space)}
+.storePage .simpleResults>span{background:var(--pale);color:var(--green);font-size:13px;border-radius:8px}
+.storePage .productsGrid .product{border-color:var(--line);border-radius:var(--ui-radius)}
+.storePage .productsGrid .addBtn:not(:disabled){background:var(--pale);border-color:var(--line);color:var(--green);min-height:44px}
+.storePage .cartHeader{background:var(--paper);border-color:var(--line)}
+.storePage .roundClose{background:var(--pale);border-color:var(--line);color:var(--green)}
+.storePage .cartItem{border-color:var(--line)}
+.storePage .cartItem small{color:var(--muted)}
+.storePage .subscriptionPlan :where(.subscriptionSelection,.subscriptionDeliveryMenus details){border-color:var(--line)}
+.storePage .subscriptionPlan .subscriptionEstimate{background:var(--pale);color:var(--green)}
+.storePage .subscriptionPlan .subscriptionInquiryNote{color:var(--muted)}
+.storePage .subscriptionSelection input{accent-color:var(--green)}
+.storePage .preparationJourney ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin-block:12px 0}
+.storePage .preparationJourney li{padding:12px;border:1px solid var(--line);border-radius:var(--ui-control-radius);background:var(--surface);color:var(--text);overflow-wrap:anywhere}
