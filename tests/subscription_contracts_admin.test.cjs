@@ -31,8 +31,12 @@ test('lazy read, plain-text names, scoped cycle delivery and filter',async()=>{
     [{id:'d',date:'2027-01-02',status:'scheduled'}],{items:[],next_after:null}]);
   await tick();assert.equal(h.root.hidden,false);assert.equal(h.calls.length,2);
   h.root.open=true;h.root.fire('toggle');await tick();
-  const card=h.get('subscriptionContractList').children[0];assert.equal(card.children[0].textContent,row.customer_name);
-  assert.ok(card.children.some(x=>x.textContent.includes('40.00')));
+  const card=h.get('subscriptionContractList').children[0];assert.equal(card.children[0].children[0].tag,'h3');
+  assert.equal(card.children[0].children[0].textContent,row.customer_name);
+  assert.equal(card.children[0].children[1].textContent,'نشط');
+  const amounts=card.children.find(x=>x.className==='subscriberAmounts');
+  assert.equal(amounts.tag,'dl');
+  assert.deepEqual(amounts.children.map(x=>x.children.map(y=>y.textContent)),[['المستحق','50.00 ر.س'],['المحصل','10.00 ر.س'],['المتبقي','40.00 ر.س']]);
   card.children.at(-1).fire('click');await tick();
   assert.equal(h.get('subscriptionCycleNext').hidden,false);
   h.get('subscriptionCycleList').children[0].children.at(-1).fire('click');await tick();
