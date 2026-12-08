@@ -612,13 +612,12 @@
 
 /* The shopping introduction and catalog share one responsive column rhythm. */
 .storePage .landingHero {
-  padding: clamp(14px, 3vw, 32px);
-  column-gap: clamp(12px, 3vw, 32px);
+  column-gap: clamp(8px, 3vw, 32px);
 }
-.storePage .landingCopy h1 { line-height: 1.25; text-wrap: balance; }
+.storePage .landingCopy h1 { text-wrap: balance; }
 .storePage .landingSubtitle { max-inline-size: 44ch; }
 .storePage .catalogHeading {
-  margin: 24px 0 8px;
+  margin: 8px 0 0;
   color: var(--green);
   font-size: clamp(19px, 3vw, 26px);
   line-height: 1.4;
