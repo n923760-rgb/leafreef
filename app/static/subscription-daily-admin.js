@@ -127,6 +127,7 @@
       report=r;day.value=r.date;
       for(const [key,label] of Object.entries(labels))metric(label,r.counts[key]);
       metric('متأخرة',r.overdue);
+      metric('تحتاج مراجعة',r.requires_review);
       delivery.hidden=false;renderDelivery();
       const ops=operations();
       if(ops)void ops.ready().then(ready=>{
