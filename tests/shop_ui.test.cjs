@@ -462,3 +462,14 @@ test('stock recovery reduces only the chosen preparation and preserves both save
  assert.equal(run('storedQty("onion")'),2);
  assert.equal(run('storedQty("onion|large|")'),0);
  });
+
+test('basket shows the configured product minimum independently of delivery fees',async()=>{
+ const {node,run}=await fixture({}, {minimum_halalas:1000});
+ assert.equal(node('basketMinimumTarget').hidden,false);
+ assert.ok(node('basketMinimumTarget').textContent.includes(run('money(1000)')));
+ run("updateQty('onion',1)");node('basketCity').value='zone';run('calcUI()');
+ assert.ok(node('minimumNote').textContent.includes(run('money(450)')));
+ assert.equal(node('continueCheckout').disabled,true);
+ run("updateQty('onion',1)");assert.equal(node('continueCheckout').disabled,false);
+ run('app.catalog.minimum_halalas=0;calcUI()');assert.equal(node('basketMinimumTarget').hidden,true);
+});
