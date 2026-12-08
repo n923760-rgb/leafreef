@@ -29,7 +29,9 @@ test('daily report lazy loads; disabled parent makes no requests',async()=>{
   h.open();await tick();
   assert.equal(h.calls.length,1);assert.equal(h.calls[0][0],'/api/admin/subscription-contracts/daily-operations');
   assert.equal(h.get('subscriptionDailyDate').value,'2027-01-06');
-  assert.equal(h.get('subscriptionDailyMetrics').children.length,4);
+  assert.equal(h.get('subscriptionDailyMetrics').children.length,5);
+  assert.equal(h.get('subscriptionDailyMetrics').children[4].children[0].textContent,'تحتاج مراجعة');
+  assert.equal(h.get('subscriptionDailyMetrics').children[4].children[1].textContent,'0');
   assert.equal(h.get('subscriptionDailyPrepRows').children[0].children[0].children[0].textContent,'<img src=x> 0 · عبوة · 150 جم');
 });
 test('complete report paginates and copies all groups without delivery identifiers',async()=>{
@@ -50,6 +52,7 @@ test('incomplete report and inconsistent data never show or copy totals',async()
   const inconsistent=report();inconsistent.preparation[0].total_weight=301;
   const h=harness([incomplete,inconsistent]);h.open();await tick();
   assert.equal(h.get('subscriptionDailyPreparation').hidden,true);
+  assert.equal(h.get('subscriptionDailyMetrics').children[4].children[1].textContent,'1');
   assert.equal(h.get('subscriptionDailyCopy').disabled,true);
   assert.equal(h.get('subscriptionDailyDeliveryDetails').hidden,false);
   await h.get('subscriptionDailyCopy').fire('click');assert.equal(h.clipboard.length,0);
