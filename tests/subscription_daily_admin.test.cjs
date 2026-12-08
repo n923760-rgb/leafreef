@@ -79,3 +79,14 @@ test('initially collapsed, one script and no unsafe HTML or writes',()=>{
   assert.equal((html.match(/subscription-daily-admin\.js/g)||[]).length,1);
   assert.doesNotMatch(source,/innerHTML|insertAdjacentHTML|\bPOST\b|\bPUT\b|\bDELETE\b/);
 });
+
+test('delivery filter resets pagination and leaves preparation and copy intact',async()=>{
+  const r=report();r.deliveries.push({id:'ref-b',date:r.date,status:'preparing',overdue:false,requires_review:false});r.counts.preparing=1;
+  const h=harness([r]);h.open();await tick();
+  const filter=h.get('subscriptionDailyDeliveryFilter');filter.value='overdue';filter.fire('change');
+  assert.equal(h.get('subscriptionDailyDeliveryRows').children.length,1);
+  assert.equal(h.get('subscriptionDailyDeliveryRows').children[0].children[0].children[2].textContent,'ref-a');
+  filter.value='preparing';filter.fire('change');assert.equal(h.get('subscriptionDailyDeliveryRows').children[0].children[0].children[2].textContent,'ref-b');
+  filter.value='review';filter.fire('change');assert.match(h.get('subscriptionDailyDeliveryRows').children[0].textContent,/مطابقة/);
+  assert.equal(h.get('subscriptionDailyPrepRows').children.length,1);await h.get('subscriptionDailyCopy').fire('click');assert.equal(h.clipboard.length,1);assert.equal(h.calls.length,1);
+});
