@@ -270,6 +270,8 @@ def check_subscription_offers(page, api, base):
     expect(page.locator('#panel-subscriptions')).to_be_visible()
     shortcut = page.locator('[data-subscription-target=subscriptionOffersSettings]')
     expect(shortcut).to_be_visible()
+    for target in ('subscriptionEnrollmentSettings', 'subscriptionCollectionSettings', 'subscriptionActivationSettings'):
+        expect(page.locator(f'[data-subscription-target={target}]')).to_be_hidden()
     shortcut.click()
     expect(page.locator('#subscriptionOffersSettings')).to_have_attribute('open', '')
     expect(page.locator('#subscriptionOffersSettings > summary')).to_be_focused()
