@@ -1,13 +1,14 @@
 """Owner-only read routes for the optional, explicitly installed subscription schema."""
 from contextlib import contextmanager
+import json
 from datetime import date
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query, Path
+from fastapi import APIRouter, Depends, HTTPException, Query, Path, Request
 
 from .subscription_schema import SUBSCRIPTION_TABLES
 from .subscription_dashboard import subscription_summary
 from .subscription_daily_operations import daily_subscription_operations
-from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries
+from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries, normalize_search
 
 
 @contextmanager
@@ -63,6 +64,32 @@ def make_subscription_admin_router(db, auth, enabled):
                   attention: Literal["balance", "renewal_due", "renewal_overdue", "deliveries_today"] | None = None):
         return read(lambda cursor: list_contracts(cursor, status=status, after=after, limit=limit,
                                                   attention=attention))
+
+    async def search_term(request: Request):
+        # Search names are sent in a bounded body, not access-log URLs.
+        # Do not echo malformed bodies or names in validation errors.
+        try:
+            body = bytearray()
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > 4096:
+                    raise ValueError()
+                body.extend(chunk)
+            payload = json.loads(body)
+            if not isinstance(payload, dict) or set(payload) != {"search"}:
+                raise ValueError()
+            return normalize_search(payload["search"])
+        except (ValueError, TypeError, RecursionError):
+            raise HTTPException(422, "عبارة البحث غير صالحة") from None
+
+    @router.post("/search")
+    def search_contracts(search: str = Depends(search_term),
+                         status: Literal["pending", "active", "paused", "canceled"] | None = None,
+                         after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+                         limit: int = Query(25, ge=1, le=100),
+                         attention: Literal["balance", "renewal_due", "renewal_overdue", "deliveries_today"] | None = None):
+        # Read-only operation; inherits owner authentication and admin CSRF.
+        return read(lambda cursor: list_contracts(cursor, status=status, after=after, limit=limit,
+                                                  attention=attention, search=search))
 
     @router.get("/summary")
     def summary():

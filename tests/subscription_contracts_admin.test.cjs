@@ -9,7 +9,7 @@ function harness(replies, statusReady=false, confirm=false, collection=null){
       append(...nodes){this.children.push(...nodes);},
       replaceChildren(...nodes){this.children=nodes;this.textContent='';},
       addEventListener(event,handler){this.events[event]=handler;},
-      setAttribute(k,v){this[k]=v;},focus(){this.focused=true;},fire(event){return this.events[event]?.();}};
+      setAttribute(k,v){this[k]=v;},focus(){this.focused=true;},fire(event){return this.events[event]?.({preventDefault(){}});}};
   }
   const get=id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);};
   const root=get('subscriptionContractsSettings');root.hidden=true;
@@ -144,5 +144,57 @@ test('inconsistent progress or financial data never creates misleading indicator
   assert.equal(card.children[0].children[1].textContent,'الرصيد غير متاح');
   assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
   assert.equal(card.children.find(c=>c.className==='cycleDeliveryProgress').children[0].textContent,'تقدم التوصيلات غير متاح');
-  assert.match(html,/subscription-contracts-admin\.js\?v=cycle-progress-1/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=subscriber-search-1/);
+});
+
+test('subscriber search is explicit, body-only, server-paged and reset on close or summary shortcut',async()=>{
+  const page={items:[{...row,cycle_count:2}],next_after:'a'};
+  const h=harness([{ready:true},page,page,page,page,page,page,page]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const input=h.get('subscriptionContractSearch');
+  const form=h.get('subscriptionContractSearchForm');
+  input.value='  أحمد  ';
+  assert.equal(h.writes.length,0);
+  form.fire('submit');await tick();
+  assert.equal(h.writes[0].method,'POST');
+  assert.match(h.writes[0].url,/\/search\?limit=15$/);
+  assert.equal(h.writes[0].body.search,'أحمد');
+  assert.ok(h.calls.every(url=>!url.includes('أحمد')&&!url.includes('%D8')));
+  const card=h.get('subscriptionContractList').children[0];
+  assert.equal(card.children.find(n=>n.className==='micro subscriberReference').children[0].textContent,'a');
+  assert.ok(card.children.some(n=>n.textContent==='عدد الفترات المسجلة: 2'));
+  assert.equal(h.get('subscriptionContractStatus').textContent,'نتائج البحث');
+  h.get('subscriptionContractNext').fire('click');await tick();
+  assert.match(h.writes.at(-1).url,/after=a/);
+  assert.equal(h.writes.at(-1).body.search,'أحمد');
+  h.get('subscriptionContractFilter').value='active';h.get('subscriptionContractFilter').fire('change');await tick();
+  assert.match(h.writes.at(-1).url,/status=active/);
+  assert.doesNotMatch(h.writes.at(-1).url,/after=/);
+  h.get('subscriptionSummaryMetrics').children[6].children[1].children[0].fire('click');await tick();
+  assert.equal(input.value,'');assert.match(h.calls.at(-1),/attention=balance/);
+  assert.doesNotMatch(h.calls.at(-1),/search/);
+  input.value='Synthetic';form.fire('submit');await tick();
+  h.get('subscriptionContractSearchClear').fire('click');await tick();
+  assert.equal(input.value,'');assert.equal(input.focused,true);assert.doesNotMatch(h.calls.at(-1),/search/);
+  assert.equal(h.get('subscriptionContractList').children.length,1);
+  input.value='another';h.root.open=false;h.root.fire('toggle');
+  assert.equal(input.value,'');
+  assert.match(html,/id="subscriptionContractSearch" type="search" maxlength="100"/);
+});
+
+test('stale search reply cannot overwrite a newer search or repopulate a closed panel',async()=>{
+  let older, newest;
+  const pending=new Promise(r=>older=r), late=new Promise(r=>newest=r);
+  const page={items:[row],next_after:null};
+  const h=harness([{ready:true},page,pending,{items:[],next_after:null},late]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const input=h.get('subscriptionContractSearch'),form=h.get('subscriptionContractSearchForm');
+  input.value='First';form.fire('submit');await tick();
+  input.value='Second';form.fire('submit');await tick();
+  older(page);await tick();
+  assert.equal(h.get('subscriptionContractList').children.length,0);
+  assert.equal(h.get('subscriptionContractStatus').textContent,'لا توجد اشتراكات مطابقة.');
+  input.value='Third';form.fire('submit');await tick();
+  h.root.open=false;h.root.fire('toggle');newest(page);await tick();
+  assert.equal(input.value,'');assert.equal(h.get('subscriptionContractList').children.length,0);
 });

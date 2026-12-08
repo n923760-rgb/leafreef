@@ -84,6 +84,34 @@ class SubscriptionAdminAPITests(unittest.TestCase):
         self.assertEqual([x["id"] for x in self.get("?attention=balance&after=a").json()["items"]], ["c"])
         self.assertEqual(self.get("?attention=balance&status=pending").json()["items"], [])
 
+    def test_search_owner_read_only_and_pagination(self):
+        url = BASE + "/search"
+        self.assertEqual(self.client.post(url,json={"search":"Synthetic"}).status_code,401)
+        self.assertEqual(self.calls,0)
+        self.sql.commit()
+        self.sql.execute("PRAGMA query_only=ON")
+        result = self.client.post(url+"?attention=balance&limit=1",headers=self.headers,json={"search":"synthetic"})
+        self.assertEqual(result.status_code,200)
+        self.assertEqual([x["id"] for x in result.json()["items"]],["a"])
+        self.assertEqual(result.json()["next_after"],"a")
+        self.assertNotIn("secret-phone",result.text)
+        second = self.client.post(url+"?attention=balance&after=a",headers=self.headers,json={"search":"synthetic"})
+        self.assertEqual([x["id"] for x in second.json()["items"]],["c"])
+        self.enabled = False
+        self.assertEqual(self.client.post(url,headers=self.headers,json={"search":"synthetic"}).status_code,503)
+
+    def test_search_invalid_body_never_echoed_or_read(self):
+        for payload in ({"search":" "},{"search":"secret-marker"*100},{"search":["secret-marker"]},
+                        {"search":"secret-marker","extra":1},{"search":"a\x00"}):
+            response = self.client.post(BASE+"/search",headers=self.headers,json=payload)
+            self.assertEqual(response.status_code,422)
+            self.assertNotIn("secret-marker",response.text)
+        for raw in ("{secret-marker","x"*4097, "["*2000+"]"*2000):
+            response = self.client.post(BASE+"/search",headers=self.headers,content=raw)
+            self.assertEqual(response.status_code,422)
+            self.assertNotIn("secret-marker", response.text)
+        self.assertEqual(self.calls,0)
+
     def test_invalid_and_mutation(self):
         for suffix in ("?limit=101", "?status=other", "?attention=other", "/a/cycles?after=-1", "/a/cycles?after=99999999999"):
             self.assertEqual(self.get(suffix).status_code, 422)
