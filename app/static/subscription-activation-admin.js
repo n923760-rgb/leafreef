@@ -41,8 +41,8 @@
         label.append(input);el('activationDates').append(label);
       }
       status('راجع المواعيد المقترحة وعدّلها حسب اتفاق العميل.');
-    }catch{status('تعذّر تحميل اتفاق صالح لـ'+verb()+'.');}
-    finally{controls();}
+    }catch{if(current===serial)status('تعذّر تحميل اتفاق صالح لـ'+verb()+'.');}
+    finally{if(current===serial)controls();}
   }
   el('activationForm').addEventListener('input',event=>{if(event.target!==confirm)confirm.checked=false;controls();});
   confirm.addEventListener('change',controls);
@@ -51,8 +51,13 @@
     if(busy||(!pending&&(!preview||!confirm.checked)))return;
     if(!pending){
       if(!el('activationForm').reportValidity())return;
-      const dates=Array.from(el('activationDates').querySelectorAll('input'),n=>n.value).sort();
-      if(new Set(dates).size!==dates.length){status('اختر تاريخًا مختلفًا لكل توصيل.');return;}
+      const inputs=Array.from(el('activationDates').querySelectorAll('input'));
+      const seen=new Set();
+      for(const input of inputs){
+        if(seen.has(input.value)){confirm.checked=false;controls();status('اختر تاريخًا مختلفًا لكل توصيل.');input.focus();return;}
+        seen.add(input.value);
+      }
+      const dates=inputs.map(n=>n.value).sort();
       pending={id:preview.contract_id,base:endpoints[mode],body:{...(mode==='renewal'?{index:preview.index}:{}),dates,city_id:preview.city_id,address:el('activationAddress').value.trim(),confirmed:true}};
     }
     busy=true;controls();status('جارٍ '+verb()+'…');
