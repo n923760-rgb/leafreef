@@ -634,7 +634,7 @@ def main():
                         expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
                         expect(journey.locator('.journeyTiles li')).to_have_count(6)
                         expect(journey.locator('.journeyTiles svg')).to_have_count(6)
-                        expect(journey.get_by_role('listitem')).to_have_count(3)
+                        expect(journey.get_by_role('listitem')).to_have_count(6)
                         assert journey.evaluate("section => Boolean(section.compareDocumentPosition(document.getElementById('productsGrid')) & Node.DOCUMENT_POSITION_PRECEDING)")
                         expect(page.locator('#announcementTrack > span')).to_have_count(2)
                         assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر · استخدم كود الخصم: LEAF10'
