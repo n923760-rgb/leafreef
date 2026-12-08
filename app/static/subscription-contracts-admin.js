@@ -135,6 +135,46 @@
     el('subscriptionContractDetailTitle').textContent='فترات اشتراك '+c.customer_name;
     el('subscriptionContractDetailTitle').focus();loadCycles();
   }
+  function paymentState(c){
+    const values=[c.due_halalas,c.collected_halalas,c.remaining_halalas];
+    if(values.some(n=>!Number.isSafeInteger(n)||n<0)||c.due_halalas===0||
+       c.due_halalas-c.collected_halalas!==c.remaining_halalas)return null;
+    return c.remaining_halalas===0?'paid':c.collected_halalas===0?'unpaid':'partial';
+  }
+  function cycleProgress(c){
+    const group=node('div',undefined,'cycleDeliveryProgress');
+    const counts=[c.delivery_count,c.delivered_count,c.open_count,c.canceled_count];
+    if(counts.some(n=>!Number.isSafeInteger(n)||n<0||n>28)||
+       c.delivered_count+c.open_count+c.canceled_count!==c.delivery_count){
+      group.append(node('p','تقدم التوصيلات غير متاح','micro'));return group;
+    }
+    group.append(node('p','تم توصيل '+c.delivered_count+' من '+c.delivery_count+' شحنة'));
+    if(c.delivery_count>0){
+      const progress=node('progress');progress.max=c.delivery_count;progress.value=c.delivered_count;
+      progress.setAttribute('aria-label','الشحنات المسلّمة من إجمالي الشحنات المسجلة');
+      group.append(progress);
+    }
+    group.append(node('p','مفتوحة: '+c.open_count+' · ملغاة: '+c.canceled_count,'micro'));
+    return group;
+  }
+  function drawCycle(contract,c){
+    const card=node('article',undefined,'settingsCard subscriberCard subscriptionCycleCard');
+    const state=paymentState(c),heading=node('div',undefined,'subscriberHeading');
+    const badge=node('span',({paid:'محصّل بالكامل',partial:'محصّل جزئيًا',unpaid:'غير محصّل'})[state]||'الرصيد غير متاح','subscriberStatus cyclePaymentStatus');
+    badge.dataset.status=state||'unknown';
+    heading.append(node('h4','الدورة '+(c.index+1)),badge);
+    const amounts=node('dl',undefined,'subscriberAmounts');
+    for(const [title,value] of [['المستحق',c.due_halalas],['المحصل',c.collected_halalas],['المتبقي',c.remaining_halalas]]){
+      const metric=node('div');metric.append(node('dt',title,'micro'),node('dd',state?sar(value):'غير متاح'));amounts.append(metric);
+    }
+    card.append(heading,node('p',c.start_date+' — '+c.end_date+' (نهاية غير مشمولة)','micro'),
+      amounts,cycleProgress(c),action('عرض الشحنات ('+c.delivery_count+')',()=>loadDeliveries(contract,c)));
+    if(typeof window!=='undefined'&&window.leafreefCollection?.available()){
+      card.append(action('سجل الدفعات',()=>loadPayments(contract,c)));
+      if(state&&c.remaining_halalas>0)card.append(action('تسجيل دفعة',()=>window.leafreefCollection.open(contract,c)));
+    }
+    return card;
+  }
   async function loadCycles(cursor=null){
     if(!selected)return;
     const serial=++cycleRevision,contract=selected;
@@ -145,19 +185,7 @@
     try{
       const page=await call(base+'/'+encodeURIComponent(contract)+'/cycles?'+params);
       if(serial!==cycleRevision||selected!==contract||!root.open)return;
-      cycleList.replaceChildren(...page.items.map(c=>{
-        const card=node('article',undefined,'settingsCard');
-        card.append(node('h4','الدورة '+(c.index+1)),
-          node('p',c.start_date+' — '+c.end_date+' (نهاية غير مشمولة)','micro'),
-          node('p','مستحق: '+sar(c.due_halalas)+' · محصل: '+sar(c.collected_halalas)),
-          node('p','متبقي: '+sar(c.remaining_halalas)),
-          action('عرض الشحنات ('+c.delivery_count+')',()=>loadDeliveries(contract,c.id)));
-        if(typeof window!=='undefined'&&window.leafreefCollection?.available()){
-          card.append(action('سجل الدفعات',()=>loadPayments(contract,c.id)));
-          if(c.remaining_halalas>0)card.append(action('تسجيل دفعة',()=>window.leafreefCollection.open(contract,c)));
-        }
-        return card;
-      }));
+      cycleList.replaceChildren(...page.items.map(c=>drawCycle(contract,c)));
       status.textContent=page.items.length?'':'لا توجد دورات مسجلة.';
       cycleAfter=page.next_after;cycleNext.hidden=cycleAfter===null;
     }catch{
@@ -168,9 +196,9 @@
   async function loadPayments(contract,cycle){
     const serial=++deliveryRevision;deliveryList.textContent='جارٍ تحميل الدفعات…';
     try{
-      const result=await call('/api/admin/subscription-collection/'+encodeURIComponent(contract)+'/'+encodeURIComponent(cycle)+'/payments');
+      const result=await call('/api/admin/subscription-collection/'+encodeURIComponent(contract)+'/'+encodeURIComponent(cycle.id)+'/payments');
       if(serial!==deliveryRevision||selected!==contract||!root.open)return;
-      deliveryList.replaceChildren(node('h4','سجل دفعات الدورة'));
+      deliveryList.replaceChildren(node('h4','سجل دفعات الدورة '+(cycle.index+1)));
       if(!result.items.length)deliveryList.append(node('p','لا توجد دفعات مسجلة.'));
       for(const p of result.items)deliveryList.append(node('p',sar(p.amount_halalas)+' · '+p.created+' · '+p.id));
       if(result.truncated)deliveryList.append(node('p','يُعرض أحدث 100 دفعة فقط.'));
@@ -181,9 +209,9 @@
   async function loadDeliveries(contract,cycle){
     const serial=++deliveryRevision;deliveryList.textContent='جارٍ تحميل الشحنات…';
     try{
-      const rows=await call(base+'/'+encodeURIComponent(contract)+'/cycles/'+encodeURIComponent(cycle)+'/deliveries');
+      const rows=await call(base+'/'+encodeURIComponent(contract)+'/cycles/'+encodeURIComponent(cycle.id)+'/deliveries');
       if(serial!==deliveryRevision||selected!==contract||!root.open)return;
-      deliveryList.replaceChildren(node('h4','شحنات الدورة المختارة'));
+      deliveryList.replaceChildren(node('h4','شحنات الدورة '+(cycle.index+1)));
       if(!rows.length)deliveryList.append(node('p','لا توجد شحنات.'));
       for(const d of rows)deliveryList.append(node('p',d.date+' · '+label(d.status)));
     }catch{
