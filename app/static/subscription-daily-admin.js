@@ -10,6 +10,11 @@
   const delivery=el('subscriptionDailyDeliveryDetails'),copy=el('subscriptionDailyCopy');
   const copyStatus=el('subscriptionDailyCopyStatus');
   const PAGE_SIZE=25;
+  const filter=el('subscriptionDailyDeliveryFilter');
+  function filteredDeliveries(){
+    const mode=filter.value;
+    return (report?.deliveries||[]).filter(d=>mode==='overdue'?d.overdue:mode==='review'?d.requires_review:Object.hasOwn(labels,mode)?d.status===mode:true);
+  }
   let serial=0,report=null,prepPage=0,deliveryPage=0,deliveryEnabled=false;
   const operations=()=>typeof window==='undefined'?null:window.leafreefDeliveryOperations;
   const visible=()=>parent.open&&!parent.hidden&&root.open;
@@ -82,10 +87,10 @@
   }
   function renderDelivery(){
     if(!report)return;
-    const list=el('subscriptionDailyDeliveryRows'),rows=report.deliveries;
+    const list=el('subscriptionDailyDeliveryRows'),rows=filteredDeliveries();
     const [start,end]=pageInfo('Delivery',rows.length,deliveryPage);
     list.replaceChildren();
-    if(!rows.length)list.append(node('p','لا توجد شحنات مفتوحة.'));
+    if(!rows.length)list.append(node('p','لا توجد شحنات مطابقة للتصفية.'));
     for(const d of rows.slice(start,end)){
       const card=node('article',undefined,'subscriptionDailyRow'),desc=node('div');
       desc.append(node('strong',d.date+' · '+labels[d.status]),
@@ -152,6 +157,7 @@
   copy.addEventListener('click',copyReport);
   el('subscriptionDailyPrepPrev').addEventListener('click',()=>{if(report&&prepPage>0){--prepPage;renderPrep();}});
   el('subscriptionDailyPrepNext').addEventListener('click',()=>{if(report&&(prepPage+1)*PAGE_SIZE<report.preparation.length){++prepPage;renderPrep();}});
+  filter.addEventListener('change',()=>{deliveryPage=0;operations()?.reset();renderDelivery();});
   el('subscriptionDailyDeliveryPrev').addEventListener('click',()=>{if(report&&deliveryPage>0){--deliveryPage;renderDelivery();}});
-  el('subscriptionDailyDeliveryNext').addEventListener('click',()=>{if(report&&(deliveryPage+1)*PAGE_SIZE<report.deliveries.length){++deliveryPage;renderDelivery();}});
+  el('subscriptionDailyDeliveryNext').addEventListener('click',()=>{if(report&&(deliveryPage+1)*PAGE_SIZE<filteredDeliveries().length){++deliveryPage;renderDelivery();}});
 })();
