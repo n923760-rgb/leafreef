@@ -61,14 +61,25 @@ function qtyUI(p,inCart=false){
     `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`;
 }
 function categoryUI(){
-  const populatedCategoryIds = new Set(app.catalog.products.map(product => product.cat));
+  const populatedCategoryIds = new Set();
+  const categoryPhotos = new Map();
+  for (const product of app.catalog.products) {
+    populatedCategoryIds.add(product.cat);
+    if (product.image && !categoryPhotos.has(product.cat)) categoryPhotos.set(product.cat, product.image);
+  }
   const visibleCategories = app.catalog.categories.filter(category => populatedCategoryIds.has(category.id));
   if (app.category !== 'all' && !visibleCategories.some(category => category.id === app.category)) app.category = 'all';
   const cats = [{id:'all',name:'جميع المنتجات'}, ...visibleCategories];
   const categories=$('categories');
   const focused=document.activeElement?.closest?.('[data-category]');
   const focusedId=focused&&categories.contains(focused)?focused.dataset.category:null;
-  categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${c.id==='all'?'':`<span aria-hidden="true">${esc(c.emoji||'🌿')} </span>`}${esc(c.name)}</button>`).join('');
+  const categoryIcon = category => {
+    if (category.id === 'all') return '';
+    const photo = categoryPhotos.get(category.id);
+    if (photo) return `<img class="categoryThumb" src="${esc(photo)}" width="36" height="36" alt="" loading="lazy" decoding="async">`;
+    return `<span aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
+  };
+  categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${categoryIcon(c)}${esc(c.name)}</button>`).join('');
   if(focusedId){
     const target=Array.from(categories.querySelectorAll('[data-category]')).find(button=>button.dataset.category===focusedId)||categories.querySelector('[aria-pressed="true"]');
     target?.focus({preventScroll:true});

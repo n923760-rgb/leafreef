@@ -609,3 +609,36 @@
   cursor: pointer;
 }
 .storePage .clearCatalogSearch:focus-visible { outline: 2px solid var(--green); }
+
+/* The shopping introduction and catalog share one responsive column rhythm. */
+.storePage .landingHero {
+  column-gap: clamp(8px, 3vw, 32px);
+}
+.storePage .landingCopy h1 { text-wrap: balance; }
+.storePage .landingSubtitle { max-inline-size: 44ch; }
+.storePage .catalogHeading {
+  margin: 8px 0 0;
+  color: var(--green);
+  font-size: clamp(19px, 3vw, 26px);
+  line-height: 1.4;
+}
+.storePage .topCategories {
+  scroll-padding-inline: 8px;
+  overscroll-behavior-inline: contain;
+}
+.storePage .categoryChip .categoryThumb {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--surface);
+  object-fit: cover;
+}
+.storePage .categoryChip:has(.categoryThumb) { padding-inline-start: 4px; }
+.storePage .simpleResults { margin-block-start: 16px; }
+@media (min-width: 860px) {
+  .storePage .topCategories { flex-wrap: wrap; }
+  .storePage .landingHero:has(.landingMedia:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 30%);
+  }
+}
