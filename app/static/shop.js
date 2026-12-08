@@ -84,6 +84,7 @@ function productUI(){
   $('categoryNote').textContent=category?category.description:'منتجات مجهزة بأوزان مناسبة للاستخدام';
   $('resultCount').textContent=query?'نتائج البحث: '+matches.length:'';
   $('resultCount').hidden=!query;
+  $('clearCatalogSearch').hidden=!app.query;
   if(matches.length){
     $('productsGrid').innerHTML=matches.map(product=>renderProductCard(product,
       app.catalog.shop_active&&product.enabled&&product.price_halalas>0?qtyUI(product):''
@@ -377,6 +378,12 @@ document.addEventListener('click', event => {
   catalogStart.scrollIntoView({block: 'start', behavior: 'instant'});
 });
 document.addEventListener('click',e=>{const fit=e.target.closest('[data-fit-stock]');if(fit){fitCartStock(fit.dataset.fitStock);return;}const share=e.target.closest('[data-copy-product]');if(share){copyProductLink(share.dataset.copyProduct);return;}if(e.target.id==='saveCartChoice'){saveCartChoice();return;}const edit=e.target.closest('[data-edit-choice]');if(edit){editCartChoice(edit.dataset.editChoice);return;}if(e.target.id==='resetFilters'||e.target.id==='searchAllCategories'){app.category='all';if(e.target.id==='resetFilters'){app.query='';$('search').value='';}categoryUI();productUI();$('search').focus();return;}const detail=e.target.closest('[data-product]');if(detail){app.selection=null;showProduct(detail.dataset.product);}const remove=e.target.closest('[data-remove]');if(remove){delete app.cart[remove.dataset.remove];saveCart();cartUI();productUI();}if(e.target.id==='acceptCartPrices'){acceptCartPrices();return;}const btn=e.target.closest('button[data-delta]');if(btn)updateQty(btn.dataset.id,Number(btn.dataset.delta));});
+$('clearCatalogSearch').addEventListener('click',()=>{
+  app.query='';
+  $('search').value='';
+  productUI();
+  $('search').focus();
+});
 $('search').addEventListener('input',e=>{app.query=e.target.value;productUI();});$('basketCity').addEventListener('change',calcUI);
 $('openCart').onclick=showCart;$('mobileOpenCart').onclick=showCart;$('closeCart').onclick=closeCart;$('closeShade').onclick=closeCart;$('submitOrder').onclick=checkout;init();
 
