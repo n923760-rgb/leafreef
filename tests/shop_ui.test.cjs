@@ -488,3 +488,13 @@ test('a single authored package can be added directly from its card',async()=>{
   run("app.catalog.shop_active=false;productUI()");
   assert.doesNotMatch(node('productsGrid').innerHTML,/data-delta=/);
 });
+
+test('product detail labels unit price and explains unavailable selected package',async()=>{
+ const {node,run}=await fixture();
+ run("showProduct('onion')");
+ assert.match(node('customerProductContent').innerHTML,/سعر العبوة/);
+ assert.doesNotMatch(node('customerProductContent').innerHTML,/class="productAvailability"/);
+ run("app.catalog.products[0].options={stock:0};showProduct('onion')");
+ assert.match(node('customerProductContent').innerHTML,/هذه العبوة غير متاحة حاليًا/);
+ assert.doesNotMatch(node('customerProductContent').innerHTML,/data-delta="1"/);
+});
