@@ -13,6 +13,14 @@
   }
   function controls(){
     const n=halalas(amount.value);
+    const hint=el('collectionAmountHint');
+    let message='';
+    if(selected&&!pending){
+      if(!n)message='أدخل مبلغًا موجبًا بالريال، بمنزلتين عشريتين على الأكثر.';
+      else if(n>selected.remaining)message='المبلغ أكبر من المتبقي: '+money(selected.remaining)+' ر.س';
+      else message='المتبقي بعد تسجيل الدفعة: '+money(selected.remaining-n)+' ر.س';
+    }
+    if(hint.textContent!==message)hint.textContent=message;
     fields.disabled=busy||!!pending||!selected;
     save.disabled=busy||(!pending&&(!selected||!confirm.checked||!n||n>selected.remaining));
     save.textContent=pending?'إعادة محاولة تسجيل نفس الدفعة':'تسجيل المبلغ المستلم';
