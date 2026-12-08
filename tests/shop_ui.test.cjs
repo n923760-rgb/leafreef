@@ -473,3 +473,18 @@ test('basket shows the configured product minimum independently of delivery fees
  run("updateQty('onion',1)");assert.equal(node('continueCheckout').disabled,false);
  run('app.catalog.minimum_halalas=0;calcUI()');assert.equal(node('basketMinimumTarget').hidden,true);
 });
+
+test('a single authored package can be added directly from its card',async()=>{
+  const {node,run}=await fixture();
+  run(`const product=app.catalog.products[0];
+    product.price_halalas=0;
+    product.options={package_mode:'explicit',variants:[{id:'box',name:'صغيرة',enabled:true,weight:250,price_halalas:800,stock:1}]};
+    productUI();`);
+  assert.match(node('productsGrid').innerHTML,/data-id="onion\|box\|" data-delta="1"/);
+  run("updateQty('onion|box|',1)");
+  assert.equal(run("storedQty('onion|box|')"),1);
+  assert.equal(run("subtotal()"),800);
+  assert.match(node('productsGrid').innerHTML,/وصلت للكمية المتاحة/);
+  run("app.catalog.shop_active=false;productUI()");
+  assert.doesNotMatch(node('productsGrid').innerHTML,/data-delta=/);
+});
