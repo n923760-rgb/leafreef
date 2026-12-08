@@ -82,7 +82,8 @@ function productUI(){
   const matches=searchCatalogProducts(candidates,app.catalog.categories,query);
   $('categoryTitle').textContent=category?category.name:'جميع المنتجات';
   $('categoryNote').textContent=category?category.description:'منتجات مجهزة بأوزان مناسبة للاستخدام';
-  $('resultCount').textContent='';
+  $('resultCount').textContent=query?'نتائج البحث: '+matches.length:'';
+  $('resultCount').hidden=!query;
   if(matches.length){
     $('productsGrid').innerHTML=matches.map(product=>renderProductCard(product,
       app.catalog.shop_active&&product.enabled&&product.price_halalas>0?qtyUI(product):''
