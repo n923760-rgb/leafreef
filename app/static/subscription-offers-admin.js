@@ -8,6 +8,12 @@
   let doc=null,busy=false,dirty=false,choices=[],cities=[];
   let visiblePlanIds;
   const status=message=>{el('subscriptionOffersStatus').textContent=message;};
+  const deliveryLimit=cadence=>cadence==='weekly'?7:28;
+  function legacyDeliveryAllowed(plan,previous){
+    return plan.cadence==='monthly'&&previous?.cadence==='monthly'&&
+      previous.deliveries>deliveryLimit(previous.cadence)&&
+      (sameValue(plan,previous)||sameValue(plan,{...previous,enabled:false}));
+  }
   async function loadVisiblePlans(){
     try{
       const catalog=await call('/api/catalog');
@@ -47,6 +53,7 @@
     const section=row.querySelector('[data-rotation]');
     const list=row.querySelector('[data-delivery-menus]');
     const deliveries=row.querySelector('[data-field=deliveries]');
+    const cadence=row.querySelector('[data-field=cadence]');
     const add=row.querySelector('[data-add-menu]');
     function appendMenu(lines){
       const menu=document.createElement('details');
@@ -69,11 +76,12 @@
     function sync(){
       section.hidden=!enabled.checked;
       section.disabled=!enabled.checked;
-      add.disabled=list.children.length>=Number(deliveries.value)||list.children.length>=31;
+      add.disabled=list.children.length>=Math.min(Number(deliveries.value),deliveryLimit(cadence.value));
       row.querySelector('[data-remove-menu]').disabled=!list.lastElementChild;
     }
     enabled.addEventListener('change',sync);
     deliveries.addEventListener('input',sync);
+    cadence.addEventListener('change',sync);
     add.onclick=()=>{
       const menu=appendMenu([]);
       menu.open=true;dirty=true;
@@ -152,7 +160,7 @@
     const rateFormat=new Intl.NumberFormat('ar-SA',{style:'percent',maximumFractionDigits:1});
     function refreshContribution(){
       const valid=[price,deliveries,count,...costs].every(input=>input.value!==''&&input.validity.valid) &&
-        (cadence.value!=='weekly'||deliveries.valueAsNumber<=7);
+        deliveries.valueAsNumber<=deliveryLimit(cadence.value);
       results.hidden=!valid;
       state.hidden=valid;
       if(!valid)return;
@@ -196,6 +204,7 @@
       '<label>محتويات الباقة وتفاصيلها<textarea data-field="description" maxlength="400" required></textarea>'+
       '<label>الفترة<select data-field="cadence"><option value="weekly">أسبوعية</option><option value="monthly">شهرية</option></select></label>'+
       '<label>عدد التوصيلات في الفترة<input data-field="deliveries" type="number" min="1" max="31" step="1" required></label>'+
+      '<p class="micro" data-delivery-limit aria-live="polite"></p>'+
       '<label>إجمالي السعر (ر.س)<input data-field="price_halalas" type="number" min="0.01" max="10000" step="0.01" required></label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="delivery_included"> السعر شامل التوصيل</label>'+
       '<label class="inlineOption"><input type="checkbox" data-field="enabled"> إظهار الباقة</label>'+
@@ -222,6 +231,26 @@
     }
     const editor=row.querySelector('[data-plan-editor]');
     const summary=row.querySelector('[data-plan-summary]');
+    const cadenceControl=row.querySelector('[data-field=cadence]');
+    const deliveryControl=row.querySelector('[data-field=deliveries]');
+    const deliveryHint=row.querySelector('[data-delivery-limit]');
+    deliveryHint.id='delivery-limit-'+plan.id;
+    deliveryControl.setAttribute('aria-describedby',deliveryHint.id);
+    function refreshDeliveryLimit(){
+      const limit=deliveryLimit(cadenceControl.value);
+      const count=Number(deliveryControl.value);
+      const previous=doc?.offers.plans.find(item=>item.id===plan.id);
+      const legacy=previous?.cadence==='monthly'&&cadenceControl.value==='monthly'&&
+        previous.deliveries>limit&&previous.deliveries===count;
+      deliveryControl.setAttribute('aria-invalid',String(count>limit&&!legacy));
+      const message='الحد الأقصى '+limit+(limit===7?' توصيلات':' توصيلة')+' في الفترة.';
+      const next=legacy?message+' باقة قديمة: يمكن إبقاؤها دون تغيير أو إيقافها، ويجب تصحيح العدد قبل تعديلها.':
+        count>limit?message+' قلّل عدد التوصيلات قبل الحفظ.':message;
+      if(deliveryHint.textContent!==next)deliveryHint.textContent=next;
+    }
+    row.addEventListener('input',refreshDeliveryLimit);
+    row.addEventListener('change',refreshDeliveryLimit);
+    refreshDeliveryLimit();
     function refreshPlanSummary(){
       const name=row.querySelector('[data-field=name]').value.trim()||'باقة جديدة';
       const cadence=row.querySelector('[data-field=cadence]').value==='weekly'?'أسبوعية':'شهرية';
@@ -290,11 +319,20 @@
     }
     return true;
   }
-  function validPlanStructure(row){
+  function validPlanStructure(row,allowLegacy=true){
     const cadence=row.querySelector('[data-field=cadence]');
     const deliveries=row.querySelector('[data-field=deliveries]');
-    if(cadence.value==='weekly'&&Number(deliveries.value)>7){
-      status('الباقة الأسبوعية تسمح بسبعة توصيلات كحد أقصى.');revealControl(deliveries);return false;
+    if(Number(deliveries.value)>deliveryLimit(cadence.value)){
+      const previous=doc?.offers.plans.find(item=>item.id===row.dataset.planId);
+      let allowed=false;
+      if(allowLegacy&&previous){
+        try{allowed=legacyDeliveryAllowed(readPlan(row),previous);}catch{}
+      }
+      if(!allowed){
+        status(cadence.value==='weekly'?'الباقة الأسبوعية تسمح بسبعة توصيلات كحد أقصى.':
+          'الباقة الشهرية تسمح بـ 28 توصيلة كحد أقصى. صحّح العدد قبل الحفظ.');
+        revealControl(deliveries);return false;
+      }
     }
     if(row.querySelector('[data-restrict-cities]').checked&&!row.querySelector('[data-plan-cities] input:checked')){
       status('اختر مدينة واحدة على الأقل للباقة.');
@@ -387,7 +425,7 @@
   }
   function duplicatePlan(row){
     if(list.children.length>=20){status('يمكن إضافة 20 باقة كحد أقصى.');return;}
-    if(!validControls(row)||!validPlanStructure(row))return;
+    if(!validControls(row)||!validPlanStructure(row,false))return;
     const plan=readPlan(row);
     const name='نسخة من '+[...plan.name].slice(0,72).join('');
     const copy=planRow({...plan,id:crypto.randomUUID(),name,enabled:false},row);
@@ -442,7 +480,7 @@
   };
   el('subscriptionOffersSave').onclick=async()=>{
     if(busy||!doc)return;
-    if(!validControls(fields)||!Array.from(list.children).every(validPlanStructure))return;
+    if(!validControls(fields)||!Array.from(list.children).every(row=>validPlanStructure(row)))return;
     let plans;
     try{plans=Array.from(list.children,readPlan);}
     catch{status('تعذّر قراءة محتويات الباقة. راجع المنتجات المختارة وحاول مرة أخرى.');return;}
