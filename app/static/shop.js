@@ -121,11 +121,14 @@ function calcUI(){
   $('basketShipping').textContent=fee===null?'يُحدد باختيار المدينة':money(fee);
   $('shipping').textContent=fee===null?'اختر المدينة':money(fee);
   $('basketGrandTotal').textContent=$('grandTotal').textContent=totalLabel;
-  const remaining=(app.catalog.minimum_halalas||0)-base;
+  const minimum=app.catalog.minimum_halalas||0;
+  const remaining=minimum-base;
+  $('basketMinimumTarget').textContent=minimum>0?'الحد الأدنى للمنتجات: '+money(minimum):'';
+  $('basketMinimumTarget').hidden=minimum<=0;
   const minimumNote=$('minimumNote');
   minimumNote.classList.toggle('minimumGap',remaining>0);
   minimumNote.textContent=remaining>0?'متبقي '+money(remaining)+' للوصول إلى الحد الأدنى للطلب.':
-    fee===null?'اختر المدينة لمعرفة الإجمالي مع التوصيل.':'الإجمالي يشمل رسوم التوصيل للمدينة المختارة.';
+    !n?'أضف منتجات إلى السلة.':fee===null?'اختر المدينة لمعرفة الإجمالي مع التوصيل.':'الإجمالي يشمل رسوم التوصيل للمدينة المختارة.';
   $('continueCheckout').disabled=!n||remaining>0||!app.catalog.shop_active||cartBlocked()||couponState.busy;
   $('cartCount').textContent=n;
   if($('basketBar'))$('basketBar').hidden=!n;
