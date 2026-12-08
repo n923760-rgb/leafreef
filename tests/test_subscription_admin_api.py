@@ -49,7 +49,7 @@ class SubscriptionAdminAPITests(unittest.TestCase):
         return self.client.get(BASE + suffix, headers=self.headers)
 
     def test_auth_before_reads(self):
-        for suffix in ("", "/availability", "/a/cycles", "/a/cycles/x/deliveries"):
+        for suffix in ("", "?attention=balance", "/availability", "/a/cycles", "/a/cycles/x/deliveries"):
             self.assertEqual(self.client.get(BASE + suffix).status_code, 401)
         self.assertEqual(self.calls, 0)
 
@@ -76,8 +76,16 @@ class SubscriptionAdminAPITests(unittest.TestCase):
         self.assertNotIn("secret-address", response.text)
         self.assertEqual(self.get("/b/cycles/x/deliveries").json(), [])
 
+    def test_attention_filter(self):
+        result = self.get("?attention=balance&limit=1")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual([x["id"] for x in result.json()["items"]], ["a"])
+        self.assertEqual(result.json()["next_after"], "a")
+        self.assertEqual([x["id"] for x in self.get("?attention=balance&after=a").json()["items"]], ["c"])
+        self.assertEqual(self.get("?attention=balance&status=pending").json()["items"], [])
+
     def test_invalid_and_mutation(self):
-        for suffix in ("?limit=101", "?status=other", "/a/cycles?after=-1", "/a/cycles?after=99999999999"):
+        for suffix in ("?limit=101", "?status=other", "?attention=other", "/a/cycles?after=-1", "/a/cycles?after=99999999999"):
             self.assertEqual(self.get(suffix).status_code, 422)
         self.assertEqual(self.client.post(BASE, headers=self.headers).status_code, 405)
         self.assertEqual(self.calls, 0)

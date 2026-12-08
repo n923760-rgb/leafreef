@@ -67,6 +67,16 @@
     }
     return card;
   }
+  const attentionFilter=el('subscriptionAttentionFilter'),statusFilter=el('subscriptionContractFilter');
+  const attentionLabels={balance:'مبالغ متبقية',renewal_due:'تجديد خلال 7 أيام',
+    renewal_overdue:'تجاوزت موعد التجديد',deliveries_today:'توصيلات اليوم المفتوحة'};
+  function summaryShortcut(key){
+    const target={contracts_with_balance:'balance',renewal_due:'renewal_due',
+      renewal_overdue:'renewal_overdue',open_deliveries_today:'deliveries_today'}[key];
+    if(target){statusFilter.value='';attentionFilter.value=target;attentionFilter.focus();}
+    else{attentionFilter.value='';statusFilter.value=key;statusFilter.focus();}
+    void loadContracts();
+  }
   async function loadSummary(serial){
     const metrics=el('subscriptionSummaryMetrics'),status=el('subscriptionSummaryStatus');
     if(!metrics||!status)return;
@@ -85,11 +95,10 @@
         const item=node('div',undefined,'settingsCard'+(financial?' subscriptionFinancialMetric':''));
         const value=node('dd',financial?sar(summary[key]):String(summary[key]));
         item.append(node('dt',label,'micro'),value);
-        if(['active','pending','paused'].includes(key)){
-          const link=action('عرض '+label,()=>{
+        if(['active','pending','paused','contracts_with_balance','renewal_due','renewal_overdue','open_deliveries_today'].includes(key)){
+          const link=action(key==='open_deliveries_today'?'عرض المشتركين لتوصيلات اليوم':'عرض '+label,()=>{
             if(!root.open||root.hidden)return;
-            const filter=el('subscriptionContractFilter');
-            filter.value=key;filter.focus();void loadContracts();
+            summaryShortcut(key);
           },'textButton subscriptionMetricAction');
           value.append(link);
         }
@@ -107,12 +116,14 @@
     const params=new URLSearchParams({limit:'15'});
     const filter=el('subscriptionContractFilter').value;
     if(filter)params.set('status',filter);
+    const attention=attentionFilter.value;
+    if(Object.hasOwn(attentionLabels,attention))params.set('attention',attention);
     if(cursor)params.set('after',cursor);
     try{
       const page=await call(base+'?'+params);
       if(serial!==revision||!root.open)return;
       list.replaceChildren(...page.items.map(drawContract));
-      status.textContent=page.items.length?'':'لا توجد اشتراكات مطابقة.';
+      status.textContent=page.items.length?(Object.hasOwn(attentionLabels,attention)?'نتائج المتابعة: '+attentionLabels[attention]:''):'لا توجد اشتراكات مطابقة.';
       after=page.next_after;next.hidden=!after;
     }catch{
       if(serial!==revision)return;
@@ -185,7 +196,8 @@
       el('subscriptionSummaryMetrics')?.replaceChildren();
       if(el('subscriptionSummaryStatus'))el('subscriptionSummaryStatus').textContent='';}
   });
-  el('subscriptionContractFilter').addEventListener('change',()=>loadContracts());
+  statusFilter.addEventListener('change',()=>loadContracts());
+  attentionFilter.addEventListener('change',()=>loadContracts());
   el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
   next.addEventListener('click',()=>{if(after)loadContracts(after);});
   cycleNext.addEventListener('click',()=>{if(cycleAfter!==null)loadCycles(cycleAfter);});

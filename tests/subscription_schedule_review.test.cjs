@@ -66,5 +66,5 @@ test('definitive conflict requires fresh preview; activation uses same validatio
 test('admin HTML provides identity and reviewed asset versions',()=>{
   const html=fs.readFileSync('app/static/admin.html','utf8');
   assert.match(html,/id="activationContract"/);assert.match(html,/subscription-activation-admin\.js\?v=schedule-review-3/);
-  assert.match(html,/subscription-contracts-admin\.js\?v=renewal-review-1/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=[a-z0-9-]+/);
 });

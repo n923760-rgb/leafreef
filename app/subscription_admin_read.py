@@ -4,6 +4,8 @@ Use a trusted PostgreSQL connection with the application schema selected and
 tuple rows. No schema installation, state transition, payment or PII logging.
 """
 import re
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from .subscription_lifecycle import remaining_balance
 from .subscription_snapshots import PlanDraft, decode_agreement
 
@@ -22,7 +24,8 @@ def _page_limit(limit):
     return limit
 
 
-def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25):
+def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
+                   attention=None, today=None):
     """Return bounded owner-only summaries using stable ID keyset pagination.
 
     Financial totals include only persisted cycles, regardless of contract
@@ -40,6 +43,35 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25)
         if value is not None:
             filters.append(column + (">%s" if column == "c.id" else "=%s"))
             params.append(_identifier(value))
+    if attention is not None:
+        if not isinstance(attention, str) or attention not in (
+                "balance", "renewal_due", "renewal_overdue", "deliveries_today"):
+            raise ValueError("Invalid subscription attention filter")
+        if attention == "balance":
+            filters.append("""EXISTS (
+                SELECT 1 FROM subscription_cycles cy WHERE cy.contract_id=c.id
+                AND cy.due_halalas>COALESCE((SELECT SUM(p.amount_halalas)
+                    FROM subscription_payments p WHERE p.cycle_id=cy.id),0))""")
+        else:
+            today = today if today is not None else datetime.now(ZoneInfo("Asia/Riyadh")).date()
+            if type(today) is not date:
+                raise ValueError("Invalid attention date")
+            if attention == "deliveries_today":
+                filters.append("""EXISTS (
+                    SELECT 1 FROM subscription_deliveries d
+                    JOIN subscription_cycles cy ON cy.id=d.cycle_id
+                    WHERE cy.contract_id=c.id AND d.delivery_date=%s
+                    AND d.status IN ('scheduled','preparing','delivering'))""")
+                params.append(today.isoformat())
+            else:
+                filters.append("c.status='active'")
+                latest = "(SELECT MAX(cy.end_date) FROM subscription_cycles cy WHERE cy.contract_id=c.id)"
+                if attention == "renewal_due":
+                    filters.append(latest + " BETWEEN %s AND %s")
+                    params.extend((today.isoformat(), (today + timedelta(days=7)).isoformat()))
+                else:
+                    filters.append(latest + " < %s")
+                    params.append(today.isoformat())
     where = "WHERE " + " AND ".join(filters) if filters else ""
     params.append(limit + 1)
     rows = conn.execute(
