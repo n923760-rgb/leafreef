@@ -4,6 +4,7 @@ Use a trusted PostgreSQL connection with the application schema selected and
 tuple rows. No schema installation, state transition, payment or PII logging.
 """
 import re
+from unicodedata import category
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from .subscription_lifecycle import remaining_balance
@@ -24,8 +25,16 @@ def _page_limit(limit):
     return limit
 
 
+def normalize_search(value):
+    if (not isinstance(value, str) or len(value) > 100
+            or any(category(ch) in ("Cc", "Cs") for ch in value)
+            or not value.strip()):
+        raise ValueError("Invalid subscription search")
+    return value.strip()
+
+
 def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
-                   attention=None, today=None):
+                   attention=None, today=None, search=None):
     """Return bounded owner-only summaries using stable ID keyset pagination.
 
     Financial totals include only persisted cycles, regardless of contract
@@ -43,6 +52,12 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
         if value is not None:
             filters.append(column + (">%s" if column == "c.id" else "=%s"))
             params.append(_identifier(value))
+    if search is not None:
+        term = normalize_search(search)
+        # Treat SQL wildcards literally, and never interpolate user input.
+        literal = term.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        filters.append("(LOWER(u.name) LIKE LOWER(%s) ESCAPE '!' OR c.id=%s)")
+        params.extend(("%" + literal + "%", term))
     if attention is not None:
         if not isinstance(attention, str) or attention not in (
                 "balance", "renewal_due", "renewal_overdue", "deliveries_today"):
