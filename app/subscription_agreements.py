@@ -4,6 +4,15 @@ from typing import Literal
 import re
 
 
+def recurring_delivery_limit(cadence: Literal["weekly", "monthly"]) -> int:
+    """Maximum daily deliveries that fit every cycle, including February."""
+    if cadence == "weekly":
+        return 7
+    if cadence == "monthly":
+        return 28
+    raise ValueError("Invalid cadence")
+
+
 @dataclass(frozen=True, slots=True)
 class AgreementTerms:
     plan_id: str
@@ -22,7 +31,7 @@ class AgreementTerms:
         if self.cadence not in ("weekly", "monthly"):
             raise ValueError("Invalid cadence")
         # Every monthly cycle must be schedulable, including February.
-        limit = 7 if self.cadence == "weekly" else 28
+        limit = recurring_delivery_limit(self.cadence)
         if type(self.deliveries) is not int or not 1 <= self.deliveries <= limit:
             raise ValueError("Invalid recurring delivery count")
         if type(self.price_halalas) is not int or not 1 <= self.price_halalas <= 1000000:
@@ -37,3 +46,4 @@ class AgreementTerms:
     @property
     def total_halalas(self):
         return self.price_halalas + self.deliveries * self.delivery_fee_halalas
+
