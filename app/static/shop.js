@@ -82,7 +82,8 @@ function productUI(){
   const matches=searchCatalogProducts(candidates,app.catalog.categories,query);
   $('categoryTitle').textContent=category?category.name:'جميع المنتجات';
   $('categoryNote').textContent=category?category.description:'منتجات مجهزة بأوزان مناسبة للاستخدام';
-  $('resultCount').textContent='';
+  $('resultCount').textContent=query?'نتائج البحث: '+matches.length:'';
+  $('resultCount').hidden=!query;
   if(matches.length){
     $('productsGrid').innerHTML=matches.map(product=>renderProductCard(product,
       app.catalog.shop_active&&product.enabled&&product.price_halalas>0?qtyUI(product):''
@@ -276,7 +277,7 @@ function showProduct(id){const p=toProduct(id);if(!p)return;
   const singlePackage=packages.length===1?packages[0]:null;
   const singlePackageLabel=singlePackage?[packageDisplayName(singlePackage),weightLabel(singlePackage.weight,p.unit)].filter(Boolean).join(' · '):'';
   const priceLabel=selected?.modifier_ids.length?'سعر العبوة بعد التجهيز':'';
-  $('customerProductContent').innerHTML=`${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}">`:`<div class="detailEmoji">${esc(p.emoji)}</div>`}<h2 id="customerProductTitle">${esc(p.name)}</h2><button type="button" class="textButton shareProduct" data-copy-product="${esc(p.id)}" aria-label="نسخ رابط ${esc(p.name)}"><span class="shareIcon" aria-hidden="true">↗</span><span class="shareText">نسخ رابط المنتج</span></button>${singlePackage?`<p class="weightLabel">${esc(singlePackageLabel)} / عبوة</p>`:''}<p>${esc(p.description||'الصور توضيحية.')}</p>${controls}<div class="pBottom"><div class="priceBlock">${priceLabel?`<small>${priceLabel}</small>`: ''}<strong class="price">${selected?.price_halalas>0?money(selected.price_halalas):'السعر غير محدد'}</strong>${(()=>{const q=selected?storedQty(selected.id):0;return q>1?`<span class="lineTotal">الإجمالي ${money(selected.price_halalas*q)}</span>`:'';})()}</div>${cartEditingKey?'<p id="cartChoiceError" class="optionError" role="alert" hidden></p>':''}${ok?(cartEditingKey?'<button type="button" class="button primary" id="saveCartChoice">حفظ الاختيارات</button>':qtyUI(selected)):''}</div>`;
+  $('customerProductContent').innerHTML=`${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}">`:`<div class="detailEmoji">${esc(p.emoji)}</div>`}<h2 id="customerProductTitle">${esc(p.name)}</h2><button type="button" class="textButton shareProduct" data-copy-product="${esc(p.id)}" aria-label="نسخ رابط ${esc(p.name)}"><span class="shareIcon" aria-hidden="true">↗</span><span class="shareText">نسخ رابط المنتج</span></button>${singlePackage?`<p class="weightLabel">${esc(singlePackageLabel)} / عبوة</p>`:''}<p>${esc(p.description||'الصور توضيحية.')}</p>${controls}<div class="pBottom"><div class="priceBlock">${priceLabel?`<small>${priceLabel}</small>`: ''}<strong class="price">${selected?.price_halalas>0?money(selected.price_halalas):'السعر غير محدد'}</strong>${(()=>{const q=selected?(cartEditingKey?storedQty(cartEditingKey):storedQty(selected.id)):0;return q>0&&cartEditingKey?`<span class="lineTotal">إجمالي العبوات المعدّلة (${q}): ${money(selected.price_halalas*q)}</span>`:q>1?`<span class="lineTotal">الإجمالي ${money(selected.price_halalas*q)}</span>`:'';})()}</div>${cartEditingKey?'<p id="cartChoiceError" class="optionError" role="alert" hidden></p>':''}${ok?(cartEditingKey?'<button type="button" class="button primary" id="saveCartChoice">حفظ الاختيارات</button>':qtyUI(selected)):''}</div>`;
   if(!$('customerProduct').open){productReturnFocus={pid:p.id,kind:productButtonKind(document.activeElement),trigger:document.activeElement};$('customerProduct').showModal();}
 }
 // Identify the opener button kind (name vs photo) so focus returns to the same
