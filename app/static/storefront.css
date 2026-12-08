@@ -593,3 +593,19 @@
 
 /* Search sets the hidden attribute when the query is cleared. */
 .storePage #resultCount:not([hidden]) { display: inline-block; }
+
+.storePage .searchBox input { flex: 1 1 0%; min-width: 0; }
+.storePage .searchBox input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.storePage .clearCatalogSearch:not([hidden]) {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  background: var(--pale);
+  color: var(--green);
+  font: inherit;
+  cursor: pointer;
+}
+.storePage .clearCatalogSearch:focus-visible { outline: 2px solid var(--green); }
