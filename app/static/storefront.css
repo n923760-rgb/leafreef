@@ -529,8 +529,12 @@
 .orderingShortcut { text-underline-offset: .25em; }
 #storeOrderHeading { scroll-margin-block-start: 9rem; }
 @media (max-width: 640px) {
-  .landingHero { grid-template-areas: "copy photo" "links links"; }
+  .landingHero { grid-template-areas: "copy photo" "links links"; padding: 10px; row-gap: 4px; column-gap: 8px; }
+  .landingHero h1 { font-size: clamp(20px, 5vw, 24px); }
   .landingCopy { align-self: center; }
+  .storeQuickLinks { gap: 4px; }
+  .storeQuickLinks a { font-size: 14px; padding-inline: 8px; }
+  .storeQuickLinks .orderingShortcut { padding-inline: 4px; }
 }
 @media (min-width: 860px) {
   .storePage .productsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
