@@ -7,7 +7,10 @@
   let ready=false,busy=false,selected=null,pending=null,uncertain=false;
   const status=t=>{el('collectionStatus').textContent=t;};
   function halalas(value){
-    if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(value))return null;
+    // Decimal separator only: grouping, signs, exponent notation and rounding are not accepted.
+    value=value.replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660))
+      .replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6f0)).replace(/٫/g,'.');
+    if(value!==value.trim()||!/^\d{1,7}(?:\.\d{1,2})?$/.test(value))return null;
     const [whole,fraction='']=value.split('.');
     return Number(whole)*100+Number(fraction.padEnd(2,'0'));
   }
@@ -16,7 +19,7 @@
     const hint=el('collectionAmountHint');
     let message='';
     if(selected&&!pending){
-      if(!n)message='أدخل مبلغًا موجبًا بالريال، بمنزلتين عشريتين على الأكثر.';
+      if(!n)message='أدخل مبلغًا موجبًا بالريال (مثل ٢٥٫٥٠ أو 25.50)، دون فواصل آلاف.';
       else if(n>selected.remaining)message='المبلغ أكبر من المتبقي: '+money(selected.remaining)+' ر.س';
       else message='المتبقي بعد تسجيل الدفعة: '+money(selected.remaining-n)+' ر.س';
     }
