@@ -54,10 +54,13 @@
     for(const [title,value] of [['المستحق',c.scheduled_due_halalas],['المحصل',c.collected_halalas],['المتبقي',c.remaining_halalas]]){
       const metric=node('div');metric.append(node('dt',title,'micro'),node('dd',sar(value)));amounts.append(metric);
     }
+    const reference=node('p','مرجع الاشتراك: ','micro subscriberReference');
+    reference.append(node('bdi',c.id));
     card.append(heading,node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')),
+      reference,node('p','عدد الفترات المسجلة: '+(Number.isSafeInteger(c.cycle_count)&&c.cycle_count>=0?c.cycle_count:'غير متاح'),'micro'),
       node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),amounts,
       node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'subscriberDelivery micro'),
-      action('عرض فترات الاشتراك',()=>openCycles(c),'button secondary'));
+      action('سجل الاشتراك والفترات',()=>openCycles(c),'button secondary'));
     if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id,c.customer_name)));
     if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id,c.customer_name)));
     if(statusReady){
@@ -68,9 +71,13 @@
     return card;
   }
   const attentionFilter=el('subscriptionAttentionFilter'),statusFilter=el('subscriptionContractFilter');
+  const searchInput=el('subscriptionContractSearch');
+  let activeSearch='';
+  function resetSearch(){activeSearch='';searchInput.value='';}
   const attentionLabels={balance:'مبالغ متبقية',renewal_due:'تجديد خلال 7 أيام',
     renewal_overdue:'تجاوزت موعد التجديد',deliveries_today:'توصيلات اليوم المفتوحة'};
   function summaryShortcut(key){
+    resetSearch();
     const target={contracts_with_balance:'balance',renewal_due:'renewal_due',
       renewal_overdue:'renewal_overdue',open_deliveries_today:'deliveries_today'}[key];
     if(target){statusFilter.value='';attentionFilter.value=target;attentionFilter.focus();}
@@ -120,10 +127,11 @@
     if(Object.hasOwn(attentionLabels,attention))params.set('attention',attention);
     if(cursor)params.set('after',cursor);
     try{
-      const page=await call(base+'?'+params);
+      const searching=Boolean(activeSearch);
+      const page=searching?await call(base+'/search?'+params,'POST',{search:activeSearch}):await call(base+'?'+params);
       if(serial!==revision||!root.open)return;
       list.replaceChildren(...page.items.map(drawContract));
-      status.textContent=page.items.length?(Object.hasOwn(attentionLabels,attention)?'نتائج المتابعة: '+attentionLabels[attention]:''):'لا توجد اشتراكات مطابقة.';
+      status.textContent=page.items.length?(searching?'نتائج البحث'+(Object.hasOwn(attentionLabels,attention)?' · '+attentionLabels[attention]:''):(Object.hasOwn(attentionLabels,attention)?'نتائج المتابعة: '+attentionLabels[attention]:'')):'لا توجد اشتراكات مطابقة.';
       after=page.next_after;next.hidden=!after;
     }catch{
       if(serial!==revision)return;
@@ -220,9 +228,22 @@
   }
   root.addEventListener('toggle',()=>{
     if(root.open&&!root.hidden)loadContracts();
-    else{++revision;clearDetail();list.replaceChildren();next.hidden=true;el('subscriptionContractStatus').textContent='';
+    else{++revision;resetSearch();clearDetail();list.replaceChildren();next.hidden=true;el('subscriptionContractStatus').textContent='';
       el('subscriptionSummaryMetrics')?.replaceChildren();
       if(el('subscriptionSummaryStatus'))el('subscriptionSummaryStatus').textContent='';}
+  });
+  el('subscriptionContractSearchForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!root.open||root.hidden)return;
+    const term=searchInput.value.trim();
+    if(!term||Array.from(term).length>100||/[\u0000-\u001f\u007f-\u009f]/u.test(term)){
+      el('subscriptionContractStatus').textContent='أدخل عبارة بحث صالحة.';
+      searchInput.focus();return;
+    }
+    activeSearch=term;void loadContracts();
+  });
+  el('subscriptionContractSearchClear').addEventListener('click',()=>{
+    resetSearch();if(root.open&&!root.hidden){void loadContracts();searchInput.focus();}
   });
   statusFilter.addEventListener('change',()=>loadContracts());
   attentionFilter.addEventListener('change',()=>loadContracts());
