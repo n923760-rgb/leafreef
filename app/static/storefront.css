@@ -650,3 +650,17 @@
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* Shared shopping surface treatment: product choices and basket summary. */
+.storePage .customerProduct{border-radius:var(--ui-radius);border-color:var(--line)}
+.storePage .customerProduct .choiceCard{border-radius:var(--ui-control-radius);border-color:var(--line);min-height:48px;overflow-wrap:anywhere}
+.storePage .customerProduct .choiceCard:has(input:checked){border-color:var(--green);background:var(--pale)}
+.storePage .customerProduct .choiceCard:has(input:focus-visible){outline:2px solid var(--green);outline-offset:2px}
+.storePage .customerProduct .choiceCard.choiceUnavailable{opacity:.65}
+.storePage .customerProduct .pBottom{background:var(--paper);border-radius:var(--ui-control-radius);padding:12px;gap:12px;flex-wrap:wrap}
+.storePage .customerProduct .productAvailability{color:var(--text);background:var(--paper);padding:10px;border-radius:var(--ui-control-radius);font-size:14px}
+.storePage .customerProduct .priceBlock{min-width:0;overflow-wrap:anywhere}
+.storePage .cartPanel .basketTotal{gap:12px;padding-block:8px}
+.storePage .cartPanel .basketTotal:has(#basketGrandTotal){background:var(--pale);border-radius:var(--ui-control-radius);padding:12px;color:var(--green)}
+.storePage .cartPanel .paySummary{border-radius:var(--ui-control-radius);border-color:var(--line)}
+.storePage .cartPanel :where(.couponBox,.deliveryExtras,.deliverySummary){border-radius:var(--ui-control-radius)}
