@@ -631,8 +631,10 @@ def main():
                         ) == (3 if width >= 860 else 1 if width <= 780 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
-                        expect(journey.get_by_role('heading')).to_have_text('من التجهيز إلى مطبخك')
-                        expect(journey.get_by_role('listitem')).to_have_count(3)
+                        expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
+                        expect(journey.locator('.journeyTiles li')).to_have_count(6)
+                        expect(journey.locator('.journeyTiles svg')).to_have_count(6)
+                        expect(journey.get_by_role('listitem')).to_have_count(6)
                         assert journey.evaluate("section => Boolean(section.compareDocumentPosition(document.getElementById('productsGrid')) & Node.DOCUMENT_POSITION_PRECEDING)")
                         expect(page.locator('#announcementTrack > span')).to_have_count(2)
                         assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر · استخدم كود الخصم: LEAF10'
@@ -659,6 +661,8 @@ def main():
                         expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
+                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
+                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '12px'
                         print(f'PASS: store_and_photo_layout_{width}')
                     page.set_viewport_size({'width':320,'height':900})
                     page.locator('#search').fill('١ الصور ١٥٠جم')
