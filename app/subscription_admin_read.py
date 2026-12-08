@@ -126,16 +126,23 @@ def list_contract_cycles(conn, contract_id, *, after_index=None, limit=25):
         """SELECT cy.id,cy.cycle_index,cy.start_date,cy.end_date,cy.due_halalas,
                   COALESCE((SELECT SUM(p.amount_halalas) FROM subscription_payments p
                             WHERE p.cycle_id=cy.id),0),
-                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id)
+                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id),
+                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='delivered'),
+                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='canceled'),
+                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id
+                    AND d.status IN ('scheduled','preparing','delivering'))
            FROM subscription_cycles cy WHERE cy.contract_id=%s AND cy.cycle_index>%s
            ORDER BY cy.cycle_index LIMIT %s""",
         (contract_id, -1 if after_index is None else after_index, limit + 1)).fetchall()
     items = []
-    for cid, index, start, end, due, paid, delivery_count in rows[:limit]:
+    for cid, index, start, end, due, paid, delivery_count, delivered, canceled, opened in rows[:limit]:
+        if not 0 <= delivery_count <= 28 or delivered + canceled + opened != delivery_count:
+            raise ValueError("Invalid stored delivery counts")
         items.append({"id": cid, "index": index, "start_date": start, "end_date": end,
                       "due_halalas": due, "collected_halalas": paid,
                       "remaining_halalas": remaining_balance(due, paid),
-                      "delivery_count": delivery_count})
+                      "delivery_count": delivery_count, "delivered_count": delivered,
+                      "canceled_count": canceled, "open_count": opened})
     return {"items": items, "next_after": items[-1]["index"] if len(rows) > limit else None}
 
 

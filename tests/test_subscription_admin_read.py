@@ -51,7 +51,13 @@ def assert_projection(test, conn):
     cycles = list_contract_cycles(conn,"a",limit=1)
     test.assertEqual(cycles["next_after"],0)
     test.assertEqual((cycles["items"][0]["remaining_halalas"], cycles["items"][0]["delivery_count"]), (2000,2))
-    test.assertEqual(list_contract_cycles(conn,"a",after_index=0)["items"][0]["remaining_halalas"],0)
+    first_cycle=cycles["items"][0]
+    test.assertEqual((first_cycle["delivered_count"],first_cycle["open_count"],first_cycle["canceled_count"]), (1,1,0))
+    second_cycle=list_contract_cycles(conn,"a",after_index=0)["items"][0]
+    test.assertEqual(second_cycle["remaining_halalas"],0)
+    test.assertEqual((second_cycle["delivery_count"],second_cycle["delivered_count"],second_cycle["open_count"],second_cycle["canceled_count"]), (2,0,1,1))
+    empty_cycle=list_contract_cycles(conn,"c")["items"][0]
+    test.assertEqual((empty_cycle["delivery_count"],empty_cycle["delivered_count"],empty_cycle["open_count"],empty_cycle["canceled_count"]), (0,0,0,0))
     deliveries = list_cycle_deliveries(conn,"a","x")
     test.assertEqual([d["status"] for d in deliveries], ["delivered","scheduled"])
     test.assertEqual(list_cycle_deliveries(conn,"b","x"), [])
