@@ -1,16 +1,18 @@
 /* Compact storefront introduction. */
 .landingHero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) min(30%, 156px);
+  grid-template-columns: minmax(0, 1fr) min(30%, 210px);
+  grid-template-areas: "copy photo" "links photo";
+  row-gap: 8px;
   align-items: center;
-  gap: clamp(12px, 3vw, 36px);
+  column-gap: clamp(12px, 3vw, 36px);
   padding: clamp(12px, 2vw, 20px);
   margin-block: 8px 14px;
   border-radius: 20px;
   background: #173f32;
   color: #fffdf7;
 }
-.landingCopy { min-width: 0; overflow-wrap: anywhere; }
+.landingCopy { grid-area:copy; align-self:end; min-width: 0; overflow-wrap: anywhere; }
 .landingHero h1 {
   margin: 0 0 6px;
   font-size: clamp(24px, 4vw, 46px);
@@ -22,8 +24,9 @@
   font-size: clamp(14px, 2vw, 19px);
   line-height: 1.45;
 }
-.landingHero:has(.landingMedia[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.landingHero:has(.landingMedia[hidden]) { grid-template-columns:minmax(0, 1fr); grid-template-areas:"copy" "links"; }
 .landingMedia {
+  grid-area:photo;
   background: #fff;
   aspect-ratio: 1;
   overflow: hidden;
@@ -494,13 +497,65 @@
 .subscriptionPlan .subscriptionEstimate{padding:.75rem;background:#eef4eb;border-radius:10px;color:#294936;line-height:1.65;overflow-wrap:anywhere}
 .subscriptionPlan .subscriptionInquiryNote{font-size:.875rem;color:#647067;line-height:1.6}
 
-/* Discovery: stable shortcuts independent of published campaign content. */
-.storeQuickLinks{display:flex;flex-wrap:wrap;gap:8px;margin-block:8px 12px}
-.storeQuickLinks a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--green);font-weight:700;text-decoration:none}
-.storeQuickLinks a:first-child{background:var(--green);color:var(--surface);border-color:var(--green)}
-#storeOrderHeading{scroll-margin-block-start:6rem}
+/* One shopping action, using the published campaign label when present. */
+.storeQuickLinks {
+  grid-area: links;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.storeQuickLinks a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  color: var(--green);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.storeQuickLinks #heroActions { min-width: 0; max-width: 100%; }
+.storeQuickLinks .catalogShortcut {
+  border-radius: 12px;
+  background: var(--green);
+  color: var(--surface);
+  text-decoration: none;
+}
+#heroActions:not([hidden]) + .catalogShortcut { display: none; }
+.orderingShortcut { text-underline-offset: .25em; }
+#storeOrderHeading { scroll-margin-block-start: 9rem; }
+@media (max-width: 640px) {
+  .landingHero { grid-template-areas: "copy photo" "links links"; }
+  .landingCopy { align-self: center; }
+}
+@media (min-width: 860px) {
+  .storePage .productsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .storePage .productsGrid .product {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .storePage .productsGrid .pImage {
+    align-self: center;
+    width: min(100%, 196px);
+    height: auto;
+    flex: none;
+    padding: 12px;
+    border: 0;
+  }
+  .storePage .productsGrid .pImage:focus-visible { outline-offset: -3px; }
+  .storePage .productsGrid .productBody { border-block-start: 1px solid var(--line); }
+}
+@media (max-width: 859px) {
+  .storePage .productsGrid .productBody { padding: 0; }
+}
 .storePage .subscriptionBanner:not([hidden]){background:var(--pale);color:var(--green);border-color:var(--line);text-decoration:none;overflow-wrap:anywhere}
 .storePage .subscriptionOffers:not([hidden]){background:var(--pale);border-color:var(--line);padding:clamp(12px,3vw,20px)}
 .storePage .subscriptionPlan{background:var(--surface);border-color:var(--line)}
 .storePage .subscriptionPlan strong{color:var(--green)}
-@media(max-width:640px){.storeQuickLinks a{flex:1 1 auto}.storePage .simpleHeader{min-height:76px}.storePage .simpleBrand img{height:68px}}

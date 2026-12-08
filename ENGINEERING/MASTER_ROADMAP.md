@@ -43,3 +43,7 @@ Owner requests faster, accurate, coherent batches rather than micro-PRs. Group c
 - E: Engineering (LR3-07): measured duplication, CSS, performance and security.
 - F: Commercial release (LR3-08/09): exact-image scan, backup/restore, staging, explicit rollout approval.
 Checkpoint: #146 merged 196da42d3f33a3b4c4bcd983b292cfd6cc2907f7; main runs 47910897410 / 47910897316 success. #147 merged f455e9fce6dee300cad720bb3bcd6361a1ab8b90; main runs 47938198707 / 47938198881 success. Dedicated subscriptions panel and feature-aware shortcuts qualified. Production save diagnosis and exact-image security scan remain outstanding.
+
+## Storefront design checkpoint — 2026-12-08
+Batch C / LR3-05 groups the catalog shortcut and ordering help in the introduction. A published campaign button takes the primary slot. Wide screens show a three-column photo catalog and phones use compact product rows. The mobile logo keeps its 82px minimum. Review the 390px and 1280px PNGs in browser evidence; their catalog and prices are fixtures. Acceptance includes keyboard destination focus, visible search, no horizontal overflow, and the existing basket and coupon journeys. Revert the frontend PR to restore the prior layout.
+Next in batch D / LR3-06: check finding a product with Arabic search, choosing an available package and preparation, and editing it from the basket on a small screen.

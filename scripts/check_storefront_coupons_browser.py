@@ -149,7 +149,8 @@ def main(webkit=False):
                         expect(footer.locator('ol li')).to_have_count(3)
                         expect(footer).to_contain_text('كيف أطلب؟')
                         assert store.locator('h1').count()==1
-                        expect(store.locator('.landingHero a, .landingHero button')).to_have_count(0)
+                        expect(store.locator('#heroShopButton')).to_have_count(0)
+                        expect(store.locator('.storeQuickLinks a:visible')).to_have_count(2)
                         expect(store.locator('.landingHero img')).to_have_count(1)
                         delivery=store.locator('#catalogDelivery')
                         expect(delivery).to_be_visible()

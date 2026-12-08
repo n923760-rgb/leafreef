@@ -140,6 +140,29 @@ def record_lab_performance(browser, base):
     print('PASS: lab performance evidence recorded; no field Web Vitals claim')
 
 
+def record_catalog_preview(browser, base, catalog):
+    """Capture the shop with repository product photographs and sample prices."""
+    seed = json.loads(Path('app/seed.json').read_text(encoding='utf-8'))
+    products = [
+        {**catalog['products'][0], **row, 'price_halalas': row['demo_price_halalas']}
+        for row in seed['products'] if row.get('image')
+    ]
+    preview = {**catalog, 'categories': seed['categories'], 'products': products,
+               'announcement': '', 'contact_url': '', 'shop_active': True}
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
+        try:
+            page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+            page.goto(base)
+            expect(page.locator('#productsGrid article')).to_have_count(len(products))
+            page.evaluate('document.fonts.ready')
+            page.locator('#landingMedia img, #productsGrid img').evaluate_all(
+                'imgs => Promise.all(imgs.map(img => img.decode()))')
+            page.screenshot(path=f'browser-evidence/storefront-design-{width}.png')
+        finally:
+            page.close()
+
+
 def check_published_appearance(page, api, base):
     """Exercise published appearance on real browser layouts, then restore baseline."""
     url = '/api/admin/appearance'
@@ -172,6 +195,7 @@ def check_published_appearance(page, api, base):
             assert page.locator('.productName').first.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)') == 19
             button = page.locator('#heroShopButton')
             expect(button).to_be_visible()
+            expect(page.locator('.catalogShortcut')).to_be_hidden()
             assert button.bounding_box()['height'] >= 44
             assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(61, 73, 43)'
             # Contrast of actual computed CTA foreground/background, not a token-only assertion.
@@ -581,6 +605,7 @@ def main():
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     record_lab_performance(browser, base)
+                    record_catalog_preview(browser, base, api.get('/api/catalog').json())
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
                     errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
@@ -597,6 +622,13 @@ def main():
                         expect(page.locator('#search')).to_be_in_viewport()
                         expect(page.locator('.storeQuickLinks a[href="#catalogStart"]')).to_be_visible()
                         assert page.locator('.storeQuickLinks a').first.bounding_box()['height'] >= 44
+                        page.locator('.orderingShortcut').press('Enter')
+                        expect(page.locator('#storeOrderHeading')).to_be_focused()
+                        page.locator('.catalogShortcut').press('Enter')
+                        expect(page.locator('#catalogStart')).to_be_focused()
+                        assert page.locator('#productsGrid').evaluate(
+                            "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
+                        ) == (3 if width >= 860 else 1 if width <= 780 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
                         expect(journey.get_by_role('heading')).to_have_text('من التجهيز إلى مطبخك')
