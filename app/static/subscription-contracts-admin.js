@@ -18,8 +18,8 @@
     if(className)item.className=className;
     return item;
   }
-  function action(text,run){
-    const button=node('button',text,'button outline');
+  function action(text,run,className='button outline'){
+    const button=node('button',text,className);
     button.type='button';button.addEventListener('click',run);return button;
   }
   function clearDetail(){
@@ -47,7 +47,9 @@
   function drawContract(c){
     const card=node('article',undefined,'settingsCard subscriberCard');
     const heading=node('div',undefined,'subscriberHeading');
-    heading.append(node('h3',c.customer_name),node('span',label(c.status),'subscriberStatus'));
+    const badge=node('span',label(c.status),'subscriberStatus');
+    badge.dataset.status=Object.hasOwn(labels,c.status)?c.status:'unknown';
+    heading.append(node('h3',c.customer_name),badge);
     const amounts=node('dl',undefined,'subscriberAmounts');
     for(const [title,value] of [['المستحق',c.scheduled_due_halalas],['المحصل',c.collected_halalas],['المتبقي',c.remaining_halalas]]){
       const metric=node('div');metric.append(node('dt',title,'micro'),node('dd',sar(value)));amounts.append(metric);
@@ -55,13 +57,13 @@
     card.append(heading,node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')),
       node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),amounts,
       node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'subscriberDelivery micro'),
-      action('عرض فترات الاشتراك',()=>openCycles(c)));
+      action('عرض فترات الاشتراك',()=>openCycles(c),'button secondary'));
     if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id)));
     if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id)));
     if(statusReady){
       if(c.status==='active')card.append(action('إيقاف مؤقت',()=>changeStatus(c,'paused')));
       if(c.status==='paused')card.append(action('استئناف الاشتراك',()=>changeStatus(c,'active')));
-      if(['pending','active','paused'].includes(c.status))card.append(action('إلغاء الاشتراك',()=>changeStatus(c,'canceled')));
+      if(['pending','active','paused'].includes(c.status))card.append(action('إلغاء الاشتراك',()=>changeStatus(c,'canceled'),'button outline subscriberCancel'));
     }
     return card;
   }
@@ -72,15 +74,25 @@
     try{
       const summary=await call(base+'/summary');
       if(serial!==revision||!root.open)return;
-      const fields=[['active','اشتراكات نشطة'],['pending','بانتظار التفعيل'],['paused','متوقفة مؤقتًا'],
-        ['renewal_due','تجديد خلال 7 أيام'],['renewal_overdue','تجاوزت موعد التجديد'],
-        ['open_deliveries_today','توصيلات اليوم المفتوحة'],['contracts_with_balance','اشتراكات عليها مبالغ متبقية'],
+      const fields=[['active','اشتراكات نشطة'],['pending','بانتظار التفعيل'],
+        ['open_deliveries_today','توصيلات اليوم المفتوحة'],['renewal_due','تجديد خلال 7 أيام'],
+        ['paused','متوقفة مؤقتًا'],['renewal_overdue','تجاوزت موعد التجديد'],
+        ['contracts_with_balance','اشتراكات عليها مبالغ متبقية'],
         ['due_halalas','إجمالي المستحقات',true],['collected_halalas','إجمالي المحصل',true],
         ['remaining_halalas','إجمالي المتبقي',true]];
       if(fields.some(([key])=>!Number.isSafeInteger(summary[key])||summary[key]<0))throw Error();
       for(const [key,label,financial] of fields){
-        const item=node('div',undefined,'settingsCard');
-        item.append(node('dt',label,'micro'),node('dd',financial?sar(summary[key]):String(summary[key])));
+        const item=node('div',undefined,'settingsCard'+(financial?' subscriptionFinancialMetric':''));
+        const value=node('dd',financial?sar(summary[key]):String(summary[key]));
+        item.append(node('dt',label,'micro'),value);
+        if(['active','pending','paused'].includes(key)){
+          const link=action('عرض '+label,()=>{
+            if(!root.open||root.hidden)return;
+            const filter=el('subscriptionContractFilter');
+            filter.value=key;filter.focus();void loadContracts();
+          },'textButton subscriptionMetricAction');
+          value.append(link);
+        }
         metrics.append(item);
       }
       status.textContent='المؤشرات حتى '+summary.as_of+' · إجماليات جميع الدورات المسجلة';
@@ -169,7 +181,9 @@
   }
   root.addEventListener('toggle',()=>{
     if(root.open&&!root.hidden)loadContracts();
-    else{++revision;clearDetail();list.replaceChildren();next.hidden=true;el('subscriptionContractStatus').textContent='';}
+    else{++revision;clearDetail();list.replaceChildren();next.hidden=true;el('subscriptionContractStatus').textContent='';
+      el('subscriptionSummaryMetrics')?.replaceChildren();
+      if(el('subscriptionSummaryStatus'))el('subscriptionSummaryStatus').textContent='';}
   });
   el('subscriptionContractFilter').addEventListener('change',()=>loadContracts());
   el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
