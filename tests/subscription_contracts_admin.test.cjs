@@ -5,11 +5,11 @@ const html=fs.readFileSync('app/static/admin.html','utf8');
 function harness(replies, statusReady=false, confirm=false){
   const elements=new Map(),calls=[],writes=[];
   function element(tag='div'){
-    return {tag,hidden:false,open:false,value:'',children:[],events:{},textContent:'',
+    return {tag,hidden:false,open:false,value:'',children:[],events:{},dataset:{},textContent:'',
       append(...nodes){this.children.push(...nodes);},
       replaceChildren(...nodes){this.children=nodes;this.textContent='';},
       addEventListener(event,handler){this.events[event]=handler;},
-      focus(){},fire(event){return this.events[event]?.();}};
+      focus(){this.focused=true;},fire(event){return this.events[event]?.();}};
   }
   const get=id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);};
   const root=get('subscriptionContractsSettings');root.hidden=true;
@@ -72,4 +72,23 @@ test('summary renders and status mutation requires confirmation',async()=>{
       assert.equal(JSON.stringify(h.writes[0].body),JSON.stringify({expected:'active',target:'paused',confirmed:true}));
     }
   }
+});
+
+test('summary shortcuts filter subscribers without writes and clear on close',async()=>{
+  const h=harness([{ready:true},{items:[row],next_after:null},{items:[row],next_after:null}]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const metrics=h.get('subscriptionSummaryMetrics');
+  assert.deepEqual(metrics.children.slice(0,4).map(x=>x.children[0].textContent),
+    ['اشتراكات نشطة','بانتظار التفعيل','توصيلات اليوم المفتوحة','تجديد خلال 7 أيام']);
+  assert.equal(metrics.children.filter(x=>x.className.includes('subscriptionFinancialMetric')).length,3);
+  const card=h.get('subscriptionContractList').children[0];
+  assert.equal(card.children[0].children[1].dataset.status,'active');
+  metrics.children[0].children[1].children[0].fire('click');await tick();
+  assert.equal(h.get('subscriptionContractFilter').value,'active');
+  assert.equal(h.get('subscriptionContractFilter').focused,true);
+  assert.match(h.calls.at(-1),/status=active/);
+  assert.equal(h.writes.length,0);
+  h.root.open=false;h.root.fire('toggle');
+  assert.equal(metrics.children.length,0);
+  assert.equal(h.get('subscriptionSummaryStatus').textContent,'');
 });

@@ -289,7 +289,9 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 
 /* Subscription operational summary: responsive, semantic definition list. */
 .subscriptionSummaryMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;margin:12px 0}
-.subscriptionSummaryMetrics>.settingsCard{margin:0;min-width:0;padding:12px}
+.subscriptionSummaryMetrics>.settingsCard{margin:0;min-width:0;padding:12px;background:var(--paper);border-color:var(--line);border-radius:var(--ui-control-radius)}
+.subscriptionSummaryMetrics>.subscriptionFinancialMetric{background:var(--pale)}
+.subscriptionSummaryMetrics .subscriptionMetricAction{display:block;width:100%;text-align:start;min-height:44px;margin-top:4px;white-space:normal;overflow-wrap:anywhere}
 .subscriptionSummaryMetrics dt{line-height:1.5}
 .subscriptionSummaryMetrics dd{margin:6px 0 0;font-size:1.2rem;font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 
@@ -335,4 +337,5 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 
 .adminTaskLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-block:12px 20px}.adminTaskLinks .button{min-height:48px;white-space:normal}.adminPage #orderPreparationDisclosure,.adminPage #orderFiltersDisclosure{scroll-margin-top:16px}
 
-.subscriberHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.subscriberHeading h3{overflow-wrap:anywhere;margin:0}.subscriberStatus{font-size:.8rem;border:1px solid currentColor;border-radius:12px;padding:3px 9px}.subscriberAmounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:12px}.subscriberAmounts>div{padding:8px;border:1px solid #e2e7dd;border-radius:10px;min-width:0}.subscriberAmounts dd{margin:4px 0 0;font-weight:700;overflow-wrap:anywhere}.subscriberDelivery{padding-block:8px}.subscriberCard>.button{min-height:44px;margin-block:4px;white-space:normal}
+.subscriberHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.subscriberHeading h3{overflow-wrap:anywhere;margin:0}.subscriberStatus{font-size:.8rem;border:1px solid var(--line);border-radius:12px;padding:3px 9px;background:var(--paper);color:var(--text)}.subscriberStatus[data-status=active]{background:var(--pale);color:var(--green);border-color:var(--green)}.subscriberStatus[data-status=canceled]{color:#8b453b;border-color:#e3cfc9}.subscriberAmounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:12px}.subscriberAmounts>div{padding:8px;border:1px solid #e2e7dd;border-radius:10px;min-width:0}.subscriberAmounts dd{margin:4px 0 0;font-weight:700;overflow-wrap:anywhere}.subscriberDelivery{padding-block:8px}.subscriberCard>.button{min-height:44px;margin-block:4px;white-space:normal}.subscriberCard>.subscriberCancel{color:#8b453b;border-color:#e3cfc9}.subscriberCard>.button:focus-visible,.subscriptionMetricAction:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media(max-width:390px){.subscriberCard>.button{width:100%}.subscriberAmounts>div{padding:6px}.subscriberAmounts dd{font-size:.9rem}}
