@@ -62,6 +62,7 @@
   async function load(){
     if(busy||pending)return;
     el('enrollmentAnchor').min=today();
+    if(!el('enrollmentAnchor').value)el('enrollmentAnchor').value=el('enrollmentAnchor').min;
     invalidate();metadata=null;busy=true;controls();status('جارٍ تحميل الباقات…');
     try{
       const [doc,items,zones]=await Promise.all([call(offers),call(offers+'/choices'),call(offers+'/cities')]);
