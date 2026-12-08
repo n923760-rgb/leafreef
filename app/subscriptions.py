@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from . import config_documents, options
+from .subscription_agreements import recurring_delivery_limit
 
 KEY = 'subscription_offers_v1'
 
@@ -48,7 +49,7 @@ class Plan(BaseModel):
 
     @model_validator(mode='after')
     def validate_contents(self):
-        if self.cadence == 'weekly' and self.deliveries > 7:
+        if self.cadence == 'weekly' and self.deliveries > recurring_delivery_limit(self.cadence):
             raise ValueError('Weekly plans allow at most seven deliveries')
         if len(self.city_ids) != len(set(self.city_ids)):
             raise ValueError('اختر كل مدينة مرة واحدة')
@@ -137,8 +138,15 @@ def update(conn, revision, offers, products, city_ids):
     if before['revision'] != revision:
         raise HTTPException(409, 'تغيرت الباقات، حدّثها قبل الحفظ')
     value = offers.model_dump()
+    previous_plans = {plan['id']: plan for plan in before['offers']['plans']}
     eligible = {p['id']: p for p in products}
     for plan in value['plans']:
+        # Keep legacy inquiry-only plans readable and permit unrelated saves or
+        # disabling them. New or modified plans must fit every recurring cycle.
+        if plan['deliveries'] > recurring_delivery_limit(plan['cadence']):
+            previous = previous_plans.get(plan['id'])
+            if previous is None or (plan != previous and plan != {**previous, 'enabled': False}):
+                raise HTTPException(422, 'الباقة الشهرية تسمح بـ 28 توصيلة كحد أقصى لضمان جدولتها في جميع الشهور.')
         if set(plan['city_ids']) - city_ids:
             raise HTTPException(409, 'إحدى مدن الباقة غير موجودة في إعدادات التوصيل')
         if not plan['enabled']:
@@ -194,3 +202,4 @@ def public(conn, products, cities):
         'banner_enabled': offers['banner_enabled'],
         'plans': plans,
     }
+
