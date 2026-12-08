@@ -58,8 +58,8 @@
       node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),amounts,
       node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'subscriberDelivery micro'),
       action('عرض فترات الاشتراك',()=>openCycles(c),'button secondary'));
-    if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id)));
-    if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id)));
+    if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id,c.customer_name)));
+    if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id,c.customer_name)));
     if(statusReady){
       if(c.status==='active')card.append(action('إيقاف مؤقت',()=>changeStatus(c,'paused')));
       if(c.status==='paused')card.append(action('استئناف الاشتراك',()=>changeStatus(c,'active')));
