@@ -659,6 +659,8 @@ def main():
                         expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
+                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
+                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '12px'
                         print(f'PASS: store_and_photo_layout_{width}')
                     page.set_viewport_size({'width':320,'height':900})
                     page.locator('#search').fill('١ الصور ١٥٠جم')
