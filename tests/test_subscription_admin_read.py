@@ -69,6 +69,14 @@ def assert_projection(test, conn):
         return [x["id"] for x in list_contracts(conn, **kwargs)["items"]]
     def focus(attention, day, **kwargs):
         return ids(attention=attention, today=date.fromisoformat(day), **kwargs)
+    test.assertEqual(ids(search="  sYnTh  "), ["a","b","c"])
+    test.assertEqual(ids(search="a"), ["a"])
+    test.assertEqual(ids(search="secret-phone"), [])
+    for literal in ("%", "_", "!", "' OR 1=1 --"):
+        test.assertEqual(ids(search=literal), [])
+    test.assertEqual(ids(search="Synthetic", attention="balance", status="active"), ["a"])
+    test.assertEqual(ids(search="Synthetic", attention="balance", after="a"), ["c"])
+    test.assertEqual(list_contracts(conn,search="Synthetic",limit=1)["next_after"], "a")
     test.assertEqual(ids(attention="balance"), ["a","c"])
     test.assertEqual(ids(attention="balance", status="active"), ["a"])
     test.assertEqual(ids(attention="balance", after="a"), ["c"])
@@ -102,13 +110,19 @@ class SubscriptionAdminReadTests(unittest.TestCase):
         assert_projection(self,self.conn)
 
     def test_invalid_inputs(self):
-        for args in ({"limit": True},{"limit": 101},{"after": "'"},{"status": "unknown"},{"attention":"unknown"},{"attention":[]},{"attention":"renewal_due","today":"2027-01-01"},{"customer_id": []}):
+        for args in ({"limit": True},{"limit": 101},{"after": "'"},{"status": "unknown"},{"attention":"unknown"},{"attention":[]},{"attention":"renewal_due","today":"2027-01-01"},{"customer_id": []},{"search":[]},{"search":" "},{"search":"x"*101},{"search":"a\x00"}):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 list_contracts(self.conn,**args)
         with self.assertRaises(ValueError):
             list_contract_cycles(self.conn,"a",after_index=True)
         with self.assertRaises(ValueError):
             list_cycle_deliveries(self.conn,"a","x;")
+
+    def test_arabic_and_literal_search(self):
+        self.conn.execute("UPDATE subscription_customers SET name=%s WHERE id='u'", ("أحمد 100%_!",))
+        for term in ("أحمد", "100%_!", "%", "_", "!"):
+            self.assertEqual([r["id"] for r in list_contracts(self.conn,search=term)["items"]], ["a","b","c"])
+        self.assertEqual(list_contracts(self.conn,search="100X")["items"], [])
 
     def test_overpayment_not_hidden_by_other_cycles(self):
         self.conn.execute("INSERT INTO subscription_payments VALUES ('bad','y','bad',1,'now')")
