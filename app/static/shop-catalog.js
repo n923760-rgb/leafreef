@@ -34,22 +34,26 @@ function catalogPriceMarkup(p){
 }
 function weightLabel(weight,unit){return unit==='بوكس'?weight+' بوكس':weight>=1000?new Intl.NumberFormat('ar-SA',{maximumFractionDigits:3}).format(weight/1000)+' كجم':weight+' جم';}
 function catalogPackageLabel(product){
-  const packages=availablePackages(product);
-  const weights=[...new Set(packages.map(p=>p.weight).filter(w=>Number.isFinite(w)&&w>0))];
-  if(weights.length>1)return 'أحجام عبوات متعددة';
+  const packages = availablePackages(product).filter(pack => pack.stock !== 0);
+  const weights = [...new Set(packages.map(pack => pack.weight)
+    .filter(weight => Number.isFinite(weight) && weight > 0))].sort((a, b) => a - b);
+  if (weights.length === 2) return weights.map(weight => weightLabel(weight, product.unit)).join(' أو ');
+  if (weights.length > 2) return 'من ' + weightLabel(weights[0], product.unit)
+    + ' إلى ' + weightLabel(weights[weights.length - 1], product.unit);
   if(weights.length===1)return weightLabel(weights[0],product.unit)+' / عبوة';
-  return 'اختر العبوة';
+  return packages.length ? 'اختر العبوة' : '';
 }
 function renderProductCard(product, action){
   const id=esc(product.id),name=esc(product.name);
   const photo=product.image
     ? `<img src="${esc(product.image)}" loading="lazy" alt="">`
     : `<span class="pEmoji" aria-hidden="true">${esc(product.emoji||'🌿')}</span>`;
+  const packageLabel = catalogPackageLabel(product);
   return `<article class="product">
     <button type="button" class="pImage" data-product="${id}" aria-label="تفاصيل ${name}">${photo}</button>
     <div class="productBody">
       <h3><button type="button" class="productName" data-product="${id}">${name}</button></h3>
-      <p class="weightLabel">${esc(catalogPackageLabel(product))}</p>
+      ${packageLabel ? `<p class="weightLabel">${esc(packageLabel)}</p>` : ''}
       <div class="pBottom"><span class="price">${catalogPriceMarkup(product)}</span>${action}</div>
     </div>
   </article>`;
