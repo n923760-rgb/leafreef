@@ -59,8 +59,10 @@ def make_subscription_admin_router(db, auth, enabled):
     @router.get("")
     def contracts(status: Literal["pending", "active", "paused", "canceled"] | None = None,
                   after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
-                  limit: int = Query(25, ge=1, le=100)):
-        return read(lambda cursor: list_contracts(cursor, status=status, after=after, limit=limit))
+                  limit: int = Query(25, ge=1, le=100),
+                  attention: Literal["balance", "renewal_due", "renewal_overdue", "deliveries_today"] | None = None):
+        return read(lambda cursor: list_contracts(cursor, status=status, after=after, limit=limit,
+                                                  attention=attention))
 
     @router.get("/summary")
     def summary():
