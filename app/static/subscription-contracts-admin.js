@@ -45,12 +45,16 @@
     }finally{statusBusy=false;}
   }
   function drawContract(c){
-    const card=node('article',undefined,'settingsCard');
-    card.append(node('h3',c.customer_name),node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')+' · '+label(c.status)),
-      node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),
-      node('p','مستحق: '+sar(c.scheduled_due_halalas)+' · محصل: '+sar(c.collected_halalas)),
-      node('p','متبقي: '+sar(c.remaining_halalas)),
-      node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'micro'),
+    const card=node('article',undefined,'settingsCard subscriberCard');
+    const heading=node('div',undefined,'subscriberHeading');
+    heading.append(node('h3',c.customer_name),node('span',label(c.status),'subscriberStatus'));
+    const amounts=node('dl',undefined,'subscriberAmounts');
+    for(const [title,value] of [['المستحق',c.scheduled_due_halalas],['المحصل',c.collected_halalas],['المتبقي',c.remaining_halalas]]){
+      const metric=node('div');metric.append(node('dt',title,'micro'),node('dd',sar(value)));amounts.append(metric);
+    }
+    card.append(heading,node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')),
+      node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),amounts,
+      node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'subscriberDelivery micro'),
       action('عرض فترات الاشتراك',()=>openCycles(c)));
     if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id)));
     if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id)));
