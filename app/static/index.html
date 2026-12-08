@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/refinements.css?v=admin-cleanup-1"><link rel="stylesheet" href="/static/storefront.css?v=catalog-search-2"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف"><meta property="og:title" content="ليف ريف | خضار جاهزة للطبخ"><meta property="og:description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط.">
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/refinements.css?v=admin-cleanup-1"><link rel="stylesheet" href="/static/storefront.css?v=home-catalog-1"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف"><meta property="og:title" content="ليف ريف | خضار جاهزة للطبخ"><meta property="og:description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط.">
 <!-- storefront-public-metadata -->
 </head>
 <body class="storePage">
@@ -35,12 +35,7 @@
   </a>
   <section id="storeBanners" aria-label="عروض المتجر" hidden></section>
   <section id="storePromo" class="storePromo" aria-labelledby="storePromoTitle" hidden><h2 id="storePromoTitle"></h2><p id="storePromoText"></p></section>
-  <section id="subscriptionOffers" class="subscriptionOffers" aria-labelledby="subscriptionOffersTitle" hidden>
-    <h2 id="subscriptionOffersTitle" tabindex="-1"></h2><p id="subscriptionOffersIntro"></p>
-    <div id="subscriptionPlanCards" class="subscriptionPlanCards"></div>
-    <p class="micro">الاستفسار لا ينشئ طلبًا أو اشتراكًا ملزمًا. يتم تأكيد المواعيد والتوصيل مع المتجر.</p>
-  </section>
-  <div class="catalogAnchor" id="catalogStart" tabindex="-1"></div>
+  <h2 class="catalogAnchor catalogHeading" id="catalogStart" tabindex="-1">تصفّح الأقسام</h2>
   <div class="simpleTools"><div class="searchBox"><i class="controlIcon searchGlyph" aria-hidden="true"></i><input id="search" type="search" autocomplete="off" placeholder="ابحث عن منتج" aria-label="بحث عن المنتجات"><button id="clearCatalogSearch" class="clearCatalogSearch" type="button" aria-label="مسح البحث" hidden>مسح</button></div><nav id="categories" class="topCategories" aria-label="أقسام المنتجات"></nav></div>
   <details class="catalogDelivery" id="catalogDelivery" hidden>
     <summary>رسوم التوصيل حسب المدينة<span id="catalogDeliveryMinimum"></span></summary>
@@ -50,6 +45,11 @@
   <div id="products" class="catalogAnchor"></div>
   <div class="productsGrid" id="productsGrid" aria-live="polite" aria-busy="true"><p class="emptyState">جاري تحميل المنتجات…</p></div>
   <section id="featuredSection" class="featuredSection" aria-labelledby="featuredTitle" hidden><div class="landingSectionHeading"><h2 id="featuredTitle">مختارات المتجر</h2><a href="#catalogStart">جميع المنتجات ←</a></div><div id="featuredProducts" class="productsGrid"></div></section>
+  <section id="subscriptionOffers" class="subscriptionOffers" aria-labelledby="subscriptionOffersTitle" hidden>
+    <h2 id="subscriptionOffersTitle" tabindex="-1"></h2><p id="subscriptionOffersIntro"></p>
+    <div id="subscriptionPlanCards" class="subscriptionPlanCards"></div>
+    <p class="micro">الاستفسار لا ينشئ طلبًا أو اشتراكًا ملزمًا. يتم تأكيد المواعيد والتوصيل مع المتجر.</p>
+  </section>
   <section id="preparationJourney" class="preparationJourney" aria-labelledby="journeyTitle">
     <h2 id="journeyTitle">من المزرعة إلى مطبخك</h2>
     <ol class="journeyTiles">
@@ -99,5 +99,5 @@
 <dialog id="customerProduct" class="customerProduct" aria-labelledby="customerProductTitle"><button type="button" id="closeProduct" class="roundClose" aria-label="إغلاق تفاصيل المنتج">✕</button><div id="customerProductContent"></div></dialog>
 <div id="toast" class="toast hidden" role="status"></div>
 <script src="/static/shared-ui.js?v=3" defer></script><script src="/static/shop-catalog.js?v=package-price-1" defer></script><script src="/static/shop-cart-model.js?v=stock-recovery-1" defer></script><script src="/static/banner-shop.js?v=category-1" defer></script><script src="/static/landing.js?v=subscription-inquiry-1" defer></script>
-<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=3" defer></script><script src="/static/shop-checkout.js?v=3" defer></script><script src="/static/shop.js?v=catalog-search-2" defer></script></body></html>
+<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=3" defer></script><script src="/static/shop-checkout.js?v=3" defer></script><script src="/static/shop.js?v=home-catalog-1" defer></script></body></html>
 
