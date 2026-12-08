@@ -1,9 +1,11 @@
 """Portable query qualification and shared native PostgreSQL fixture."""
 import json
+from datetime import date
 from dataclasses import asdict
 import sqlite3
 import unittest
 
+from app.subscription_dashboard import subscription_summary
 from app.subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries
 from app.subscription_agreements import AgreementTerms
 from app.subscription_schema import DDL
@@ -57,6 +59,28 @@ def assert_projection(test, conn):
     test.assertEqual(list_contracts(conn,customer_id="other"), {"items": [], "next_after": None})
     test.assertNotIn("secret-", json.dumps([page,cycles,deliveries]))
     test.assertNotIn("terms_json", first)
+    def ids(**kwargs):
+        return [x["id"] for x in list_contracts(conn, **kwargs)["items"]]
+    def focus(attention, day, **kwargs):
+        return ids(attention=attention, today=date.fromisoformat(day), **kwargs)
+    test.assertEqual(ids(attention="balance"), ["a","c"])
+    test.assertEqual(ids(attention="balance", status="active"), ["a"])
+    test.assertEqual(ids(attention="balance", after="a"), ["c"])
+    test.assertEqual(list_contracts(conn, attention="balance", limit=1)["next_after"], "a")
+    test.assertEqual(focus("renewal_due", "2027-01-08"), ["a"])
+    test.assertEqual(focus("renewal_due", "2027-01-15"), ["a"])
+    test.assertEqual(focus("renewal_due", "2027-01-07"), [])
+    test.assertEqual(focus("renewal_overdue", "2027-01-15"), [])
+    test.assertEqual(focus("renewal_overdue", "2027-01-16"), ["a"])
+    test.assertEqual(focus("deliveries_today", "2027-01-03"), ["a"])
+    test.assertEqual(focus("deliveries_today", "2027-01-10"), ["a"])
+    test.assertEqual(focus("deliveries_today", "2027-01-02"), [])
+    test.assertEqual(focus("deliveries_today", "2027-01-09"), [])
+    for day in ("2027-01-07","2027-01-08","2027-01-15","2027-01-16"):
+        summary = subscription_summary(conn, today=date.fromisoformat(day))
+        test.assertEqual(len(focus("renewal_due", day)), summary["renewal_due"])
+        test.assertEqual(len(focus("renewal_overdue", day)), summary["renewal_overdue"])
+        test.assertEqual(len(ids(attention="balance")), summary["contracts_with_balance"])
 
 
 class SubscriptionAdminReadTests(unittest.TestCase):
@@ -72,7 +96,7 @@ class SubscriptionAdminReadTests(unittest.TestCase):
         assert_projection(self,self.conn)
 
     def test_invalid_inputs(self):
-        for args in ({"limit": True},{"limit": 101},{"after": "'"},{"status": "unknown"},{"customer_id": []}):
+        for args in ({"limit": True},{"limit": 101},{"after": "'"},{"status": "unknown"},{"attention":"unknown"},{"attention":[]},{"attention":"renewal_due","today":"2027-01-01"},{"customer_id": []}):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 list_contracts(self.conn,**args)
         with self.assertRaises(ValueError):
