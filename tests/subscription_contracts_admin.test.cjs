@@ -92,3 +92,25 @@ test('summary shortcuts filter subscribers without writes and clear on close',as
   assert.equal(metrics.children.length,0);
   assert.equal(h.get('subscriptionSummaryStatus').textContent,'');
 });
+
+test('attention shortcuts set the server filter, combine status and preserve pagination',async()=>{
+  const h=harness([{ready:true},{items:[row],next_after:null},{items:[row],next_after:'a'},{items:[row],next_after:null},{items:[row],next_after:null},{items:[row],next_after:null}]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const metrics=h.get('subscriptionSummaryMetrics');
+  h.get('subscriptionContractFilter').value='paused';
+  metrics.children[6].children[1].children[0].fire('click');await tick();
+  assert.equal(h.get('subscriptionAttentionFilter').value,'balance');
+  assert.equal(h.get('subscriptionAttentionFilter').focused,true);
+  assert.equal(h.get('subscriptionContractFilter').value,'');
+  assert.match(h.calls.at(-1),/attention=balance/);
+  h.get('subscriptionContractNext').fire('click');await tick();
+  assert.match(h.calls.at(-1),/attention=balance&after=a/);
+  h.get('subscriptionContractFilter').value='active';h.get('subscriptionContractFilter').fire('change');await tick();
+  assert.match(h.calls.at(-1),/status=active&attention=balance/);
+  h.get('subscriptionSummaryMetrics').children[3].children[1].children[0].fire('click');await tick();
+  assert.equal(h.get('subscriptionContractFilter').value,'');
+  assert.match(h.calls.at(-1),/attention=renewal_due/);
+  assert.equal(h.writes.length,0);
+  assert.match(html,/id="subscriptionAttentionFilter"/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=attention-1/);
+});
