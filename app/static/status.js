@@ -53,14 +53,23 @@ async function copyTrackingLink(){
 async function refreshStatus(){
  const button=el('refreshStatus');if(button.disabled)return;button.disabled=true;el('statusError').hidden=true;resetTrackingCopy();
  try{
- if(!ref||!token){el('status').textContent='رابط الطلب غير مكتمل';el('fulfilment').textContent='لا توجد معلومات طلب';return;}
+  if(!ref||!token){
+    el('trackingOverview').hidden=true;
+    el('statusError').textContent='رابط الطلب غير مكتمل. افتح رابط المتابعة من رسالة تأكيد الطلب.';
+    el('statusError').hidden=false;
+    el('refreshStatus').hidden=true;
+    return;
+  }
 
   lastStatusRequestAt=Date.now();
   const response=await fetch('/api/orders/'+encodeURIComponent(ref)+'?token='+encodeURIComponent(token),{cache:'no-store'});
   if(!response.ok)throw Error();const o=await response.json();
-  el('number').textContent='#'+o.id;el('status').textContent=paymentStates[o.status]||'الحالة قيد المراجعة';el('fulfilment').textContent=fulfilmentStates[o.fulfilment]||'حالة التجهيز غير متاحة';
-
   if(!Number.isSafeInteger(o.total)||o.total<0)throw Error();
+  el('number').textContent='#'+o.id;
+  el('number').hidden=false;
+  el('status').textContent=paymentStates[o.status]||'الحالة قيد المراجعة';
+  el('fulfilment').textContent=fulfilmentStates[o.fulfilment]||'حالة التجهيز غير متاحة';
+  el('trackingOverview').hidden=false;
   el('orderTitle').textContent=o.fulfilment==='new'?'استلمنا طلبك':'متابعة طلبك';
   el('orderDetails').textContent=formatCustomerMoney(o.total);
   if(['whatsapp','bank'].includes(o.method)&&o.fulfilment==='delivered'&&!['paid','refunded'].includes(o.status))el('status').textContent='تم إنهاء الطلب بالتنسيق مع المتجر';
@@ -88,6 +97,8 @@ async function refreshStatus(){
   renderOrderProgress(o.id===ref?o.fulfilment:null);
  }catch{
   renderOrderProgress(null);
+  el('trackingOverview').hidden=true;el('number').hidden=true;
+  el('updatedAt').textContent='';el('orderTitle').textContent='متابعة الطلب';
   el('priceSummary').hidden=true;el('orderedItems').hidden=true;
   el('statusError').hidden=false;el('statusError').textContent='تعذر تحديث الحالة. حاول مرة أخرى.';
   el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;
