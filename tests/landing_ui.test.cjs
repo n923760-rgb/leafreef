@@ -118,11 +118,14 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.equal(node('subscriptionOffers').hidden,false);
  assert.equal(cards.children.length,1);
  const card=cards.children[0];
- const [title,description,price,deliveries,cityLabel,estimate,note,link]=card.children;
+ const [title,description,summary,cityLabel,estimate,note,link]=card.children;
+ const [price,deliveries,terms]=summary.children;
+ const [estimateNote,breakdown]=estimate.children;
  assert.equal(title.textContent,plan.name);
  assert.equal(description.textContent,plan.description);
  assert.match(price.textContent,/أسبوع/);
  assert.match(deliveries.textContent,/2/);
+ assert.equal(terms.textContent,'التوصيل يُحسب حسب المدينة');
  assert.equal(link.href,undefined);
  const city=cityLabel.children[1];
  assert.deepEqual(city.children.map(entry=>entry.value),['','abha']);
@@ -132,7 +135,8 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.match(decodeURIComponent(link.href),/<b>باقة<\/b>/);
  assert.match(decodeURIComponent(link.href),/مدينة التوصيل: أبها/);
  assert.equal(link.rel,'noopener noreferrer');
- assert.match(estimate.textContent,/يحتاجان إلى تأكيد/);
+ assert.match(estimateNote.textContent,/يحتاجان إلى تأكيد/);
+ assert.equal(breakdown.hidden,true);
  assert.match(note.textContent,/لا ينشئ اشتراكًا ولا يتطلب الدفع/);
  assert.doesNotMatch(decodeURIComponent(link.href),/الإجمالي التقديري للدورة:/);
  for(const [plans,label] of [
@@ -162,19 +166,36 @@ test('subscription estimates recalculate per city, include delivery only once an
   const city=card.children.find(n=>n.className==='subscriptionCity').children[1];
   const estimate=card.children.find(n=>n.className==='subscriptionEstimate');
   const link=card.children.find(n=>n.tagName==='a');
-  assert.match(estimate.textContent,/اختر المدينة/);
+  const [estimateNote,breakdown]=estimate.children;
+  assert.match(estimateNote.textContent,/اختر المدينة/);
+  assert.equal(breakdown.hidden,true);
   assert.equal(link.href,undefined);
+  const money=amount=>new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/100)+' ر.س';
   for(const [id,total] of [['a',included?10050:12050],['k',included?10050:13050],['free',10050],['bad',included?10050:null]]){
    city.value=id;card.change();
    const message=new URL(link.href).searchParams.get('text');
-   if(total===null){assert.match(estimate.textContent,/تأكيد/);assert.doesNotMatch(message,/الإجمالي التقديري للدورة:/);}
-   else {
-    const normalized=estimate.textContent.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.');
-    assert.match(normalized,new RegExp('الإجمالي التقديري للدورة:.*'+(total/100).toFixed(2).replace('.', '\\.')));
-    assert.ok(message.includes(estimate.textContent.split(' · ').at(-1)));
+   if(total===null){
+    assert.match(estimateNote.textContent,/تأكيد/);
+    assert.equal(estimateNote.hidden,false);
+    assert.equal(breakdown.hidden,true);
+    assert.doesNotMatch(message,/الإجمالي التقديري للدورة:/);
+   }else{
+    assert.equal(estimateNote.hidden,true);
+    assert.equal(breakdown.hidden,false);
+    const fee=included?0:cities.find(city=>city.id===id).fee_halalas;
+    const expected=[
+     ['رسوم التوصيل لكل مرة',money(fee)],
+     ['مجموع التوصيل',money(fee*plan.deliveries)],
+     ['الإجمالي التقديري للدورة',money(total)]
+    ];
+    assert.deepEqual(breakdown.children.map(row=>row.children.map(cell=>cell.textContent)),expected);
+    for(const [label,value] of expected)assert.ok(message.includes(label+': '+value));
    }
   }
-  city.value='';card.change();assert.equal(link.href,undefined);
+  city.value='';card.change();
+  assert.equal(breakdown.hidden,true);
+  assert.match(estimateNote.textContent,/اختر المدينة/);
+  assert.equal(link.href,undefined);
  }
  verify(false);verify(true);
 });

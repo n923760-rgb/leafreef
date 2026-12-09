@@ -910,3 +910,41 @@
   color: #8b453b;
   font-weight: 700;
 }
+
+/* Subscription cards use the same typography, panels and actions as the shop. */
+.storePage .subscriptionPlanCards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 45%)), 1fr));
+  gap: var(--ui-space);
+}
+.storePage .subscriptionPlan {
+  padding: var(--ui-panel-padding);
+  border-radius: var(--ui-radius);
+  gap: 10px;
+  color: var(--text);
+}
+.storePage .subscriptionPlan h3 { margin: 0; color: var(--green); line-height: 1.4; }
+.storePage .subscriptionPlanSummary {
+  display: grid;
+  gap: 4px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.storePage .subscriptionPlanPrice { font-size: clamp(19px, 3vw, 23px); font-variant-numeric: tabular-nums; }
+.storePage .subscriptionPlanSummary p { color: var(--muted); }
+.storePage .subscriptionCity { color: var(--green); font-weight: 700; }
+.storePage .subscriptionCity select { inline-size: 100%; font-weight: 400; }
+.storePage .subscriptionEstimate dl { margin: 0; }
+.storePage .subscriptionEstimate dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.storePage .subscriptionEstimate dd { margin: 0; font-variant-numeric: tabular-nums; }
+.storePage .subscriptionEstimate dl > div:last-child {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--line);
+  font-weight: 700;
+}
+.storePage .subscriptionPlan a.button:not([aria-disabled="true"]) { background: var(--green); color: #fff; }
