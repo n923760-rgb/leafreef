@@ -18,14 +18,37 @@ async function fixture(overrides={}){const nodes=new Map();const get=id=>{if(!no
 }
 test('tracking shows fulfilment and survives blocked session storage',async()=>{const {get}=await fixture();assert.equal(get('fulfilment').textContent,'طلبك قيد التجهيز');assert.match(get('bankDetails').textContent,/0500000000/);assert.equal(get('statusError').hidden,true);});
 test('paid refresh hides transfer instructions and failed refresh allows retry',async()=>{const {get,responses,run}=await fixture();responses.push({ok:true,json:async()=>({id:'ABC',status:'paid',fulfilment:'delivered',method:'bank',total:1500})});await run('refreshStatus()');assert.equal(get('fulfilment').textContent,'تم تسليم طلبك');assert.equal(get('bankDetails').hidden,true);await run('refreshStatus()');assert.equal(get('statusError').hidden,false);assert.equal(get('refreshStatus').disabled,false);});
+test('failed tracking refresh hides stale status and restores verified details on recovery',async()=>{
+ const {get,responses,run}=await fixture();
+ assert.equal(get('trackingOverview').hidden,false);
+ assert.equal(get('number').hidden,false);
+ responses.push({ok:true,json:async()=>({id:'ABC',status:'paid',fulfilment:'delivered',method:'bank',total:-1})});
+ await run('refreshStatus()');
+ assert.equal(get('trackingOverview').hidden,true);
+ assert.equal(get('number').hidden,true);
+ assert.equal(get('updatedAt').textContent,'');
+ assert.equal(get('priceSummary').hidden,true);
+ assert.equal(get('statusError').hidden,false);
+ assert.equal(get('refreshStatus').disabled,false);
+ responses.push({ok:true,json:async()=>({id:'ABC',status:'paid',fulfilment:'delivered',method:'bank',total:1500})});
+ await run('refreshStatus()');
+ assert.equal(get('trackingOverview').hidden,false);
+ assert.equal(get('number').hidden,false);
+ assert.equal(get('priceSummary').hidden,false);
+ assert.equal(get('statusError').hidden,true);
+});
 test('server contact survives blocked storage and invalid links stay hidden',async()=>{const {get,responses,run}=await fixture();const url='https://wa.me/966500000000?text='+encodeURIComponent('طلب ABC');responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:1500,whatsapp_url:url})});await run('refreshStatus()');assert.equal(get('waLink').hidden,false);assert.equal(get('contactHint').hidden,false);assert.equal(get('waLink').href,url);for(const bad of ['javascript:alert(1)','https://evil.example/?text=ABC']){responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',total:1500,whatsapp_url:bad})});await run('refreshStatus()');assert.equal(get('waLink').hidden,true);assert.equal(get('contactHint').hidden,true);}});
 
-test('incomplete tracking link has a clear state and releases refresh button',async()=>{
+test('incomplete tracking link explains where to find the correct link without fetching',async()=>{
  let calls=0;
  const {get,handlers,setNow}=await fixture({location:{search:'?ref=ABC'},fetch:async()=>{calls++}});
  setNow(30_000);
  handlers.get('visibilitychange')();
- assert.equal(calls,0);assert.equal(get('status').textContent,'رابط الطلب غير مكتمل');assert.equal(get('refreshStatus').disabled,false);
+ assert.equal(calls,0);
+ assert.match(get('statusError').textContent,/رسالة تأكيد الطلب/);
+ assert.equal(get('statusError').hidden,false);
+ assert.equal(get('trackingOverview').hidden,true);
+ assert.equal(get('refreshStatus').hidden,true);
 });
 
  test('confirmation displays server totals and never implies manual payment was received',async()=>{const {get,responses,run}=await fixture();responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_confirmation',fulfilment:'new',method:'whatsapp',subtotal:5000,shipping:1000,total:6000,items:[{name:'<img onerror=x>',quantity:2}],whatsapp_url:'https://wa.me/966500000000?text='+encodeURIComponent('طلب ABC')})});await run('refreshStatus()');assert.equal(get('priceSummary').hidden,false);assert.equal(get('orderTitle').textContent,'استلمنا طلبك');assert.equal(get('orderDetails').textContent,new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(60)+' ر.س');assert.match(get('status').textContent,/بانتظار/);assert.equal(get('orderItems').textContent,'<img onerror=x> × 2');assert.equal(get('waLink').hidden,false);});
