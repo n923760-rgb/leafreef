@@ -69,6 +69,8 @@ class SubscriptionAdminAPITests(unittest.TestCase):
         result = self.get("?status=active")
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["items"][0]["remaining_halalas"], 2000)
+        self.assertEqual(result.json()["items"][0]["latest_cycle_end"], "2027-01-15")
+        self.assertIsInstance(result.json()["items"][0]["renewal_days"], int)
         self.assertNotIn("secret-phone", result.text)
         self.assertEqual(self.get("/a/cycles?limit=1").json()["next_after"], 0)
         response = self.get("/a/cycles/x/deliveries")
