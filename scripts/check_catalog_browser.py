@@ -187,6 +187,68 @@ def check_catalog_refinements(browser, base, catalog):
     print('PASS: catalog price ordering, availability, reset, search and closed preview at 320/390/1280')
 
 
+def check_storefront_design_system(browser, base, catalog):
+    # Synthetic content and a local intercepted banner; no real customer or order.
+    product = dict(id='design', cat='design', name='خضار اختبار', enabled=True,
+                   unit='جم', weight=250, price_halalas=500, image=None)
+    banner_path = '/media/' + 'a' * 32 + '.webp'
+    image = BytesIO()
+    Image.new('RGB', (120, 50), '#e8efe3').save(image, format='WEBP')
+    for palette, green, pale, line in (
+        ('fresh', 'rgb(41, 73, 54)', 'rgb(232, 239, 227)', 'rgb(226, 231, 221)'),
+        ('olive', 'rgb(61, 73, 43)', 'rgb(233, 237, 218)', 'rgb(224, 227, 213)'),
+    ):
+        preview = {**catalog, 'shop_active': False, 'contact_url': '',
+                   'categories': [{'id': 'design', 'name': 'خضار'}],
+                   'products': [product],
+                   'banners': [{'enabled': True, 'image': banner_path,
+                                'title': 'بنر اختبار', 'text': 'محتوى تجريبي'}],
+                   'storefront': {'palette': palette, 'reading_size': 'large' if palette == 'olive' else 'standard',
+                                  'promo_enabled': True, 'promo_title': 'عرض اختبار',
+                                  'promo_text': 'محتوى تجريبي', 'featured_ids': ['design'],
+                                  'delivery_policy': 'سياسة اختبار'}}
+        page = browser.new_page(viewport={'width': 320, 'height': 900}, reduced_motion='reduce')
+        try:
+            page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+            page.route('**' + banner_path, lambda route: route.fulfill(
+                body=image.getvalue(), content_type='image/webp'))
+            page.goto(base, wait_until='load')
+            expect(page.locator('body')).to_have_attribute('data-palette', palette)
+            expect(page.locator('#storePromo')).to_be_visible()
+            expect(page.locator('#storeBanners .imageBanner')).to_be_visible()
+            expect(page.locator('#featuredSection')).to_be_visible()
+            expect(page.locator('#deliveryPolicy')).to_be_visible()
+            page.evaluate('document.fonts.ready')
+            for width in (320, 390, 768, 1280):
+                page.set_viewport_size({'width': width, 'height': 900})
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (palette, width)
+                # Header and main content edge align at all widths.
+                assert page.evaluate("""() => {
+                    const header=document.querySelector('.simpleHeader');
+                    const main=document.querySelector('.simpleMain');
+                    const hs=getComputedStyle(header),ms=getComputedStyle(main);
+                    const h=header.getBoundingClientRect(),m=main.getBoundingClientRect();
+                    return Math.abs(h.left+parseFloat(hs.paddingLeft)-m.left-parseFloat(ms.paddingLeft))<=1 &&
+                           Math.abs(h.right-parseFloat(hs.paddingRight)-m.right+parseFloat(ms.paddingRight))<=1;
+                }"""), (palette, width)
+                headings = page.locator('#storePromoTitle, #featuredTitle, #storeAboutHeading, #journeyTitle, #storeBanners h2')
+                assert headings.evaluate_all('nodes=>nodes.map(n=>getComputedStyle(n).color)') == [green] * 5
+                sizes = headings.evaluate_all('nodes=>nodes.map(n=>getComputedStyle(n).fontSize)')
+                assert len(set(sizes)) == 1, (palette, width, sizes)
+                for selector in ('#storePromo', '.storeFooter', '.catalogRefinements', '#storeBanners .imageBanner'):
+                    assert page.locator(selector).evaluate('n=>getComputedStyle(n).borderTopColor') == line
+                for selector in ('#storePromo', '.storeFooter'):
+                    assert page.locator(selector).evaluate('n=>getComputedStyle(n).backgroundColor') == pale
+                for selector in ('#openCart', '#catalogSort', '#deliveryPolicy summary', '#backToProducts'):
+                    assert page.locator(selector).bounding_box()['height'] >= 44, (selector, width)
+                assert page.locator('#productsGrid [data-delta]').count() == 0
+            page.locator('#deliveryPolicy summary').click()
+            expect(page.locator('#deliveryPolicyText')).to_be_visible()
+        finally:
+            page.close()
+    print('PASS: shared storefront typography, palette, aligned gutters and touch targets at 320/390/768/1280')
+
+
 def record_catalog_preview(browser, base, catalog):
     """Capture the shop with repository product photographs and sample prices."""
     seed = json.loads(Path('app/seed.json').read_text(encoding='utf-8'))
@@ -674,6 +736,7 @@ def main():
                     record_lab_performance(browser, base)
                     record_catalog_preview(browser, base, api.get('/api/catalog').json())
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
+                    check_storefront_design_system(browser, base, api.get('/api/catalog').json())
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
                     errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
