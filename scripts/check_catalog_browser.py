@@ -1323,6 +1323,9 @@ def main():
                         page.set_viewport_size({'width':width,'height':900})
                         page.goto(base+'/status?ref=QA-ORDER&token=synthetic',wait_until='load')
                         expect(page.locator('#priceSummary')).to_be_visible()
+                        expect(page.locator('#trackingOverview')).to_be_visible()
+                        expect(page.locator('#orderDiscountRow')).to_be_hidden()
+                        assert page.locator('#refreshStatus').bounding_box()['height'] >= 44
                         expect(page.locator('#orderTitle')).to_have_text('استلمنا طلبك')
                         expect(page.locator('#waLink')).to_have_attribute('href',tracking['whatsapp_url'])
                         expect(page.locator('#orderProgress [aria-current="step"]')).to_have_text('الاستلام')
@@ -1364,6 +1367,20 @@ def main():
                     page.locator('#refreshStatus').click()
                     expect(page.locator('#orderProgress')).to_be_hidden()
                     expect(page.locator('#fulfilment')).to_have_text('أُلغي طلبك')
+                    tracking['total'] = -1
+                    page.locator('#refreshStatus').click()
+                    expect(page.locator('#statusError')).to_be_visible()
+                    expect(page.locator('#trackingOverview')).to_be_hidden()
+                    expect(page.locator('#number')).to_be_hidden()
+                    expect(page.locator('#priceSummary')).to_be_hidden()
+                    expect(page.locator('#waLink')).to_be_hidden()
+                    tracking['total'] = 6000
+                    page.locator('#refreshStatus').click()
+                    expect(page.locator('#trackingOverview')).to_be_visible()
+                    expect(page.locator('#statusError')).to_be_hidden()
+                    page.goto(base+'/status?ref=QA-ORDER')
+                    expect(page.locator('#statusError')).to_contain_text('رسالة تأكيد الطلب')
+                    expect(page.locator('#refreshStatus')).to_be_hidden()
                     print('PASS: confirmation_totals_layout_and_order_whatsapp_link')
                     # Full city administration -> checkout -> saved order, synthetic data only.
                     page.goto(base+'/admin#admin/shipping',wait_until='load')
