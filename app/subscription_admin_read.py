@@ -35,13 +35,20 @@ def normalize_search(value):
 
 def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
                    attention=None, today=None, search=None):
-    """Return bounded owner-only summaries using stable ID keyset pagination.
+    """Return bounded owner-only summaries using stable keyset pagination.
+
+    Renewal queues order by latest exclusive cycle end then contract ID;
+    other views retain ID order. The cursor remains the last contract ID.
 
     Financial totals include only persisted cycles, regardless of contract
     status. Earliest open delivery includes overdue work; neither field implies
     automatic renewal, forgiveness of debt, or permission to fulfil.
     """
     limit = _page_limit(limit)
+    today = today if today is not None else datetime.now(ZoneInfo("Asia/Riyadh")).date()
+    if type(today) is not date:
+        raise ValueError("Invalid attention date")
+    renewal_order = attention in ("renewal_due", "renewal_overdue")
     filters, params = [], []
     if status is not None:
         if not isinstance(status, str) or status not in _STATUSES:
@@ -50,7 +57,10 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
         params.append(status)
     for column, value in (("c.customer_id", customer_id), ("c.id", after)):
         if value is not None:
-            filters.append(column + (">%s" if column == "c.id" else "=%s"))
+            if column == "c.id" and renewal_order:
+                filters.append("(l.ends,c.id)>(SELECT ends,contract_id FROM latest WHERE contract_id=%s)")
+            else:
+                filters.append(column + (">%s" if column == "c.id" else "=%s"))
             params.append(_identifier(value))
     if search is not None:
         term = normalize_search(search)
@@ -68,9 +78,6 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
                 AND cy.due_halalas>COALESCE((SELECT SUM(p.amount_halalas)
                     FROM subscription_payments p WHERE p.cycle_id=cy.id),0))""")
         else:
-            today = today if today is not None else datetime.now(ZoneInfo("Asia/Riyadh")).date()
-            if type(today) is not date:
-                raise ValueError("Invalid attention date")
             if attention == "deliveries_today":
                 filters.append("""EXISTS (
                     SELECT 1 FROM subscription_deliveries d
@@ -80,7 +87,7 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
                 params.append(today.isoformat())
             else:
                 filters.append("c.status='active'")
-                latest = "(SELECT MAX(cy.end_date) FROM subscription_cycles cy WHERE cy.contract_id=c.id)"
+                latest = "l.ends"
                 if attention == "renewal_due":
                     filters.append(latest + " BETWEEN %s AND %s")
                     params.extend((today.isoformat(), (today + timedelta(days=7)).isoformat()))
@@ -89,11 +96,16 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
                     params.append(today.isoformat())
     where = "WHERE " + " AND ".join(filters) if filters else ""
     params.append(limit + 1)
+    order = "l.ends,c.id" if renewal_order else "c.id"
+    final_order = "s.latest_end,s.id" if renewal_order else "s.id"
     rows = conn.execute(
-        f"""WITH selected AS (
-            SELECT c.id,c.customer_id,c.status,c.terms_json,c.anchor_date,u.name
+        f"""WITH latest AS (
+            SELECT contract_id,MAX(end_date) AS ends FROM subscription_cycles GROUP BY contract_id
+        ), selected AS (
+            SELECT c.id,c.customer_id,c.status,c.terms_json,c.anchor_date,u.name,l.ends AS latest_end
             FROM subscription_contracts c JOIN subscription_customers u ON u.id=c.customer_id
-            {where} ORDER BY c.id LIMIT %s
+            LEFT JOIN latest l ON l.contract_id=c.id
+            {where} ORDER BY {order} LIMIT %s
         ), balances AS (
             SELECT cy.id,cy.contract_id,cy.due_halalas,
                 COALESCE((SELECT SUM(p.amount_halalas) FROM subscription_payments p
@@ -107,18 +119,30 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
         )
         SELECT s.id,s.customer_id,s.status,s.terms_json,s.anchor_date,s.name,
                COALESCE(t.cycles,0),COALESCE(t.due,0),COALESCE(t.collected,0),
-               COALESCE(t.invalid,0),
+               COALESCE(t.invalid,0),s.latest_end,
                (SELECT MIN(d.delivery_date) FROM subscription_deliveries d
                 JOIN subscription_cycles cy ON cy.id=d.cycle_id
                 WHERE cy.contract_id=s.id AND d.status IN ('scheduled','preparing','delivering'))
-        FROM selected s LEFT JOIN totals t ON t.contract_id=s.id ORDER BY s.id""",
+        FROM selected s LEFT JOIN totals t ON t.contract_id=s.id ORDER BY {final_order}""",
         tuple(params)).fetchall()
     items = []
-    for cid, uid, state, raw, anchor, name, count, due, paid, invalid, earliest in rows[:limit]:
+    for cid, uid, state, raw, anchor, name, count, due, paid, invalid, latest_end, earliest in rows[:limit]:
         if invalid or not 0 <= paid <= due:
             raise ValueError("Invalid stored subscription balance")
         agreement = decode_agreement(raw)
         terms = agreement.terms if isinstance(agreement, PlanDraft) else agreement
+        days = None
+        renewal_state = "inactive"
+        if latest_end is not None:
+            end = date.fromisoformat(latest_end)
+            if end.isoformat() != latest_end:
+                raise ValueError("Invalid stored cycle end date")
+        if state == "active":
+            if latest_end is None:
+                renewal_state = "unscheduled"
+            else:
+                days = (end - today).days
+                renewal_state = "overdue" if days < 0 else "due" if days <= 7 else "upcoming"
         items.append({
             "id": cid, "customer_id": uid, "customer_name": name, "status": state,
             "plan_name": terms.plan_name, "plan_id": terms.plan_id,
@@ -127,6 +151,8 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
             "cycle_count": count, "scheduled_due_halalas": int(due),
             "collected_halalas": int(paid), "remaining_halalas": int(due - paid),
             "earliest_open_delivery": earliest,
+            "latest_cycle_end": latest_end,
+            "renewal_state": renewal_state, "renewal_days": days,
         })
     return {"items": items, "next_after": items[-1]["id"] if len(rows) > limit else None}
 
