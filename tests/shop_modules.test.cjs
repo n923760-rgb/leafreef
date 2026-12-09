@@ -81,6 +81,7 @@ test('banner collection preserves authored content, ordering and category action
    get childElementCount(){return this.children.length},
    append(...nodes){for(const child of nodes){child.parentElement=this;this.children.push(child)}},
    replaceChildren(){for(const child of this.children)child.parentElement=null;this.children=[]},
+   setAttribute(name,value){this[name]=value},
    addEventListener(name,fn){this.events[name]=fn}
   };
  }
@@ -93,6 +94,7 @@ test('banner collection preserves authored content, ordering and category action
  assert.equal(box.children.length,2);
  const [first,second]=box.children;
  assert.equal(first.children[0].alt,'وصف الصورة');
+ assert.equal(first.children[0].fetchpriority,'low');
  assert.equal(first.children[0].style.objectFit,'contain');
  assert.equal(first.children[0].style.objectPosition,'top');
  assert.equal(first.children[1].children[0].textContent,'<عرض>');
