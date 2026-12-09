@@ -187,6 +187,64 @@ def check_catalog_refinements(browser, base, catalog):
     print('PASS: catalog price ordering, availability, reset, search and closed preview at 320/390/1280')
 
 
+def check_product_cards(browser, base, catalog):
+    product = dict(cat='cards', enabled=True, unit='جم', weight=150, price_halalas=500, image=None)
+    direct = {**product, 'id': 'direct', 'name': 'بصل مجهّز'}
+    variable = {**product, 'id': 'variable', 'name': 'خلطة خضار للوصفات العائلية اليومية',
+                'options': {'variants': [{'id': 'big', 'name': 'عبوة كبيرة', 'weight': 500,
+                                          'enabled': True, 'price_halalas': 1500}]}}
+    sold = {**product, 'id': 'sold', 'name': 'عبوة نفدت كميتها',
+            'options': {'package_mode': 'explicit',
+                        'variants': [{'id': 'sold-pack', 'name': 'عبوة 300 جم',
+                                      'enabled': True, 'weight': 300, 'stock': 0, 'price_halalas': 1200}]}}
+    preview = {**catalog, 'shop_active': True, 'contact_url': '',
+               'categories': [{'id': 'cards', 'name': 'خضار'}],
+               'products': [variable, direct, sold],
+               'storefront': {'palette': 'olive', 'reading_size': 'large', 'featured_ids': ['variable']}}
+    page = browser.new_page(viewport={'width': 320, 'height': 900}, reduced_motion='reduce')
+    try:
+        page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+        page.goto(base)
+        grid = page.locator('#productsGrid')
+        main = grid.locator('article').nth(0)
+        featured = page.locator('#featuredProducts article')
+        expect(grid.locator('article')).to_have_count(3)
+        expect(featured).to_have_count(1)
+        page.evaluate('document.fonts.ready')
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({'width': width, 'height': 900})
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
+            for card in (main, featured):
+                expect(card.locator('.weightLabel')).to_have_text('150 جم أو 500 جم')
+                expect(card.locator('.price small')).to_have_text('يبدأ من')
+                expect(card.locator('bdi.productPriceAmount')).to_have_count(1)
+                title = card.locator('.productName').bounding_box()
+                photo = card.locator('.pImage').bounding_box()
+                action = card.locator('.productAction button').bounding_box()
+                price = card.locator('.price').bounding_box()
+                assert min(title['height'], photo['height'], action['height']) >= 44, width
+                assert abs(photo['width']-photo['height']) <= 1, width
+                if width <= 420:
+                    assert action['y'] >= price['y']+price['height'], width
+                assert card.evaluate("e=>e.scrollWidth<=e.clientWidth"), width
+        unavailable = grid.locator('article').nth(2)
+        assert unavailable.locator('bdi').text_content() != grid.locator('article').nth(1).locator('bdi').text_content()
+        expect(unavailable.locator('.addBtn')).to_be_disabled()
+        page.set_viewport_size({'width': 320, 'height': 900})
+        direct_card = grid.locator('article').nth(1)
+        direct_card.locator('[data-delta="1"]').click()
+        expect(direct_card.locator('.qtyRow b')).to_have_text('1')
+        assert all(button.bounding_box()['width'] >= 44 for button in direct_card.locator('.qtyRow button').all())
+        assert direct_card.evaluate("e=>e.scrollWidth<=e.clientWidth")
+        direct_card.locator('[data-delta="-1"]').click()
+        expect(direct_card.locator('.addBtn')).to_be_visible()
+        featured.locator('.productAction button').press('Enter')
+        expect(page.locator('#customerProduct')).to_be_visible()
+    finally:
+        page.close()
+    print('PASS: shared product cards, price and package readability, and touch actions at 320/390/768/1280')
+
+
 def check_storefront_design_system(browser, base, catalog):
     # Synthetic content and a local intercepted banner; no real customer or order.
     product = dict(id='design', cat='design', name='خضار اختبار', enabled=True,
@@ -800,6 +858,7 @@ def main():
                     record_catalog_preview(browser, base, api.get('/api/catalog').json())
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
                     check_storefront_design_system(browser, base, api.get('/api/catalog').json())
+                    check_product_cards(browser, base, api.get('/api/catalog').json())
                     check_banner_collection(browser, base, api.get('/api/catalog').json())
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
