@@ -245,6 +245,49 @@ def check_product_cards(browser, base, catalog):
     print('PASS: shared product cards, price and package readability, and touch actions at 320/390/768/1280')
 
 
+def check_basket_layout(browser, base, catalog):
+    product = dict(cat='basket', enabled=True, unit='جم', weight=150, price_halalas=500, image=None)
+    preview = {**catalog, 'shop_active': True, 'contact_url': '',
+               'categories': [{'id': 'basket', 'name': 'خضار'}],
+               'products': [{**product, 'id': 'onion', 'name': 'بصل مقطّع'},
+                            {**product, 'id': 'mix', 'name': 'خلطة خضار للوصفات العائلية اليومية'}],
+               'storefront': {'reading_size': 'large'}}
+    page = browser.new_page(viewport={'width': 320, 'height': 760}, reduced_motion='reduce')
+    try:
+        page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+        page.goto(base)
+        expect(page.locator('#productsGrid article')).to_have_count(2)
+        page.locator('#openCart').click()
+        expect(page.locator('#cartLines')).to_contain_text('سلتك فارغة')
+        expect(page.locator('#basketActions')).to_be_hidden()
+        shop = page.locator('#continueShopping')
+        expect(shop).to_have_text('تسوّق المنتجات')
+        shop.press('Enter')
+        expect(page.locator('#catalogStart')).to_be_focused()
+        for key in ('onion', 'mix'):
+            page.locator(f'#productsGrid button[data-id="{key}"][data-delta="1"]').click()
+        page.locator('#openCart').click()
+        expect(page.locator('#basketActions')).to_be_visible()
+        expect(shop).to_have_text('مواصلة التسوق')
+        expect(page.locator('#cartLines article')).to_have_count(2)
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({'width': width, 'height': 760})
+            assert page.locator('.cartContent').evaluate('e=>e.scrollWidth<=e.clientWidth'), width
+            for line in page.locator('#cartLines article').all():
+                assert line.evaluate('e=>e.scrollWidth<=e.clientWidth'), width
+                expect(line.locator('.cartItemMeta')).to_contain_text('150 جم')
+                assert all(button.bounding_box()['height'] >= 44 for button in line.get_by_role('button').all())
+        page.locator('#cartLines [data-remove="onion"]').press('Enter')
+        expect(page.locator('#cartLines [data-remove="mix"]')).to_be_focused()
+        page.locator('#cartLines [data-remove="mix"]').press('Enter')
+        expect(shop).to_be_focused()
+        expect(page.locator('#basketActions')).to_be_hidden()
+        expect(page.locator('#cartLines article')).to_have_count(0)
+    finally:
+        page.close()
+    print('PASS: basket card reflow, empty state and keyboard focus at 320/390/768/1280')
+
+
 def check_storefront_design_system(browser, base, catalog):
     # Synthetic content and a local intercepted banner; no real customer or order.
     product = dict(id='design', cat='design', name='خضار اختبار', enabled=True,
@@ -859,6 +902,7 @@ def main():
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
                     check_storefront_design_system(browser, base, api.get('/api/catalog').json())
                     check_product_cards(browser, base, api.get('/api/catalog').json())
+                    check_basket_layout(browser, base, api.get('/api/catalog').json())
                     check_banner_collection(browser, base, api.get('/api/catalog').json())
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
