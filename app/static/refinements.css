@@ -264,6 +264,24 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .customerProduct img{width:min(100%,200px);height:clamp(96px,14svh,128px);padding:6px;margin-bottom:6px}
 @media(max-width:780px){.customerProduct img{height:clamp(92px,13svh,118px)}}
 
+/* Keep publication status visible above the individual draft controls. */
+.adminPage .appearancePublicationStatus {
+  margin-block: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e2e7dd;
+  border-radius: 12px;
+  background: #e8efe3;
+  color: #294936;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.adminPage .appearancePublicationStatus[data-state="draft"] {
+  background: #f1efe8;
+}
+.adminPage .appearancePublicationStatus[data-state="unsaved"] {
+  background: #fff5df;
+  color: #72521e;
+}
 .adminPage #appearanceSettings .appearanceGroup { border:1px solid var(--line); border-radius:12px; padding:12px; margin-block:12px; background:#fff; }
 .adminPage #appearanceSettings .appearanceGroup > summary { cursor:pointer; font-weight:700; min-height:44px; align-content:center; }
 .adminPage #appearanceSettings .appearanceGroup[open] > summary { margin-bottom:12px; }
