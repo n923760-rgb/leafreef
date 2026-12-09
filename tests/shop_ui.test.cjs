@@ -11,6 +11,31 @@ async function fixture(overrides={},catalogOverrides={}){
   vm.runInContext(code,context);await new Promise(r=>setImmediate(r));
   return {node,run:s=>vm.runInContext(s,context)};
 }
+test('catalog loading and failure states allow a single retry and revive search on recovery',async()=>{
+  let requests=0,respond;
+  const catalog={shop_active:false,categories:[],products:[],cities:[]};
+  const {node,run}=await fixture({fetch:async()=>{
+    requests++;
+    if(requests===1)return {ok:false};
+    return new Promise(resolve=>{respond=resolve});
+  }});
+  assert.equal(node('catalogLoadStatus').textContent,'تعذّر تحميل المنتجات.');
+  assert.equal(node('retryCatalog').hidden,false);
+  assert.equal(node('search').disabled,true);
+  assert.equal(node('productsGrid').getAttribute('aria-busy'),'false');
+  const pending=run('init(true)');
+  await run('init(true)');
+  assert.equal(requests,2);
+  assert.equal(node('catalogLoadStatus').textContent,'جارٍ تحميل المنتجات…');
+  assert.equal(node('productsGrid').getAttribute('aria-busy'),'true');
+  assert.equal(node('retryCatalog').hidden,true);
+  respond({ok:true,json:async()=>catalog});
+  await pending;
+  assert.equal(node('catalogLoad').hidden,true);
+  assert.equal(node('search').disabled,false);
+  assert.equal(node('productsGrid').getAttribute('aria-busy'),'false');
+  assert.match(node('productsGrid').innerHTML,/لا توجد منتجات متاحة حاليًا/);
+});
 test('catalog delivery lists the same enabled city options and minimum as the basket',async()=>{
   const {node,run}=await fixture({}, {
     cities:[{id:'abha',city:'أبها',fee_halalas:1000},{id:'khamis',city:'خميس مشيط',fee_halalas:1500}],
