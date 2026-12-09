@@ -94,6 +94,19 @@ class SubscriptionAdminAPITests(unittest.TestCase):
         self.enabled=False
         self.assertEqual(self.get("/a/payments").status_code,503)
 
+    def test_cycle_payment_state_filter(self):
+        self.assertEqual(self.client.get(BASE+"/a/cycles?payment_state=paid").status_code,401)
+        self.assertEqual(self.calls,0)
+        self.sql.commit()
+        self.sql.execute("PRAGMA query_only=ON")
+        for state, expected in (("outstanding",[0]),("unpaid",[]),("partial",[0]),("paid",[1])):
+            result = self.get("/a/cycles?limit=1&payment_state="+state)
+            self.assertEqual(result.status_code,200)
+            self.assertEqual([c["index"] for c in result.json()["items"]],expected)
+            self.assertIsNone(result.json()["next_after"])
+        self.assertEqual(self.get("/a/cycles?payment_state=outstanding&after=0").json()["items"],[])
+        self.assertEqual(self.get("/a/cycles?payment_state=other").status_code,422)
+
     def test_attention_filter(self):
         result = self.get("?attention=balance&limit=1")
         self.assertEqual(result.status_code, 200)
