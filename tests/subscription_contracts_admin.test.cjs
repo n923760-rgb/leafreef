@@ -144,7 +144,7 @@ test('inconsistent progress or financial data never creates misleading indicator
   assert.equal(card.children[0].children[1].textContent,'الرصيد غير متاح');
   assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
   assert.equal(card.children.find(c=>c.className==='cycleDeliveryProgress').children[0].textContent,'تقدم التوصيلات غير متاح');
-  assert.match(html,/subscription-contracts-admin\.js\?v=cycle-financial-filter-1/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=renewal-priority-1/);
 });
 
 test('subscriber search is explicit, body-only, server-paged and reset on close or summary shortcut',async()=>{
@@ -276,4 +276,29 @@ test('late cycle filter reply cannot repopulate after a new filter',async()=>{
   resolve({items:[{id:'x',index:0}],next_after:0});await tick();
   assert.equal(h.get('subscriptionCycleList').children.length,0);
   assert.equal(h.get('subscriptionCycleNext').hidden,true);
+});
+
+test('renewal badges are consistent with server days, scoped to active contracts, and never trigger writes',async()=>{
+  const end='2027-01-15',variants=[
+    {...row,id:'due',latest_cycle_end:end,renewal_state:'due',renewal_days:0},
+    {...row,id:'overdue',latest_cycle_end:end,renewal_state:'overdue',renewal_days:-3},
+    {...row,id:'soon',latest_cycle_end:end,renewal_state:'due',renewal_days:7},
+    {...row,id:'later',latest_cycle_end:end,renewal_state:'upcoming',renewal_days:8},
+    {...row,id:'new',latest_cycle_end:null,renewal_state:'unscheduled',renewal_days:null},
+    {...row,id:'paused',status:'paused',latest_cycle_end:end,renewal_state:'inactive',renewal_days:null},
+    {...row,id:'invalid',latest_cycle_end:end,renewal_state:'due',renewal_days:-1}
+  ];
+  const h=harness([{ready:true},{items:variants,next_after:null}]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const groups=h.get('subscriptionContractList').children.map(card=>card.children.find(n=>n.className==='subscriptionRenewalInfo'));
+  assert.equal(groups[0].children[0].children[0].textContent,end);
+  assert.equal(groups[0].children[1].textContent,'موعد التجديد اليوم');
+  assert.equal(groups[1].children[1].textContent,'أيام التأخر: 3');
+  assert.equal(groups[1].children[1].dataset.status,'overdue');
+  assert.equal(groups[2].children[1].textContent,'الأيام المتبقية: 7');
+  assert.equal(groups[3].children[1].dataset.status,'upcoming');
+  assert.match(groups[4].children[0].textContent,/لا توجد فترة مسجلة/);
+  assert.equal(groups[5],undefined);
+  assert.match(groups[6].children[0].textContent,/غير متاح/);
+  assert.equal(h.writes.length,0);
 });
