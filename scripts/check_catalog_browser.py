@@ -1278,7 +1278,14 @@ def main():
                     for width in (320,390,768):
                         page.set_viewport_size({'width':width,'height':900})
                         assert page.locator('#customerProduct').evaluate('d=>d.scrollWidth<=d.clientWidth')
+                        grid = page.locator('#customerProduct .productChoices').first
+                        cols = grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length")
+                        assert cols == (1 if width <= 390 else 2), (width, cols)
+                        assert all(card.bounding_box()['height'] >= 52 for card in grid.locator('.choiceCard').all())
+                    page.set_viewport_size({'width': 768, 'height': 400})
+                    expect(page.locator('#customerProduct .pBottom')).to_have_css('position', 'static')
                     page.set_viewport_size({'width':390,'height':900})
+                    expect(page.locator('#customerProduct .pBottom')).to_have_css('position', 'sticky')
                     vid=weighted['options']['variants'][0]['id']
                     mid=weighted['options']['modifiers'][0]['id']
                     page.locator('input[name="variantChoice"][value="'+vid+'"]').check()
@@ -1288,7 +1295,10 @@ def main():
                     expected_price = page.evaluate('amount => formatCustomerMoney(amount)', selected_price)
                     expect(page.locator('#customerProductContent .priceBlock')).to_contain_text('سعر العبوة بعد التجهيز')
                     expect(page.locator('#customerProductContent .priceBlock .price')).to_have_text(expected_price)
-                    expect(page.locator('.choiceCard',has=page.locator('input[name="variantChoice"][value="'+vid+'"]'))).to_contain_text(expected_price)
+                    chosen_package = page.locator('.choiceCard', has=page.locator('input[name="variantChoice"][value="'+vid+'"]'))
+                    expect(chosen_package.locator('.choicePrice')).to_have_text(expected_price)
+                    expect(page.locator('#productChoiceStatus')).to_have_text('سعر العبوة بعد التجهيز، '+expected_price)
+                    expect(page.locator('input[name="variantChoice"][value="'+vid+'"]')).to_be_checked()
 
                     shots=Path('browser-evidence')
                     shots.mkdir(exist_ok=True)
