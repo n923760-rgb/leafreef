@@ -383,12 +383,10 @@ function showProduct(id){const p=toProduct(id);if(!p)return;
   $('customerProductContent').innerHTML=`${p.image?`<img src="${esc(p.image)}" alt="${esc(p.name)}">`:`<div class="detailEmoji">${esc(p.emoji)}</div>`}<h2 id="customerProductTitle">${esc(p.name)}</h2><button type="button" class="textButton shareProduct" data-copy-product="${esc(p.id)}" aria-label="نسخ رابط ${esc(p.name)}"><span class="shareIcon" aria-hidden="true">↗</span><span class="shareText">نسخ رابط المنتج</span></button>${singlePackage?`<p class="weightLabel">${esc(singlePackageLabel)} / عبوة</p>`:''}${p.description?`<p>${esc(p.description)}</p>`:''}${packageChoices}${preparationChoices}${availability?`<p class="productAvailability" role="status">${availability}</p>`:''}<div class="pBottom"><div class="priceBlock">${priceLabel?`<small>${priceLabel}</small>`: ''}<strong class="price">${selected?.price_halalas>0?money(selected.price_halalas):'السعر غير محدد'}</strong>${(()=>{const q=selected?(cartEditingKey?storedQty(cartEditingKey):storedQty(selected.id)):0;return q>0&&cartEditingKey?`<span class="lineTotal">إجمالي العبوات المعدّلة (${q}): ${money(selected.price_halalas*q)}</span>`:q>1?`<span class="lineTotal">الإجمالي ${money(selected.price_halalas*q)}</span>`:'';})()}</div>${cartEditingKey?'<p id="cartChoiceError" class="optionError" role="alert" hidden></p>':''}${ok?(cartEditingKey?'<button type="button" class="button primary" id="saveCartChoice">حفظ الاختيارات</button>':qtyUI(selected)):''}</div>`;
   if(!$('customerProduct').open){productReturnFocus={pid:p.id,kind:productButtonKind(document.activeElement),trigger:document.activeElement};$('customerProduct').showModal();}
 }
-// Identify the opener button kind (name vs photo) so focus returns to the same
-// control, not merely to some other element that shares the product id.
+// Remember which product control opened the dialog.
 function productButtonKind(el){
-  if(el&&typeof el.classList==='object'&&el.classList.contains('productName'))return 'productName';
-  if(el&&typeof el.classList==='object'&&el.classList.contains('pImage'))return 'pImage';
-  return null;
+  return ['productName', 'pImage', 'featuredProductAction']
+    .find(kind => el?.classList?.contains(kind)) ?? null;
 }
 // The product grid is re-rendered by productUI() when the quantity changes, so
 // the opener that was focused may have been replaced in the DOM. Keep the
@@ -402,10 +400,9 @@ function restoreProductFocus(){
   if(memo.trigger&&memo.kind&&visible(memo.trigger)){memo.trigger.focus();return;}
   const pid=memo.pid,kind=memo.kind;
   if(pid&&kind){
-    const selector=kind==='productName'?'.productName':'.pImage';
-    const candidates=document.querySelectorAll(selector+'[data-product]');
-    const match=[...candidates].find(el=>el.dataset.product===pid);
-    if(match&&visible(match)){match.focus();return;}
+    const candidates=document.querySelectorAll('.'+kind+'[data-product]');
+    const match=[...candidates].find(el=>el.dataset.product===pid&&visible(el));
+    if(match){match.focus();return;}
     // A product id that is not a choice key (plain data-id) can still be the
     // re-drawn quantity control for the same product.
     const qty=[...document.querySelectorAll('button[data-id]')].find(el=>{
@@ -482,9 +479,17 @@ async function init(){$('catalogDelivery').hidden=true;$('catalogRefinements').h
   }}catch{$('catalogRefinements').hidden=true;$('productsGrid').innerHTML='<div class="emptyState">تعذر تحميل المنتجات.<br><button class="button secondary" id="retryCatalog">إعادة المحاولة</button></div>';$('retryCatalog').onclick=init;}finally{$('productsGrid').setAttribute('aria-busy','false');}}
 $('categories').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;app.category=b.dataset.category;document.querySelectorAll('#categories button').forEach(el=>{const active=el.dataset.category===app.category;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});productUI();b.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});$('categoryTitle').scrollIntoView({block:'start',behavior:'auto'});});
 document.addEventListener('click', event => {
-  if (!event.target.closest('#backToProducts')) return;
-  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest('#backToProducts, #featuredCatalogLink');
+  if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
+  if (link.id === 'featuredCatalogLink' && app.catalog) {
+    app.category = 'all';
+    app.query = '';
+    app.availableOnly = false;
+    $('search').value = '';
+    categoryUI();
+    productUI();
+  }
   const catalogStart = $('catalogStart');
   catalogStart.focus({preventScroll: true});
   catalogStart.scrollIntoView({block: 'start', behavior: 'instant'});
