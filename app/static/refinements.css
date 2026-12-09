@@ -353,3 +353,5 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .subscriberReference{overflow-wrap:anywhere}.subscriberReference bdi{font-variant-numeric:tabular-nums}#subscriptionContractSearchForm .button{min-height:44px}
 
 .subscriptionReceipt{padding:12px;border:1px solid var(--line);border-radius:12px;margin-block:8px;overflow-wrap:anywhere}.subscriptionReceipt p{margin-block:4px}.subscriptionLedgerActions{display:flex;flex-wrap:wrap;gap:8px;margin-block:10px}.subscriptionLedgerActions .button,#subscriptionContractPayments{min-height:44px}
+
+.subscriptionRenewalInfo{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-block:6px}.subscriptionRenewalInfo p{margin:0}.renewalStatus[data-status=overdue]{background:#fff1ed;color:#963c32;border-color:#d9aca3}.renewalStatus[data-status=due]{background:#fff5dd;color:#76571a;border-color:#dfcd9f}
