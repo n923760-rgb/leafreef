@@ -651,8 +651,45 @@
 .storePage .productsGrid .addBtn:not(:disabled){background:var(--pale);border-color:var(--line);color:var(--green);min-height:44px}
 .storePage .cartHeader{background:var(--paper);border-color:var(--line)}
 .storePage .roundClose{background:var(--pale);border-color:var(--line);color:var(--green)}
-.storePage .cartItem{border-color:var(--line)}
-.storePage .cartItem small{color:var(--muted)}
+/* Basket lines separate the chosen package and price from touch actions. */
+.storePage .cartItem {
+  display: grid;
+  gap: 12px;
+  margin-block-end: var(--ui-space);
+  padding: var(--ui-panel-padding);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+}
+.storePage .cartItemDetails { min-inline-size: 0; overflow-wrap: anywhere; }
+.storePage .cartItem h3 { margin: 0; color: var(--text); font-size: 17px; line-height: 1.45; }
+.storePage .cartItemMeta {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+.storePage[data-reading="large"] .cartItemMeta { font-size: 1rem; }
+.storePage .cartItem .cartPrice { margin: 8px 0 0; color: var(--green); font-size: 16px; }
+.storePage .cartItem .cartPrice small { color: var(--muted); font-size: .875rem; }
+.storePage .cartItemControls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--line);
+}
+.storePage .cartItemActions { display: flex; flex-wrap: wrap; gap: 4px; }
+.storePage .cartItemActions button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 4px 8px;
+  font-size: .875rem;
+}
+.storePage .cartItemActions .removeLine { color: #8b453b; }
+.storePage #continueShopping:not([hidden]) { min-height: 44px; margin-block-start: 10px; }
 .storePage .subscriptionPlan :where(.subscriptionSelection,.subscriptionDeliveryMenus details){border-color:var(--line)}
 .storePage .subscriptionPlan .subscriptionEstimate{background:var(--pale);color:var(--green)}
 .storePage .subscriptionPlan .subscriptionInquiryNote{color:var(--muted)}
