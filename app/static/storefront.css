@@ -42,24 +42,24 @@
 #catalogStart:focus { outline: none; }
 #backToProducts { -webkit-tap-highlight-color: transparent; }
 .simpleResults h2 { font-size: 22px; margin: 0; }
-.featuredSection { margin-block: 24px; }
-.landingSectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.landingSectionHeading a { font-size: 13px; color: #3b6845; }
-.featuredSection h2 { font-size: 22px; color: #24492f; }
+.featuredSection { margin-block: var(--ui-section-gap); }
+.landingSectionHeading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px var(--ui-space); }
+.landingSectionHeading a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:700; color:var(--green); }
+.featuredSection h2 { font-size:var(--ui-heading-size); color:var(--green); }
 .storeFooter {
-  margin-block-start: 28px;
-  padding: clamp(16px, 4vw, 28px);
-  border: 1px solid #e2e9dd;
-  border-radius: 20px;
-  background: #f0f5eb;
-  color: #334b37;
+  margin-block-start: var(--ui-section-gap);
+  padding: var(--ui-panel-padding);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--pale);
+  color: var(--text);
 }
 .storeFooterInfo {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 36px;
 }
-.storeFooter h2 { margin: 0 0 6px; font-size: 19px; color: #173f32; }
+.storeFooter h2 { margin:0 0 6px; font-size:var(--ui-heading-size); color:var(--green); line-height:1.4; }
 .storeFooterInfo p,
 .storeFooterInfo ol { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
 .storeFooterInfo p { white-space: pre-line; }
@@ -75,10 +75,12 @@
   align-items: center;
   min-block-size: 44px;
   padding-inline: 14px;
-  border: 1px solid var(--line, #dbe3d7);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--green, #174537);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-control-radius);
+  background: var(--surface);
+  color: var(--green);
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-weight: 700;
   text-decoration: none;
 }
@@ -92,7 +94,7 @@
   gap: 8px 16px;
   margin-block-start: 16px;
   padding-block-start: 10px;
-  border-block-start: 1px solid #dce6d6;
+  border-block-start: 1px solid var(--line);
 }
 .storeFooterMeta .simpleFootnote { margin: 0; text-align: start; }
 .storeFooterMeta a {
@@ -101,7 +103,7 @@
   min-height: 44px;
   font-size: 14px;
   font-weight: 700;
-  color: #3e6946;
+  color: var(--green);
 }
 @media (max-width: 640px) {
   .storeFooterInfo { grid-template-columns: minmax(0, 1fr); }
@@ -150,7 +152,10 @@
 .couponBox{border:1px solid #dce5d7;border-radius:12px;padding:12px;margin-bottom:18px}.couponBox summary{cursor:pointer;font-weight:700}.couponEntry{display:flex;align-items:stretch;gap:8px}.couponEntry input{min-width:0;flex:1;margin:0;border:1px solid #d4dfcf;border-radius:10px;padding:10px 12px;background:#fff;color:#213c32}.couponEntry button{flex-shrink:0}.couponSaving{color:#2d6b3e}.couponList{display:grid;gap:8px;margin-bottom:18px}.couponListItem{text-align:start;white-space:normal;overflow-wrap:anywhere}.featuredProductChoices{max-height:250px;overflow:auto}.couponBox [hidden],.couponSaving[hidden]{display:none!important}#couponFields{min-width:0;border:1px solid #dce5d7;border-radius:10px;padding:14px}#couponCode{text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){html:focus-within{scroll-behavior:smooth}}
 
-.storePolicies{margin-block-start:16px}.storePolicies details{border-block-start:1px solid #dce6d6;padding-block:10px}.storePolicies summary{font-weight:700;cursor:pointer}.storePolicies p{white-space:pre-line;line-height:1.9;overflow-wrap:anywhere}
+.storePolicies{margin-block-start:var(--ui-section-gap)}
+.storePolicies details{border-block-start:1px solid var(--line)}
+.storePolicies summary{min-height:44px;align-content:center;padding-block:6px;font-weight:700;color:var(--green);cursor:pointer;overflow-wrap:anywhere}
+.storePolicies p{margin:0 0 var(--ui-space);white-space:pre-line;line-height:1.8;overflow-wrap:anywhere}
 
 /* Storefront colors and controls. Shared admin styles keep their own palette. */
 .storePage {
@@ -166,15 +171,28 @@
   --accent: #82a477;
   --surface: #ffffff;
   --focus-ring: #9b5823;
+  /* Shared geometry for the public storefront, independent of the admin UI. */
+  --ui-container: 1056px;
+  --ui-gutter: clamp(12px, 4vw, 22px);
+  --ui-radius: 16px;
+  --ui-control-radius: 12px;
+  --ui-space: 12px;
+  --ui-section-gap: clamp(16px, 3vw, 24px);
+  --ui-panel-padding: clamp(14px, 3vw, 24px);
+  --ui-heading-size: clamp(19px, 2.5vw, 24px);
   background: var(--paper);
   color: var(--text);
 }
 
 .storePage .simpleHeader {
-  padding-inline: max(22px, calc((100% - 1012px) / 2));
+  padding-inline: max(var(--ui-gutter), calc((100% - var(--ui-container)) / 2 + var(--ui-gutter)));
   border-color: var(--line);
+  background: var(--surface);
 }
-.storePage .simpleMain { max-width: 1056px; }
+.storePage .simpleMain {
+  max-width: var(--ui-container);
+  padding-inline: var(--ui-gutter);
+}
 .storePage .storeAnnouncement { background: var(--green); }
 
 .storePage .landingHero {
@@ -246,7 +264,7 @@
 .storePage .storeFooter { border-color: var(--line); }
 .storePage .storeFooterMeta a,
 .storePage .floatingContact { gap: 8px; }
-.storePage :where(button, a, summary, select, textarea):focus-visible {
+.storePage :where(button, a, summary, input, select, textarea):focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -257,8 +275,10 @@
   gap: 8px;
   background: var(--pale);
   border-color: var(--line);
+  border-radius: var(--ui-control-radius);
+  min-height: 44px;
 }
-.storePage .headerCart #cartCount { margin-inline-start: 0; }
+.storePage .headerCart #cartCount { margin-inline-start:0; min-width:24px; min-height:24px; padding-inline:4px; border-radius:999px; font-variant-numeric:tabular-nums; }
 .controlIcon {
   position: relative;
   display: inline-block;
@@ -325,7 +345,6 @@
 }
 
 @media (max-width: 780px) {
-  .storePage .simpleHeader { padding-inline: 16px; }
   .storePage .headerCart { gap: 6px; }
   .storePage .categoryChip { padding-inline: 12px; }
 }
@@ -333,9 +352,10 @@
 .catalogDelivery {
   margin-block: 0 12px;
   padding-inline: 12px;
-  border: 1px solid #dce5d7;
-  border-radius: 12px;
-  color: #29453a;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-control-radius);
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.9rem;
 }
 .catalogDelivery summary {
@@ -364,21 +384,21 @@
 #minimumNote.minimumGap {
   padding: 8px 10px;
   border-radius: 8px;
-  background: #eaf1e7;
-  color: #29453a;
+  background: var(--pale);
+  color: var(--green);
   font-weight: 700;
 }
 
 
 .preparationJourney {
-  margin-block: 12px 18px;
-  padding: clamp(10px, 2vw, 16px) clamp(14px, 3vw, 22px);
+  margin-block: var(--ui-section-gap);
+  padding: var(--ui-panel-padding);
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--pale);
   color: var(--green);
 }
-.preparationJourney h2 { margin: 0 0 4px; font-size: 1.125rem; }
+.preparationJourney h2 { margin:0 0 4px; font-size:var(--ui-heading-size); line-height:1.4; }
 .preparationJourney ul {
   display: flex;
   flex-wrap: wrap;
@@ -560,12 +580,11 @@
   .storePage .productsGrid .productBody { padding: 0; }
 }
 .storePage .subscriptionBanner:not([hidden]){background:var(--pale);color:var(--green);border-color:var(--line);text-decoration:none;overflow-wrap:anywhere}
-.storePage .subscriptionOffers:not([hidden]){background:var(--pale);border-color:var(--line);padding:clamp(12px,3vw,20px)}
+.storePage .subscriptionOffers:not([hidden]){background:var(--pale);border-color:var(--line);padding:var(--ui-panel-padding);margin-block:var(--ui-section-gap)}
 .storePage .subscriptionPlan{background:var(--surface);border-color:var(--line)}
 .storePage .subscriptionPlan strong{color:var(--green)}
 
 /* Simply Fresh: one visual vocabulary across shopping surfaces. */
-.storePage{--ui-radius:16px;--ui-control-radius:12px;--ui-space:12px}
 .storePage :where(.landingHero,.storeFooter,.preparationJourney,.subscriptionOffers){border-radius:var(--ui-radius)}
 .storePage .simpleTools .searchBox{background:var(--surface);border-color:var(--line);border-radius:var(--ui-control-radius);box-shadow:none}
 .storePage .categoryChip:not(.active){background:var(--surface);border-color:var(--line);color:var(--muted)}
@@ -666,9 +685,30 @@
 .storePage .cartPanel :where(.couponBox,.deliveryExtras,.deliverySummary){border-radius:var(--ui-control-radius)}
 
 /* Catalog refinement controls remain outside the sticky search/category strip. */
-.storePage .catalogRefinements:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-block:8px 16px}
+.storePage .catalogRefinements:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px var(--ui-space);margin-block:8px 16px;padding:8px var(--ui-space);background:var(--surface);border:1px solid var(--line);border-radius:var(--ui-control-radius)}
 .storePage .catalogSortField{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
-.storePage .catalogSortField select{min-height:44px;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:var(--ui-control-radius,12px);background:var(--surface,#fff);color:var(--text)}
+.storePage .catalogSortField select{min-height:44px;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:var(--ui-control-radius);background:var(--paper);color:var(--text)}
 .storePage .catalogAvailability{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
 .storePage .catalogAvailability input{width:20px;height:20px;accent-color:var(--green);flex-shrink:0}
 .storePage #resetCatalogRefinements:not([hidden]){min-height:44px;white-space:normal}
+
+/* Campaign, information and feedback surfaces follow both published palettes.
+   Scope to the storefront: the admin preview and its controls stay independent. */
+.storePage .storePromo,.storePage .imageBanner,.storePage .emptyState{
+  border-color:var(--line);
+  border-radius:var(--ui-radius);
+  color:var(--text);
+  background:var(--surface);
+}
+.storePage .storePromo{padding:var(--ui-panel-padding);margin-block:var(--ui-section-gap);background:var(--pale)}
+.storePage .imageBanner{margin-block:var(--ui-section-gap)}
+.storePage .imageBanner img{background:var(--paper)}
+.storePage .imageBanner :where(h2,h3,p){margin-inline:var(--ui-panel-padding)}
+.storePage :where(.simpleResults,.featuredSection,.subscriptionOffers,.storePromo,.imageBanner) h2{
+  color:var(--green);font-size:var(--ui-heading-size);line-height:1.4;
+}
+.storePage .emptyState{padding:var(--ui-panel-padding);color:var(--muted)}
+.storePage .emptyState strong{color:var(--green)}
+.storePage .emptyState .button{min-height:44px;border-radius:var(--ui-control-radius)}
+.storePage .button.secondary{background:var(--pale);color:var(--green)}
+.storePage .button.outline{background:var(--surface);color:var(--green);border-color:var(--line)}
