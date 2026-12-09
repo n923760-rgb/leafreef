@@ -885,3 +885,28 @@
     grid-template-columns:repeat(auto-fit,minmax(min(100%,max(320px,45%)),1fr));
   }
 }
+
+/* Delivery selection and its feedback stay together as totals update. */
+.storePage .basketDeliveryChoice {
+  display: grid;
+  gap: 6px;
+  margin-block-end: var(--ui-space);
+  padding: var(--ui-panel-padding);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--paper);
+}
+.storePage .basketDeliveryChoice label { color: var(--green); font-weight: 700; }
+.storePage .basketDeliveryChoice select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+}
+.storePage .basketDeliveryChoice p { margin: 0; overflow-wrap: anywhere; }
+.storePage .basketDeliveryChoice select[aria-invalid="true"] { border-color: #8b453b; }
+.storePage .basketDeliveryChoice select[aria-invalid="true"] + #basketCityFeedback {
+  color: #8b453b;
+  font-weight: 700;
+}
