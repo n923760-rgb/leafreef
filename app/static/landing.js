@@ -130,8 +130,23 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
   city.value='';
   label.append(city);
 
-  const estimate=document.createElement('p');estimate.className='subscriptionEstimate';
+  const estimate=document.createElement('div');estimate.className='subscriptionEstimate';
   estimate.setAttribute('role','status');
+  estimate.setAttribute('aria-atomic','true');
+  const estimateNote=document.createElement('p');
+  const breakdown=document.createElement('dl');
+  const costFields=[
+    ['رسوم التوصيل لكل مرة','fee'],
+    ['مجموع التوصيل','shipping'],
+    ['الإجمالي التقديري للدورة','total'],
+  ].map(([label,key])=>{
+    const row=document.createElement('div');
+    const term=document.createElement('dt');term.textContent=label;
+    const amount=document.createElement('dd');
+    row.append(term,amount);breakdown.append(row);
+    return {label,key,amount};
+  });
+  estimate.append(estimateNote,breakdown);
   const explanation=document.createElement('p');explanation.className='subscriptionInquiryNote';
   explanation.textContent='هذا استفسار فقط، لا ينشئ اشتراكًا ولا يتطلب الدفع. نؤكد التفاصيل والأسعار والمواعيد معك.';
   const link=document.createElement('a');link.className='button outline';
@@ -141,11 +156,16 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
     const destination=cities.find(entry=>entry.id===city.value);
     const selected=inputs.filter(({input})=>input.checked);
     const amounts=destination?subscriptionInquiryEstimate(plan,destination):null;
-    const money=value=>formatCustomerMoney(value);
-    estimate.textContent=!destination?'اختر المدينة لمعرفة تكلفة الباقة مع التوصيل.':
-      amounts?'رسوم التوصيل لكل مرة: '+money(amounts.fee)+' · مجموع التوصيل: '+money(amounts.shipping)+
-        ' · الإجمالي التقديري للدورة: '+money(amounts.total):
+    estimateNote.hidden=Boolean(amounts);
+    breakdown.hidden=!amounts;
+    const message=!destination?'اختر المدينة لمعرفة تكلفة الباقة مع التوصيل.':
       'رسوم التوصيل والإجمالي يحتاجان إلى تأكيد عند التواصل.';
+    if(!amounts&&estimateNote.textContent!==message)estimateNote.textContent=message;
+    const costLines=amounts?costFields.map(({label,key,amount})=>{
+      const value=formatCustomerMoney(amounts[key]);
+      if(amount.textContent!==value)amount.textContent=value;
+      return label+': '+value;
+    }):[];
     const ready=Boolean(destination)&&selected.length===(plan.selection?.pick_count??0);
     link.setAttribute('aria-disabled',String(!ready));
     if(!ready){
@@ -158,8 +178,7 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
       'سعر الباقة المعروض: '+price,
       'عدد التوصيلات: '+plan.deliveries+' · '+deliveryTerms,
     ];
-    if(amounts)lines.push('رسوم التوصيل لكل مرة: '+money(amounts.fee),
-      'مجموع التوصيل: '+money(amounts.shipping),'الإجمالي التقديري للدورة: '+money(amounts.total));
+    if(amounts)lines.push(...costLines);
     else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');
     if(selected.length)lines.push('اختيارات كل توصيل:',...selected.map(item=>item.text));
     lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل الاشتراك.');
@@ -194,12 +213,15 @@ function renderSubscriptionOffers(catalog){
     title.id='subscription-plan-'+plan.id;
     title.tabIndex=-1;
     const desc=document.createElement('p');desc.textContent=plan.description;
-    const price=document.createElement('strong');
+    const price=document.createElement('strong');price.className='subscriptionPlanPrice';
     price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='weekly'?' / أسبوع':' / شهر');
+    const summary=document.createElement('div');summary.className='subscriptionPlanSummary';
     const deliveries=document.createElement('p');
+    deliveries.textContent='عدد التوصيلات: '+plan.deliveries;
     const deliveryTerms=plan.delivery_included?'شامل التوصيل':'التوصيل يُحسب حسب المدينة';
-    deliveries.textContent='عدد التوصيلات: '+plan.deliveries+' · '+deliveryTerms;
-    card.append(title,desc,price,deliveries);
+    const terms=document.createElement('p');terms.textContent=deliveryTerms;
+    summary.append(price,deliveries,terms);
+    card.append(title,desc,summary);
     if(Array.isArray(plan.contents)&&plan.contents.length){
       const heading=document.createElement('p');heading.textContent='محتويات كل توصيل:';
       card.append(heading,subscriptionItems(plan.contents));
