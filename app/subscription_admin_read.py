@@ -131,23 +131,40 @@ def list_contracts(conn, *, status=None, customer_id=None, after=None, limit=25,
     return {"items": items, "next_after": items[-1]["id"] if len(rows) > limit else None}
 
 
-def list_contract_cycles(conn, contract_id, *, after_index=None, limit=25):
+def list_contract_cycles(conn, contract_id, *, after_index=None, limit=25, payment_state=None):
     """One contract's persisted financial periods; no payment instrument data."""
     _identifier(contract_id)
     limit = _page_limit(limit)
     if after_index is not None and (type(after_index) is not int or after_index < 0):
         raise ValueError("Invalid cycle cursor")
+    states = {
+        "outstanding": "paid<due_halalas",
+        "unpaid": "paid=0",
+        "partial": "paid>0 AND paid<due_halalas",
+        "paid": "paid=due_halalas",
+    }
+    where = ""
+    if payment_state is not None:
+        if not isinstance(payment_state, str) or payment_state not in states:
+            raise ValueError("Invalid cycle payment state")
+        # Never mask an inconsistent stored balance behind a financial filter.
+        where = "WHERE (" + states[payment_state] + ") OR paid>due_halalas OR paid<0 OR due_halalas<=0"
     rows = conn.execute(
-        """SELECT cy.id,cy.cycle_index,cy.start_date,cy.end_date,cy.due_halalas,
-                  COALESCE((SELECT SUM(p.amount_halalas) FROM subscription_payments p
-                            WHERE p.cycle_id=cy.id),0),
-                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id),
-                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='delivered'),
-                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='canceled'),
-                  (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id
-                    AND d.status IN ('scheduled','preparing','delivering'))
-           FROM subscription_cycles cy WHERE cy.contract_id=%s AND cy.cycle_index>%s
-           ORDER BY cy.cycle_index LIMIT %s""",
+        f"""WITH balances AS (
+            SELECT cy.id,cy.cycle_index,cy.start_date,cy.end_date,cy.due_halalas,
+                   COALESCE((SELECT SUM(p.amount_halalas) FROM subscription_payments p
+                             WHERE p.cycle_id=cy.id),0) AS paid
+            FROM subscription_cycles cy WHERE cy.contract_id=%s AND cy.cycle_index>%s
+        ), selected AS (
+            SELECT * FROM balances {where} ORDER BY cycle_index LIMIT %s
+        )
+        SELECT cy.id,cy.cycle_index,cy.start_date,cy.end_date,cy.due_halalas,cy.paid,
+               (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id),
+               (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='delivered'),
+               (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='canceled'),
+               (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id
+                 AND d.status IN ('scheduled','preparing','delivering'))
+        FROM selected cy ORDER BY cy.cycle_index""",
         (contract_id, -1 if after_index is None else after_index, limit + 1)).fetchall()
     items = []
     for cid, index, start, end, due, paid, delivery_count, delivered, canceled, opened in rows[:limit]:
