@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import sqlite3
 import uuid
 from PIL import Image
 from contextlib import contextmanager, asynccontextmanager
@@ -21,7 +22,7 @@ from . import transfer_accounts
 from . import notifications
 from . import coupons
 from . import banners
-from . import storefront_appearance
+from . import storefront_appearance, storefront_share
 from . import subscriptions
 from .subscription_admin_api import make_subscription_admin_router
 from .subscription_enrollment_api import make_subscription_enrollment_router
@@ -260,24 +261,19 @@ def storefront_url():
 
 
 @app.get('/')
-def home():
+def home(product: str | None = None):
     url = storefront_url()
-    metadata = []
-    if url:
-        canonical = escape(url, quote=True)
-        image = f'{canonical}static/assets/storefront-share.jpg'
-        metadata = [
-            f'<link rel="canonical" href="{canonical}">',
-            f'<meta property="og:url" content="{canonical}">',
-            f'<meta property="og:image" content="{image}">',
-            '<meta property="og:image:alt" content="ليف ريف، مكسات خضار جاهزة للطبخ">',
-            '<meta name="twitter:card" content="summary_large_image">',
-        ]
-    if not url or not ALLOW_CHECKOUT:
-        metadata.append('<meta name="robots" content="noindex">')
+    share_product = None
+    if url and ALLOW_CHECKOUT and product and len(product) <= 40:
+        try:
+            with db() as conn:
+                share_product = storefront_share.published_product(conn, product, archived_category_ids(conn))
+        except (sqlite3.Error, RuntimeError):
+            # Keep the storefront and its catalog retry available during data outages.
+            share_product = None
+    metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=share_product)
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
-    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(metadata), 1))
-
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
 @app.get('/robots.txt')
 def robots():
