@@ -737,6 +737,9 @@ def check_subscription_offers(page, api, base):
             expect(page.locator('#subscriptionOffersTitle')).to_be_in_viewport()
             expect(page.locator('.subscriptionPlan')).to_have_count(1)
             expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
+            expect(page.locator('.subscriptionPlanPrice')).to_contain_text('أسبوع')
+            expect(page.locator('.subscriptionPlanSummary')).to_contain_text('عدد التوصيلات: 2')
+            expect(page.locator('.subscriptionEstimate dl')).to_be_hidden()
             expect(page.locator('.subscriptionPlan > ul li')).to_contain_text('× 2')
             menus=page.locator('.subscriptionDeliveryMenus details')
             expect(menus).to_have_count(2)
@@ -768,7 +771,9 @@ def check_subscription_offers(page, api, base):
             ):
                 expected = f'{label}: {format_money(amount)}'
                 assert expected in message
-                expect(page.locator('.subscriptionEstimate')).to_contain_text(expected)
+                row = page.locator('.subscriptionEstimate dl > div', has=page.get_by_text(label, exact=True))
+                expect(row.locator('dt')).to_have_text(label)
+                expect(row.locator('dd')).to_have_text(format_money(amount))
             expect(page.locator('.subscriptionInquiryNote')).to_contain_text('لا ينشئ اشتراكًا ولا يتطلب الدفع')
             assert choices.first.locator('..').inner_text() in message
             assert choices.last.locator('..').inner_text() not in message
@@ -873,6 +878,14 @@ def check_subscription_offers(page, api, base):
         assert [plan['name'] for plan in saved['offers']['plans']]==['باقة اختبار شهرية','باقة اختبار أسبوعية']
         page.goto(base,wait_until='load')
         expect(page.locator('.subscriptionPlan h3')).to_have_text(['باقة اختبار شهرية','باقة اختبار أسبوعية'])
+        prices = page.locator('.subscriptionPlanPrice')
+        expect(prices.first).to_contain_text('شهر')
+        expect(prices.last).to_contain_text('أسبوع')
+        for width in (320, 1280):
+            page.set_viewport_size({'width': width, 'height': 900})
+            grid = page.locator('#subscriptionPlanCards')
+            assert grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == (1 if width == 320 else 2)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     finally:
         api.put(url,params={'revision':saved['revision']},json=original['offers']).raise_for_status()
     page.set_viewport_size({'width':390,'height':900})
