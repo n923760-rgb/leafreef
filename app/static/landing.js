@@ -44,7 +44,7 @@ function renderLanding(catalog){
   node('storeSocial').hidden=!Object.keys(social).length;
   node('featuredSection').hidden=!selected.length;
   node('featuredProducts').innerHTML=selected.map(p=>renderProductCard(p,
-    `<button class="addBtn" type="button" data-product="${esc(p.id)}" aria-label="عرض ${esc(p.name)}">عرض المنتج</button>`
+    `<button class="addBtn featuredProductAction" type="button" data-product="${esc(p.id)}" aria-label="عرض ${esc(p.name)}">عرض المنتج</button>`
   )).join('');
   node('storePolicies').hidden=!copy.delivery_policy&&!copy.returns_policy;
   for(const [key,id] of [['delivery_policy','deliveryPolicy'],['returns_policy','returnsPolicy']]){node(id).hidden=!copy[key];node(id+'Text').textContent=copy[key]||'';}
