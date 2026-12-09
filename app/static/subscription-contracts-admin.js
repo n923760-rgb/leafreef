@@ -176,9 +176,9 @@
       const metric=node('div');metric.append(node('dt',title,'micro'),node('dd',state?sar(value):'غير متاح'));amounts.append(metric);
     }
     card.append(heading,node('p',c.start_date+' — '+c.end_date+' (نهاية غير مشمولة)','micro'),
-      amounts,cycleProgress(c),action('عرض الشحنات ('+c.delivery_count+')',()=>loadDeliveries(contract,c)));
+      amounts,cycleProgress(c),action('سجل الدفعات',()=>loadPayments(contract,c)),
+      action('عرض الشحنات ('+c.delivery_count+')',()=>loadDeliveries(contract,c)));
     if(typeof window!=='undefined'&&window.leafreefCollection?.available()){
-      card.append(action('سجل الدفعات',()=>loadPayments(contract,c)));
       if(state&&c.remaining_halalas>0)card.append(action('تسجيل دفعة',()=>window.leafreefCollection.open(contract,c)));
     }
     return card;
@@ -201,17 +201,49 @@
       status.textContent='تعذّر تحميل الدورات. أعد اختيار المشترك.';
     }
   }
-  async function loadPayments(contract,cycle){
-    const serial=++deliveryRevision;deliveryList.textContent='جارٍ تحميل الدفعات…';
+  async function loadPayments(contract,cycle=null,trail=[null]){
+    if(!root.open||selected!==contract)return;
+    const serial=++deliveryRevision;
+    deliveryList.replaceChildren(node('p','جارٍ تحميل الدفعات…'));
+    const title=cycle?'سجل دفعات الدورة '+(cycle.index+1):'سجل جميع دفعات الاشتراك';
+    const params=new URLSearchParams({limit:'15'});
+    if(cycle)params.set('cycle_id',cycle.id);
+    const cursor=trail.at(-1);
+    if(cursor)params.set('after',cursor);
+    const current=()=>serial===deliveryRevision&&selected===contract&&root.open;
     try{
-      const result=await call('/api/admin/subscription-collection/'+encodeURIComponent(contract)+'/'+encodeURIComponent(cycle.id)+'/payments');
-      if(serial!==deliveryRevision||selected!==contract||!root.open)return;
-      deliveryList.replaceChildren(node('h4','سجل دفعات الدورة '+(cycle.index+1)));
+      const result=await call(base+'/'+encodeURIComponent(contract)+'/payments?'+params);
+      if(!current())return;
+      if(!Array.isArray(result.items)||result.items.length>15||
+        result.items.some(p=>!Number.isSafeInteger(p.amount_halalas)||p.amount_halalas<=0||
+          !Number.isSafeInteger(p.cycle_index)||p.cycle_index<0||
+          typeof p.id!=='string'||typeof p.created!=='string'||typeof p.start_date!=='string'||
+          typeof p.end_date!=='string'||(cycle&&p.cycle_index!==cycle.index))||
+        (result.next_after!==null&&(!result.items.length||result.next_after!==result.items.at(-1).id)))throw Error();
+      const sum=result.items.reduce((n,p)=>n+p.amount_halalas,0);
+      if(!Number.isSafeInteger(sum))throw Error();
+      const heading=node('h4',title);heading.setAttribute('tabindex','-1');
+      deliveryList.replaceChildren(heading);
       if(!result.items.length)deliveryList.append(node('p','لا توجد دفعات مسجلة.'));
-      for(const p of result.items)deliveryList.append(node('p',sar(p.amount_halalas)+' · '+p.created+' · '+p.id));
-      if(result.truncated)deliveryList.append(node('p','يُعرض أحدث 100 دفعة فقط.'));
+      else{
+        deliveryList.append(node('p','إجمالي هذه الصفحة: '+sar(sum)+' · '+result.items.length+' دفعة','micro'));
+        for(const p of result.items){
+          const receipt=node('article',undefined,'subscriptionReceipt');
+          const reference=node('p','مرجع الدفعة: ','micro');reference.append(node('bdi',p.id));
+          const recorded=node('p','وقت التسجيل: ','micro');recorded.append(node('bdi',p.created));
+          receipt.append(node('h5',sar(p.amount_halalas)),node('p','الدورة '+(p.cycle_index+1)+' · '+p.start_date+' — '+p.end_date,'micro'),recorded,reference);
+          deliveryList.append(receipt);
+        }
+      }
+      const controls=node('div',undefined,'subscriptionLedgerActions');
+      if(trail.length>1)controls.append(action('الصفحة السابقة',()=>{if(current())loadPayments(contract,cycle,trail.slice(0,-1));}));
+      if(result.next_after)controls.append(action('الصفحة التالية',()=>{if(current())loadPayments(contract,cycle,[...trail,result.next_after]);}));
+      if(cycle)controls.append(action('جميع دفعات الاشتراك',()=>{if(current())loadPayments(contract);}));
+      deliveryList.append(controls);
+      heading.focus();
     }catch{
-      if(serial===deliveryRevision)deliveryList.textContent='تعذّر تحميل الدفعات. حاول مرة أخرى.';
+      if(current())deliveryList.replaceChildren(node('h4',title),node('p','تعذّر تحميل الدفعات. حاول مرة أخرى.'),
+        action('إعادة المحاولة',()=>{if(current())loadPayments(contract,cycle,trail);}));
     }
   }
   async function loadDeliveries(contract,cycle){
@@ -249,6 +281,7 @@
   attentionFilter.addEventListener('change',()=>loadContracts());
   el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
   next.addEventListener('click',()=>{if(after)loadContracts(after);});
+  el('subscriptionContractPayments').addEventListener('click',()=>{if(selected)loadPayments(selected);});
   cycleNext.addEventListener('click',()=>{if(cycleAfter!==null)loadCycles(cycleAfter);});
   call(base+'/availability').then(async value=>{
     if(value.ready!==true)return;
