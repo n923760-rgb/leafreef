@@ -76,6 +76,24 @@ class SubscriptionAdminAPITests(unittest.TestCase):
         self.assertNotIn("secret-address", response.text)
         self.assertEqual(self.get("/b/cycles/x/deliveries").json(), [])
 
+    def test_read_only_ledger_scope_and_paging(self):
+        self.assertEqual(self.client.get(BASE+"/a/payments").status_code,401)
+        self.assertEqual(self.calls,0)
+        self.sql.commit()
+        self.sql.execute("PRAGMA query_only=ON")
+        first = self.get("/a/payments?limit=1")
+        self.assertEqual(first.status_code,200)
+        self.assertEqual([p["id"] for p in first.json()["items"]],["p3"])
+        self.assertEqual(first.json()["next_after"],"p3")
+        self.assertNotIn("request_id",first.text)
+        self.assertNotIn("secret-",first.text)
+        self.assertEqual([p["id"] for p in self.get("/a/payments?after=p3").json()["items"]],["p2","p1"])
+        self.assertEqual([p["id"] for p in self.get("/a/payments?cycle_id=x").json()["items"]],["p2","p1"])
+        for suffix in ("?cycle_id=z","?after=p4","?cycle_id=x&after=p3"):
+            self.assertEqual(self.get("/a/payments"+suffix).json(),{"items":[],"next_after":None})
+        self.enabled=False
+        self.assertEqual(self.get("/a/payments").status_code,503)
+
     def test_attention_filter(self):
         result = self.get("?attention=balance&limit=1")
         self.assertEqual(result.status_code, 200)
@@ -113,7 +131,7 @@ class SubscriptionAdminAPITests(unittest.TestCase):
         self.assertEqual(self.calls,0)
 
     def test_invalid_and_mutation(self):
-        for suffix in ("?limit=101", "?status=other", "?attention=other", "/a/cycles?after=-1", "/a/cycles?after=99999999999"):
+        for suffix in ("?limit=101", "?status=other", "?attention=other", "/a/cycles?after=-1", "/a/cycles?after=99999999999", "/a/payments?limit=101", "/a/payments?after=bad%2Fid"):
             self.assertEqual(self.get(suffix).status_code, 422)
         self.assertEqual(self.client.post(BASE, headers=self.headers).status_code, 405)
         self.assertEqual(self.calls, 0)
