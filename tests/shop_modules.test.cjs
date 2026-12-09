@@ -74,3 +74,40 @@ test('all package consumers use the same explicit package eligibility',()=>{
  assert.equal(run("resolveChoice('p|bad')"),null);
  assert.equal(run("resolveChoice('p|good').price_halalas"),700);
 });
+
+test('banner collection preserves authored content, ordering and category actions; failed images collapse safely',()=>{
+ function node(tag){
+  return {tag,children:[],hidden:false,style:{},events:{},
+   get childElementCount(){return this.children.length},
+   append(...nodes){for(const child of nodes){child.parentElement=this;this.children.push(child)}},
+   replaceChildren(){for(const child of this.children)child.parentElement=null;this.children=[]},
+   addEventListener(name,fn){this.events[name]=fn}
+  };
+ }
+ const ctx=vm.createContext({document:{createElement:node},URLSearchParams});
+ vm.runInContext(read('banner-shop.js'),ctx);
+ const box=node('section');
+ const banner={enabled:true,image:'/media/'+'a'.repeat(32)+'.webp',title:'<عرض>',text:'نص <آمن>',alt:'وصف الصورة',fit:'contain',position:'top',action_label:' تصفح ',action_category_id:'cut'};
+ const render=items=>{ctx.items=items;ctx.box=box;vm.runInContext("renderBanners(items,box,new Set(['cut']))",ctx)};
+ render([{...banner,enabled:false},banner,{...banner,title:'ثاني',action_category_id:'missing'},{...banner,image:'/wrong'}]);
+ assert.equal(box.children.length,2);
+ const [first,second]=box.children;
+ assert.equal(first.children[0].alt,'وصف الصورة');
+ assert.equal(first.children[0].style.objectFit,'contain');
+ assert.equal(first.children[0].style.objectPosition,'top');
+ assert.equal(first.children[1].children[0].textContent,'<عرض>');
+ assert.equal(first.children[1].children[1].textContent,'نص <آمن>');
+ assert.equal(first.children[1].children[2].children[0].href,'/?category=cut#catalogStart');
+ assert.equal(second.children[1].children[2].children[0].href,'#catalogStart');
+ first.children[0].events.error();
+ assert.equal(first.hidden,true);assert.equal(box.hidden,false);
+ second.children[0].events.error();
+ assert.equal(box.hidden,true);
+ render([{...banner,action_label:''}]);
+ assert.equal(box.hidden,false);
+ assert.equal(box.children[0].children[1].children.length,2);
+ second.children[0].events.error();
+ assert.equal(box.hidden,false);
+ render([]);
+ assert.equal(box.hidden,true);
+});

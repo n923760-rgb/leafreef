@@ -9,10 +9,17 @@ function renderBanners(items,container,populatedCategories){
     img.width=1200;img.height=500;img.loading='lazy';img.decoding='async';
     img.style.objectFit=item.fit==='contain'?'contain':'cover';
     img.style.objectPosition=['top','bottom'].includes(item.position)?item.position:'center';
-    img.addEventListener('error',()=>{card.hidden=true;});
+    img.addEventListener('error',()=>{
+      card.hidden=true;
+      // A late error from a replaced render must not hide the current collection.
+      if(card.parentElement===container){
+        container.hidden=!Array.from(container.children).some(child=>!child.hidden);
+      }
+    });
     const title=document.createElement('h2');title.textContent=item.title;
-    card.append(img,title);
-    if(item.text){const p=document.createElement('p');p.textContent=item.text;card.append(p);}
+    const body=document.createElement('div');body.className='imageBannerBody';
+    body.append(title);card.append(img,body);
+    if(item.text){const p=document.createElement('p');p.textContent=item.text;body.append(p);}
     const label=item.action_label?.trim();
     if(label){
       const action=document.createElement('a');action.className='button primary';
@@ -21,7 +28,7 @@ function renderBanners(items,container,populatedCategories){
         ? '/?'+new URLSearchParams({category})+'#catalogStart'
         : '#catalogStart';
       action.textContent=label;
-      const actions=document.createElement('p');actions.append(action);card.append(actions);
+      const actions=document.createElement('div');actions.className='imageBannerActions';actions.append(action);body.append(actions);
     }
     container.append(card);
   }
