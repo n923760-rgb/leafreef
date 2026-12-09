@@ -54,6 +54,21 @@ test('basket delivery note appears with a city and omits generic fee text',async
 test('quantity and shipping totals use integer halalas',async()=>{const {node,run}=await fixture();run("updateQty('onion',1);updateQty('onion',1)");assert.equal(run('subtotal()'),1100);node('basketCity').value='zone';run('calcUI()');assert.equal(run('deliveryFee()'),1000);assert.match(node('grandTotal').textContent,/٢١/);});
 test('empty basket and minimum order gate continuation',async()=>{const {node,run}=await fixture();assert.equal(node('continueCheckout').disabled,true);run("app.catalog.minimum_halalas=1000;updateQty('onion',1)");assert.equal(node('continueCheckout').disabled,true);run("updateQty('onion',1)");assert.equal(node('continueCheckout').disabled,false);});
 test('closed store cannot add or continue',async()=>{const {node,run}=await fixture();run("app.catalog.shop_active=false;updateQty('onion',1);calcUI()");assert.equal(run('count()'),0);assert.equal(node('continueCheckout').disabled,true);});
+test('empty basket shows the shop action and restores delivery and pricing controls when filled',async()=>{
+ const {node,run}=await fixture();
+ assert.equal(node('basketActions').hidden,true);
+ assert.equal(node('continueShopping').textContent,'تسوّق المنتجات');
+ run("updateQty('onion',1)");
+ assert.equal(node('basketActions').hidden,false);
+ assert.equal(node('continueShopping').textContent,'مواصلة التسوق');
+ assert.match(node('cartLines').innerHTML,/aria-label="إزالة بصل من السلة"/);
+ run('setCheckoutStep(true)');
+ assert.equal(node('continueShopping').hidden,true);
+ run("updateQty('onion',-1)");
+ assert.equal(node('basketActions').hidden,true);
+ assert.equal(node('continueShopping').hidden,false);
+ assert.match(node('cartLines').innerHTML,/سلتك فارغة/);
+});
 test('removing the last item returns to basket',async()=>{const {node,run}=await fixture();run("updateQty('onion',1);setCheckoutStep(true);updateQty('onion',-1)");assert.equal(node('checkoutDetails').classList.contains('hidden'),true);assert.equal(node('cartLines').classList.contains('hidden'),false);});
 test('basket closes with hidden content and restores scroll',async()=>{const {node,run}=await fixture();run('showCart()');assert.equal(node('cartOverlay').hidden,false);run('closeCart()');assert.equal(node('cartOverlay').hidden,true);});
 test('product copy escapes markup in dialog',async()=>{const {node,run}=await fixture();run("app.catalog.products[0].description='<img onerror=alert(1)>';showProduct('onion')");assert.match(node('customerProductContent').innerHTML,/&lt;img/);assert.doesNotMatch(node('customerProductContent').innerHTML,/<img onerror/);});
