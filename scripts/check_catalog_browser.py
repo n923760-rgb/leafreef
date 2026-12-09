@@ -249,6 +249,69 @@ def check_storefront_design_system(browser, base, catalog):
     print('PASS: shared storefront typography, palette, aligned gutters and touch targets at 320/390/768/1280')
 
 
+def check_banner_collection(browser, base, catalog):
+    # Owner-authored shapes, order, long copy and missing media; no order creation.
+    image = BytesIO()
+    Image.new('RGB', (120, 50), '#e8efe3').save(image, format='WEBP')
+    good = '/media/' + 'b' * 32 + '.webp'
+    missing = '/media/' + 'c' * 32 + '.webp'
+    items = [
+        {'enabled': True, 'image': good, 'title': 'العرض الأول', 'fit': 'contain',
+         'text': 'تفاصيل ' * 20, 'action_label': 'تسوّق العرض الأول'},
+        {'enabled': True, 'image': good, 'title': 'العرض الثاني', 'fit': 'cover',
+         'text': 'مختصر', 'action_label': 'تسوّق العرض الثاني'},
+        {'enabled': True, 'image': missing, 'title': 'صورة مفقودة'},
+        {'enabled': False, 'image': good, 'title': 'بنر مخفي'},
+    ]
+    preview = {**catalog, 'shop_active': False, 'contact_url': '', 'banners': items}
+    page = browser.new_page(viewport={'width': 320, 'height': 900}, reduced_motion='reduce')
+    try:
+        page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+        page.route('**' + good, lambda route: route.fulfill(body=image.getvalue(), content_type='image/webp'))
+        page.route('**' + missing, lambda route: route.fulfill(status=404, body=''))
+        page.goto(base)
+        cards = page.locator('#storeBanners .imageBanner')
+        expect(cards).to_have_count(3)
+        cards.locator('img').evaluate_all("imgs=>imgs.forEach(img=>img.loading='eager')")
+        expect(cards.nth(2)).to_be_hidden()
+        assert cards.locator('h2').all_text_contents() == ['العرض الأول', 'العرض الثاني', 'صورة مفقودة']
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({'width': width, 'height': 900})
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
+            first, second = [cards.nth(i).bounding_box() for i in (0, 1)]
+            actions = [cards.nth(i).locator('a').bounding_box() for i in (0, 1)]
+            assert all(a['height'] >= 44 for a in actions), width
+            if width >= 768:
+                assert abs(first['y']-second['y']) <= 1, width
+                assert first['x'] > second['x'], width
+                assert abs(first['width']-second['width']) <= 1, width
+                assert abs(actions[0]['y']-actions[1]['y']) <= 1, width
+            else:
+                assert second['y'] >= first['y']+first['height'], width
+            expect(cards.nth(0).locator('img')).to_have_css('object-fit', 'contain')
+            expect(cards.nth(1).locator('img')).to_have_css('object-fit', 'cover')
+        cards.nth(0).locator('a').press('Enter')
+        expect(page.locator('#catalogStart')).to_be_focused()
+        preview['banners'] = [items[0], items[2]]
+        page.goto(base)
+        expect(cards).to_have_count(2)
+        cards.locator('img').evaluate_all("imgs=>imgs.forEach(img=>img.loading='eager')")
+        expect(cards.nth(1)).to_be_hidden()
+        assert abs(cards.nth(0).bounding_box()['width']-page.locator('#storeBanners').bounding_box()['width']) <= 1
+        preview['banners'] = [items[2]]
+        page.goto(base)
+        expect(cards).to_have_count(1)
+        cards.locator('img').evaluate_all("imgs=>imgs.forEach(img=>img.loading='eager')")
+        expect(page.locator('#storeBanners')).to_be_hidden()
+        preview['banners'] = []
+        page.goto(base)
+        expect(page.locator('#storeBanners')).to_be_hidden()
+        expect(cards).to_have_count(0)
+    finally:
+        page.close()
+    print('PASS: banner responsive collection, RTL order, CTA alignment and missing-image collapse')
+
+
 def record_catalog_preview(browser, base, catalog):
     """Capture the shop with repository product photographs and sample prices."""
     seed = json.loads(Path('app/seed.json').read_text(encoding='utf-8'))
@@ -737,6 +800,7 @@ def main():
                     record_catalog_preview(browser, base, api.get('/api/catalog').json())
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
                     check_storefront_design_system(browser, base, api.get('/api/catalog').json())
+                    check_banner_collection(browser, base, api.get('/api/catalog').json())
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
                     errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
