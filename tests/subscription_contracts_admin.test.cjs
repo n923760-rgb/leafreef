@@ -121,7 +121,7 @@ test('cycle cards distinguish collected balances and delivered/open/canceled shi
   const h=harness([{ready:true},{items:[row],next_after:null},{items:[base,
     {...base,id:'y',index:1,collected_halalas:5000,remaining_halalas:0},
     {...base,id:'z',index:2,collected_halalas:0,remaining_halalas:5000,delivery_count:0,delivered_count:0,open_count:0,canceled_count:0}],next_after:null},
-    {items:[],truncated:false}],false,false,collection);
+    {items:[],next_after:null}],false,false,collection);
   await tick();h.root.open=true;h.root.fire('toggle');await tick();
   h.get('subscriptionContractList').children[0].children.at(-1).fire('click');await tick();
   const cards=h.get('subscriptionCycleList').children;
@@ -133,7 +133,7 @@ test('cycle cards distinguish collected balances and delivered/open/canceled shi
   assert.equal(cards[1].children.some(c=>c.textContent==='تسجيل دفعة'),false);
   cards[0].children.find(c=>c.textContent==='تسجيل دفعة').fire('click');assert.equal(collected[0].contract,'a');assert.equal(collected[0].cycle.id,'x');
   cards[1].children.find(c=>c.textContent==='سجل الدفعات').fire('click');await tick();
-  assert.match(h.calls.at(-1),/\/a\/y\/payments$/);assert.equal(h.get('subscriptionDeliveryList').children[0].textContent,'سجل دفعات الدورة 2');
+  assert.match(h.calls.at(-1),/\/a\/payments\?limit=15&cycle_id=y$/);assert.equal(h.get('subscriptionDeliveryList').children[0].textContent,'سجل دفعات الدورة 2');
   assert.equal(h.writes.length,0);
 });
 test('inconsistent progress or financial data never creates misleading indicators or payment actions',async()=>{
@@ -144,7 +144,7 @@ test('inconsistent progress or financial data never creates misleading indicator
   assert.equal(card.children[0].children[1].textContent,'الرصيد غير متاح');
   assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
   assert.equal(card.children.find(c=>c.className==='cycleDeliveryProgress').children[0].textContent,'تقدم التوصيلات غير متاح');
-  assert.match(html,/subscription-contracts-admin\.js\?v=subscriber-search-1/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=payment-ledger-1/);
 });
 
 test('subscriber search is explicit, body-only, server-paged and reset on close or summary shortcut',async()=>{
@@ -197,4 +197,47 @@ test('stale search reply cannot overwrite a newer search or repopulate a closed 
   input.value='Third';form.fire('submit');await tick();
   h.root.open=false;h.root.fire('toggle');newest(page);await tick();
   assert.equal(input.value,'');assert.equal(h.get('subscriptionContractList').children.length,0);
+});
+
+test('contract and cycle payment history is read-only even with collection disabled, with reversible keyset paging',async()=>{
+  const cycle={id:'x',index:0,start_date:'2027-01-01',end_date:'2027-01-08',due_halalas:5000,collected_halalas:1000,remaining_halalas:4000,delivery_count:0,delivered_count:0,open_count:0,canceled_count:0};
+  const receipt={id:'p2',amount_halalas:700,created:'2027-01-02T12:00:00+00:00',cycle_index:0,start_date:cycle.start_date,end_date:cycle.end_date};
+  const first={items:[receipt],next_after:'p2'},second={items:[{...receipt,id:'p1',amount_halalas:300}],next_after:null};
+  const h=harness([{ready:true},{items:[row],next_after:null},{items:[cycle],next_after:null},first,second,first,second]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  h.get('subscriptionContractList').children[0].children.at(-1).fire('click');await tick();
+  const card=h.get('subscriptionCycleList').children[0];
+  assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
+  h.get('subscriptionContractPayments').fire('click');await tick();
+  assert.match(h.calls.at(-1),/\/a\/payments\?limit=15$/);
+  const list=h.get('subscriptionDeliveryList');
+  assert.equal(list.children[0].textContent,'سجل جميع دفعات الاشتراك');
+  assert.match(list.children[1].textContent,/إجمالي هذه الصفحة: 7.00/);
+  assert.equal(list.children[2].children[0].textContent,'7.00 ر.س');
+  list.children.at(-1).children[0].fire('click');await tick();
+  assert.match(h.calls.at(-1),/after=p2/);
+  assert.equal(list.children[2].children[0].textContent,'3.00 ر.س');
+  list.children.at(-1).children[0].fire('click');await tick();
+  assert.doesNotMatch(h.calls.at(-1),/after=/);
+  card.children.find(c=>c.textContent==='سجل الدفعات').fire('click');await tick();
+  assert.match(h.calls.at(-1),/cycle_id=x/);
+  assert.equal(list.children[0].textContent,'سجل دفعات الدورة 1');
+  assert.equal(h.writes.length,0);
+  assert.match(html,/id="subscriptionContractPayments"/);
+});
+test('late or malformed ledger responses cannot replace shipments or show invented totals',async()=>{
+  let resolve;
+  const delayed=new Promise(r=>resolve=r);
+  const cycle={id:'x',index:0,start_date:'2027-01-01',end_date:'2027-01-08',due_halalas:5000,collected_halalas:1000,remaining_halalas:4000,delivery_count:0,delivered_count:0,open_count:0,canceled_count:0};
+  const h=harness([{ready:true},{items:[row],next_after:null},{items:[cycle],next_after:null},delayed,[],{items:[{id:'p',amount_halalas:-1}],next_after:null}]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  h.get('subscriptionContractList').children[0].children.at(-1).fire('click');await tick();
+  h.get('subscriptionContractPayments').fire('click');await tick();
+  h.get('subscriptionCycleList').children[0].children.at(-1).fire('click');await tick();
+  resolve({items:[],next_after:null});await tick();
+  const list=h.get('subscriptionDeliveryList');
+  assert.equal(list.children[0].textContent,'شحنات الدورة 1');
+  h.get('subscriptionContractPayments').fire('click');await tick();
+  assert.match(list.children[1].textContent,/تعذّر تحميل الدفعات/);
+  assert.equal(h.writes.length,0);
 });
