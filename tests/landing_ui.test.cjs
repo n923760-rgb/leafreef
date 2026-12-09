@@ -80,6 +80,25 @@ test('landing prefers an owner-selected featured photo and falls back safely',()
 });
 
 
+test('owner hero variants are rendered once without inserting the catalog fallback photo',()=>{
+ const {node,render}=fixture();
+ const media=node('landingMedia'),writes=[];
+ Object.defineProperty(media,'innerHTML',{get:()=>writes.at(-1),set:value=>writes.push(value)});
+ const products=[{id:'a',name:'بصل',image:'/static/a.webp'}];
+ const desktop='/media/'+'a'.repeat(32)+'.webp',mobile='/media/'+'b'.repeat(32)+'.webp';
+ render({products,storefront:{hero_images:{desktop,mobile}}});
+ assert.equal(writes.length,1);
+ assert.ok(writes[0].includes('src="'+desktop+'"'));
+ assert.ok(writes[0].includes('srcset="'+mobile+'"'));
+ assert.ok(writes[0].includes('fetchpriority="high"'));
+ assert.doesNotMatch(writes[0],/static\/a\.webp/);
+ writes.length=0;
+ render({products,storefront:{hero_images:{desktop:'/invalid'}}});
+ assert.equal(writes.length,1);
+ assert.match(writes[0],/static\/a\.webp/);
+});
+
+
 test('text-only hero never renders a product photo',()=>{
  const {node,render}=fixture();
  const products=[{id:'a',name:'بصل',image:'/static/a.webp'}];
