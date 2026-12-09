@@ -16,6 +16,25 @@ function packagePrices(product,pack){
   const preparations=packagePreparations(product,pack.id);
   return preparations.length?preparations.map(prep=>pack.price_halalas+prep.extra_halalas):[pack.price_halalas];
 }
+// Rank only real catalog options; unavailable and unpriced products stay last.
+function catalogAvailablePrice(product){
+  if(!product.enabled)return null;
+  const prices=availablePackages(product).filter(pack=>pack.stock!==0)
+    .flatMap(pack=>packagePrices(product,pack)).filter(price=>Number.isSafeInteger(price)&&price>0);
+  return prices.length?Math.min(...prices):null;
+}
+function refineCatalogProducts(products,order,availableOnly){
+  const ranked=products.map(product=>({product,price:catalogAvailablePrice(product)}))
+    .filter(item=>!availableOnly||item.price!==null);
+  if(order==='price-asc'||order==='price-desc'){
+    ranked.sort((a,b)=>{
+      if(a.price===null)return b.price===null?0:1;
+      if(b.price===null)return -1;
+      return order==='price-asc'?a.price-b.price:b.price-a.price;
+    });
+  }
+  return ranked.map(item=>item.product);
+}
 function catalogPriceInfo(p){
   const prices=availablePackages(p).filter(pack=>pack.stock!==0).flatMap(pack=>packagePrices(p,pack));
   return prices.length?{price:Math.min(...prices),variable:new Set(prices).size>1}:{price:p.price_halalas,variable:false};

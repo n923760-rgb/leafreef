@@ -20,8 +20,8 @@ test('storefront modules load once in dependency order before startup',()=>{
   assert.equal(html.split(src).length-1,1);
   const pos=html.indexOf(src);assert.ok(pos>previous);previous=pos;
  }
- for(const [file,names] of [['shop-catalog.js',['catalogPriceInfo','renderProductCard','normalizeSearch']],['shop-cart-model.js',['decodeKey','resolveChoice','cartItems','cartBlocked']]]){
-  assert.ok(html.includes('src="/static/'+file+'?v='+(file==='shop-catalog.js'?'card-sizes-1':'stock-recovery-1')+'" defer'));
+ for(const [file,names] of [['shop-catalog.js',['catalogPriceInfo','renderProductCard','normalizeSearch','catalogAvailablePrice','refineCatalogProducts']],['shop-cart-model.js',['decodeKey','resolveChoice','cartItems','cartBlocked']]]){
+  assert.ok(html.includes('src="/static/'+file+'?v='+(file==='shop-catalog.js'?'catalog-refinements-1':'stock-recovery-1')+'" defer'));
   for(const name of names){
    const re=new RegExp('function '+name+'\\s*\\(');
    assert.match(read(file),re);assert.doesNotMatch(read('shop.js'),re);

@@ -664,3 +664,11 @@
 .storePage .cartPanel .basketTotal:has(#basketGrandTotal){background:var(--pale);border-radius:var(--ui-control-radius);padding:12px;color:var(--green)}
 .storePage .cartPanel .paySummary{border-radius:var(--ui-control-radius);border-color:var(--line)}
 .storePage .cartPanel :where(.couponBox,.deliveryExtras,.deliverySummary){border-radius:var(--ui-control-radius)}
+
+/* Catalog refinement controls remain outside the sticky search/category strip. */
+.storePage .catalogRefinements:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-block:8px 16px}
+.storePage .catalogSortField{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+.storePage .catalogSortField select{min-height:44px;max-width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:var(--ui-control-radius,12px);background:var(--surface,#fff);color:var(--text)}
+.storePage .catalogAvailability{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.storePage .catalogAvailability input{width:20px;height:20px;accent-color:var(--green);flex-shrink:0}
+.storePage #resetCatalogRefinements:not([hidden]){min-height:44px;white-space:normal}
