@@ -577,6 +577,13 @@ def check_published_appearance(page, api, base):
     doc = response.json()
     shots = Path('browser-evidence')
     shots.mkdir(exist_ok=True)
+    def open_appearance():
+        page.goto(base+'/admin#admin/settings',wait_until='load')
+        page.locator('#tabs [data-panel=settings]').click()
+        page.locator('#appearanceSettings > summary').click()
+        expect(page.locator('#appearanceFields')).to_be_enabled()
+        return page.locator('#appearancePublicationStatus')
+
     try:
         for width in (320,390,768,1280):
             page.set_viewport_size({'width':width,'height':900})
@@ -603,8 +610,25 @@ def check_published_appearance(page, api, base):
             }""") >= 4.5
             page.screenshot(path=str(shots/f'appearance-olive-large-{width}.png'))
             print(f'PASS: published_olive_large_layout_and_cta_contrast_{width}')
+        page.set_viewport_size({'width':320,'height':900})
+        summary=open_appearance()
+        expect(summary).to_have_attribute('data-state','current')
+        expect(summary).to_have_text('المسودة تطابق التصميم المنشور.')
+        palette=page.locator('#appearancePalette')
+        palette.locator('xpath=ancestor::details[1]/summary').click()
+        palette.select_option('fresh')
+        expect(summary).to_have_attribute('data-state','unsaved')
+        page.locator('#appearancePublish').click()
+        expect(page.locator('#appearanceStatus')).to_contain_text('احفظ التعديلات')
+        assert api.get(url).json()['revision'] == doc['revision']
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        palette.select_option('olive')
+        expect(summary).to_have_attribute('data-state','current')
     finally:
         api.post(url+'/restore', params={'revision':doc['revision']}).raise_for_status()
+    summary=open_appearance()
+    expect(summary).to_have_attribute('data-state','draft')
+    expect(summary).to_have_text('توجد مسودة محفوظة بانتظار النشر.')
     page.set_viewport_size({'width':1280,'height':900})
     page.goto(base,wait_until='load')
     expect(page.locator('body')).to_have_attribute('data-palette','fresh')
