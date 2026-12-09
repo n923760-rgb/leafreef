@@ -249,6 +249,9 @@ def check_basket_layout(browser, base, catalog):
     product = dict(cat='basket', enabled=True, unit='جم', weight=150, price_halalas=500, image=None)
     preview = {**catalog, 'shop_active': True, 'contact_url': '',
                'categories': [{'id': 'basket', 'name': 'خضار'}],
+               'minimum_halalas': 0,
+               'cities': [{'id': 'free', 'city': 'مدينة اختبار', 'fee_halalas': 0}],
+               'shipping_note': '',
                'products': [{**product, 'id': 'onion', 'name': 'بصل مقطّع'},
                             {**product, 'id': 'mix', 'name': 'خلطة خضار للوصفات العائلية اليومية'}],
                'storefront': {'reading_size': 'large'}}
@@ -277,6 +280,28 @@ def check_basket_layout(browser, base, catalog):
                 assert line.evaluate('e=>e.scrollWidth<=e.clientWidth'), width
                 expect(line.locator('.cartItemMeta')).to_contain_text('150 جم')
                 assert all(button.bounding_box()['height'] >= 44 for button in line.get_by_role('button').all())
+        page.set_viewport_size({'width': 320, 'height': 760})
+        select = page.locator('#basketCity')
+        next_step = page.locator('#continueCheckout')
+        feedback = page.locator('#basketCityFeedback')
+        expect(feedback).to_have_text('اختر المدينة لعرض رسوم التوصيل.')
+        next_step.press('Enter')
+        expect(select).to_be_focused()
+        expect(select).to_have_attribute('aria-invalid', 'true')
+        expect(feedback).to_have_text('اختر مدينة التوصيل للمتابعة.')
+        select.select_option('free')
+        expect(select).not_to_have_attribute('aria-invalid', 'true')
+        expect(feedback).to_have_text('رسوم التوصيل إلى مدينة اختبار: '+page.evaluate('money(0)'))
+        expect(page.locator('#basketGrandTotal')).to_have_text(page.evaluate('money(1000)'))
+        next_step.click()
+        expect(page.locator('#customer')).to_be_focused()
+        page.locator('#changeCity').click()
+        expect(select).to_be_focused()
+        expect(select).to_have_value('free')
+        page.evaluate("app.catalog.cities=[];setupForm();cartUI()")
+        expect(select).to_be_disabled()
+        expect(next_step).to_be_disabled()
+        expect(feedback).to_have_text('التوصيل غير متاح حاليًا.')
         page.locator('#cartLines [data-remove="onion"]').press('Enter')
         expect(page.locator('#cartLines [data-remove="mix"]')).to_be_focused()
         page.locator('#cartLines [data-remove="mix"]').press('Enter')
@@ -285,7 +310,7 @@ def check_basket_layout(browser, base, catalog):
         expect(page.locator('#cartLines article')).to_have_count(0)
     finally:
         page.close()
-    print('PASS: basket card reflow, empty state and keyboard focus at 320/390/768/1280')
+    print('PASS: basket reflow, city validation, zero fee, empty coverage and keyboard focus at 320/390/768/1280')
 
 
 def check_storefront_design_system(browser, base, catalog):
