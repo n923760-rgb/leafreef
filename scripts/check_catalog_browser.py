@@ -140,6 +140,44 @@ def record_lab_performance(browser, base):
     print('PASS: lab performance evidence recorded; no field Web Vitals claim')
 
 
+def check_image_priorities(browser, base, catalog):
+    desktop = '/media/' + 'd' * 32 + '.webp'
+    mobile = '/media/' + 'e' * 32 + '.webp'
+    product_path = '/media/' + 'f' * 32 + '.webp'
+    banner_path = '/media/' + '9' * 32 + '.webp'
+    preview = {**catalog, 'shop_active': False, 'contact_url': '',
+               'categories': [{'id': 'image', 'name': 'خضار'}],
+               'products': [{'id': 'photo', 'cat': 'image', 'name': 'بصل',
+                             'enabled': True, 'unit': 'جم', 'weight': 150,
+                             'price_halalas': 500, 'image': product_path}],
+               'banners': [{'enabled': True, 'image': banner_path, 'title': 'عرض اختبار'}],
+               'storefront': {'hero_images': {'desktop': desktop, 'mobile': mobile}}}
+    image = BytesIO()
+    Image.new('RGB', (120, 50), '#e8efe3').save(image, format='WEBP')
+    for width, selected in ((390, mobile), (1280, desktop)):
+        page = browser.new_page(viewport={'width': width, 'height': 760})
+        requests = []
+        def route_media(route):
+            requests.append(urlsplit(route.request.url).path)
+            route.fulfill(body=image.getvalue(), content_type='image/webp')
+        try:
+            page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+            page.route('**/media/*.webp', route_media)
+            page.goto(base)
+            hero = page.locator('#landingMedia img')
+            expect(hero).to_have_attribute('fetchpriority', 'high')
+            assert urlsplit(hero.evaluate('async img=>{await img.decode();return img.currentSrc}')).path == selected
+            assert [path for path in requests if path in (mobile, desktop)] == [selected]
+            for selector in ('#categories .categoryThumb', '#storeBanners img'):
+                photo = page.locator(selector)
+                expect(photo).to_have_attribute('fetchpriority', 'low')
+                expect(photo).to_have_attribute('loading', 'lazy')
+            expect(page.locator('#productsGrid img')).to_have_attribute('loading', 'lazy')
+        finally:
+            page.close()
+    print('PASS: mobile and desktop request only their chosen hero, with lazy secondary images')
+
+
 def check_catalog_retry(browser, base, catalog):
     fixture = {**catalog, 'shop_active': False, 'contact_url': '', 'banners': [],
                'categories': [{'id': 'retry', 'name': 'خضار'}],
@@ -995,6 +1033,7 @@ def main():
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     record_lab_performance(browser, base)
+                    check_image_priorities(browser, base, api.get('/api/catalog').json())
                     record_catalog_preview(browser, base, api.get('/api/catalog').json())
                     check_catalog_retry(browser, base, api.get('/api/catalog').json())
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
