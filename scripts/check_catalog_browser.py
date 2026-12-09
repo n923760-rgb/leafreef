@@ -140,6 +140,53 @@ def record_lab_performance(browser, base):
     print('PASS: lab performance evidence recorded; no field Web Vitals claim')
 
 
+def check_catalog_refinements(browser, base, catalog):
+    # The isolated fixture leaves the live ordering gate closed.
+    product = dict(id='sample', cat='sample', name='خضار', enabled=True,
+                   unit='جم', weight=250, price_halalas=500, image=None)
+    preview = {**catalog, 'shop_active': False, 'contact_url': '',
+               'categories': [{'id': 'sample', 'name': 'خضار'}],
+               'products': [
+                   {**product, 'id': 'expensive', 'price_halalas': 900, 'name': 'بصل أحمر'},
+                   {**product, 'id': 'sold', 'price_halalas': 100, 'name': 'بصل أصفر',
+                    'options': {'stock': 0}},
+                   {**product, 'id': 'cheap', 'price_halalas': 300, 'name': 'بصل أبيض'}]}
+    for width in (320, 390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
+        try:
+            page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+            page.goto(base)
+            cards = page.locator('#productsGrid .productName')
+            def ids():
+                return cards.evaluate_all('nodes=>nodes.map(n=>n.dataset.product)')
+            expect(cards).to_have_count(3)
+            assert ids() == ['expensive', 'sold', 'cheap']
+            sort = page.locator('#catalogSort')
+            expect(sort).to_be_visible()
+            assert sort.bounding_box()['height'] >= 44
+            sort.select_option('price-asc')
+            assert ids() == ['cheap', 'expensive', 'sold']
+            sort.select_option('price-desc')
+            assert ids() == ['expensive', 'cheap', 'sold']
+            page.locator('#catalogAvailableOnly').check()
+            expect(cards).to_have_count(2)
+            expect(page.locator('#resultCount')).to_have_text('النتائج: 2')
+            page.locator('#search').fill('بصل أصفر')
+            expect(cards).to_have_count(0)
+            expect(page.locator('#productsGrid')).to_contain_text('ألغِ تصفية التوفر')
+            page.locator('#resetCatalogRefinements').click()
+            expect(sort).to_be_focused()
+            expect(sort).to_have_value('default')
+            expect(cards).to_have_count(1)
+            assert ids() == ['sold']
+            expect(page.locator('#search')).to_have_value('بصل أصفر')
+            expect(page.locator('#productsGrid [data-delta]')).to_have_count(0)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
+        finally:
+            page.close()
+    print('PASS: catalog price ordering, availability, reset, search and closed preview at 320/390/1280')
+
+
 def record_catalog_preview(browser, base, catalog):
     """Capture the shop with repository product photographs and sample prices."""
     seed = json.loads(Path('app/seed.json').read_text(encoding='utf-8'))
@@ -626,6 +673,7 @@ def main():
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     record_lab_performance(browser, base)
                     record_catalog_preview(browser, base, api.get('/api/catalog').json())
+                    check_catalog_refinements(browser, base, api.get('/api/catalog').json())
                     context=browser.new_context(http_credentials={'username':'browser-qa','password':password,'origin':base}, reduced_motion='no-preference')
                     page=context.new_page()
                     errors=[];page.on('pageerror',lambda error: errors.append(str(error)))
