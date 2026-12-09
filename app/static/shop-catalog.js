@@ -36,8 +36,12 @@ function refineCatalogProducts(products,order,availableOnly){
   return ranked.map(item=>item.product);
 }
 function catalogPriceInfo(p){
-  const prices=availablePackages(p).filter(pack=>pack.stock!==0).flatMap(pack=>packagePrices(p,pack));
-  return prices.length?{price:Math.min(...prices),variable:new Set(prices).size>1}:{price:p.price_halalas,variable:false};
+  const packages = availablePackages(p);
+  const inStockPrices = packages.filter(pack => pack.stock !== 0)
+    .flatMap(pack => packagePrices(p, pack));
+  // When sold out, display only prices from approved packages.
+  const prices = inStockPrices.length ? inStockPrices : packages.flatMap(pack => packagePrices(p, pack));
+  return {price: prices.length ? Math.min(...prices) : null, variable: new Set(prices).size > 1};
 }
 function packagePriceText(product,pack){
   const prices=packagePrices(product,pack);
@@ -49,7 +53,9 @@ function packageDisplayName(pack){
 }
 function catalogPriceMarkup(p){
   const info=catalogPriceInfo(p);
-  return info.price>0?(info.variable?'<small>يبدأ من</small> ':'')+formatCustomerMoney(info.price):'<small>السعر غير محدد</small>';
+  if (info.price === null) return '<small>السعر غير محدد</small>';
+  const prefix = info.variable ? '<small>يبدأ من</small> ' : '';
+  return prefix + `<bdi class="productPriceAmount">${formatCustomerMoney(info.price)}</bdi>`;
 }
 function weightLabel(weight,unit){return unit==='بوكس'?weight+' بوكس':weight>=1000?new Intl.NumberFormat('ar-SA',{maximumFractionDigits:3}).format(weight/1000)+' كجم':weight+' جم';}
 function catalogPackageLabel(product){
@@ -65,7 +71,7 @@ function catalogPackageLabel(product){
 function renderProductCard(product, action){
   const id=esc(product.id),name=esc(product.name);
   const photo=product.image
-    ? `<img src="${esc(product.image)}" loading="lazy" alt="">`
+    ? `<img src="${esc(product.image)}" loading="lazy" decoding="async" alt="">`
     : `<span class="pEmoji" aria-hidden="true">${esc(product.emoji||'🌿')}</span>`;
   const packageLabel = catalogPackageLabel(product);
   return `<article class="product">
@@ -73,7 +79,10 @@ function renderProductCard(product, action){
     <div class="productBody">
       <h3><button type="button" class="productName" data-product="${id}">${name}</button></h3>
       ${packageLabel ? `<p class="weightLabel">${esc(packageLabel)}</p>` : ''}
-      <div class="pBottom"><span class="price">${catalogPriceMarkup(product)}</span>${action}</div>
+      <div class="pBottom">
+        <span class="price">${catalogPriceMarkup(product)}</span>
+        ${action ? `<div class="productAction">${action}</div>` : ''}
+      </div>
     </div>
   </article>`;
 }
