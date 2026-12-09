@@ -243,6 +243,18 @@ test('catalog excludes unavailable packages and incompatible preparations from s
   assert.equal(run('catalogPriceInfo(app.catalog.products[0]).price'),1200);
   assert.equal(run('catalogPriceInfo(app.catalog.products[0]).variable'),false);
 });
+test('sold-out explicit packages use only their published prices on cards',async()=>{
+  const {node,run}=await fixture();
+  run("app.catalog.products[0].options={package_mode:'explicit',variants:[{id:'sold',enabled:true,stock:0,weight:300,price_halalas:900},{id:'hidden',enabled:false,stock:2,weight:600,price_halalas:100}]};productUI()");
+  const html=node('productsGrid').innerHTML;
+  assert.ok(html.includes('<bdi class="productPriceAmount">'+run('money(900)')+'</bdi>'));
+  assert.ok(!html.includes(run('money(550)')));
+  assert.ok(!html.includes(run('money(100)')));
+  assert.doesNotMatch(html,/data-delta/);
+  run("app.catalog.products[0].options.variants[0].enabled=false;productUI()");
+  assert.match(node('productsGrid').innerHTML,/السعر غير محدد/);
+  assert.doesNotMatch(node('productsGrid').innerHTML,/productPriceAmount|productAction/);
+});
 test('products without active options retain their original card price',async()=>{
   const {node,run}=await fixture();
   run('app.catalog.products[0].options={stock:null,modifiers:[{id:"off",enabled:false,extra_halalas:0}],variants:[]};productUI()');
@@ -562,5 +574,5 @@ test('catalog refinement markup has explicit controls and keeps the preview clos
   assert.match(html,/<div id="catalogRefinements"[^>]*hidden>/);
   assert.match(html,/<label for="catalogSort">ترتيب المنتجات<\/label>/);
   assert.match(html,/<label class="catalogAvailability"><input type="checkbox" id="catalogAvailableOnly">/);
-  assert.match(html,/shop-catalog\.js\?v=catalog-refinements-1/);
+  assert.match(html,/shop-catalog\.js\?v=product-cards-2/);
 });
