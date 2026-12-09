@@ -11,6 +11,9 @@
   const list=el('subscriptionContractList'),detail=el('subscriptionContractDetail');
   const cycleList=el('subscriptionCycleList'),deliveryList=el('subscriptionDeliveryList');
   const next=el('subscriptionContractNext'),cycleNext=el('subscriptionCycleNext');
+  const cyclePrev=el('subscriptionCyclePrev'),cycleFilter=el('subscriptionCyclePaymentFilter');
+  const cycleFilters={outstanding:'عليها مبلغ متبقٍ',unpaid:'غير محصّلة',partial:'محصّلة جزئيًا',paid:'محصّلة بالكامل'};
+  let cycleTrail=[null];
   let revision=0,cycleRevision=0,deliveryRevision=0,after=null,cycleAfter=null,selected=null;
   function node(tag,text,className){
     const item=document.createElement(tag);
@@ -23,9 +26,9 @@
     button.type='button';button.addEventListener('click',run);return button;
   }
   function clearDetail(){
-    ++cycleRevision;++deliveryRevision;selected=null;cycleAfter=null;
+    ++cycleRevision;++deliveryRevision;selected=null;cycleAfter=null;cycleTrail=[null];cycleFilter.value='';
     detail.hidden=true;cycleList.replaceChildren();deliveryList.replaceChildren();
-    cycleNext.hidden=true;el('subscriptionCycleStatus').textContent='';
+    cycleNext.hidden=true;cyclePrev.hidden=true;el('subscriptionCycleStatus').textContent='';
   }
   let statusReady=false,statusBusy=false;
   async function changeStatus(c,target){
@@ -183,22 +186,26 @@
     }
     return card;
   }
-  async function loadCycles(cursor=null){
-    if(!selected)return;
+  async function loadCycles(trail=[null]){
+    if(!selected||!root.open)return;
+    const cursor=trail.at(-1);cycleTrail=trail;cycleAfter=null;
     const serial=++cycleRevision,contract=selected;
-    ++deliveryRevision;cycleList.replaceChildren();deliveryList.replaceChildren();cycleNext.hidden=true;
+    ++deliveryRevision;cycleList.replaceChildren();deliveryList.replaceChildren();cycleNext.hidden=true;cyclePrev.hidden=true;
     const status=el('subscriptionCycleStatus');status.textContent='جارٍ تحميل الدورات…';
     const params=new URLSearchParams({limit:'15'});
+    const filter=Object.hasOwn(cycleFilters,cycleFilter.value)?cycleFilter.value:'';
+    if(filter)params.set('payment_state',filter);
     if(cursor!==null)params.set('after',String(cursor));
     try{
       const page=await call(base+'/'+encodeURIComponent(contract)+'/cycles?'+params);
       if(serial!==cycleRevision||selected!==contract||!root.open)return;
       cycleList.replaceChildren(...page.items.map(c=>drawCycle(contract,c)));
-      status.textContent=page.items.length?'':'لا توجد دورات مسجلة.';
-      cycleAfter=page.next_after;cycleNext.hidden=cycleAfter===null;
+      status.textContent=page.items.length?(filter?'فترات '+cycleFilters[filter]:''):(filter?'لا توجد فترات مطابقة لحالة السداد.':'لا توجد دورات مسجلة.');
+      cycleAfter=page.next_after;cycleNext.hidden=cycleAfter===null;cyclePrev.hidden=trail.length===1;
     }catch{
       if(serial!==cycleRevision)return;
-      status.textContent='تعذّر تحميل الدورات. أعد اختيار المشترك.';
+      cyclePrev.hidden=trail.length===1;
+      status.textContent='تعذّر تحميل الدورات. حدّث الفترات للمحاولة.';
     }
   }
   async function loadPayments(contract,cycle=null,trail=[null]){
@@ -282,7 +289,10 @@
   el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
   next.addEventListener('click',()=>{if(after)loadContracts(after);});
   el('subscriptionContractPayments').addEventListener('click',()=>{if(selected)loadPayments(selected);});
-  cycleNext.addEventListener('click',()=>{if(cycleAfter!==null)loadCycles(cycleAfter);});
+  cycleFilter.addEventListener('change',()=>loadCycles());
+  el('subscriptionCycleRefresh').addEventListener('click',()=>loadCycles());
+  cyclePrev.addEventListener('click',()=>{if(cycleTrail.length>1&&!cyclePrev.hidden)loadCycles(cycleTrail.slice(0,-1));});
+  cycleNext.addEventListener('click',()=>{if(cycleAfter!==null&&!cycleNext.hidden)loadCycles([...cycleTrail,cycleAfter]);});
   call(base+'/availability').then(async value=>{
     if(value.ready!==true)return;
     try{

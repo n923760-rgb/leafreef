@@ -58,6 +58,12 @@ def assert_projection(test, conn):
     test.assertEqual((second_cycle["delivery_count"],second_cycle["delivered_count"],second_cycle["open_count"],second_cycle["canceled_count"]), (2,0,1,1))
     empty_cycle=list_contract_cycles(conn,"c")["items"][0]
     test.assertEqual((empty_cycle["delivery_count"],empty_cycle["delivered_count"],empty_cycle["open_count"],empty_cycle["canceled_count"]), (0,0,0,0))
+    for state, expected in (("outstanding",[0]),("unpaid",[]),("partial",[0]),("paid",[1])):
+        filtered = list_contract_cycles(conn,"a",payment_state=state,limit=1)
+        test.assertEqual([c["index"] for c in filtered["items"]], expected)
+        test.assertIsNone(filtered["next_after"])
+    test.assertEqual(list_contract_cycles(conn,"a",payment_state="outstanding",after_index=0)["items"],[])
+    test.assertEqual(list_contract_cycles(conn,"c",payment_state="paid")["items"],[])
     deliveries = list_cycle_deliveries(conn,"a","x")
     test.assertEqual([d["status"] for d in deliveries], ["delivered","scheduled"])
     test.assertEqual(list_cycle_deliveries(conn,"b","x"), [])
@@ -134,6 +140,25 @@ class SubscriptionAdminReadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             list_cycle_deliveries(self.conn,"a","x;")
 
+    def test_financial_state_before_pagination_and_zero_payment(self):
+        for idx in (2,3):
+            self.conn.execute("INSERT INTO subscription_cycles VALUES (%s,%s,%s,%s,%s,%s)",
+                              (f"cycle{idx}", "a", idx, "2027-01-15", "2027-01-22", 5000))
+        self.db.commit()
+        self.db.execute("PRAGMA query_only=ON")
+        first = list_contract_cycles(self.conn,"a",payment_state="outstanding",limit=1)
+        self.assertEqual(first["next_after"],0)
+        second = list_contract_cycles(self.conn,"a",payment_state="outstanding",after_index=0,limit=1)
+        self.assertEqual(second["items"][0]["index"],2)
+        self.assertEqual(second["next_after"],2)
+        final = list_contract_cycles(self.conn,"a",payment_state="outstanding",after_index=2,limit=1)
+        self.assertEqual(final["items"][0]["index"],3)
+        self.assertIsNone(final["next_after"])
+        self.assertEqual([c["index"] for c in list_contract_cycles(self.conn,"a",payment_state="unpaid")["items"]],[2,3])
+        for invalid in ("unknown",[],True):
+            with self.assertRaises(ValueError):
+                list_contract_cycles(self.conn,"a",payment_state=invalid)
+
     def test_ledger_past_100_receipts_without_duplicates(self):
         for i in range(105):
             self.conn.execute("INSERT INTO subscription_payments VALUES (%s,%s,%s,%s,%s)",
@@ -169,6 +194,9 @@ class SubscriptionAdminReadTests(unittest.TestCase):
             list_contracts(self.conn)
         with self.assertRaises(ValueError):
             list_contract_cycles(self.conn,"a")
+        for state in ("outstanding","unpaid","partial","paid"):
+            with self.assertRaises(ValueError):
+                list_contract_cycles(self.conn,"a",payment_state=state)
 
 
     def test_empty_and_unknown(self):

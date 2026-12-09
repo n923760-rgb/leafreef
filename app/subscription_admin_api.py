@@ -102,8 +102,10 @@ def make_subscription_admin_router(db, auth, enabled):
     @router.get("/{contract_id}/cycles")
     def cycles(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                after: int | None = Query(None, ge=0, le=2147483647),
-               limit: int = Query(25, ge=1, le=100)):
-        return read(lambda cursor: list_contract_cycles(cursor, contract_id, after_index=after, limit=limit))
+               limit: int = Query(25, ge=1, le=100),
+               payment_state: Literal["outstanding", "unpaid", "partial", "paid"] | None = None):
+        return read(lambda cursor: list_contract_cycles(cursor, contract_id, after_index=after, limit=limit,
+                                                        payment_state=payment_state))
 
     @router.get("/{contract_id}/payments")
     def payments(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),

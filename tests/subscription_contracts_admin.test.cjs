@@ -144,7 +144,7 @@ test('inconsistent progress or financial data never creates misleading indicator
   assert.equal(card.children[0].children[1].textContent,'الرصيد غير متاح');
   assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
   assert.equal(card.children.find(c=>c.className==='cycleDeliveryProgress').children[0].textContent,'تقدم التوصيلات غير متاح');
-  assert.match(html,/subscription-contracts-admin\.js\?v=payment-ledger-1/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=cycle-financial-filter-1/);
 });
 
 test('subscriber search is explicit, body-only, server-paged and reset on close or summary shortcut',async()=>{
@@ -240,4 +240,40 @@ test('late or malformed ledger responses cannot replace shipments or show invent
   h.get('subscriptionContractPayments').fire('click');await tick();
   assert.match(list.children[1].textContent,/تعذّر تحميل الدفعات/);
   assert.equal(h.writes.length,0);
+});
+
+test('cycle payment filters are server-backed and reversible paging includes zero cursor',async()=>{
+  const cycle={id:'x',index:0,start_date:'2027-01-01',end_date:'2027-01-08',due_halalas:5000,collected_halalas:1000,remaining_halalas:4000,delivery_count:0,delivered_count:0,open_count:0,canceled_count:0};
+  const first={items:[cycle],next_after:0},second={items:[{...cycle,id:'z',index:2}],next_after:null};
+  const h=harness([{ready:true},{items:[row],next_after:null},first,first,second,first,{items:[],next_after:null},first]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const card=h.get('subscriptionContractList').children[0];
+  card.children.at(-1).fire('click');await tick();
+  const filter=h.get('subscriptionCyclePaymentFilter'),prev=h.get('subscriptionCyclePrev'),next=h.get('subscriptionCycleNext');
+  filter.value='outstanding';filter.fire('change');await tick();
+  assert.match(h.calls.at(-1),/payment_state=outstanding$/);
+  assert.equal(prev.hidden,true);assert.equal(next.hidden,false);
+  next.fire('click');await tick();assert.match(h.calls.at(-1),/payment_state=outstanding&after=0$/);
+  assert.equal(prev.hidden,false);assert.equal(next.hidden,true);
+  prev.fire('click');await tick();assert.doesNotMatch(h.calls.at(-1),/after=/);
+  assert.match(h.calls.at(-1),/payment_state=outstanding$/);
+  filter.value='paid';filter.fire('change');await tick();
+  assert.match(h.calls.at(-1),/payment_state=paid$/);
+  assert.equal(h.get('subscriptionCycleStatus').textContent,'لا توجد فترات مطابقة لحالة السداد.');
+  h.get('subscriptionCycleRefresh').fire('click');await tick();
+  assert.match(h.calls.at(-1),/payment_state=paid$/);
+  h.root.open=false;h.root.fire('toggle');assert.equal(filter.value,'');
+  assert.equal(h.writes.length,0);
+  assert.match(html,/id="subscriptionCyclePaymentFilter"/);
+});
+test('late cycle filter reply cannot repopulate after a new filter',async()=>{
+  let resolve;
+  const pending=new Promise(r=>resolve=r);
+  const h=harness([{ready:true},{items:[row],next_after:null},pending,{items:[],next_after:null}]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  h.get('subscriptionContractList').children[0].children.at(-1).fire('click');await tick();
+  const filter=h.get('subscriptionCyclePaymentFilter');filter.value='paid';filter.fire('change');await tick();
+  resolve({items:[{id:'x',index:0}],next_after:0});await tick();
+  assert.equal(h.get('subscriptionCycleList').children.length,0);
+  assert.equal(h.get('subscriptionCycleNext').hidden,true);
 });
