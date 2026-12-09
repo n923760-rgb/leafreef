@@ -218,21 +218,46 @@ function returnToCartForReview(message){
 function cartUI(){
   const items=cartItems();
   $('basketReviewNotice').hidden=true;
-  if(!items.length)setCheckoutStep(false);
-  $('cartLines').innerHTML=items.length?items.map(line=>{
-    const {p,qty}=line, product=toProduct(p.id);
-    return `<div class="cartItem"><div><strong>${esc(p.name)}</strong>
-      <small>${weightLabel(p.weight,p.unit)} × ${qty}${p.choice_label?' · '+esc(p.choice_label):''}</small>
-      ${cartPriceMarkup(line)}
-      ${cartAvailabilityMarkup(line)}
-      </div><div>${qtyUI(p,true)}
-      ${product&&hasOptions(product)?`<button type="button" class="textButton" data-edit-choice="${esc(p.id)}">تعديل الخيارات</button>`:''}
-      <button class="removeLine" data-remove="${esc(p.id)}">إزالة</button></div></div>`;
-  }).join(''):'<div class="emptyState">سلتك فارغة. اختر منتجًا لبدء الطلب.</div>';
+  if (!items.length) setCheckoutStep(false);
+  $('basketActions').hidden = !items.length;
+  $('continueShopping').textContent = items.length ? 'مواصلة التسوق' : 'تسوّق المنتجات';
+  $('cartLines').innerHTML = items.length ? items.map(line => {
+    const {p, qty} = line;
+    const product = toProduct(p.id);
+    const itemLabel = esc([p.name, p.choice_label].filter(Boolean).join('، '));
+    return `<article class="cartItem">
+      <div class="cartItemDetails">
+        <h3>${esc(p.name)}</h3>
+        <p class="cartItemMeta">${weightLabel(p.weight, p.unit)} × ${qty}</p>
+        ${p.choice_label ? `<p class="cartItemMeta">${esc(p.choice_label)}</p>` : ''}
+        ${cartPriceMarkup(line)}
+        ${cartAvailabilityMarkup(line)}
+      </div>
+      <div class="cartItemControls">
+        ${qtyUI(p, true)}
+        <div class="cartItemActions">
+          ${product && hasOptions(product) ? `<button type="button" class="textButton" data-edit-choice="${esc(p.id)}" aria-label="تعديل خيارات ${itemLabel}">تعديل الخيارات</button>` : ''}
+          <button type="button" class="removeLine" data-remove="${esc(p.id)}" aria-label="إزالة ${itemLabel} من السلة">إزالة</button>
+        </div>
+      </div>
+    </article>`;
+  }).join('') : '<div class="emptyState"><strong>سلتك فارغة</strong><p>اختر منتجاتك لبدء الطلب.</p></div>';
   if(items.some(line=>line.available&&line.price_changed)){
     $('cartLines').innerHTML+='<button id="acceptCartPrices" class="button secondary full">اعتماد الأسعار الحالية</button>';
   }
   calcUI();
+}
+function removeCartLine(button) {
+  const lines = $('cartLines');
+  const index = Array.from(lines.querySelectorAll('[data-remove]')).indexOf(button);
+  if (index < 0) return;
+  delete app.cart[button.dataset.remove];
+  saveCart();
+  cartUI();
+  productUI();
+  const remaining = lines.querySelectorAll('[data-remove]');
+  const next = remaining[Math.min(index, remaining.length - 1)] || $('continueShopping');
+  next.focus();
 }
 function acceptCartPrices(){
   for(const line of cartItems()){
@@ -280,6 +305,7 @@ let cartBackground=[];
 function setCheckoutStep(delivery){
   $('cartLines').classList.toggle('hidden',delivery);
   $('basketActions').classList.toggle('hidden',delivery);
+  $('continueShopping').hidden=delivery;
   $('checkoutDetails').classList.toggle('hidden',!delivery);
   $('cartTitle').textContent=delivery?'التوصيل والدفع':'سلة المشتريات';
   $('stepBasket').toggleAttribute('aria-current',!delivery);
@@ -447,7 +473,7 @@ document.addEventListener('click', event => {
   catalogStart.focus({preventScroll: true});
   catalogStart.scrollIntoView({block: 'start', behavior: 'instant'});
 });
-document.addEventListener('click',e=>{const fit=e.target.closest('[data-fit-stock]');if(fit){fitCartStock(fit.dataset.fitStock);return;}const share=e.target.closest('[data-copy-product]');if(share){copyProductLink(share.dataset.copyProduct);return;}if(e.target.id==='saveCartChoice'){saveCartChoice();return;}const edit=e.target.closest('[data-edit-choice]');if(edit){editCartChoice(edit.dataset.editChoice);return;}if(e.target.id==='resetFilters'||e.target.id==='searchAllCategories'){app.category='all';if(e.target.id==='resetFilters'){app.query='';$('search').value='';app.catalogOrder='default';app.availableOnly=false;}categoryUI();productUI();$('search').focus();return;}const detail=e.target.closest('[data-product]');if(detail){app.selection=null;showProduct(detail.dataset.product);}const remove=e.target.closest('[data-remove]');if(remove){delete app.cart[remove.dataset.remove];saveCart();cartUI();productUI();}if(e.target.id==='acceptCartPrices'){acceptCartPrices();return;}const btn=e.target.closest('button[data-delta]');if(btn)updateQty(btn.dataset.id,Number(btn.dataset.delta));});
+document.addEventListener('click',e=>{const fit=e.target.closest('[data-fit-stock]');if(fit){fitCartStock(fit.dataset.fitStock);return;}const share=e.target.closest('[data-copy-product]');if(share){copyProductLink(share.dataset.copyProduct);return;}if(e.target.id==='saveCartChoice'){saveCartChoice();return;}const edit=e.target.closest('[data-edit-choice]');if(edit){editCartChoice(edit.dataset.editChoice);return;}if(e.target.id==='resetFilters'||e.target.id==='searchAllCategories'){app.category='all';if(e.target.id==='resetFilters'){app.query='';$('search').value='';app.catalogOrder='default';app.availableOnly=false;}categoryUI();productUI();$('search').focus();return;}const detail=e.target.closest('[data-product]');if(detail){app.selection=null;showProduct(detail.dataset.product);}const remove=e.target.closest('[data-remove]');if(remove){removeCartLine(remove);return;}if(e.target.id==='acceptCartPrices'){acceptCartPrices();return;}const btn=e.target.closest('button[data-delta]');if(btn)updateQty(btn.dataset.id,Number(btn.dataset.delta));});
 $('clearCatalogSearch').addEventListener('click',()=>{
   app.query='';
   $('search').value='';
@@ -473,7 +499,11 @@ $('openCart').onclick=showCart;$('mobileOpenCart').onclick=showCart;$('closeCart
 function continueToCheckout(){if(couponState.busy||!count()||cartBlocked()||subtotal()<(app.catalog.minimum_halalas||0))return;if(deliveryFee()===null){$('basketCity').reportValidity();$('basketCity').focus();return;}setCheckoutStep(true);$('customer').focus();}
 $('continueCheckout').onclick=continueToCheckout;
 $('changeCity').onclick=()=>{setCheckoutStep(false);$('basketCity').focus();};
-$('continueShopping').onclick=closeCart;
+$('continueShopping').onclick = () => {
+  const empty = !count();
+  closeCart();
+  if (empty) $('catalogStart').focus();
+};
 $('backToBasket').onclick=()=>{setCheckoutStep(false);$('continueCheckout').focus();};
 $('closeProduct').onclick=()=>$('customerProduct').close();
 $('customerProduct').addEventListener('close',()=>{$('productChoiceStatus').textContent='';if(cartEditingKey){cartEditingKey=null;showCart();return;}restoreProductFocus();});
