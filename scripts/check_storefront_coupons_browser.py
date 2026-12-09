@@ -1,5 +1,6 @@
 """Synthetic mobile landing/admin/coupon journey; no VPS or provider access."""
 import argparse
+import json
 import os
 import re
 from pathlib import Path
@@ -14,6 +15,113 @@ import httpx
 from playwright.sync_api import expect, sync_playwright
 
 
+PRODUCT_ID = 'BAS-ONI-150'
+FAMILY_ID = 'qa-family'
+PREPARATION_ID = 'qa-slices'
+
+
+def money(page, halalas):
+    return page.evaluate('amount => formatCustomerMoney(amount)', halalas)
+
+
+def expect_layout(page, selector):
+    expect(page.locator('html')).to_have_attribute('dir', 'rtl')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), selector
+    panel = page.locator(selector)
+    expect(panel).to_be_visible()
+    assert panel.evaluate('e => e.scrollWidth <= e.clientWidth'), selector
+
+
+def configure_family_package(api, unit_price):
+    product = next(p for p in api.get('/api/admin/data').json()['products'] if p['id'] == PRODUCT_ID)
+    options = {
+        'revision': product['options']['revision'],
+        'variants': [{'id': FAMILY_ID, 'name': 'عبوة عائلية', 'weight': 500,
+                      'price_halalas': unit_price, 'enabled': True, 'stock': 6}],
+        'modifiers': [
+            {'id': 'qa-dice', 'name': 'مكعبات', 'extra_halalas': 100, 'enabled': True,
+             'variant_ids': [FAMILY_ID]},
+            {'id': PREPARATION_ID, 'name': 'شرائح', 'extra_halalas': 0, 'enabled': True,
+             'variant_ids': [FAMILY_ID]},
+        ],
+    }
+    api.put(f'/api/admin/products/{PRODUCT_ID}', json={'options': options}).raise_for_status()
+
+
+def select_and_add_package(page, unit_price, *, touch=False):
+    search = page.locator('#search')
+    expect(search).to_be_enabled()
+    search.fill('بصل')
+    expect(page.locator('#productsGrid article')).to_have_count(1)
+    opener = page.locator(f'#productsGrid .productName[data-product="{PRODUCT_ID}"]')
+    if touch:
+        opener.tap()
+    else:
+        opener.press('Enter')
+    product = page.locator('#customerProduct')
+    expect(product).to_be_visible()
+    product.locator(f'input[name="variantChoice"][value="{FAMILY_ID}"]').check()
+    product.locator(f'input[name="modifierChoice"][value="{PREPARATION_ID}"]').check()
+    expect(product.locator('.price')).to_have_text(money(page, unit_price))
+    expect_layout(page, '#customerProduct')
+    add = product.locator('button[data-delta="1"]')
+    assert add.bounding_box()['height'] >= 44
+    if touch:
+        add.tap()
+        page.locator('#closeProduct').tap()
+    else:
+        add.press('Enter')
+        page.keyboard.press('Escape')
+        expect(opener).to_be_focused()
+    expect(product).to_be_hidden()
+
+
+def expect_saved_package(order, quantity, unit_price):
+    items = json.loads(order['items_json'])
+    assert len(items) == 1
+    item = items[0]
+    assert (item['variant_id'], item['weight'], item['quantity'], item['unit_halalas']) == (
+        FAMILY_ID, 500, quantity, unit_price)
+    assert [m['id'] for m in item['modifiers']] == [PREPARATION_ID]
+
+
+def check_desktop_journey(browser, base, api, zone):
+    unit_price, shipping = 850, 1000
+    configure_family_package(api, unit_price)
+    context = browser.new_context(viewport={'width': 1280, 'height': 900})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(base)
+        expect_layout(page, '.simpleMain')
+        select_and_add_package(page, unit_price)
+        page.locator('#openCart').press('Enter')
+        expect_layout(page, '.cartContent')
+        expect(page.locator('#cartLines')).to_contain_text('عبوة عائلية')
+        expect(page.locator('#cartLines')).to_contain_text('شرائح')
+        page.locator('#basketCity').select_option(zone)
+        expect(page.locator('#basketGrandTotal')).to_have_text(money(page, unit_price + shipping))
+        page.locator('#continueCheckout').press('Enter')
+        expect_layout(page, '#checkoutDetails')
+        expect(page.locator('#customer')).to_be_focused()
+        page.locator('#customer').fill('عميل اختبار الكمبيوتر')
+        page.locator('#phone').fill('0500000001')
+        page.locator('#submitOrder').press('Enter')
+        page.wait_for_url('**/status?**')
+        expect(page.locator('#orderDetails')).to_have_text(money(page, unit_price + shipping))
+        expect(page.locator('#orderProgress [aria-current="step"]')).to_have_text('الاستلام')
+        expect_layout(page, '.resultCard')
+        ref = page.evaluate("new URLSearchParams(location.search).get('ref')")
+        order = next(order for order in api.get('/api/admin/data').json()['orders'] if order['id'] == ref)
+        assert order['payment_status'] == 'awaiting_confirmation'
+        expect_saved_package(order, 1, unit_price)
+        assert not errors, errors
+    finally:
+        context.close()
+    print('PASS: desktop keyboard journey from product search to verified order tracking')
+
+
 def check_webkit_checkout(pw, base, api, zones):
     browser = pw.webkit.launch()
     try:
@@ -22,11 +130,12 @@ def check_webkit_checkout(pw, base, api, zones):
         errors = []
         store.on('pageerror', lambda error: errors.append(str(error)))
         store.goto(base)
+        expect_layout(store, '.simpleMain')
 
         contact = store.locator('#storeContact')
         expect(contact).to_be_in_viewport()
         expect(contact).to_have_attribute('href', 'https://wa.me/966500000000')
-        store.locator('#productsGrid button[data-delta="1"]').tap()
+        select_and_add_package(store, 2500, touch=True)
         basket_bar = store.locator('#basketBar')
         expect(basket_bar).to_be_visible()
         contact_box = contact.bounding_box()
@@ -36,8 +145,12 @@ def check_webkit_checkout(pw, base, api, zones):
         expect(store.locator('#continueCheckout')).to_be_disabled()
         expect(store.locator('#minimumNote')).to_contain_text('الحد الأدنى للطلب')
         store.locator('#closeCart').tap()
-        store.locator('#productsGrid button[data-delta="1"]').tap()
+        select_and_add_package(store, 2500, touch=True)
         store.locator('#mobileOpenCart').tap()
+        expect_layout(store, '.cartContent')
+        expect(store.locator('#cartLines')).to_contain_text('شرائح')
+        store.locator('#continueCheckout').tap()
+        expect(store.locator('#basketCityFeedback')).to_have_text('اختر مدينة التوصيل للمتابعة.')
 
         city = store.locator('#basketCity')
         note = store.locator('#basketDeliveryNote')
@@ -54,6 +167,7 @@ def check_webkit_checkout(pw, base, api, zones):
         expect(store.locator('#basketShipping')).to_have_text(re.compile(r'[١1][٥5]'))
         expect(store.locator('#basketGrandTotal')).to_have_text(re.compile(r'[٦6][٠0]'))
         store.locator('#continueCheckout').tap()
+        expect_layout(store, '#checkoutDetails')
         store.locator('#customer').fill('عميل اصطناعي')
         store.locator('#phone').fill('0500000000')
 
@@ -72,6 +186,7 @@ def check_webkit_checkout(pw, base, api, zones):
         assert len(first_requests) == 1 and first_requests[0]['request_key']
         orders = api.get('/api/admin/data').json()['orders']
         assert len(orders) == 1 and orders[0]['total'] == 6000
+        expect_saved_package(orders[0], 2, 2500)
 
         with store.expect_request(lambda request: request.url == checkout_url
                                   and request.method == 'POST') as retry:
@@ -79,6 +194,9 @@ def check_webkit_checkout(pw, base, api, zones):
         assert retry.value.post_data_json['request_key'] == first_requests[0]['request_key']
         store.wait_for_url('**/status?**')
         expect(store.locator('#statusError')).to_be_hidden()
+        expect(store.locator('#orderDetails')).to_have_text(money(store, 6000))
+        expect(store.locator('#orderProgress [aria-current="step"]')).to_have_text('الاستلام')
+        expect_layout(store, '.resultCard')
         assert store.evaluate("new URLSearchParams(location.search).get('ref')") == orders[0]['id']
         assert len(api.get('/api/admin/data').json()['orders']) == 1
         assert not errors, errors
@@ -124,6 +242,7 @@ def main(webkit=False):
                 assert api.put('/api/admin/config',json=config).status_code==200
                 with sync_playwright() as pw:
                     if webkit:
+                        configure_family_package(api, 2500)
                         check_webkit_checkout(pw, base, api, zones)
                         return
                     browser=pw.chromium.launch(executable_path=os.getenv('LEAFREEF_BROWSER_EXECUTABLE'))
@@ -274,6 +393,7 @@ def main(webkit=False):
                     expect(store.locator('#storeSocial-tiktok')).to_have_attribute('href', 'https://www.tiktok.com/@leafreef-test')
                     expect(store.locator('#storeSocial-instagram')).to_be_hidden()
                     assert not errors,errors
+                    check_desktop_journey(browser, base, api, zones[0])
                     browser.close()
             print('PASS: landing and admin at 320/390/768/1280, real coupon creation, invalid code, city and quantity requotes, free shipping, removal, discounted order and tracking')
         finally:
