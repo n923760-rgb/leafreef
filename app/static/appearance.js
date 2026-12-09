@@ -48,6 +48,7 @@
       if(!Object.hasOwn(names,id)||hidden.has(id))continue;
       const item=document.createElement('li');item.textContent=names[id];list.append(item);
     }
+    drawPublicationState();
   }
   for(const id of ['appearanceReading','appearancePalette','appearancePreviewDevice','appearanceButtonLabel','appearanceButtonEnabled','appearanceSectionOrder',...hideIds.map(id=>'appearance-hide-'+id)]){
     el(id).addEventListener('input',drawPreview);
@@ -60,6 +61,7 @@
     try{
       doc=await call('/api/admin/appearance/'+endpoint+'?revision='+encodeURIComponent(doc.revision),'PUT',payload());
       if(afterSave)afterSave();
+      drawPublicationState();
       status(message);
     }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=false;}
@@ -77,12 +79,42 @@
   function draftDirty(){
     return el('appearanceReading').value!==(doc?.hero.reading_size||'standard')||el('appearancePalette').value!==(doc?.hero.palette||'fresh')||orderDirty()||el('appearanceButtonLabel').value!==(doc?.hero.button?.label??'تسوق الآن')||el('appearanceButtonEnabled').checked!==!!doc?.hero.button?.enabled;
   }
+  function hasUnsavedChanges(){
+    return (doc && draftDirty()) || slots.some(slot=>field(slot,'file').files.length);
+  }
+  function appearanceSignature(snapshot){
+    const appearance=snapshot||{};
+    return JSON.stringify([
+      ...slots.map(slot=>appearance[slot]||''),
+      appearance.palette==='olive'?'olive':'fresh',
+      appearance.reading_size==='large'?'large':'standard',
+      appearance.sections?.filter(id=>id!=='preparationJourney').join(',')||defaultOrder,
+      hideIds.filter(id=>appearance.hidden_sections?.includes(id)),
+      appearance.button?.enabled?appearance.button.label?.trim()||'':'',
+    ]);
+  }
+  function drawPublicationState(){
+    if(!doc)return;
+    const summary=el('appearancePublicationStatus');
+    let state='current',message='المسودة تطابق التصميم المنشور.';
+    if(hasUnsavedChanges()){
+      state='unsaved';message='توجد تعديلات لم تُحفظ في المسودة.';
+    }else if(appearanceSignature(doc.hero)!==appearanceSignature(doc.published)){
+      state='draft';message='توجد مسودة محفوظة بانتظار النشر.';
+    }else if(!doc.published){
+      message='المظهر الافتراضي معروض للعملاء.';
+    }
+    summary.hidden=false;
+    summary.dataset.state=state;
+    if(summary.textContent!==message)summary.textContent=message;
+    el('appearanceRestore').disabled=doc.previous==null;
+  }
   el('appearanceButtonSave').onclick=()=>saveDraft('button',
     ()=>({label:el('appearanceButtonLabel').value,enabled:el('appearanceButtonEnabled').checked}),
     'حُفظ الزر كمسودة.',()=>{drawButton();drawPreview();});
   async function load(){
     if(busy)return;
-    if((slots.some(slot=>field(slot,'file').files.length)||(doc&&draftDirty()))&&!confirm('تحديث التصميم وإلغاء التعديلات غير المحفوظة؟'))return;
+    if(hasUnsavedChanges()&&!confirm('تحديث التصميم وإلغاء التعديلات غير المحفوظة؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
       doc=await call('/api/admin/appearance');el('appearanceReading').value=doc.hero.reading_size||'standard';el('appearancePalette').value=doc.hero.palette||'fresh';drawButton();el('appearanceSectionOrder').value=orderValue();for(const id of hideIds)el('appearance-hide-'+id).checked=!!doc.hero.hidden_sections?.includes(id);
@@ -108,11 +140,12 @@
   }
   async function publish(action){
     if(busy||!doc)return;
-    if(draftDirty()||slots.some(slot=>field(slot,'file').files.length)){status('احفظ التعديلات المختارة أولًا أو حدّث القائمة.');return;}
+    if(hasUnsavedChanges()){status('احفظ التعديلات المختارة أولًا أو حدّث القائمة.');return;}
     if(!confirm(action==='publish'?'اعتماد التصميم المحفوظ للعملاء؟':'استعادة التصميم المنشور سابقًا؟'))return;
     busy=true;el('appearanceFields').disabled=true;
     try{
       doc=await call('/api/admin/appearance/'+action+'?revision='+encodeURIComponent(doc.revision),'POST');
+      drawPublicationState();
       status(action==='publish'?'تم اعتماد التصميم.':'تم استعادة التصميم السابق.');
     }catch(error){status(error.message);}
     finally{busy=false;el('appearanceFields').disabled=false;}
@@ -126,6 +159,6 @@
     field(slot,'save').onclick=()=>save(slot);
   }
   window.addEventListener('beforeunload',event=>{
-    if((doc&&draftDirty())||slots.some(slot=>field(slot,'file').files.length)){event.preventDefault();event.returnValue='';}
+    if(hasUnsavedChanges()){event.preventDefault();event.returnValue='';}
   });
 })();
