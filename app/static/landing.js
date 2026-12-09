@@ -5,21 +5,23 @@ function renderLanding(catalog){
   if(document.body?.dataset)document.body.dataset.reading=copy.reading_size==='large'?'large':'standard';
   const media = node('landingMedia');
   const ids=copy.featured_ids||[],selected=ids.map(id=>catalog.products.find(p=>p.id===id)).filter(Boolean);
-  const photographedProduct = copy.hero_photo_mode === 'none' ? null : (
-    selected.find(product => product.image) || catalog.products.find(product => product.image));
-  media.hidden = !photographedProduct;
-  media.innerHTML = photographedProduct
-    ? `<img class="landingPhoto" src="${esc(photographedProduct.image)}" alt="${esc(photographedProduct.name)}" fetchpriority="high">`
-    : '';
-  if(copy.hero_images&&Object.keys(copy.hero_images).length){
-    const safe=value=>typeof value==='string'&&/^\/media\/[a-f0-9]{32}\.webp$/.test(value);
-    const desktop=safe(copy.hero_images.desktop)?copy.hero_images.desktop:'';
-    const mobile=safe(copy.hero_images.mobile)?copy.hero_images.mobile:'';
-    if(desktop||mobile){
-      media.hidden=false;
-      media.innerHTML='<picture>'+(mobile&&desktop?'<source media="(max-width: 640px)" srcset="'+esc(mobile)+'">':'')+'<img class="landingPhoto" src="'+esc(desktop||mobile)+'" alt="" fetchpriority="high"></picture>';
+  const safeHeroImage = value => typeof value === 'string' && /^\/media\/[a-f0-9]{32}\.webp$/.test(value);
+  const desktop = safeHeroImage(copy.hero_images?.desktop) ? copy.hero_images.desktop : '';
+  const mobile = safeHeroImage(copy.hero_images?.mobile) ? copy.hero_images.mobile : '';
+  let heroMarkup = '';
+  if (desktop || mobile) {
+    const mobileSource = desktop && mobile
+      ? `<source media="(max-width: 640px)" srcset="${esc(mobile)}">` : '';
+    heroMarkup = `<picture>${mobileSource}<img class="landingPhoto" src="${esc(desktop || mobile)}" alt="" fetchpriority="high"></picture>`;
+  } else if (copy.hero_photo_mode !== 'none') {
+    const product = selected.find(item => item.image) || catalog.products.find(item => item.image);
+    if (product) {
+      heroMarkup = `<img class="landingPhoto" src="${esc(product.image)}" alt="${esc(product.name)}" fetchpriority="high">`;
     }
   }
+  // Choose the source before insertion so the browser never sees a discarded hero image.
+  media.innerHTML = heroMarkup;
+  media.hidden = !heroMarkup;
   const heroActions=node('heroActions');
   const buttonLabel=copy.hero_button?.enabled && typeof copy.hero_button.label==='string' ? copy.hero_button.label.trim() : '';
   heroActions.hidden=!buttonLabel;
