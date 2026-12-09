@@ -625,8 +625,14 @@ def check_published_appearance(page, api, base):
         palette.select_option('olive')
         expect(summary).to_have_attribute('data-state','current')
     finally:
-        api.post(url+'/restore', params={'revision':doc['revision']}).raise_for_status()
-    summary=open_appearance()
+        restored = api.post(url+'/restore', params={'revision':doc['revision']})
+        restored.raise_for_status()
+    restored_doc = restored.json()
+    assert restored_doc['hero']['palette'] == 'olive'
+    assert (restored_doc['published'] or {}).get('palette', 'fresh') == 'fresh'
+    # The editor is already open. Refresh its cached document after the API restore.
+    page.locator('#appearanceRefresh').click()
+    summary=page.locator('#appearancePublicationStatus')
     expect(summary).to_have_attribute('data-state','draft')
     expect(summary).to_have_text('توجد مسودة محفوظة بانتظار النشر.')
     page.set_viewport_size({'width':1280,'height':900})
