@@ -351,3 +351,5 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
 .cycleDeliveryProgress progress{display:block;width:100%;height:12px;accent-color:var(--green);margin-block:8px}
 
 .subscriberReference{overflow-wrap:anywhere}.subscriberReference bdi{font-variant-numeric:tabular-nums}#subscriptionContractSearchForm .button{min-height:44px}
+
+.subscriptionReceipt{padding:12px;border:1px solid var(--line);border-radius:12px;margin-block:8px;overflow-wrap:anywhere}.subscriptionReceipt p{margin-block:4px}.subscriptionLedgerActions{display:flex;flex-wrap:wrap;gap:8px;margin-block:10px}.subscriptionLedgerActions .button,#subscriptionContractPayments{min-height:44px}

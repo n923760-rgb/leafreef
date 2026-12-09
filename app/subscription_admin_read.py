@@ -173,3 +173,38 @@ def list_cycle_deliveries(conn, contract_id, cycle_id):
     if len(rows) > 28:
         raise ValueError("Invalid stored delivery count")
     return [{"id": cid, "date": day, "status": state} for cid, day, state in rows]
+
+def list_contract_payments(conn, contract_id, *, cycle_id=None, after=None, limit=25):
+    """Immutable receipt history scoped to one contract (or one of its cycles).
+
+    Cursor is a payment ID from the same scope. Created and ID form the stable
+    descending order, including payments recorded at the same instant.
+    No payment request IDs, customer data, or write privileges are needed.
+    """
+    _identifier(contract_id)
+    limit = _page_limit(limit)
+    filters, params = ["cy.contract_id=%s"], [contract_id]
+    if cycle_id is not None:
+        filters.append("cy.id=%s")
+        params.append(_identifier(cycle_id))
+    cursor_filter = ""
+    if after is not None:
+        cursor_filter = "WHERE (created,id) < (SELECT created,id FROM scoped WHERE id=%s)"
+        params.append(_identifier(after))
+    params.append(limit + 1)
+    rows = conn.execute(
+        f"""WITH scoped AS (
+            SELECT p.id,p.amount_halalas,p.created,cy.cycle_index,cy.start_date,cy.end_date
+            FROM subscription_payments p JOIN subscription_cycles cy ON cy.id=p.cycle_id
+            WHERE {" AND ".join(filters)}
+        )
+        SELECT id,amount_halalas,created,cycle_index,start_date,end_date FROM scoped
+        {cursor_filter} ORDER BY created DESC,id DESC LIMIT %s""",
+        tuple(params)).fetchall()
+    items = []
+    for pid, amount, created, index, start, end in rows[:limit]:
+        if type(amount) is not int or amount <= 0 or type(index) is not int or index < 0:
+            raise ValueError("Invalid stored receipt")
+        items.append({"id": _identifier(pid), "amount_halalas": amount, "created": created,
+                      "cycle_index": index, "start_date": start, "end_date": end})
+    return {"items": items, "next_after": items[-1]["id"] if len(rows) > limit else None}

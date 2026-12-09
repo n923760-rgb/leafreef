@@ -6,7 +6,7 @@ import sqlite3
 import unittest
 
 from app.subscription_dashboard import subscription_summary
-from app.subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries
+from app.subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries, list_contract_payments
 from app.subscription_agreements import AgreementTerms
 from app.subscription_schema import DDL
 from app.subscription_snapshots import PlanDraft, canonical_json
@@ -65,6 +65,22 @@ def assert_projection(test, conn):
     test.assertEqual(list_contracts(conn,customer_id="other"), {"items": [], "next_after": None})
     test.assertNotIn("secret-", json.dumps([page,cycles,deliveries]))
     test.assertNotIn("terms_json", first)
+    ledger = list_contract_payments(conn, "a", limit=2)
+    test.assertEqual([p["id"] for p in ledger["items"]], ["p3", "p2"])
+    test.assertEqual(ledger["next_after"], "p2")
+    test.assertEqual(ledger["items"][0], {"id":"p3", "amount_halalas":5000, "created":"now",
+        "cycle_index":1, "start_date":"2027-01-08", "end_date":"2027-01-15"})
+    older = list_contract_payments(conn,"a",after=ledger["next_after"])
+    test.assertEqual([p["id"] for p in older["items"]], ["p1"])
+    test.assertIsNone(older["next_after"])
+    test.assertEqual(sum(p["amount_halalas"] for p in ledger["items"] + older["items"]), first["collected_halalas"])
+    test.assertEqual([p["id"] for p in list_contract_payments(conn,"a",cycle_id="x")["items"]], ["p2","p1"])
+    for kwargs in ({"cycle_id":"z"}, {"after":"p4"}, {"cycle_id":"x","after":"p3"}):
+        test.assertEqual(list_contract_payments(conn,"a",**kwargs), {"items":[],"next_after":None})
+    test.assertEqual(list_contract_payments(conn,"b"), {"items":[],"next_after":None})
+    test.assertEqual([p["id"] for p in list_contract_payments(conn,"c")["items"]], ["p4"])
+    test.assertNotIn("request_id", json.dumps(ledger))
+    test.assertNotIn("secret-", json.dumps(ledger))
     def ids(**kwargs):
         return [x["id"] for x in list_contracts(conn, **kwargs)["items"]]
     def focus(attention, day, **kwargs):
@@ -117,6 +133,29 @@ class SubscriptionAdminReadTests(unittest.TestCase):
             list_contract_cycles(self.conn,"a",after_index=True)
         with self.assertRaises(ValueError):
             list_cycle_deliveries(self.conn,"a","x;")
+
+    def test_ledger_past_100_receipts_without_duplicates(self):
+        for i in range(105):
+            self.conn.execute("INSERT INTO subscription_payments VALUES (%s,%s,%s,%s,%s)",
+                              (f"bulk{i:03}", "x", f"bulk-request{i}", 1, "2027-01-01T00:00:00+00:00"))
+        self.db.commit()
+        self.db.execute("PRAGMA query_only=ON")
+        seen, after = [], None
+        while True:
+            page = list_contract_payments(self.conn,"a",cycle_id="x",after=after,limit=15)
+            seen.extend(page["items"])
+            after = page["next_after"]
+            if after is None:
+                break
+        self.assertEqual(len(seen),107)
+        self.assertEqual(len({p["id"] for p in seen}),107)
+        self.assertEqual(sum(p["amount_halalas"] for p in seen),3105)
+        self.assertEqual([p["id"] for p in seen[:3]],["p2","p1","bulk104"])
+
+    def test_invalid_ledger_requests(self):
+        for kwargs in ({"limit":0},{"limit":True},{"after":"x;"},{"cycle_id":"bad/id"}):
+            with self.assertRaises(ValueError):
+                list_contract_payments(self.conn,"a",**kwargs)
 
     def test_arabic_and_literal_search(self):
         self.conn.execute("UPDATE subscription_customers SET name=%s WHERE id='u'", ("أحمد 100%_!",))

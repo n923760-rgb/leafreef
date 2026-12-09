@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Path, Request
 from .subscription_schema import SUBSCRIPTION_TABLES
 from .subscription_dashboard import subscription_summary
 from .subscription_daily_operations import daily_subscription_operations
-from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries, normalize_search
+from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries, normalize_search, list_contract_payments
 
 
 @contextmanager
@@ -104,6 +104,14 @@ def make_subscription_admin_router(db, auth, enabled):
                after: int | None = Query(None, ge=0, le=2147483647),
                limit: int = Query(25, ge=1, le=100)):
         return read(lambda cursor: list_contract_cycles(cursor, contract_id, after_index=after, limit=limit))
+
+    @router.get("/{contract_id}/payments")
+    def payments(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+                 cycle_id: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+                 after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
+                 limit: int = Query(25, ge=1, le=100)):
+        return read(lambda cursor: list_contract_payments(cursor, contract_id, cycle_id=cycle_id,
+                                                          after=after, limit=limit))
 
     @router.get("/{contract_id}/cycles/{cycle_id}/deliveries")
     def deliveries(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
