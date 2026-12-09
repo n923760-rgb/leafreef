@@ -397,8 +397,11 @@ test('package cards show the minimum with available preparation and retain the f
             {id:'off',name:'مخفي',enabled:false,extra_halalas:0,variant_ids:['large']}]};
  showProduct('onion');`);
  const html=node('customerProductContent').innerHTML;
- assert.ok(html.includes('عائلية · يبدأ من '+run('money(1100)')));
- assert.ok(html.includes('صغيرة · '+run('money(500)')));
+ const packageCards = html.match(/<label class="choiceCard[^>]*>[^]*?<\/label>/g).slice(0,2);
+ assert.ok(packageCards[0].includes('<small>عائلية</small>'));
+ assert.ok(packageCards[0].includes('<bdi class="choicePrice">يبدأ من '+run('money(1100)')+'</bdi>'));
+ assert.ok(packageCards[1].includes('<small>صغيرة</small>'));
+ assert.ok(packageCards[1].includes('<bdi class="choicePrice">'+run('money(500)')+'</bdi>'));
  assert.ok(html.includes('سعر العبوة بعد التجهيز'));
  assert.ok(html.includes('<strong class="price">'+run('money(1200)')+'</strong>'));
  run("app.selection.mid='dice';showProduct('onion')");
