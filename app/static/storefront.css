@@ -712,3 +712,32 @@
 .storePage .emptyState .button{min-height:44px;border-radius:var(--ui-control-radius)}
 .storePage .button.secondary{background:var(--pale);color:var(--green)}
 .storePage .button.outline{background:var(--surface);color:var(--green);border-color:var(--line)}
+
+/* Compact owner-managed campaign collection, in publication order.
+   Auto-fit keeps one surviving banner full width and limits desktop rows to two. */
+.storePage #storeBanners:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr);
+  gap:var(--ui-space);margin-block:var(--ui-section-gap);
+}
+.storePage #storeBanners .imageBanner:not([hidden]){
+  display:flex;flex-direction:column;margin:0;min-inline-size:0;
+}
+.storePage #storeBanners .imageBanner img{flex:none}
+.storePage .imageBannerBody{
+  display:flex;flex:1;flex-direction:column;align-items:stretch;
+  min-inline-size:0;gap:8px;padding:var(--ui-panel-padding);
+}
+.storePage .imageBannerBody :where(h2,p){margin:0;overflow-wrap:anywhere}
+.storePage .imageBannerBody p{color:var(--muted);line-height:1.65}
+.storePage .imageBannerActions{margin-block-start:auto;padding-block-start:4px}
+.storePage .imageBannerActions .button{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+  text-align:center;background:var(--green);color:#fff;border-radius:var(--ui-control-radius);
+}
+.storePage .imageBannerActions .button:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+@media(min-width:768px){
+  .storePage #storeBanners:not([hidden]){
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,max(320px,45%)),1fr));
+  }
+}
