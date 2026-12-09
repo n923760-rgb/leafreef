@@ -498,3 +498,69 @@ test('product detail labels unit price and explains unavailable selected package
  assert.match(node('customerProductContent').innerHTML,/هذه العبوة غير متاحة حاليًا/);
  assert.doesNotMatch(node('customerProductContent').innerHTML,/data-delta="1"/);
 });
+
+test('catalog price sorting uses available authored package and preparation totals, stable ties and unavailable last',async()=>{
+  const {run}=await fixture();
+  const ids=run(`(()=>{
+    const base={...app.catalog.products[0],price_halalas:500,options:{stock:null}};
+    const products=[
+      {...base,id:'expensive',price_halalas:900},
+      {...base,id:'sold',price_halalas:100,options:{stock:0}},
+      {...base,id:'cheap',price_halalas:300},
+      {...base,id:'tie',price_halalas:300},
+      {...base,id:'disabled',enabled:false,price_halalas:50},
+      {...base,id:'authored',price_halalas:10,options:{package_mode:'explicit',variants:[
+        {id:'small',enabled:true,price_halalas:100,stock:0},
+        {id:'large',enabled:true,price_halalas:400,stock:null},
+        {id:'hidden',enabled:false,price_halalas:10,stock:null}],
+        modifiers:[{id:'cut',enabled:true,extra_halalas:200,variant_ids:['large']}]}}
+    ];
+    const get=(sort,only)=>refineCatalogProducts(products,sort,only).map(p=>p.id);
+    return JSON.stringify({original:get('default',false),asc:get('price-asc',false),
+      desc:get('price-desc',false),available:get('default',true),source:products.map(p=>p.id)});
+  })()`);
+  assert.deepEqual(JSON.parse(ids),{
+    original:['expensive','sold','cheap','tie','disabled','authored'],
+    asc:['cheap','tie','authored','expensive','sold','disabled'],
+    desc:['expensive','authored','cheap','tie','sold','disabled'],
+    available:['expensive','cheap','tie','authored'],
+    source:['expensive','sold','cheap','tie','disabled','authored']
+  });
+});
+
+test('catalog refinements compose with category and Arabic search, expose counts and recover empty results',async()=>{
+  const {node,run}=await fixture();
+  run(`app.catalog.categories.push({id:'other',name:'أخرى'});
+    app.catalog.products.push({...app.catalog.products[0],id:'sold',name:'بصل أحمر',options:{stock:0}},
+      {...app.catalog.products[0],id:'other',cat:'other',name:'بصل أبيض',price_halalas:50});
+    app.category='basics';app.query='بصل';app.availableOnly=true;app.catalogOrder='price-asc';productUI()`);
+  assert.equal(node('catalogRefinements').hidden,false);
+  assert.equal(node('catalogAvailableOnly').checked,true);
+  assert.equal(node('catalogSort').value,'price-asc');
+  assert.equal(node('resetCatalogRefinements').hidden,false);
+  assert.equal(node('resultCount').textContent,'نتائج البحث: 1');
+  assert.match(node('productsGrid').innerHTML,/data-product="onion"/);
+  assert.doesNotMatch(node('productsGrid').innerHTML,/data-product="(?:sold|other)"/);
+  run("app.query='بصل أحمر';productUI()");
+  assert.match(node('productsGrid').innerHTML,/ألغِ تصفية التوفر/);
+  assert.equal(node('resultCount').textContent,'نتائج البحث: 0');
+  run("app.availableOnly=false;app.catalogOrder='default';productUI()");
+  assert.match(node('productsGrid').innerHTML,/data-product="sold"/);
+  assert.equal(node('resetCatalogRefinements').hidden,true);
+  assert.equal(run('app.category'),'basics');
+  assert.equal(run('app.query'),'بصل أحمر');
+  run('app.catalog.products=[];productUI()');
+  assert.equal(node('catalogRefinements').hidden,true);
+});
+
+test('catalog refinement markup has explicit controls and keeps the preview closed',async()=>{
+  const {node,run}=await fixture();
+  run("app.catalog.shop_active=false;app.availableOnly=true;app.catalogOrder='price-desc';productUI()");
+  assert.doesNotMatch(node('productsGrid').innerHTML,/data-delta/);
+  assert.equal(run('count()'),0);
+  const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');
+  assert.match(html,/<div id="catalogRefinements"[^>]*hidden>/);
+  assert.match(html,/<label for="catalogSort">ترتيب المنتجات<\/label>/);
+  assert.match(html,/<label class="catalogAvailability"><input type="checkbox" id="catalogAvailableOnly">/);
+  assert.match(html,/shop-catalog\.js\?v=catalog-refinements-1/);
+});
