@@ -4,9 +4,23 @@ const money = formatCustomerMoney;
 const app={catalog:null,category:'all',query:'',catalogOrder:'default',availableOnly:false,cart:{}};
 try {const c=JSON.parse(localStorage.getItem('leafreef_cart_v3')||'{}');if(c&&typeof c==='object'&&!Array.isArray(c))app.cart=c;}catch{}
 function saveCart(){try{localStorage.setItem('leafreef_cart_v3',JSON.stringify(app.cart));}catch{}}
-function deliveryCities(){return app.catalog.cities??app.catalog.zones;}
+function deliveryCities(){return app.catalog.cities??app.catalog.zones??[];}
 function selectedDeliveryCity(){return deliveryCities().find(city=>city.id===$('basketCity').value);}
 function deliveryFee(){return selectedDeliveryCity()?.fee_halalas??null;}
+
+function renderBasketDelivery(city, hasCities) {
+  const select = $('basketCity');
+  select.disabled = !hasCities;
+  if (city || !hasCities) select.removeAttribute('aria-invalid');
+
+  let text = 'اختر المدينة لعرض رسوم التوصيل.';
+  if (!hasCities) text = 'التوصيل غير متاح حاليًا.';
+  else if (city) text = 'رسوم التوصيل إلى ' + city.city + ': ' + money(city.fee_halalas);
+  else if (select.getAttribute('aria-invalid') === 'true') text = 'اختر مدينة التوصيل للمتابعة.';
+
+  const feedback = $('basketCityFeedback');
+  if (feedback.textContent !== text) feedback.textContent = text;
+}
 
 function renderCatalogDelivery(){
   const details=$('catalogDelivery');
@@ -135,6 +149,8 @@ function calcUI(){
   const n=count(),base=subtotal();
   const city=selectedDeliveryCity();
   const fee=city?.fee_halalas??null;
+  const hasCities=deliveryCities().length>0;
+  renderBasketDelivery(city,hasCities);
   refreshCoupon();
   const quote=currentCoupon();
   const discount=quote?quote.discount_halalas+quote.shipping_discount_halalas:0;
@@ -157,8 +173,8 @@ function calcUI(){
   const minimumNote=$('minimumNote');
   minimumNote.classList.toggle('minimumGap',remaining>0);
   minimumNote.textContent=remaining>0?'متبقي '+money(remaining)+' للوصول إلى الحد الأدنى للطلب.':
-    !n?'أضف منتجات إلى السلة.':fee===null?'اختر المدينة لمعرفة الإجمالي مع التوصيل.':'الإجمالي يشمل رسوم التوصيل للمدينة المختارة.';
-  $('continueCheckout').disabled=!n||remaining>0||!app.catalog.shop_active||cartBlocked()||couponState.busy;
+    !n?'أضف منتجات إلى السلة.':fee===null?'':'الإجمالي يشمل رسوم التوصيل للمدينة المختارة.';
+  $('continueCheckout').disabled=!n||!hasCities||remaining>0||!app.catalog.shop_active||cartBlocked()||couponState.busy;
   $('cartCount').textContent=n;
   if($('basketBar'))$('basketBar').hidden=!n;
   $('mobileSummary').textContent=n+' عبوة';
@@ -496,7 +512,19 @@ $('resetCatalogRefinements').addEventListener('click',()=>{
 $('search').addEventListener('input',e=>{app.query=e.target.value;productUI();});$('basketCity').addEventListener('change',calcUI);
 $('openCart').onclick=showCart;$('mobileOpenCart').onclick=showCart;$('closeCart').onclick=closeCart;$('closeShade').onclick=closeCart;$('submitOrder').onclick=checkout;init();
 
-function continueToCheckout(){if(couponState.busy||!count()||cartBlocked()||subtotal()<(app.catalog.minimum_halalas||0))return;if(deliveryFee()===null){$('basketCity').reportValidity();$('basketCity').focus();return;}setCheckoutStep(true);$('customer').focus();}
+function continueToCheckout() {
+  if (!app.catalog.shop_active || !deliveryCities().length || couponState.busy || !count() ||
+      cartBlocked() || subtotal() < (app.catalog.minimum_halalas || 0)) return;
+  if (deliveryFee() === null) {
+    const select = $('basketCity');
+    select.setAttribute('aria-invalid', 'true');
+    renderBasketDelivery(null, true);
+    select.focus();
+    return;
+  }
+  setCheckoutStep(true);
+  $('customer').focus();
+}
 $('continueCheckout').onclick=continueToCheckout;
 $('changeCity').onclick=()=>{setCheckoutStep(false);$('basketCity').focus();};
 $('continueShopping').onclick = () => {

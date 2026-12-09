@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const code=fs.readFileSync(require('node:path').join(__dirname,'../app/static/shared-ui.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-catalog.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-cart-model.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-coupons.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop-checkout.js'),'utf8')+'\n'+fs.readFileSync(require('node:path').join(__dirname,'../app/static/shop.js'),'utf8');
 async function fixture(overrides={},catalogOverrides={}){
   const nodes=new Map();
-  function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{setProperty(name,value){this[name]=value}},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
+  function node(id){if(!nodes.has(id)){const classes=new Set();nodes.set(id,{value:'',textContent:'',innerHTML:'',hidden:true,disabled:false,open:false,attrs:{},style:{setProperty(name,value){this[name]=value}},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle(c,v){if(v)classes.add(c);else classes.delete(c);}},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]??null},removeAttribute(k){delete this.attrs[k]},toggleAttribute(k,v){if(v)this.attrs[k]='';else delete this.attrs[k]},focus(){},reportValidity(){return true},showModal(){this.open=true},close(){this.open=false}});}return nodes.get(id);}
   const catalog={shop_active:true,categories:[{id:'basics',name:'أساسيات',emoji:'🌱'}],products:[{id:'onion',name:'بصل',cat:'basics',price_halalas:550,enabled:true,unit:'جم',weight:150}],zones:[{id:'zone',fee_halalas:1000}],minimum_halalas:0,...catalogOverrides};
   const context=vm.createContext({Intl,URL,console,clearTimeout(){},setTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{getElementById:node,addEventListener(){},activeElement:null,body:{style:{},children:[]},querySelector:()=>null},fetch:async()=>({ok:true,json:async()=>catalog}),...overrides});
   vm.runInContext(code,context);await new Promise(r=>setImmediate(r));
@@ -179,6 +179,28 @@ test('basket delivery total uses selected city and retains valid selection on ca
 test('a single contact method is selected without a redundant choice heading',async()=>{const {node,run}=await fixture();run('app.catalog.whatsapp_active=true;setupForm()');assert.equal(node('paymentOptionsHeading').hidden,true);assert.match(node('paymentOptions').innerHTML,/checked hidden/);assert.doesNotMatch(node('paymentOptions').innerHTML,/class="paymentOpt"/);});
 
 test('city is required before continuing and checkout has only a read-only summary',async()=>{const {node,run}=await fixture();run("updateQty('onion',1);continueToCheckout()");assert.equal(node('checkoutDetails').classList.contains('hidden'),true);node('basketCity').value='zone';run('continueToCheckout();calcUI()');assert.equal(node('checkoutDetails').classList.contains('hidden'),false);const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="basketCity"/g)||[]).length,1);assert.match(html,/id="deliverySummary"/);assert.match(html,/id="changeCity"/);assert.doesNotMatch(html,/<select[^>]*id="zone"/);});
+test('delivery picker explains missing selection and handles a configured zero fee',async()=>{
+ const {node,run}=await fixture({}, {cities:[{id:'free',city:'مدينة اختبار',fee_halalas:0}]});
+ run("updateQty('onion',1);continueToCheckout()");
+ assert.equal(node('basketCity').getAttribute('aria-invalid'),'true');
+ assert.equal(node('basketCityFeedback').textContent,'اختر مدينة التوصيل للمتابعة.');
+ assert.equal(node('checkoutDetails').classList.contains('hidden'),true);
+ node('basketCity').value='free';
+ run('calcUI();continueToCheckout()');
+ assert.equal(node('basketCity').getAttribute('aria-invalid'),null);
+ assert.equal(node('basketCityFeedback').textContent,'رسوم التوصيل إلى مدينة اختبار: '+run('money(0)'));
+ assert.equal(node('basketGrandTotal').textContent,run('money(550)'));
+ assert.equal(node('checkoutDetails').classList.contains('hidden'),false);
+});
+test('no published delivery cities disables progression and clears stale city feedback',async()=>{
+ const {node,run}=await fixture();
+ run("updateQty('onion',1);continueToCheckout();app.catalog.cities=[];setupForm();calcUI();continueToCheckout()");
+ assert.equal(node('basketCity').disabled,true);
+ assert.equal(node('basketCity').getAttribute('aria-invalid'),null);
+ assert.equal(node('continueCheckout').disabled,true);
+ assert.equal(node('basketCityFeedback').textContent,'التوصيل غير متاح حاليًا.');
+ assert.equal(node('checkoutDetails').classList.contains('hidden'),true);
+});
 test('changing the single city updates both basket total and checkout summary',async()=>{const {node,run}=await fixture();run("app.catalog.cities=[{id:'a',city:'أبها',fee_halalas:1000},{id:'b',city:'خميس مشيط',fee_halalas:1500}];setupForm();updateQty('onion',1)");node('basketCity').value='b';run('calcUI()');assert.equal(node('basketGrandTotal').textContent,run('money(2050)'));assert.ok(node('deliverySummary').textContent.includes('خميس مشيط'));assert.ok(node('deliverySummary').textContent.includes(run('money(1500)')));});
 
 
