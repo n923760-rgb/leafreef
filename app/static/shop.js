@@ -100,7 +100,7 @@ function categoryUI(){
   const categoryIcon = category => {
     if (category.id === 'all') return '';
     const photo = categoryPhotos.get(category.id);
-    if (photo) return `<img class="categoryThumb" src="${esc(photo)}" width="36" height="36" alt="" loading="lazy" decoding="async">`;
+    if (photo) return `<img class="categoryThumb" src="${esc(photo)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
     return `<span aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
   };
   categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${categoryIcon(c)}${esc(c.name)}</button>`).join('');
