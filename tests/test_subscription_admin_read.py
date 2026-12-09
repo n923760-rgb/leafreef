@@ -45,9 +45,15 @@ def assert_projection(test, conn):
     first, empty = page["items"]
     test.assertEqual((first["scheduled_due_halalas"], first["collected_halalas"], first["remaining_halalas"], first["cycle_count"]), (10000,8000,2000,2))
     test.assertEqual(first["earliest_open_delivery"], "2027-01-03")
+    test.assertEqual(first["latest_cycle_end"],"2027-01-15")
+    test.assertEqual((empty["latest_cycle_end"],empty["renewal_state"],empty["renewal_days"]),(None,"inactive",None))
     test.assertEqual((empty["remaining_halalas"], empty["agreed_cycle_halalas"], empty["earliest_open_delivery"]), (0,5000,None))
     canceled = list_contracts(conn, after="b")["items"][0]
     test.assertEqual((canceled["status"], canceled["remaining_halalas"]), ("canceled",4000))
+    test.assertEqual((canceled["latest_cycle_end"],canceled["renewal_state"],canceled["renewal_days"]),("2027-01-08","inactive",None))
+    for day, state, days in (("2027-01-07","upcoming",8),("2027-01-08","due",7),("2027-01-15","due",0),("2027-01-16","overdue",-1)):
+        item = list_contracts(conn,status="active",today=date.fromisoformat(day))["items"][0]
+        test.assertEqual((item["renewal_state"],item["renewal_days"]),(state,days))
     cycles = list_contract_cycles(conn,"a",limit=1)
     test.assertEqual(cycles["next_after"],0)
     test.assertEqual((cycles["items"][0]["remaining_halalas"], cycles["items"][0]["delivery_count"]), (2000,2))
@@ -104,6 +110,8 @@ def assert_projection(test, conn):
     test.assertEqual(ids(attention="balance", after="a"), ["c"])
     test.assertEqual(list_contracts(conn, attention="balance", limit=1)["next_after"], "a")
     test.assertEqual(focus("renewal_due", "2027-01-08"), ["a"])
+    test.assertEqual(focus("renewal_due", "2027-01-08", after="a"), [])
+    test.assertEqual(focus("renewal_due", "2027-01-08", search="Synthetic"), ["a"])
     test.assertEqual(focus("renewal_due", "2027-01-15"), ["a"])
     test.assertEqual(focus("renewal_due", "2027-01-07"), [])
     test.assertEqual(focus("renewal_overdue", "2027-01-15"), [])
@@ -139,6 +147,29 @@ class SubscriptionAdminReadTests(unittest.TestCase):
             list_contract_cycles(self.conn,"a",after_index=True)
         with self.assertRaises(ValueError):
             list_cycle_deliveries(self.conn,"a","x;")
+
+    def test_renewal_priority_by_end_date_then_id_before_pagination(self):
+        raw = self.conn.execute("SELECT terms_json FROM subscription_contracts WHERE id='a'").fetchone()[0]
+        for cid, end in (("d","2027-01-10"),("e","2027-01-10"),("f","2027-01-12"),("g",None)):
+            self.conn.execute("INSERT INTO subscription_contracts VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                              (cid,"u","req-"+cid,raw,"2027-01-01","active","now"))
+            if end:
+                self.conn.execute("INSERT INTO subscription_cycles VALUES (%s,%s,%s,%s,%s,%s)",
+                                  ("cy-"+cid,cid,0,"2027-01-01",end,5000))
+        self.db.commit()
+        self.db.execute("PRAGMA query_only=ON")
+        today=date(2027,1,8)
+        for attention, day in (("renewal_due",today),("renewal_overdue",date(2027,1,16))):
+            seen, cursor=[],None
+            for _ in range(4):
+                page=list_contracts(self.conn,attention=attention,today=day,after=cursor,limit=1,search="Synthetic")
+                seen.extend(c["id"] for c in page["items"])
+                cursor=page["next_after"]
+            self.assertEqual(seen,["d","e","f","a"])
+            self.assertIsNone(cursor)
+            self.assertEqual(list_contracts(self.conn,attention=attention,today=day,after="missing")["items"],[])
+        unscheduled=list_contracts(self.conn,search="g",today=today)["items"][0]
+        self.assertEqual((unscheduled["renewal_state"],unscheduled["renewal_days"],unscheduled["latest_cycle_end"]),("unscheduled",None,None))
 
     def test_financial_state_before_pagination_and_zero_payment(self):
         for idx in (2,3):
