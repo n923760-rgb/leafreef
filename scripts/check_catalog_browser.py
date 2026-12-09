@@ -140,6 +140,47 @@ def record_lab_performance(browser, base):
     print('PASS: lab performance evidence recorded; no field Web Vitals claim')
 
 
+def check_catalog_retry(browser, base, catalog):
+    fixture = {**catalog, 'shop_active': False, 'contact_url': '', 'banners': [],
+               'categories': [{'id': 'retry', 'name': 'خضار'}],
+               'products': [{'id': 'retry-onion', 'cat': 'retry', 'name': 'بصل',
+                             'enabled': True, 'unit': 'جم', 'weight': 150, 'price_halalas': 500}]}
+    page = browser.new_page(viewport={'width': 320, 'height': 760}, reduced_motion='reduce')
+    attempts = []
+    def route_catalog(route):
+        attempts.append(route.request.url)
+        if len(attempts) <= 2:
+            route.fulfill(status=503, body='')
+        else:
+            route.fulfill(json=fixture)
+    try:
+        page.route('**/api/catalog', route_catalog)
+        page.goto(base)
+        feedback = page.locator('#catalogLoadStatus')
+        retry = page.get_by_role('button', name='إعادة المحاولة')
+        search = page.locator('#search')
+        grid = page.locator('#productsGrid')
+        expect(feedback).to_have_text('تعذّر تحميل المنتجات.')
+        expect(feedback).to_have_attribute('role', 'status')
+        expect(search).to_be_disabled()
+        expect(grid).to_have_attribute('aria-busy', 'false')
+        assert retry.bounding_box()['height'] >= 44
+        retry.press('Enter')
+        expect(retry).to_be_focused()
+        expect(feedback).to_have_text('تعذّر تحميل المنتجات.')
+        retry.press('Enter')
+        expect(page.locator('#catalogLoad')).to_be_hidden()
+        expect(search).to_be_enabled()
+        expect(search).to_be_focused()
+        expect(grid.locator('.productName')).to_have_text('بصل')
+        expect(grid).to_have_attribute('aria-busy', 'false')
+        assert len(attempts) == 3
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    finally:
+        page.close()
+    print('PASS: catalog errors and keyboard retry recover browsing at 320px')
+
+
 def check_catalog_refinements(browser, base, catalog):
     # The isolated fixture leaves the live ordering gate closed.
     product = dict(id='sample', cat='sample', name='خضار', enabled=True,
@@ -955,6 +996,7 @@ def main():
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     record_lab_performance(browser, base)
                     record_catalog_preview(browser, base, api.get('/api/catalog').json())
+                    check_catalog_retry(browser, base, api.get('/api/catalog').json())
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
                     check_storefront_design_system(browser, base, api.get('/api/catalog').json())
                     check_product_cards(browser, base, api.get('/api/catalog').json())

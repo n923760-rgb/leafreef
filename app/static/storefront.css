@@ -879,6 +879,9 @@
 .storePage .emptyState{padding:var(--ui-panel-padding);color:var(--muted)}
 .storePage .emptyState strong{color:var(--green)}
 .storePage .emptyState .button{min-height:44px;border-radius:var(--ui-control-radius)}
+.storePage .catalogLoad:not([hidden]) { display: grid; justify-items: start; gap: 12px; }
+.storePage .catalogLoad p { margin: 0; font-weight: 700; }
+.storePage .catalogLoad p:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .storePage .button.secondary{background:var(--pale);color:var(--green)}
 .storePage .button.outline{background:var(--surface);color:var(--green);border-color:var(--line)}
 
