@@ -47,6 +47,24 @@
       el('subscriptionContractStatus').textContent='تعذّر تأكيد تغيير الحالة. راجع الحالة الحالية والشحنات المفتوحة قبل إعادة المحاولة.';
     }finally{statusBusy=false;}
   }
+  function renewalInfo(c){
+    if(c.status!=='active')return null;
+    const group=node('div',undefined,'subscriptionRenewalInfo');
+    const days=c.renewal_days,end=c.latest_cycle_end,state=c.renewal_state;
+    if(state==='unscheduled'&&end===null&&days===null){
+      group.append(node('p','لا توجد فترة مسجلة لتحديد موعد التجديد','micro'));
+      return group;
+    }
+    if(typeof end!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(end)||!Number.isSafeInteger(days)||
+      state!==(days<0?'overdue':days<=7?'due':'upcoming')){
+      group.append(node('p','موعد التجديد غير متاح','micro'));return group;
+    }
+    const date=node('p','موعد التجديد: ','micro');date.append(node('bdi',end));
+    const message=days<0?'أيام التأخر: '+Math.abs(days):days===0?'موعد التجديد اليوم':'الأيام المتبقية: '+days;
+    const badge=node('span',message,'subscriberStatus renewalStatus');badge.dataset.status=state;
+    group.append(date,badge);
+    return group;
+  }
   function drawContract(c){
     const card=node('article',undefined,'settingsCard subscriberCard');
     const heading=node('div',undefined,'subscriberHeading');
@@ -61,8 +79,9 @@
     reference.append(node('bdi',c.id));
     card.append(heading,node('p',c.plan_name+' · '+(c.cadence==='weekly'?'أسبوعي':'شهري')),
       reference,node('p','عدد الفترات المسجلة: '+(Number.isSafeInteger(c.cycle_count)&&c.cycle_count>=0?c.cycle_count:'غير متاح'),'micro'),
-      node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),amounts,
-      node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'subscriberDelivery micro'),
+      node('p','سعر فترة الاشتراك: '+sar(c.agreed_cycle_halalas),'micro'),amounts);
+    const renewal=renewalInfo(c);if(renewal)card.append(renewal);
+    card.append(node('p','أقدم شحنة مفتوحة: '+(c.earliest_open_delivery||'لا توجد'),'subscriberDelivery micro'),
       action('سجل الاشتراك والفترات',()=>openCycles(c),'button secondary'));
     if(c.status==='pending'&&typeof window!=='undefined'&&window.leafreefActivation?.available())card.append(action('تفعيل الاشتراك',()=>window.leafreefActivation.open(c.id,c.customer_name)));
     if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id,c.customer_name)));
