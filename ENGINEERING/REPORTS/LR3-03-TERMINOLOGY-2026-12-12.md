@@ -24,7 +24,10 @@ landing page, which the first terminology pass left unchanged.
 ## Evidence
 
 - `node --check` on all changed scripts: PASS; `py_compile` on both changed APIs: PASS.
-- `node --test tests/*.test.cjs`: **269/269 PASS**.
+- `node --test tests/*.test.cjs`: **272/272 PASS**.
+- Browser-QA harnesses (`scripts/check_catalog_browser.py` and
+  `scripts/qa_subscription_customer_ui.cjs`) assert the same period label; both
+  changed with the migration.
 - Static regression: subscriber administration and both 409 API messages use
   period terminology, the collection summary uses "للفترة", and the collection
   cache-buster is `collection-terms-2`.
@@ -35,13 +38,13 @@ landing page, which the first terminology pass left unchanged.
 
 ## State
 
-Rebased onto current `main` `96d8f3e07aa3c3efb5201a85ca10976f2889f8f3`.
+Rebased onto current `main` `244fff661c04b21086981b52529a0259e20c5897`.
 No LR3-03 terminology change was already merged on main; the branch contains
 only the six LR3-03 commits plus the rebased evidence commits.
 
 Local branch `feat/lr3-03-subscriber-terminology`, code head
-`8b641588d9c22fe88d23e75357c9eec043b077ff`; evidence commit contains this
-report. Base `96d8f3e07aa3c3efb5201a85ca10976f2889f8f3`. The earlier exact
+`f22bef2`; evidence commit contains this
+report. Base `244fff661c04b21086981b52529a0259e20c5897`. The earlier exact
 review was for the pre-rebase head and is not reused as a signed review for
 this head.
 
