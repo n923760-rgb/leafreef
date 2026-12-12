@@ -54,6 +54,7 @@
     ++serial;report=null;prepPage=0;deliveryPage=0;deliveryEnabled=false;operations()?.reset();
     metrics.replaceChildren();prep.hidden=true;delivery.hidden=true;
     el('subscriptionDailyPrepRows').replaceChildren();el('subscriptionDailyDeliveryRows').replaceChildren();
+    el('subscriptionDailyDeliveryCount').textContent='';
     copy.disabled=true;copyStatus.textContent='';status.textContent='';
   }
   function metric(label,value){
@@ -88,6 +89,7 @@
   function renderDelivery(){
     if(!report)return;
     const list=el('subscriptionDailyDeliveryRows'),rows=filteredDeliveries();
+    el('subscriptionDailyDeliveryCount').textContent='الشحنات المطابقة: '+rows.length+' من '+report.deliveries.length;
     const [start,end]=pageInfo('Delivery',rows.length,deliveryPage);
     list.replaceChildren();
     if(!rows.length)list.append(node('p','لا توجد شحنات مطابقة للتصفية.'));
