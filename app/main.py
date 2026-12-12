@@ -753,6 +753,19 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
     return {'payment_status':status,'message':'فُحصت الفاتورة؛ لم يُلغ الطلب أو يُحرر الحجز تلقائيًا'}
 
 
+def electronic_payment_readiness():
+    """Configuration status only; never expose credentials or imply provider qualification."""
+    if DB_BACKEND == 'postgres-manual':
+        return 'manual_backend'
+    if not PAYMENT_KEY or not PUBLIC_URL:
+        return 'missing_configuration'
+    if PAYMENT_KEY.startswith('sk_live_'):
+        return 'live_configured' if ALLOW_LIVE_PAYMENTS else 'live_blocked'
+    if PAYMENT_KEY.startswith('sk_test_'):
+        return 'test_configured'
+    return 'unknown_configuration'
+
+
 @app.get('/api/admin/data')
 def admin_data(_: bool=Depends(auth)):
     with db() as conn:
@@ -764,6 +777,7 @@ def admin_data(_: bool=Depends(auth)):
         for saved in orders:saved['discount']=discounts.get(saved['id'])
         zones=[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')]
         return {'config':config(conn), 'launch_gate_open':ALLOW_CHECKOUT,
+                'electronic_payment_readiness':electronic_payment_readiness(),
                 'transfer_accounts':transfer_accounts.list_accounts(conn),
                 'categories':[{**dict(r),'archived':r['id'] in archived} for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],
                 'products':[{**dict(r), 'options':product_options.read_options(r)} for r in conn.execute('SELECT * FROM products ORDER BY sort')],
