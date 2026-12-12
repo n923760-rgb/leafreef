@@ -144,7 +144,7 @@ test('inconsistent progress or financial data never creates misleading indicator
   assert.equal(card.children[0].children[1].textContent,'الرصيد غير متاح');
   assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
   assert.equal(card.children.find(c=>c.className==='cycleDeliveryProgress').children[0].textContent,'تقدم التوصيلات غير متاح');
-  assert.match(html,/subscription-contracts-admin\.js\?v=renewal-priority-1/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=reverse-pagination-1/);
 });
 
 test('subscriber search is explicit, body-only, server-paged and reset on close or summary shortcut',async()=>{
@@ -300,5 +300,21 @@ test('renewal badges are consistent with server days, scoped to active contracts
   assert.match(groups[4].children[0].textContent,/لا توجد فترة مسجلة/);
   assert.equal(groups[5],undefined);
   assert.match(groups[6].children[0].textContent,/غير متاح/);
+  assert.equal(h.writes.length,0);
+});
+
+ test('subscriber paging can return to prior cursor and resets on filter change',async()=>{
+  const first={items:[row],next_after:'a'},second={items:[{...row,id:'b'}],next_after:null};
+  const h=harness([{ready:true},first,first,second,first,second,first]);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const prev=h.get('subscriptionContractPrev'),next=h.get('subscriptionContractNext');
+  h.get('subscriptionAttentionFilter').value='balance';h.get('subscriptionAttentionFilter').fire('change');await tick();
+  assert.equal(prev.hidden,true);assert.equal(next.hidden,false);
+  next.fire('click');await tick();assert.match(h.calls.at(-1),/attention=balance&after=a$/);
+  assert.equal(prev.hidden,false);assert.equal(next.hidden,true);
+  prev.fire('click');await tick();assert.match(h.calls.at(-1),/attention=balance$/);assert.equal(prev.hidden,true);
+  next.fire('click');await tick();
+  h.get('subscriptionContractFilter').value='active';h.get('subscriptionContractFilter').fire('change');await tick();
+  assert.match(h.calls.at(-1),/status=active&attention=balance$/);assert.equal(prev.hidden,true);
   assert.equal(h.writes.length,0);
 });

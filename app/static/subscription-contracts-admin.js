@@ -11,9 +11,10 @@
   const list=el('subscriptionContractList'),detail=el('subscriptionContractDetail');
   const cycleList=el('subscriptionCycleList'),deliveryList=el('subscriptionDeliveryList');
   const next=el('subscriptionContractNext'),cycleNext=el('subscriptionCycleNext');
+  const prev=el('subscriptionContractPrev');
   const cyclePrev=el('subscriptionCyclePrev'),cycleFilter=el('subscriptionCyclePaymentFilter');
   const cycleFilters={outstanding:'عليها مبلغ متبقٍ',unpaid:'غير محصّلة',partial:'محصّلة جزئيًا',paid:'محصّلة بالكامل'};
-  let cycleTrail=[null];
+  let cycleTrail=[null],contractTrail=[null];
   let revision=0,cycleRevision=0,deliveryRevision=0,after=null,cycleAfter=null,selected=null;
   function node(tag,text,className){
     const item=document.createElement(tag);
@@ -138,8 +139,9 @@
       if(serial===revision&&root.open)status.textContent='تعذّر تحميل المؤشرات. حدّث القائمة للمحاولة.';
     }
   }
-  async function loadContracts(cursor=null){
-    const serial=++revision;clearDetail();list.replaceChildren();next.hidden=true;after=null;
+  async function loadContracts(trail=[null]){
+    const cursor=trail.at(-1);contractTrail=trail;
+    const serial=++revision;clearDetail();list.replaceChildren();next.hidden=true;prev.hidden=true;after=null;
     void loadSummary(serial);
     const status=el('subscriptionContractStatus');status.textContent='جارٍ التحميل…';
     const params=new URLSearchParams({limit:'15'});
@@ -154,9 +156,10 @@
       if(serial!==revision||!root.open)return;
       list.replaceChildren(...page.items.map(drawContract));
       status.textContent=page.items.length?(searching?'نتائج البحث'+(Object.hasOwn(attentionLabels,attention)?' · '+attentionLabels[attention]:''):(Object.hasOwn(attentionLabels,attention)?'نتائج المتابعة: '+attentionLabels[attention]:'')):'لا توجد اشتراكات مطابقة.';
-      after=page.next_after;next.hidden=!after;
+      after=page.next_after;next.hidden=!after;prev.hidden=trail.length===1;
     }catch{
       if(serial!==revision)return;
+      prev.hidden=trail.length===1;
       status.textContent='تعذّر تحميل المشتركين. حدّث القائمة للمحاولة مجددًا.';
     }
   }
@@ -286,7 +289,7 @@
   }
   root.addEventListener('toggle',()=>{
     if(root.open&&!root.hidden)loadContracts();
-    else{++revision;resetSearch();clearDetail();list.replaceChildren();next.hidden=true;el('subscriptionContractStatus').textContent='';
+    else{++revision;resetSearch();clearDetail();list.replaceChildren();next.hidden=true;prev.hidden=true;contractTrail=[null];after=null;el('subscriptionContractStatus').textContent='';
       el('subscriptionSummaryMetrics')?.replaceChildren();
       if(el('subscriptionSummaryStatus'))el('subscriptionSummaryStatus').textContent='';}
   });
@@ -306,7 +309,8 @@
   statusFilter.addEventListener('change',()=>loadContracts());
   attentionFilter.addEventListener('change',()=>loadContracts());
   el('subscriptionContractRefresh').addEventListener('click',()=>loadContracts());
-  next.addEventListener('click',()=>{if(after)loadContracts(after);});
+  prev.addEventListener('click',()=>{if(!prev.hidden&&contractTrail.length>1)loadContracts(contractTrail.slice(0,-1));});
+  next.addEventListener('click',()=>{if(!next.hidden&&after)loadContracts([...contractTrail,after]);});
   el('subscriptionContractPayments').addEventListener('click',()=>{if(selected)loadPayments(selected);});
   cycleFilter.addEventListener('change',()=>loadCycles());
   el('subscriptionCycleRefresh').addEventListener('click',()=>loadCycles());
