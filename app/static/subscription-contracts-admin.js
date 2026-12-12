@@ -134,7 +134,7 @@
         }
         metrics.append(item);
       }
-      status.textContent='المؤشرات حتى '+summary.as_of+' · إجماليات جميع الدورات المسجلة';
+      status.textContent='المؤشرات حتى '+summary.as_of+' · إجماليات جميع الفترات المسجلة';
     }catch{
       if(serial===revision&&root.open)status.textContent='تعذّر تحميل المؤشرات. حدّث القائمة للمحاولة.';
     }
@@ -213,7 +213,7 @@
     const cursor=trail.at(-1);cycleTrail=trail;cycleAfter=null;
     const serial=++cycleRevision,contract=selected;
     ++deliveryRevision;cycleList.replaceChildren();deliveryList.replaceChildren();cycleNext.hidden=true;cyclePrev.hidden=true;
-    const status=el('subscriptionCycleStatus');status.textContent='جارٍ تحميل الدورات…';
+    const status=el('subscriptionCycleStatus');status.textContent='جارٍ تحميل الفترات…';
     const params=new URLSearchParams({limit:'15'});
     const filter=Object.hasOwn(cycleFilters,cycleFilter.value)?cycleFilter.value:'';
     if(filter)params.set('payment_state',filter);

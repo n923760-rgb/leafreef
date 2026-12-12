@@ -157,7 +157,7 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.match(estimateNote.textContent,/يحتاجان إلى تأكيد/);
  assert.equal(breakdown.hidden,true);
  assert.match(note.textContent,/لا ينشئ اشتراكًا ولا يتطلب الدفع/);
- assert.doesNotMatch(decodeURIComponent(link.href),/الإجمالي التقديري للدورة:/);
+ assert.doesNotMatch(decodeURIComponent(link.href),/الإجمالي التقديري للفترة:/);
  for(const [plans,label] of [
    [[plan],'اشتراكات أسبوعية'],
    [[{...plan,cadence:'monthly'}],'اشتراكات شهرية'],
@@ -197,7 +197,7 @@ test('subscription estimates recalculate per city, include delivery only once an
     assert.match(estimateNote.textContent,/تأكيد/);
     assert.equal(estimateNote.hidden,false);
     assert.equal(breakdown.hidden,true);
-    assert.doesNotMatch(message,/الإجمالي التقديري للدورة:/);
+    assert.doesNotMatch(message,/الإجمالي التقديري للفترة:/);
    }else{
     assert.equal(estimateNote.hidden,true);
     assert.equal(breakdown.hidden,false);
@@ -205,7 +205,7 @@ test('subscription estimates recalculate per city, include delivery only once an
     const expected=[
      ['رسوم التوصيل لكل مرة',money(fee)],
      ['مجموع التوصيل',money(fee*plan.deliveries)],
-     ['الإجمالي التقديري للدورة',money(total)]
+     ['الإجمالي التقديري للفترة',money(total)]
     ];
     assert.deepEqual(breakdown.children.map(row=>row.children.map(cell=>cell.textContent)),expected);
     for(const [label,value] of expected)assert.ok(message.includes(label+': '+value));

@@ -318,3 +318,14 @@ test('renewal badges are consistent with server days, scoped to active contracts
   assert.match(h.calls.at(-1),/status=active&attention=balance$/);assert.equal(prev.hidden,true);
   assert.equal(h.writes.length,0);
 });
+
+test('subscriber-facing administration copy consistently uses period terminology',()=>{
+  const collection=fs.readFileSync('app/static/subscription-collection-admin.js','utf8');
+  assert.match(collection,/المتبقي للفترة/);
+  assert.doesNotMatch(collection,/المتبقي للدورة/);
+  assert.doesNotMatch(script,/إجماليات جميع الدورات|جارٍ تحميل الدورات/);
+  assert.match(script,/إجماليات جميع الفترات|جارٍ تحميل الفترات/);
+  assert.doesNotMatch(html,/المستحقات تخص الدورات/);
+  assert.match(html,/subscription-collection-admin\.js\?v=collection-terms-2/);
+});
+});
