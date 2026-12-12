@@ -43,6 +43,14 @@ function setOrderBusy(tr,busy){
   const preparation=tr.querySelector('.includePreparation');if(preparation)preparation.disabled=busy||closed;
   if(closed)tr.querySelectorAll('.orderNote,.fulfilment').forEach(el=>el.disabled=true);
 }
+function beginOrderAction(tr){
+  orderActionsPending.add(tr.dataset.oid);setOrderBusy(tr,true);updateOrderDraftBanner();
+}
+function endOrderAction(tr){
+  const id=tr.dataset.oid;
+  orderActionsPending.delete(id);updateOrderDraftBanner();setOrderBusy(tr,false);
+  document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row!==tr&&row.dataset.oid===id)setOrderBusy(row,false);});
+}
 async function saveOrderRow(tr){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
   const verify_bank_transfer=!!tr.querySelector('.bankVerified')?.checked;
@@ -53,12 +61,12 @@ async function saveOrderRow(tr){
     if(verify_bank_transfer&&!confirm('هل تحققت من وصول المبلغ إلى الحساب البنكي أو المحفظة؟'))return;
     if(confirm_collection&&!confirm('هل استلمت المبلغ فعلًا؟ الضغط سيُسجل التحصيل يدويًا.'))return;
     if(fulfilment==='canceled'&&!confirm('هل تريد إلغاء الطلب؟'))return;
-    orderActionsPending.add(id);setOrderBusy(tr,true);updateOrderDraftBanner();
+    beginOrderAction(tr);
     await call('/api/admin/orders/'+encodeURIComponent(id),'PUT',{fulfilment,verify_bank_transfer,confirm_collection,note});
     orderNoteDrafts.delete(id);updateOrderDraftBanner();
     await refreshAfterSave('تم تحديث الطلب وحفظ الأحداث في السجل');
   }catch(e){message(e.message,true);}
-  finally{orderActionsPending.delete(id);updateOrderDraftBanner();setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===id)setOrderBusy(row,false);});}
+  finally{endOrderAction(tr);}
 }
 function manualOrderMarkup(o){
   const closed=['delivered','canceled'].includes(o.fulfilment_status);
@@ -76,18 +84,18 @@ async function confirmManualCollection(tr){
   if(note.length<5){message('اكتب كيف تحققت من استلام كامل المبلغ',true);input?.focus();return;}
   const order=data.orders.find(o=>o.id===id);if(!order)return;
   if(!confirm('هل تحققت من استلام كامل مبلغ الطلب: '+money(order.total)+' ر.س؟ سيُحفظ التأكيد في سجل الطلب.'))return;
-  orderActionsPending.add(id);setOrderBusy(tr,true);updateOrderDraftBanner();
+  beginOrderAction(tr);
   try{
     await call('/api/admin/orders/'+encodeURIComponent(id)+'/confirm-collection','POST',{note});
     orderNoteDrafts.delete(id);updateOrderDraftBanner();
     await refreshAfterSave('تم تأكيد التحصيل وحفظه في سجل الطلب');
   }catch(e){message(e.message,true);}
-  finally{orderActionsPending.delete(id);updateOrderDraftBanner();setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===id)setOrderBusy(row,false);});}
+  finally{endOrderAction(tr);}
 }
 async function finishManualOrder(tr,cancel=false){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
   if(!confirm(cancel?'إلغاء هذا الطلب؟':'هل تم تسليم الطلب؟'))return;
-  orderActionsPending.add(id);setOrderBusy(tr,true);
+  beginOrderAction(tr);
   try{
     const url='/api/admin/orders/'+encodeURIComponent(id);
     if(cancel)await call(url,'PUT',{fulfilment:'canceled'});
@@ -95,7 +103,7 @@ async function finishManualOrder(tr,cancel=false){
     if(cancel){orderNoteDrafts.delete(id);updateOrderDraftBanner();}
     await refreshAfterSave(cancel?'أُلغي الطلب':'تم إنهاء الطلب');
   }catch(e){message(e.message,true);}
-  finally{orderActionsPending.delete(id);setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===id)setOrderBusy(row,false);});}
+  finally{endOrderAction(tr);}
 }
 function drawOrders(){
   const q=$('orderSearch').value.trim().toLocaleLowerCase('ar');
