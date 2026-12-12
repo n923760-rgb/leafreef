@@ -705,9 +705,11 @@ async def reconcile_invoice(row):
         return row['payment_status']
     with db() as conn:
         database.begin_write(conn)
-        live = conn.execute('SELECT payment_status FROM orders WHERE id=?', (row['id'],)).fetchone()
+        live = conn.execute('SELECT payment_status,invoice_id,total FROM orders WHERE id=?', (row['id'],)).fetchone()
         if not live: return row['payment_status']
         old = live['payment_status']
+        if live['invoice_id'] != row['invoice_id'] or live['total'] != row['total']:
+            return old
         # Never regress a confirmed payment on a stale provider response.
         allowed = {
             'awaiting_payment': {'paid', 'test_paid', 'refunded', 'expired', 'canceled'},
@@ -715,7 +717,11 @@ async def reconcile_invoice(row):
         }
         if new_state == old or new_state not in allowed.get(old, set()):
             return old
-        conn.execute('UPDATE orders SET payment_status=? WHERE id=?', (new_state, row['id']))
+        updated = conn.execute('UPDATE orders SET payment_status=? WHERE id=? AND payment_status=? AND invoice_id=? AND total=?',
+                               (new_state, row['id'], old, row['invoice_id'], row['total']))
+        if updated.rowcount != 1:
+            current = conn.execute('SELECT payment_status FROM orders WHERE id=?', (row['id'],)).fetchone()
+            return current['payment_status'] if current else old
         order_event(conn, row['id'], 'provider_payment', old, new_state)
         return new_state
 
