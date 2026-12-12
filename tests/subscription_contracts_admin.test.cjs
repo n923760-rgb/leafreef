@@ -331,4 +331,3 @@ test('subscriber-facing administration copy consistently uses period terminology
     assert.doesNotMatch(fs.readFileSync(file,'utf8'),/الدورة|الدورات/,file);
   }
 });
-});
