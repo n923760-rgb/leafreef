@@ -1723,6 +1723,10 @@ def main():
                     shots.mkdir(exist_ok=True)
                     for review_width in (320,390,768,1440):
                         page.set_viewport_size({'width':review_width,'height':900})
+                        scroll_padding = page.evaluate("parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockEnd) || 0")
+                        if review_width <= 780:
+                            nav_height = page.locator('.adminTabs').bounding_box()['height']
+                            assert scroll_padding >= nav_height, f'Mobile admin focus clearance at {review_width}'
                         for panel in ('home','products','orders','settings'):
                             page.locator('.adminTabs [data-panel="'+panel+'"]').click()
                             expect(page.locator('#panel-'+panel)).to_be_visible()
