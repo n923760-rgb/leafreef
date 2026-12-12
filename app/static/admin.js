@@ -145,6 +145,10 @@ $('newProductShortcut').onclick=()=>openProduct();
 $('addCategory').onclick=()=>openCategoryEditor();
 $('productSearch').addEventListener('input',()=>drawProducts());
 $('productFilter').addEventListener('change',()=>drawProducts());
+$('resetProductFilters').onclick=()=>{
+  $('productSearch').value='';$('productFilter').value='active';$('categoryFilter').value='all';
+  drawProducts();$('productSearch').focus();
+};
 $('productsRows').addEventListener('click',async e=>{
   const tr=e.target.closest('tr[data-pid]');if(!tr)return;
   const id=tr.dataset.pid;
