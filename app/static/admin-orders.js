@@ -3,6 +3,9 @@
 const STATES={new:'جديد',accepted:'مقبول',preparing:'قيد التجهيز',delivering:'خرج للتوصيل',delivered:'تم التسليم',canceled:'ملغي'};
 const PAYS={awaiting_payment:'بانتظار الدفع',awaiting_transfer:'بانتظار التحويل',awaiting_confirmation:'بانتظار تأكيد واتساب',paid:'مدفوع',test_paid:'اختبار دفع فقط',refunded:'مسترد',expired:'فاتورة منتهية',canceled:'ملغي',payment_setup_failed:'فشل إعداد الفاتورة'};
 const NEXT_PROGRESS={new:['new','accepted','canceled'],accepted:['accepted','preparing','canceled'],preparing:['preparing','delivering','canceled'],delivering:['delivering','delivered','canceled'],delivered:['delivered'],canceled:['canceled']};
+function electronicPaymentNeedsReview(o){
+  return ['new','accepted','preparing','delivering'].includes(o.fulfilment_status)&&['payment_setup_failed','expired','canceled','refunded'].includes(o.payment_status);
+}
 function orderItemsMarkup(raw){
   let lines;try{lines=JSON.parse(raw);}catch{return '<small class="stockWarning">تعذر قراءة أصناف الطلب؛ راجع بياناته قبل التجهيز.</small>';}
   if(!Array.isArray(lines)||!lines.length)return '<small class="stockWarning">أصناف الطلب غير مكتملة؛ راجع بياناته قبل التجهيز.</small>';
@@ -110,7 +113,7 @@ function drawOrders(){
   const filter=$('orderFilter').value, payment=$('orderPaymentFilter').value;
   const orders=data.orders.filter(o=>{
     const matches=!q||[o.id,o.customer,o.district,o.city,o.phone].some(x=>String(x||'').toLocaleLowerCase('ar').includes(q));
-    const payMatch=payment==='all'||(payment==='review'?orderNeedsReview(o):payment==='pending'?['awaiting_payment','awaiting_transfer','awaiting_confirmation'].includes(o.payment_status):payment==='other'?!['paid','test_paid','awaiting_payment','awaiting_transfer','awaiting_confirmation'].includes(o.payment_status):o.payment_status===payment);
+    const payMatch=payment==='all'||(payment==='electronic-review'?electronicPaymentNeedsReview(o):payment==='review'?orderNeedsReview(o):payment==='pending'?['awaiting_payment','awaiting_transfer','awaiting_confirmation'].includes(o.payment_status):payment==='other'?!['paid','test_paid','awaiting_payment','awaiting_transfer','awaiting_confirmation'].includes(o.payment_status):o.payment_status===payment);
     return matches&&(filter==='all'||o.fulfilment_status===filter)&&payMatch;
   });
   $('resetOrderFilters').disabled=!q&&filter==='all'&&payment==='all';
