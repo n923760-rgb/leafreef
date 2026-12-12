@@ -580,7 +580,7 @@ def test_reconciliation_revalidates_invoice_identity_after_provider_response(cli
     'https://checkout.moyasar.com/other/sample',
     'https://checkout.moyasar.com/invoices/sample\n',
     'https://[invalid',
-])
+], ids=['insecure-scheme', 'lookalike-host', 'userinfo', 'unexpected-port', 'wrong-path', 'whitespace', 'malformed-host'])
 def test_untrusted_invoice_url_is_not_returned(client, monkeypatch, url):
     zone = enable(client, 'moyasar')
     async def fake(method, path, data=None):
