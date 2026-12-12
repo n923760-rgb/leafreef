@@ -172,6 +172,10 @@ $('archiveProduct').addEventListener('click',()=>deleteProduct(editingId,$('arch
 $('addZone').addEventListener('click',async()=>{const b=$('addZone');if(b.disabled)return;b.disabled=true;try{await call('/api/admin/cities','POST',{city:$('newCity').value.trim(),fee_halalas:toHalalas($('newFee').value,true),enabled:true});$('newCity').value='';$('newFee').value='';await refreshAfterSave('تمت إضافة المدينة');}catch(e){message(e.message,true)}finally{b.disabled=false}});
 $('zonesRows').addEventListener('click',async e=>{const b=e.target.closest('.zoneSave');if(!b||b.disabled)return;const tr=b.closest('tr');b.disabled=true;try{await call('/api/admin/cities/'+tr.dataset.zid,'PUT',{city:tr.querySelector('.zoneCity').value.trim(),fee_halalas:toHalalas(tr.querySelector('.zoneFee').value,true),enabled:tr.querySelector('.zoneActive').checked});await refreshAfterSave('تم حفظ المدينة');}catch(ex){message(ex.message,true)}finally{b.disabled=false}});
 ['orderSearch','orderFilter','orderPaymentFilter'].forEach(id=>$(id).addEventListener(id==='orderSearch'?'input':'change',drawOrders));
+$('resetOrderFilters').onclick=()=>{
+  $('orderSearch').value='';$('orderFilter').value='all';$('orderPaymentFilter').value='all';
+  drawOrders();$('orderSearch').focus();
+};
 $('closeOrderHistory').addEventListener('click',()=>$('orderHistoryDialog').close());
 $('ordersRows').addEventListener('click',async e=>{
   const tr=e.target.closest('tr[data-oid]');if(!tr)return;
