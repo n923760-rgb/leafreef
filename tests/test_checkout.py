@@ -472,3 +472,28 @@ def test_callback_ignores_body_and_requires_provider_verification(client, monkey
     remote['status'] = 'paid'
     assert client.post(callback['path']).status_code == 200
     assert local_state() == ('refunded', 2)
+
+
+@pytest.mark.parametrize('backend,key,url,allow,expected', [
+    ('postgres-manual', 'sk_test_FAKE', 'https://example.test', False, 'manual_backend'),
+    ('sqlite', '', 'https://example.test', False, 'missing_configuration'),
+    ('sqlite', 'sk_test_FAKE', '', False, 'missing_configuration'),
+    ('sqlite', 'sk_test_FAKE', 'https://example.test', False, 'test_configured'),
+    ('sqlite', 'sk_live_FAKE', 'https://example.test', False, 'live_blocked'),
+    ('sqlite', 'sk_live_FAKE', 'https://example.test', True, 'live_configured'),
+    ('sqlite', 'invalid', 'https://example.test', False, 'unknown_configuration'),
+])
+def test_electronic_payment_readiness_flags(monkeypatch, backend, key, url, allow, expected):
+    monkeypatch.setattr(m, 'DB_BACKEND', backend)
+    monkeypatch.setattr(m, 'PAYMENT_KEY', key)
+    monkeypatch.setattr(m, 'PUBLIC_URL', url)
+    monkeypatch.setattr(m, 'ALLOW_LIVE_PAYMENTS', allow)
+    assert m.electronic_payment_readiness() == expected
+
+
+def test_admin_payment_readiness_is_only_configuration_status(client):
+    response = client.get('/api/admin/data', auth=AUTH)
+    assert response.status_code == 200
+    assert response.json()['electronic_payment_readiness'] == 'test_configured'
+    assert m.PAYMENT_KEY not in response.text
+    assert 'electronic_payment_readiness' not in client.get('/api/catalog').json()

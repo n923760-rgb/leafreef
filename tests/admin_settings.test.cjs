@@ -12,7 +12,7 @@ test('settings controller loads once before admin startup and owns its functions
  assert.equal(html.split(src).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
  assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
- assert.ok(html.includes('src="'+src+'?v=4" defer'));
+ assert.ok(html.includes('src="'+src+'?v=payment-readiness-1" defer'));
  for(const name of ['drawConfig','previewStorefrontCopy','saveSettings']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-settings.js'),re);
@@ -45,4 +45,14 @@ test('settings save requires launch confirmation and suppresses overlapping subm
  assert.equal(ctx.editState.settings,false);
  assert.equal($('saveSettings').disabled,false);
  assert.equal(messages.length,0);
+});
+
+test('payment readiness explains configuration without pretending provider qualification',()=>{
+ const nodes=new Map();const $=id=>{if(!nodes.has(id))nodes.set(id,{checked:false,disabled:false,textContent:''});return nodes.get(id)};
+ const ctx=vm.createContext({$});vm.runInContext(read('admin-settings.js'),ctx);
+ const draw=reason=>vm.runInContext('drawPaymentReadiness('+JSON.stringify(reason)+')',ctx);
+ draw('manual_backend');assert.equal($('cfg-moyasar_active').disabled,true);assert.match($('paymentReadinessNote').textContent,/الطلبات اليدوية/);
+ $('cfg-moyasar_active').checked=true;draw('manual_backend');assert.equal($('cfg-moyasar_active').disabled,false);
+ $('cfg-moyasar_active').checked=false;draw('test_configured');assert.equal($('cfg-moyasar_active').disabled,false);assert.match($('paymentReadinessNote').textContent,/لا تعني/);
+ draw(undefined);assert.equal($('cfg-moyasar_active').disabled,true);
 });

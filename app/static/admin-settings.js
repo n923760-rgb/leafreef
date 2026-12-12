@@ -2,7 +2,22 @@
 // Storefront settings: declarations only; event binding stays in admin.js.
 const footerSettings=['about','about_title','order_title','order_steps','tiktok_url','instagram_url','snapchat_url']
   .map(field=>'storefront_'+field);
+function drawPaymentReadiness(reason){
+  const checkbox=$('cfg-moyasar_active');
+  const configured=['test_configured','live_configured'].includes(reason);
+  const messages={
+    manual_backend:'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية الحالي.',
+    missing_configuration:'إعدادات مزود الدفع غير مكتملة على الخادم.',
+    live_blocked:'الدفع الحقيقي مقفل من إعدادات الخادم.',
+    test_configured:'إعدادات الدفع التجريبي موجودة؛ لا تعني نجاح اختبار المزود.',
+    live_configured:'إعدادات الدفع الحقيقي موجودة؛ لا تعني تأهيل المزود أو اعتماد التشغيل.',
+    unknown_configuration:'إعدادات مزود الدفع غير معروفة؛ راجع الخادم.'
+  };
+  checkbox.disabled=!configured&&!checkbox.checked;
+  $('paymentReadinessNote').textContent=messages[reason]||'تعذّر التحقق من جاهزية إعدادات الدفع.';
+}
 function drawConfig(){const content=catalogContentSummary(data.categories||[],data.products||[]);$('contentReadiness').textContent=content.missingDescriptions+' منتجات تحتاج وصفًا · '+content.missingPhotos+' تحتاج صورة · '+content.emptyCategories+' أقسام ظاهرة فارغة'+(content.duplicateProducts?' · '+content.duplicateProducts+' نسخ منتجات محتملة التكرار':'');const c=data.config;$('cfg-storefront_hero_photo_mode').value=c.storefront_hero_photo_mode==='none'?'none':'legacy';for(const key of ['storefront_delivery_policy','storefront_returns_policy','shipping_note'])if($('cfg-'+key))$('cfg-'+key).value=c[key]||'';for(const key of footerSettings)$('cfg-'+key).value=c[key]||'';if($('featuredProductChoices')){let selected=[];try{selected=JSON.parse(c.storefront_featured_ids||'[]');}catch{}$('featuredProductChoices').innerHTML=(data.products||[]).filter(p=>!p.archived).map(p=>`<label class="inlineOption"><input type="checkbox" name="featuredProduct" id="cfg-featured-${esc(p.id)}" value="${esc(p.id)}" ${selected.includes(p.id)?'checked':''}> ${esc(p.name)}</label>`).join('');}for(const [key,fallback] of Object.entries({storefront_headline:'خضار مقطّعة، جاهزة للطبخ',storefront_subtitle:'وفّر وقت التقطيع.',storefront_footnote:'الصور توضيحية · تعليمات الحفظ على العبوة',storefront_promo_title:'',storefront_promo_text:''}))$('cfg-'+key).value=c[key]||fallback;$('cfg-storefront_promo_enabled').checked=c.storefront_promo_enabled==='1';$('storefrontCopyPreview').hidden=true;$('cfg-announcement_text').value=c.announcement_text||'';$('cfg-announcement_enabled').checked=c.announcement_enabled==='1';$('cfg-reviewMinutes').value=Number(c.pending_review_minutes)||0;['whatsapp'].forEach(k=>$('cfg-'+k).value=c[k]||'');$('cfg-minimum').value=money(Number(c.minimum_halalas)||0);['shop_active','whatsapp_active','bank_active','moyasar_active'].forEach(k=>$('cfg-'+k).checked=c[k]==='1');
+  drawPaymentReadiness(data.electronic_payment_readiness);
   $('cfg-shop_active').disabled=!data.launch_gate_open;
   $('launchGateNote').textContent=data.launch_gate_open?'بوابة استقبال الطلبات متاحة تقنيًا، لكن لا تفتح المتجر قبل اعتماد الأسعار والتوصيل والدفع.':'استقبال الطلبات مقفل من إعدادات الخادم. تبقى لوحة الإدارة قابلة للتجربة وإدخال الأسعار دون بيع فعلي.';
 }
