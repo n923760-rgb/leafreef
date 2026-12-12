@@ -497,3 +497,54 @@ def test_admin_payment_readiness_is_only_configuration_status(client):
     assert response.json()['electronic_payment_readiness'] == 'test_configured'
     assert m.PAYMENT_KEY not in response.text
     assert 'electronic_payment_readiness' not in client.get('/api/catalog').json()
+
+
+@pytest.mark.parametrize('payload', [None, [], 'unexpected', {'id': 123, 'url': 'https://checkout.example.test'}, {'id': '../invalid', 'url': 'https://checkout.example.test'}])
+def test_malformed_invoice_creation_is_reviewable_without_repeating_provider(client, monkeypatch, payload):
+    zone = enable(client, 'moyasar')
+    calls = []
+    async def fake(method, path, data=None):
+        calls.append((method, path))
+        return payload
+    monkeypatch.setattr(m, 'moyasar_call', fake)
+    body = order(zone, 'moyasar', 1)
+    body['request_key'] = '0123456789abcdef0123456789abcdef'
+    response = client.post('/api/checkout', json=body)
+    assert response.status_code == 502
+    with m.db() as conn:
+        saved = conn.execute('SELECT payment_status, invoice_id FROM orders').fetchone()
+        assert saved['payment_status'] == 'payment_setup_failed'
+        assert saved['invoice_id'] is None
+    assert client.post('/api/checkout', json=body).status_code == 409
+    assert calls == [('POST', '/invoices')]
+
+
+@pytest.mark.parametrize('payload', [None, [], 'unexpected'])
+def test_malformed_invoice_lookup_does_not_confirm_payment(client, monkeypatch, payload):
+    zone = enable(client, 'moyasar')
+    async def fake(method, path, data=None):
+        if method == 'POST':
+            return {'id':'inv_x', 'url':'https://checkout.moyasar.com/invoices/sample'}
+        return payload
+    monkeypatch.setattr(m, 'moyasar_call', fake)
+    result = client.post('/api/checkout', json=order(zone, 'moyasar', 1)).json()
+    assert client.get(f"/api/orders/{result['id']}?token={result['token']}").json()['status'] == 'awaiting_payment'
+
+
+@pytest.mark.parametrize('payload', [None, [], 'unexpected'])
+def test_provider_transport_rejects_non_object_json(monkeypatch, payload):
+    import asyncio
+    from fastapi import HTTPException
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def request(self, *args, **kwargs):
+            import httpx
+            return httpx.Response(200, content=b'null' if payload is None else m.json.dumps(payload).encode(), request=httpx.Request('GET', 'https://example.test'))
+    monkeypatch.setattr(m, 'DB_BACKEND', 'sqlite')
+    monkeypatch.setattr(m, 'PAYMENT_KEY', 'sk_test_FAKE')
+    monkeypatch.setattr(m.httpx, 'AsyncClient', FakeClient)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(m.moyasar_call('GET', '/invoices/sample'))
+    assert error.value.status_code == 502
