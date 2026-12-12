@@ -113,9 +113,9 @@ function openOperationShortcut(action){
     if(!goPanel('products'))return;
     $('productSearch').value='';$('categoryFilter').value='all';$('productFilter').value='low';$('productFilters').open=true;drawProducts();return;
   }
-  if(!['new','pending','preparation'].includes(action)||!goPanel('orders'))return;
+  if(!['new','pending','electronic-review','preparation'].includes(action)||!goPanel('orders'))return;
   $('orderSearch').value='';$('orderFilter').value=action==='new'?'new':'all';
-  $('orderPaymentFilter').value=action==='pending'?'pending':'all';drawOrders();
+  $('orderPaymentFilter').value=action==='electronic-review'?'electronic-review':action==='pending'?'pending':'all';drawOrders();
   if(action==='preparation'){
     const target=$('preparationSummary').closest('details');target.open=true;target.scrollIntoView({block:'start'});target.querySelector('summary')?.focus();
   }else $('orderFilter').closest('details').open=true;
@@ -135,7 +135,7 @@ function drawHome(){
     return `<div class="metricCard"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></div>`;
   }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
   (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
-  $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
+  $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="electronic-review">مراجعة الدفع الإلكتروني</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
   $('recentOrders').innerHTML=recentOrdersMarkup(data.orders);
 }
 $('recentOrders').addEventListener('click',e=>{const b=e.target.closest('[data-home-order]');if(!b)return;$('orderSearch').value=b.dataset.homeOrder;$('orderFilter').value='all';$('orderPaymentFilter').value='all';drawOrders();$('ordersRows').querySelector('.orderCard')?.setAttribute('open','');goPanel('orders');});
