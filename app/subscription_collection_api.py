@@ -40,7 +40,7 @@ def make_subscription_collection_router(db, auth, enabled):
                     raise HTTPException(503, "تحصيل الاشتراكات غير متاح")
                 return action(cursor)
         except (ValueError, TypeError, KeyError):
-            raise HTTPException(409, "راجع الدورة والمبلغ المستحق ومرجع التحصيل") from None
+            raise HTTPException(409, "راجع الفترة والمبلغ المستحق ومرجع التحصيل") from None
         except RuntimeError:
             raise HTTPException(503, "تعذر التحقق من نتيجة التحصيل") from None
 
