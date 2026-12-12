@@ -20,7 +20,7 @@ test('admin loads order controller once before startup',()=>{
  assert.equal(html.split(order).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(order));
  assert.ok(html.indexOf(order)<html.indexOf('/static/admin.js'));
- assert.match(html,/src="\/static\/admin-orders\.js\?v=action-lifecycle-1" defer/);
+ assert.match(html,/src="\/static\/admin-orders\.js\?v=payment-review-1" defer/);
  assert.match(html,/id="resetOrderFilters" disabled/);
  assert.doesNotMatch(read('admin.js'),/function (?:drawOrders|saveOrderRow|openOrderHistory)\s*\(/);
 });
