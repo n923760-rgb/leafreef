@@ -26,7 +26,7 @@ async function harness({responses=[],preview=id=>terms(id),ready=true}={}){
 test('renewal shows identified subscriber, next cycle, city, exact amount and inclusive last day',async()=>{
   const h=await harness();await h.open('contract','<b>عميل</b>');
   assert.match(h.get('activationContract').textContent,/<b>عميل<\/b> · contract/);
-  assert.match(h.get('activationSummary').textContent,/الدورة 2.*2027-01-07.*riyadh.*130\.50/);
+  assert.match(h.get('activationSummary').textContent,/الفترة 2.*2027-01-07.*riyadh.*130\.50/);
   assert.deepEqual(h.dates().map(d=>[d.min,d.max,d.value]),[['2027-01-01','2027-01-07','2027-01-01'],['2027-01-01','2027-01-07','2027-01-04']]);
   h.setAddress('الرياض شارع 10');await h.submit();assert.equal(h.writes.length,0);
   h.approve();await h.submit();
@@ -65,6 +65,6 @@ test('definitive conflict requires fresh preview; activation uses same validatio
 });
 test('admin HTML provides identity and reviewed asset versions',()=>{
   const html=fs.readFileSync('app/static/admin.html','utf8');
-  assert.match(html,/id="activationContract"/);assert.match(html,/subscription-activation-admin\.js\?v=schedule-review-3/);
+  assert.match(html,/id="activationContract"/);assert.match(html,/subscription-activation-admin\.js\?v=schedule-review-terms-4/);
   assert.match(html,/subscription-contracts-admin\.js\?v=[a-z0-9-]+/);
 });

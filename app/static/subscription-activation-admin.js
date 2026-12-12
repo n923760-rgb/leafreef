@@ -48,7 +48,7 @@
         !Number.isInteger(p.delivery_count)||p.delivery_count<1||p.delivery_count>Math.min(span,28)||
         !Number.isSafeInteger(p.due_halalas)||p.due_halalas<=0)throw Error();
       preview=p;
-      el('activationSummary').textContent='الدورة '+(mode==='renewal'?p.index+1:1)+': '+p.start_date+' إلى '+dateAt(p.end_date,-1)+' · المدينة: '+p.city_id+' · عدد التوصيلات: '+p.delivery_count+' · المستحق: '+money(p.due_halalas)+' ر.س';
+      el('activationSummary').textContent='الفترة '+(mode==='renewal'?p.index+1:1)+': '+p.start_date+' إلى '+dateAt(p.end_date,-1)+' · المدينة: '+p.city_id+' · عدد التوصيلات: '+p.delivery_count+' · المستحق: '+money(p.due_halalas)+' ر.س';
       for(let i=0;i<p.delivery_count;i++){
         const label=document.createElement('label');label.textContent='التوصيل '+(i+1);
         const input=document.createElement('input');input.type='date';input.required=true;
@@ -98,7 +98,7 @@
       }
       const result=await response.json();
       if(typeof result.cycle_id!=='string'||!result.cycle_id)throw Error();
-      pending=null;uncertain=false;clearDraft();status(mode==='renewal'?'تم التجديد وجدولة الدورة التالية.':'تم التفعيل وجدولة الدورة الأولى.');
+      pending=null;uncertain=false;clearDraft();status(mode==='renewal'?'تم التجديد وجدولة الفترة التالية.':'تم التفعيل وجدولة الفترة الأولى.');
       el('subscriptionContractRefresh').click();
     }catch{uncertain=true;status('لم يتم التحقق من نتيجة '+verb()+'. أعد المحاولة بنفس الجدول، أو راجع الاشتراك قبل بدء عملية أخرى.');}
     finally{busy=false;controls();}

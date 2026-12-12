@@ -133,7 +133,7 @@ test('cycle cards distinguish collected balances and delivered/open/canceled shi
   assert.equal(cards[1].children.some(c=>c.textContent==='تسجيل دفعة'),false);
   cards[0].children.find(c=>c.textContent==='تسجيل دفعة').fire('click');assert.equal(collected[0].contract,'a');assert.equal(collected[0].cycle.id,'x');
   cards[1].children.find(c=>c.textContent==='سجل الدفعات').fire('click');await tick();
-  assert.match(h.calls.at(-1),/\/a\/payments\?limit=15&cycle_id=y$/);assert.equal(h.get('subscriptionDeliveryList').children[0].textContent,'سجل دفعات الدورة 2');
+  assert.match(h.calls.at(-1),/\/a\/payments\?limit=15&cycle_id=y$/);assert.equal(h.get('subscriptionDeliveryList').children[0].textContent,'سجل دفعات الفترة 2');
   assert.equal(h.writes.length,0);
 });
 test('inconsistent progress or financial data never creates misleading indicators or payment actions',async()=>{
@@ -144,7 +144,7 @@ test('inconsistent progress or financial data never creates misleading indicator
   assert.equal(card.children[0].children[1].textContent,'الرصيد غير متاح');
   assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
   assert.equal(card.children.find(c=>c.className==='cycleDeliveryProgress').children[0].textContent,'تقدم التوصيلات غير متاح');
-  assert.match(html,/subscription-contracts-admin\.js\?v=reverse-pagination-1/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=subscriber-terms-2/);
 });
 
 test('subscriber search is explicit, body-only, server-paged and reset on close or summary shortcut',async()=>{
@@ -221,7 +221,7 @@ test('contract and cycle payment history is read-only even with collection disab
   assert.doesNotMatch(h.calls.at(-1),/after=/);
   card.children.find(c=>c.textContent==='سجل الدفعات').fire('click');await tick();
   assert.match(h.calls.at(-1),/cycle_id=x/);
-  assert.equal(list.children[0].textContent,'سجل دفعات الدورة 1');
+  assert.equal(list.children[0].textContent,'سجل دفعات الفترة 1');
   assert.equal(h.writes.length,0);
   assert.match(html,/id="subscriptionContractPayments"/);
 });
@@ -236,7 +236,7 @@ test('late or malformed ledger responses cannot replace shipments or show invent
   h.get('subscriptionCycleList').children[0].children.at(-1).fire('click');await tick();
   resolve({items:[],next_after:null});await tick();
   const list=h.get('subscriptionDeliveryList');
-  assert.equal(list.children[0].textContent,'شحنات الدورة 1');
+  assert.equal(list.children[0].textContent,'شحنات الفترة 1');
   h.get('subscriptionContractPayments').fire('click');await tick();
   assert.match(list.children[1].textContent,/تعذّر تحميل الدفعات/);
   assert.equal(h.writes.length,0);
