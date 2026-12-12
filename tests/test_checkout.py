@@ -301,7 +301,7 @@ def test_admin_payment_check_does_not_release_stock_until_cancel(client,monkeypa
     zone=enable(client,method='moyasar')
     client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'options':{'revision':0,'stock':3,'variants':[],'modifiers':[]}})
     async def provider(method,path,data=None):
-        return {'id':'inv-check','url':'https://pay.example.test/inv-check','currency':'SAR','amount':2300,'status':'expired'}
+        return {'id':'inv-check','url':'https://checkout.moyasar.com/invoices/inv-check','currency':'SAR','amount':2300,'status':'expired'}
     monkeypatch.setattr(m,'moyasar_call',provider)
     oid=client.post('/api/checkout',json=order(zone,method='moyasar')).json()['id']
     url='/api/admin/orders/'+oid+'/check-payment'
