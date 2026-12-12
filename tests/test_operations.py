@@ -21,10 +21,13 @@ class OperationsTests(unittest.TestCase):
             ("invalid", "canceled", "paid"),
         ]
         rows += [("2026-12-01T00:00:00+00:00", "delivered", "paid")] * 300
+        rows += [("2026-12-01T00:00:00+00:00", "new", state) for state in ("payment_setup_failed", "expired", "canceled", "refunded")]
+        rows += [("2026-12-01T00:00:00+00:00", "canceled", "expired")]
         self.conn.executemany("INSERT INTO orders VALUES (?,?,?)", rows)
         result = order_summary(self.conn, datetime(2026,12,5,12,tzinfo=timezone.utc))
-        expected = dict(total_orders=305, open_orders=2, delivered_orders=301,
-                        preparing_orders=1, new_orders=1, pending_collection_orders=1,
+        expected = dict(total_orders=310, open_orders=6, delivered_orders=301,
+                        preparing_orders=1, new_orders=5, pending_collection_orders=1,
+                        electronic_payment_review_orders=4,
                         paid_orders=301, today_orders=2, invalid_created_count=1,
                         local_date="2026-12-05")
         self.assertEqual(result, expected)

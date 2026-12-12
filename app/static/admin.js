@@ -129,7 +129,7 @@ function recentOrdersMarkup(orders){
 }
 function drawHome(){
   const summary=data.operations_summary;
-  const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['طلبات مدفوعة','paid_orders']];
+  const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['مدفوعات إلكترونية تحتاج مراجعة','electronic_payment_review_orders'],['طلبات مدفوعة','paid_orders']];
   $('operationSummary').innerHTML=cards.map(([label,key])=>{
     const value=summary?.[key];
     return `<div class="metricCard"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></div>`;
