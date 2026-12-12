@@ -112,7 +112,8 @@ function drawProducts(){
   const q=$('productSearch').value.trim().toLocaleLowerCase('ar'), f=$('productFilter').value;
   const products=data.products.filter(p=>(f==='all'||(f==='archived'?p.archived:f==='low'?!p.archived&&inventoryStatus(p).length>0:f==='draft'?!p.archived&&!p.enabled:f==='enabled'?!p.archived&&p.enabled:!p.archived))&&($('categoryFilter').value==='all'||p.cat===$('categoryFilter').value)&&(!q||(p.name+' '+p.id).toLocaleLowerCase('ar').includes(q)));
   $('applyBulkProducts').disabled=true;$('bulkSelectionCount').textContent='لم تحدد منتجات';
-  $('productCount').textContent='';
+  const count=$('productCount');count.hidden=false;count.textContent='عدد المنتجات المعروضة: '+products.length;
+  $('resetProductFilters').disabled=!q&&f==='active'&&$('categoryFilter').value==='all';
   $('productsRows').innerHTML=products.length?products.map(p=>`<tr data-pid="${esc(p.id)}" class="${quickProductDrafts.has(p.id)?'quickEdited':''}"><td>${!p.archived?`<label class="bulkPick"><input type="checkbox" class="bulkSelect" aria-label="تحديد ${esc(p.name)}" value="${esc(p.id)}"> تحديد</label>`:''}
     ${p.image?`<img class="productImageTiny" src="${esc(p.image)}" alt="">`:`<span style="font-size:23px">${esc(p.emoji)}</span>`}
     <b>${esc(p.name)}</b><span class="inlineWeight">${esc(p.weight)} ${esc(p.unit)}</span><small class="quickSaveState" role="status">${quickProductDrafts.has(p.id)?'تعديل غير محفوظ':''}</small><small class="productCode">${esc(p.id)}</small>
