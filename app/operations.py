@@ -21,6 +21,7 @@ def order_summary(conn, now=None):
           COUNT(CASE WHEN fulfilment_status='preparing' THEN 1 END) AS preparing_orders,
           COUNT(CASE WHEN fulfilment_status='new' THEN 1 END) AS new_orders,
           COUNT(CASE WHEN fulfilment_status<>'canceled' AND payment_status IN ('awaiting_transfer','awaiting_confirmation','awaiting_payment') THEN 1 END) AS pending_collection_orders,
+          COUNT(CASE WHEN fulfilment_status IN ('new','accepted','preparing','delivering') AND payment_status IN ('payment_setup_failed','expired','canceled','refunded') THEN 1 END) AS electronic_payment_review_orders,
           COUNT(CASE WHEN fulfilment_status<>'canceled' AND payment_status='paid' THEN 1 END) AS paid_orders
         FROM orders
     """).fetchone()
