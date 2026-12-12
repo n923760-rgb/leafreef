@@ -548,3 +548,25 @@ def test_provider_transport_rejects_non_object_json(monkeypatch, payload):
     with pytest.raises(HTTPException) as error:
         asyncio.run(m.moyasar_call('GET', '/invoices/sample'))
     assert error.value.status_code == 502
+
+
+@pytest.mark.parametrize('change', ['invoice_id', 'total'])
+def test_reconciliation_revalidates_invoice_identity_after_provider_response(client, monkeypatch, change):
+    zone = enable(client, 'moyasar')
+    async def fake(method, path, data=None):
+        if method == 'POST':
+            return {'id':'inv_x', 'url':'https://checkout.moyasar.com/invoices/sample'}
+        with m.db() as conn:
+            if change == 'invoice_id':
+                conn.execute("UPDATE orders SET invoice_id='inv_replaced'")
+            else:
+                conn.execute('UPDATE orders SET total=total+1')
+        return {'id':'inv_x','amount':1750,'currency':'SAR','status':'paid'}
+    monkeypatch.setattr(m, 'moyasar_call', fake)
+    result = client.post('/api/checkout', json=order(zone, 'moyasar', 1)).json()
+    assert result['total'] == 1750
+    assert client.get(f"/api/orders/{result['id']}?token={result['token']}").json()['status'] == 'awaiting_payment'
+    with m.db() as conn:
+        saved = conn.execute('SELECT payment_status FROM orders').fetchone()
+        assert saved['payment_status'] == 'awaiting_payment'
+        assert conn.execute("SELECT COUNT(*) FROM order_events WHERE event_type='provider_payment'").fetchone()[0] == 0
