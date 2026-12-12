@@ -114,9 +114,9 @@ jobs:
           python - <<'PY'
           import xml.etree.ElementTree as ET
           cases = ET.parse('release/evidence/junit/native-results.xml').findall('.//testcase')
-          assert len(cases) == 74, 'Expected all 74 native cases'
+          assert len(cases) == 77, 'Expected all 77 native cases'
           assert all(c.find('skipped') is None and c.find('failure') is None and c.find('error') is None for c in cases)
-          print('PASS: all 74 native PostgreSQL cases ran without skips')
+          print('PASS: all 77 native PostgreSQL cases ran without skips')
           PY
       - name: Sanitize native PostgreSQL JUnit evidence
         id: sanitize_evidence
