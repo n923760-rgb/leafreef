@@ -570,3 +570,45 @@ def test_reconciliation_revalidates_invoice_identity_after_provider_response(cli
         saved = conn.execute('SELECT payment_status FROM orders').fetchone()
         assert saved['payment_status'] == 'awaiting_payment'
         assert conn.execute("SELECT COUNT(*) FROM order_events WHERE event_type='provider_payment'").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize('url', [
+    'http://checkout.moyasar.com/invoices/sample',
+    'https://checkout.moyasar.com.evil.test/invoices/sample',
+    'https://checkout.moyasar.com@evil.test/invoices/sample',
+    'https://checkout.moyasar.com:444/invoices/sample',
+    'https://checkout.moyasar.com/other/sample',
+    'https://checkout.moyasar.com/invoices/sample\n',
+    'https://[invalid',
+])
+def test_untrusted_invoice_url_is_not_returned(client, monkeypatch, url):
+    zone = enable(client, 'moyasar')
+    async def fake(method, path, data=None):
+        return {'id': 'inv_x', 'url': url}
+    monkeypatch.setattr(m, 'moyasar_call', fake)
+    response = client.post('/api/checkout', json=order(zone, 'moyasar', 1))
+    assert response.status_code == 502
+    with m.db() as conn:
+        saved = conn.execute('SELECT payment_status,invoice_url FROM orders').fetchone()
+        assert saved['payment_status'] == 'payment_setup_failed'
+        assert saved['invoice_url'] is None
+
+
+def test_persisted_untrusted_invoice_url_is_not_returned(client, monkeypatch):
+    zone = enable(client, 'moyasar')
+    async def fake(method, path, data=None):
+        if method == 'POST':
+            return {'id': 'inv_x', 'url': 'https://checkout.moyasar.com/invoices/sample?lang=ar'}
+        return {'id': 'inv_x', 'amount': 1750, 'currency': 'SAR', 'status': 'initiated'}
+    monkeypatch.setattr(m, 'moyasar_call', fake)
+    body = order(zone, 'moyasar', 1)
+    body['request_key'] = '0123456789abcdef0123456789abcdef'
+    response = client.post('/api/checkout', json=body)
+    assert response.status_code == 200
+    result = response.json()
+    with m.db() as conn:
+        conn.execute("UPDATE orders SET invoice_url='https://evil.test/invoices/sample' WHERE id=?", (result['id'],))
+    public = client.get(f"/api/orders/{result['id']}?token={result['token']}")
+    assert public.status_code == 200
+    assert not public.json().get('payment_url')
+    assert client.post('/api/checkout', json=body).status_code == 409
