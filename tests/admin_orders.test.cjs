@@ -20,7 +20,15 @@ test('admin loads order controller once before startup',()=>{
  assert.equal(html.split(order).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(order));
  assert.ok(html.indexOf(order)<html.indexOf('/static/admin.js'));
- assert.match(html,/src="\/static\/admin-orders\.js\?v=filter-reset-1" defer/);
+ assert.match(html,/src="\/static\/admin-orders\.js\?v=action-lifecycle-1" defer/);
  assert.match(html,/id="resetOrderFilters" disabled/);
  assert.doesNotMatch(read('admin.js'),/function (?:drawOrders|saveOrderRow|openOrderHistory)\s*\(/);
+});
+
+test('order action lifecycle keeps draft controls and replaced rows synchronized',()=>{
+ const c=vm.createContext({});vm.runInContext(read('admin-orders.js'),c);
+ vm.runInContext("const calls=[];const row={dataset:{oid:'x'}},replacement={dataset:{oid:'x'}},other={dataset:{oid:'y'}};const document={querySelectorAll:()=>[replacement,other]};setOrderBusy=(r,b)=>calls.push([r===row?'original':r===replacement?'replacement':'other',b]);updateOrderDraftBanner=()=>calls.push(['banner',orderActionsPending.size]);",c);
+ vm.runInContext('beginOrderAction(row);endOrderAction(row)',c);
+ assert.equal(vm.runInContext('orderActionsPending.size',c),0);
+ assert.equal(vm.runInContext('JSON.stringify(calls)',c),JSON.stringify([['original',true],['banner',1],['banner',0],['original',false],['replacement',false]]));
 });
