@@ -83,10 +83,15 @@ test('initially collapsed, one script and no unsafe HTML or writes',()=>{
 test('delivery filter resets pagination and leaves preparation and copy intact',async()=>{
   const r=report();r.deliveries.push({id:'ref-b',date:r.date,status:'preparing',overdue:false,requires_review:false});r.counts.preparing=1;
   const h=harness([r]);h.open();await tick();
+  const count=h.get('subscriptionDailyDeliveryCount');assert.equal(count.textContent,'الشحنات المطابقة: 2 من 2');
   const filter=h.get('subscriptionDailyDeliveryFilter');filter.value='overdue';filter.fire('change');
+  assert.equal(count.textContent,'الشحنات المطابقة: 1 من 2');
   assert.equal(h.get('subscriptionDailyDeliveryRows').children.length,1);
   assert.equal(h.get('subscriptionDailyDeliveryRows').children[0].children[0].children[2].textContent,'ref-a');
   filter.value='preparing';filter.fire('change');assert.equal(h.get('subscriptionDailyDeliveryRows').children[0].children[0].children[2].textContent,'ref-b');
   filter.value='review';filter.fire('change');assert.match(h.get('subscriptionDailyDeliveryRows').children[0].textContent,/مطابقة/);
+  assert.equal(count.textContent,'الشحنات المطابقة: 0 من 2');
+  filter.value='';filter.fire('change');assert.equal(count.textContent,'الشحنات المطابقة: 2 من 2');
   assert.equal(h.get('subscriptionDailyPrepRows').children.length,1);await h.get('subscriptionDailyCopy').fire('click');assert.equal(h.clipboard.length,1);assert.equal(h.calls.length,1);
+  h.parent.open=false;h.parent.fire('toggle');assert.equal(count.textContent,'');
 });
