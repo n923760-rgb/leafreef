@@ -47,3 +47,6 @@ Checkpoint: #146 merged 196da42d3f33a3b4c4bcd983b292cfd6cc2907f7; main runs 4791
 ## Storefront design checkpoint — 2026-12-08
 Batch C / LR3-05 groups the catalog shortcut and ordering help in the introduction. A published campaign button takes the primary slot. Wide screens show a three-column photo catalog and phones use compact product rows. The mobile logo keeps its 82px minimum. Review the 390px and 1280px PNGs in browser evidence; their catalog and prices are fixtures. Acceptance includes keyboard destination focus, visible search, no horizontal overflow, and the existing basket and coupon journeys. Revert the frontend PR to restore the prior layout.
 Next in batch D / LR3-06: check finding a product with Arabic search, choosing an available package and preparation, and editing it from the basket on a small screen.
+
+## LR3-03 terminology checkpoint — 2026-12-12
+Subscriber-facing admin terminology now uses "الفترة" instead of "الدورة"; internal `cycle_id`/`cycle_index`, API paths, stored data, money rules and permissions are unchanged. Local branch `feat/lr3-03-subscriber-terminology`, code commit `12d5d4d`, evidence commit `93bcde7`; Node checks 27/27 PASS and `git diff --check` PASS. No remote write, no deployment, no release approval. Browser and native-PostgreSQL acceptance remain NOT_RUN.
