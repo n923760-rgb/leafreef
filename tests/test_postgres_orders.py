@@ -233,3 +233,45 @@ def test_native_concurrent_manual_collection_is_one_event(pg_client):
     assert len([e for e in history['events'] if e['event_type']=='manual_collection_verified'])==1
     assert history['order']=={**before,'payment_status':'paid'}
     assert option_cases.options(pg_client)['stock']==0
+
+
+@pytest.mark.parametrize('change',['invoice_id','total'])
+def test_postgres_reconciliation_revalidates_snapshot(pg_client,monkeypatch,change):
+    checkout_cases.test_reconciliation_revalidates_invoice_identity_after_provider_response(pg_client,monkeypatch,change)
+
+
+@native_only
+def test_native_concurrent_provider_reconciliation_records_one_event(pg_client,monkeypatch):
+    zone=enable(pg_client,'moyasar')
+    barrier=Barrier(2,timeout=10)
+    amount=1750
+    async def provider(method,path,data=None):
+        if method=='POST':
+            assert data['amount']==amount
+            return {'id':'inv_concurrent','url':'https://checkout.moyasar.com/invoices/sample'}
+        assert method=='GET' and path=='/invoices/inv_concurrent'
+        barrier.wait()
+        return {'id':'inv_concurrent','amount':amount,'currency':'SAR','status':'paid'}
+    monkeypatch.setattr(m,'moyasar_call',provider)
+    created=pg_client.post('/api/checkout',json=order(zone,'moyasar',1))
+    assert created.status_code==200
+    result=created.json()
+    with m.db() as conn:
+        invoice_token=conn.execute('SELECT invoice_token FROM orders WHERE id=?',(result['id'],)).fetchone()['invoice_token']
+    def send(kind):
+        api=TestClient(m.app,headers={'Origin':'http://testserver'})
+        try:
+            if kind=='callback':
+                return api.post('/api/moyasar/invoice-callback/'+invoice_token,json={'status':'paid'})
+            return api.get('/api/orders/'+result['id'],params={'token':result['token']})
+        finally:api.close()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        callback,public=list(pool.map(send,['callback','public']))
+    assert callback.status_code==200 and callback.json()=={'received':True}
+    assert public.status_code==200 and public.json()['status']=='test_paid'
+    with m.db() as conn:
+        saved=conn.execute('SELECT payment_status FROM orders WHERE id=?',(result['id'],)).fetchone()
+        assert saved['payment_status']=='test_paid'
+        events=conn.execute("SELECT previous,current FROM order_events WHERE order_id=? AND event_type='provider_payment'",(result['id'],)).fetchall()
+        assert len(events)==1
+        assert events[0]['previous']=='awaiting_payment' and events[0]['current']=='test_paid'

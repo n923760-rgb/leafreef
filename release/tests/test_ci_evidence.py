@@ -198,9 +198,9 @@ class WorkflowInvariantTests(unittest.TestCase):
         self.assertIn("if-no-files-found: error", transport)
         self.assertNotIn("release/evidence/junit", transport)
 
-    def test_seventy_four_native_cases_gate_is_intact(self):
-        self.assertIn("assert len(cases) == 74", self.qualification)
-        self.assertIn("Expected all 74 native cases", self.qualification)
+    def test_seventy_seven_native_cases_gate_is_intact(self):
+        self.assertIn("assert len(cases) == 77", self.qualification)
+        self.assertIn("Expected all 77 native cases", self.qualification)
 
     def test_skip_detection_is_intact(self):
         self.assertIn("c.find('skipped') is None", self.qualification)
