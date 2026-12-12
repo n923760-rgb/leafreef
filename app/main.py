@@ -514,7 +514,10 @@ async def moyasar_call(method, path, data=None):
         async with httpx.AsyncClient(timeout=15) as client:
             res = await client.request(method, PAYMENTS_API+path, auth=(PAYMENT_KEY,''), json=data)
         res.raise_for_status()
-        return res.json()
+        payload = res.json()
+        if not isinstance(payload, dict):
+            raise ValueError('Payment provider response is not an object')
+        return payload
     except (httpx.HTTPError, ValueError):
         raise HTTPException(502, 'تعذر الاتصال بمزود الدفع؛ لم يتم تأكيد الدفع')
 
@@ -669,8 +672,9 @@ async def checkout(request: Request, order: Checkout):
                 conn.execute('UPDATE orders SET payment_status=? WHERE id=?',('payment_setup_failed',oid))
                 order_event(conn, oid, 'payment_setup_failed', status, 'payment_setup_failed')
             raise
-        invoice_id=invoice.get('id'); payment_url=invoice.get('url')
-        if not invoice_id or not isinstance(payment_url,str) or not payment_url.startswith('https://'):
+        invoice_id=invoice.get('id') if isinstance(invoice,dict) else None
+        payment_url=invoice.get('url') if isinstance(invoice,dict) else None
+        if not isinstance(invoice_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',invoice_id) or not isinstance(payment_url,str) or not payment_url.startswith('https://'):
             # Fail safely rather than redirect to an untrusted URL.
             with db() as conn:
                 database.begin_write(conn)
@@ -689,7 +693,7 @@ async def reconcile_invoice(row):
     if not row['invoice_id']: return row['payment_status']
     invoice = await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
     # Never trust browser return URLs or callback bodies as payment evidence.
-    if not (invoice.get('id') == row['invoice_id'] and invoice.get('currency') == 'SAR'
+    if not (isinstance(invoice,dict) and invoice.get('id') == row['invoice_id'] and invoice.get('currency') == 'SAR'
             and type(invoice.get('amount')) is int and invoice['amount'] == row['total']):
         return row['payment_status']
     remote = invoice.get('status')
