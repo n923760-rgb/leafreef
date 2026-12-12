@@ -915,7 +915,7 @@ def check_subscription_offers(page, api, base):
             for label, amount in (
                 ('رسوم التوصيل لكل مرة', fee),
                 ('مجموع التوصيل', fee * 2),
-                ('الإجمالي التقديري للدورة', 10050 + fee * 2),
+                ('الإجمالي التقديري للفترة', 10050 + fee * 2),
             ):
                 expected = f'{label}: {format_money(amount)}'
                 assert expected in message

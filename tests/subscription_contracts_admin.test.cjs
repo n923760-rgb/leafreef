@@ -327,7 +327,7 @@ test('subscriber-facing administration copy consistently uses period terminology
   assert.match(script,/إجماليات جميع الفترات|جارٍ تحميل الفترات/);
   assert.doesNotMatch(html,/المستحقات تخص الدورات/);
   assert.match(html,/subscription-collection-admin\.js\?v=collection-terms-2/);
-  for(const file of ['app/subscription_renewal_api.py','app/subscription_collection_api.py']){
+  for(const file of ['app/subscription_renewal_api.py','app/subscription_collection_api.py','scripts/check_catalog_browser.py','scripts/qa_subscription_customer_ui.cjs']){
     assert.doesNotMatch(fs.readFileSync(file,'utf8'),/الدورة|الدورات/,file);
   }
 });
