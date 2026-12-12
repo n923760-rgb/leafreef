@@ -619,7 +619,7 @@ async def checkout(request: Request, order: Checkout):
             if previous:
                 if not hmac.compare_digest(previous['fingerprint'],fingerprint):raise HTTPException(409,'محاولة الطلب مرتبطة ببيانات مختلفة؛ راجع الطلب')
                 saved=conn.execute('SELECT * FROM orders WHERE id=?',(previous['order_id'],)).fetchone()
-                if saved['method']=='moyasar' and not saved['invoice_url']:
+                if saved['method']=='moyasar' and not trusted_invoice_url(saved['invoice_url']):
                     raise HTTPException(409,'الطلب مسجّل ونتيجة تجهيز الدفع تحتاج مراجعة؛ لا تنشئ طلبًا جديدًا، تواصل مع المتجر')
                 return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
                         'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' else None,
@@ -674,7 +674,7 @@ async def checkout(request: Request, order: Checkout):
             raise
         invoice_id=invoice.get('id') if isinstance(invoice,dict) else None
         payment_url=invoice.get('url') if isinstance(invoice,dict) else None
-        if not isinstance(invoice_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',invoice_id) or not isinstance(payment_url,str) or not payment_url.startswith('https://'):
+        if not isinstance(invoice_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',invoice_id) or not trusted_invoice_url(payment_url):
             # Fail safely rather than redirect to an untrusted URL.
             with db() as conn:
                 database.begin_write(conn)
@@ -687,6 +687,17 @@ async def checkout(request: Request, order: Checkout):
     return {'id':oid,'token':token,'total':total,'payment_status':status,'payment_url':payment_url,
             'message':'تم إنشاء الطلب، ولم يتم تأكيد الدفع بعد',
             'whatsapp':cfg['whatsapp'] if order.method=='whatsapp' else None}
+
+
+def trusted_invoice_url(value):
+    """Only allow the payment provider's HTTPS invoice host."""
+    if not isinstance(value, str) or any(c.isspace() or ord(c) < 32 for c in value) or '\\' in value:
+        return False
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    return parsed.scheme == 'https' and parsed.netloc.lower() == 'checkout.moyasar.com' and parsed.path.startswith('/invoices/')
 
 
 async def reconcile_invoice(row):
@@ -747,7 +758,7 @@ async def public_order(oid: str, token: str):
     with db() as conn:
         result['whatsapp_url']=order_whatsapp_url(config(conn), row['id'])
         result['discount']=coupons.order_discount(conn,row['id'])
-    if row['method']=='moyasar' and status not in ('paid','test_paid','refunded','expired','canceled') and row['invoice_url'] and row['invoice_url'].startswith('https://'):
+    if row['method']=='moyasar' and status not in ('paid','test_paid','refunded','expired','canceled') and trusted_invoice_url(row['invoice_url']):
         result['payment_url']=row['invoice_url']
     return result
 
