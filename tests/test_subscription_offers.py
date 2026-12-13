@@ -169,7 +169,8 @@ def coverage_lifecycle(c):
 
     def save(ids):
         return c.put(URL, auth=AUTH, params={'revision':base['revision']}, json={
-            **base['offers'], 'plans':[dict(PLAN, city_ids=ids), dict(PLAN, id='all-cities')],
+            **base['offers'], 'plans':[dict(PLAN, city_ids=ids), dict(PLAN, id='all-cities'),
+                                        dict(PLAN, id='monthly-box', cadence='monthly', deliveries=4, city_ids=ids)],
         })
 
     assert save([city_id,city_id]).status_code == 422
@@ -183,8 +184,15 @@ def coverage_lifecycle(c):
     plans = public_plans()
     assert plans[PLAN['id']]['city_ids'] == [city_id]
     assert 'city_ids' not in plans['all-cities']
+    assert plans['monthly-box']['cadence']=='monthly'
+    review=c.get('/api/admin/data',auth=AUTH).json()['launch_review']['subscription_review']
+    assert review['weekly_offers']==2 and review['monthly_offers']==1
+    assert review['inquiry_visible']
+    assert review['active_cities']>=2
     assert c.put(city_url+'/'+city_id, auth=AUTH, json=dict(city, enabled=False)).status_code == 200
     assert set(public_plans()) == {'all-cities'}
+    review=c.get('/api/admin/data',auth=AUTH).json()['launch_review']['subscription_review']
+    assert review['weekly_offers']==1 and review['monthly_offers']==0
     assert c.get(URL, auth=AUTH).json() == result.json()
     assert c.put(city_url+'/'+city_id, auth=AUTH, json=city).status_code == 200
     assert public_plans()[PLAN['id']]['city_ids'] == [city_id]

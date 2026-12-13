@@ -12,7 +12,7 @@ test('settings controller loads once before admin startup and owns its functions
  assert.equal(html.split(src).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
  assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
- assert.ok(html.includes('src="'+src+'?v=catalog-launch-review-1" defer'));
+ assert.ok(html.includes('src="'+src+'?v=subscription-launch-review-1" defer'));
  for(const name of ['drawConfig','previewStorefrontCopy','saveSettings']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-settings.js'),re);
@@ -60,10 +60,12 @@ test('payment readiness explains configuration without pretending provider quali
 test('launch review displays saved counts and does not claim approval',()=>{
  const target={textContent:''};
  const ctx=vm.createContext({$:()=>target});vm.runInContext(read('admin-settings.js'),ctx);
- ctx.drawLaunchReview({saleable_products:2,hidden_enabled_products:1,unpriced_enabled_products:2,out_of_stock_enabled_products:0,enabled_delivery_zones:0,configured_methods:['bank'],delivery_policy_saved:true,returns_policy_saved:false,checkout_gate_open:false,shop_active_saved:false});
+ ctx.drawLaunchReview({saleable_products:2,hidden_enabled_products:1,unpriced_enabled_products:2,out_of_stock_enabled_products:0,enabled_delivery_zones:0,configured_methods:['bank'],delivery_policy_saved:true,returns_policy_saved:false,checkout_gate_open:false,shop_active_saved:false,subscription_review:{weekly_offers:1,monthly_offers:0,active_cities:1,inquiry_visible:true,admin_read:false,enrollment:false,activation:false,collection:false,renewal:false,delivery:false}});
  assert.match(target.textContent,/✓ منتجات متاحة للبيع \(2\)/);
  assert.match(target.textContent,/— مناطق توصيل مفعلة \(0\)/);
  assert.match(target.textContent,/— بوابة استقبال الطلبات/);
+ assert.match(target.textContent,/✓ استفسار الاشتراكات ظاهر للعميل/);
+ assert.match(target.textContent,/— بوابة تسجيل الاشتراك/);
  assert.match(target.textContent,/— لا توجد منتجات مفعلة في أقسام مخفية/);
  assert.match(target.textContent,/✓ لا توجد منتجات مفعلة نفد مخزونها/);
  assert.match(read('admin.html'),/لا تعني اعتماد التشغيل/);

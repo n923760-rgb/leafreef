@@ -805,10 +805,12 @@ def launch_review(conn, cfg, archived, zones):
     """Saved configuration checks only; no claim of operational approval."""
     visible = {r['id'] for r in conn.execute('SELECT id FROM categories WHERE enabled=1') if r['id'] not in archived}
     saleable = hidden = unpriced = out_of_stock = 0
+    subscription_products = []
     for p in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1'):
         if p['cat'] not in visible:
             hidden += 1
             continue
+        subscription_products.append(dict(p))
         options = product_options.read_options(p)
         if not product_options.package_options(p, include_unavailable=True, cfg=options):
             unpriced += 1
@@ -823,7 +825,21 @@ def launch_review(conn, cfg, archived, zones):
         methods.append('bank')
     if cfg['moyasar_active']=='1' and electronic_payment_readiness()=='live_configured':
         methods.append('moyasar')
-    return {'saleable_products':saleable,'hidden_enabled_products':hidden,
+    subscription_cities_active = [z for z in zones if z['enabled'] and not z['district']]
+    offers = subscriptions.public(conn, subscription_products, subscription_cities_active)
+    subscription_plans = offers['plans'] if offers else []
+    subscription_read = DB_BACKEND in ('postgres-preview','postgres-manual') and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ','0')=='1'
+    subscription_write = subscription_read and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE','0')=='1'
+    return {'subscription_review':{'weekly_offers':sum(p['cadence']=='weekly' for p in subscription_plans),
+                                    'monthly_offers':sum(p['cadence']=='monthly' for p in subscription_plans),
+                                    'active_cities':len(subscription_cities_active),
+                                    'inquiry_visible':bool(subscription_plans and ALLOW_CHECKOUT and cfg['shop_active']=='1' and 'whatsapp' in methods),
+                                    'admin_read':subscription_read,'enrollment':subscription_write,
+                                    'activation':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ACTIVATION','0')=='1',
+                                    'collection':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_COLLECTION','0')=='1',
+                                    'renewal':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_RENEWAL','0')=='1',
+                                    'delivery':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_DELIVERY_OPERATIONS','0')=='1'},
+            'saleable_products':saleable,'hidden_enabled_products':hidden,
             'unpriced_enabled_products':unpriced,'out_of_stock_enabled_products':out_of_stock,
             'enabled_delivery_zones':sum(1 for z in zones if z['enabled']),
             'configured_methods':methods,'delivery_policy_saved':bool(cfg.get('storefront_delivery_policy','').strip()),
