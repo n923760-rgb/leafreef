@@ -976,3 +976,16 @@
   font-weight: 700;
 }
 .storePage .subscriptionPlan a.button:not([aria-disabled="true"]) { background: var(--green); color: #fff; }
+
+/* Mobile catalog rail: make horizontal continuation visible and keep the
+   primary add action comfortably tappable without changing catalog order. */
+@media (max-width: 780px) {
+  .storePage .topCategories {
+    padding-inline-end: 18px;
+    scroll-snap-type: inline proximity;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px);
+    mask-image: linear-gradient(to right, transparent 0, #000 18px);
+  }
+  .storePage .categoryChip { scroll-snap-align: start; }
+  .storePage .productsGrid .addBtn { min-height: 46px; }
+}
