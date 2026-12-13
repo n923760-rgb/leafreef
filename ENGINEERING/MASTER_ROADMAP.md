@@ -113,3 +113,18 @@ commercial terms. Work proceeds in reviewed, independently merged slices:
 Each slice must keep the existing catalog, cart, checkout, subscriptions, inventory,
 snapshots, permissions and order history intact, and must be tested with synthetic
 products/categories at 320/390/768/1280 before merge.
+
+
+## Leaf Reef Modern 4.0 — concept review — 2026-12-13
+
+Three radically different interactive concepts are ready for owner selection:
+Editorial Commerce (editorial/magazine), Fresh Minimal (product-first, uncluttered)
+and Market Studio (bento, control-room admin). Each includes storefront and admin
+surfaces, category/search, product configuration, cart, checkout preview and admin
+tabs. Measured at 390/1440 with no horizontal overflow or page errors; Lighthouse
+performance 88–90 and accessibility 94–95 on the concepts (99/100 on the gallery).
+
+Recommended entry: **Fresh Minimal** as the primary surface, with Editorial's large
+photography and Market Studio's task-oriented admin language. No visual direction is
+implemented in the application until the owner selects it. Functional DS3 work can
+continue independently; production data, payments and Hermes V5 remain untouched.
