@@ -989,3 +989,71 @@
   .storePage .categoryChip { scroll-snap-align: start; }
   .storePage .productsGrid .addBtn { min-height: 46px; }
 }
+
+/* LR3-05: concise proof, consistent category discovery, compact commerce cards. */
+.storePage .landingProof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.storePage .landingProof span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 999px;
+  background: #ffffff66;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.storePage .categoryChip .categoryAllIcon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  background: var(--pale);
+}
+.storePage .categoryChip .categoryAllIcon svg { width: 16px; height: 16px; }
+.storePage .categoryChip.active .categoryAllIcon { background: #ffffff24; }
+.storePage .categoryChip:has(.categoryAllIcon) { padding-inline-start: 4px; }
+.storePage .productsGrid .price { font-size: 20px; font-weight: 800; }
+.storePage .productsGrid .addBtn:not(:disabled) {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  min-width: 76px;
+  font-size: 14px;
+}
+.storePage .productsGrid .addBtn:hover:not(:disabled) { background: var(--green2); border-color: var(--green2); }
+
+@media (max-width: 640px) {
+  .storePage .landingHero {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    padding: 10px;
+    column-gap: 10px;
+    row-gap: 6px;
+  }
+  .storePage .landingHero h1 { font-size: 22px; margin-block-end: 2px; }
+  .storePage .landingSubtitle { font-size: 13px; }
+  .storePage .landingProof { gap: 4px; margin-block-start: 6px; }
+  .storePage .landingProof span { min-height: 24px; padding: 2px 7px; font-size: 11px; }
+  .storePage .landingMedia { border-radius: 12px; }
+  .storePage .catalogHeading { margin-block-start: 2px; font-size: 15px; }
+  .storePage .topCategories { padding-block: 8px 9px; }
+  .storePage .productsGrid .product { padding: 10px; gap: 10px; }
+  .storePage .productsGrid .pImage { width: 96px; height: 96px; flex: 0 0 96px; }
+  .storePage .productsGrid .addBtn:not(:disabled) { min-width: 72px; padding-inline: 10px; }
+}
+@media (min-width: 860px) {
+  .storePage .landingHero { grid-template-columns: minmax(0, 1fr) 168px; padding: 16px 20px; column-gap: 24px; }
+  .storePage .landingHero h1 { font-size: 38px; }
+  .storePage .landingMedia { max-height: 168px; }
+  .storePage .productsGrid .pImage { max-width: 168px; }
+}
