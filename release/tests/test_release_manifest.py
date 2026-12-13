@@ -356,3 +356,20 @@ class RedactionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FingerprintRedactionTests(unittest.TestCase):
+    def test_phone_like_digits_only_exempt_in_typed_source_fingerprint(self):
+        from validate_release_manifest import Report, scan_for_secrets
+        digest = 'a' * 54 + '0500000000'
+        report = Report()
+        scan_for_secrets({'source': {'fingerprint': digest}}, report)
+        self.assertTrue(report.ok)
+        for manifest in (
+            {'source': {'fingerprint': '0500000000'}},
+            {'source': {'note': digest}},
+            {'source': {'fingerprint': digest + ' not a hash'}},
+        ):
+            report = Report()
+            scan_for_secrets(manifest, report)
+            self.assertIn('V031', [v['code'] for v in report.violations])
