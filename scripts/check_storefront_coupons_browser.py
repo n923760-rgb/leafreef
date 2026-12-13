@@ -120,6 +120,11 @@ def check_admin_order_lifecycle(page, base, api, order_id):
     expect(page.locator('#orderHistoryDialog')).to_be_visible()
     expect(page.locator('#orderHistoryContent')).to_contain_text('تحصيل يدوي مؤكّد')
     page.locator('#closeOrderHistory').click()
+    page.locator('[data-panel="settings"]').first.click()
+    review=page.locator('#launchReviewSummary')
+    expect(review).to_contain_text('باقات أسبوعية قابلة للعرض')
+    expect(review).to_contain_text('باقات شهرية قابلة للعرض')
+    expect(review).to_contain_text('— بوابة تسجيل الاشتراك')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     events=api.get('/api/admin/orders/'+order_id+'/history').json()['events']
     assert sum(e['event_type']=='manual_collection_verified' for e in events)==1
