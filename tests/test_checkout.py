@@ -300,13 +300,20 @@ def test_review_deadline_is_optional_and_saved_per_order(client):
 def test_admin_payment_check_does_not_release_stock_until_cancel(client,monkeypatch):
     zone=enable(client,method='moyasar')
     client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'options':{'revision':0,'stock':3,'variants':[],'modifiers':[]}})
+    remote={'id':'inv-check','url':'https://checkout.moyasar.com/invoices/inv-check','currency':'SAR','amount':1,'status':'paid'}
     async def provider(method,path,data=None):
-        return {'id':'inv-check','url':'https://checkout.moyasar.com/invoices/inv-check','currency':'SAR','amount':2300,'status':'expired'}
+        return dict(remote)
     monkeypatch.setattr(m,'moyasar_call',provider)
     oid=client.post('/api/checkout',json=order(zone,method='moyasar')).json()['id']
     url='/api/admin/orders/'+oid+'/check-payment'
     assert client.post(url).status_code==401
-    assert client.post(url,auth=AUTH).json()['payment_status']=='expired'
+    mismatch=client.post(url,auth=AUTH).json()
+    assert mismatch['payment_status']=='awaiting_payment'
+    assert 'لا يوجد تأكيد دفع جديد' in mismatch['message']
+    remote.update(amount=2300,status='expired')
+    expired=client.post(url,auth=AUTH).json()
+    assert expired['payment_status']=='expired'
+    assert 'الحالة المسجلة: فاتورة منتهية' in expired['message']
     products=client.get('/api/admin/data',auth=AUTH).json()['products']
     assert next(p for p in products if p['id']=='BAS-ONI-150')['options']['stock']==1
     assert client.put('/api/admin/orders/'+oid,auth=AUTH,json={'fulfilment':'canceled'}).status_code==200
