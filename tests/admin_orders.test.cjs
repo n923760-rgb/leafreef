@@ -20,7 +20,7 @@ test('admin loads order controller once before startup',()=>{
  assert.equal(html.split(order).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(order));
  assert.ok(html.indexOf(order)<html.indexOf('/static/admin.js'));
- assert.match(html,/src="\/static\/admin-orders\.js\?v=payment-review-1" defer/);
+ assert.match(html,/src="\/static\/admin-orders\.js\?v=payment-review-guidance-1" defer/);
  assert.match(html,/id="resetOrderFilters" disabled/);
  assert.doesNotMatch(read('admin.js'),/function (?:drawOrders|saveOrderRow|openOrderHistory)\s*\(/);
 });
@@ -31,4 +31,18 @@ test('order action lifecycle keeps draft controls and replaced rows synchronized
  vm.runInContext('beginOrderAction(row);endOrderAction(row)',c);
  assert.equal(vm.runInContext('orderActionsPending.size',c),0);
  assert.equal(vm.runInContext('JSON.stringify(calls)',c),JSON.stringify([['original',true],['banner',1],['banner',0],['original',false],['replacement',false]]));
+});
+
+test('electronic payment guidance is specific and only shown on open Moyasar orders',()=>{
+ const c=vm.createContext({});vm.runInContext(read('admin-orders.js'),c);
+ const guide=(payment_status,fulfilment_status='new',method='moyasar')=>c.electronicPaymentReviewGuidance({payment_status,fulfilment_status,method});
+ const messages=['payment_setup_failed','expired','canceled','refunded'].map(state=>guide(state));
+ assert.equal(new Set(messages).size,4);
+ assert.ok(messages.every(Boolean));
+ assert.match(guide('payment_setup_failed'),/لا تنشئ طلبًا بديلًا/);
+ for(const state of ['paid','test_paid','awaiting_payment'])assert.equal(guide(state),'');
+ assert.equal(guide('expired','delivered'),'');
+ assert.equal(guide('refunded','canceled'),'');
+ assert.equal(guide('expired','new','bank'),'');
+ assert.match(read('admin-orders.js'),/esc\(electronicPaymentReviewGuidance\(o\)\)/);
 });

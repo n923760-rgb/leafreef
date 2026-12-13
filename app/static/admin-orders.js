@@ -6,6 +6,16 @@ const NEXT_PROGRESS={new:['new','accepted','canceled'],accepted:['accepted','pre
 function electronicPaymentNeedsReview(o){
   return ['new','accepted','preparing','delivering'].includes(o.fulfilment_status)&&['payment_setup_failed','expired','canceled','refunded'].includes(o.payment_status);
 }
+function electronicPaymentReviewGuidance(o){
+  if(o.method!=='moyasar'||!electronicPaymentNeedsReview(o))return '';
+  const guidance={
+    payment_setup_failed:'راجع مزود الدفع للتأكد من نتيجة إنشاء الفاتورة قبل اتخاذ أي إجراء. لا تنشئ طلبًا بديلًا قبل المراجعة.',
+    expired:'انتهت صلاحية الفاتورة. راجع حالة الطلب قبل اتخاذ قرار الإلغاء.',
+    canceled:'أُلغيت الفاتورة لدى مزود الدفع. راجع حالة الطلب قبل إلغائه.',
+    refunded:'سُجّل استرداد الدفع. راجع حالة التجهيز والمخزون قبل إغلاق الطلب.'
+  };
+  return guidance[o.payment_status]||'';
+}
 function orderItemsMarkup(raw){
   let lines;try{lines=JSON.parse(raw);}catch{return '<small class="stockWarning">تعذر قراءة أصناف الطلب؛ راجع بياناته قبل التجهيز.</small>';}
   if(!Array.isArray(lines)||!lines.length)return '<small class="stockWarning">أصناف الطلب غير مكتملة؛ راجع بياناته قبل التجهيز.</small>';
@@ -128,7 +138,7 @@ function drawOrders(){
     <div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p>
     <section><h3>التوصيل والعميل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||'')} — ${esc(o.district)}</p><p>${esc(o.address)}</p>${o.notes?`<p class="orderCustomerNote">ملاحظة العميل: ${esc(o.notes)}</p>`:''}</section>
     <section><h3>أصناف الطلب</h3><div>${orderItemsMarkup(o.items_json)}</div><p class="micro">${o.discount?`الكود ${esc(o.discount.code)} · الخصم ${money(o.discount.discount_halalas+o.discount.shipping_discount_halalas)} ر.س · `:''}التوصيل: ${money(o.shipping)} ر.س · الإجمالي: ${money(o.total)} ر.س</p></section>
-    <section><h3>الدفع</h3><p>${esc(PAYS[o.payment_status]||o.payment_status)}</p>${orderTransferMarkup(o.transfer_account_json)}${check}${orderNeedsReview(o)?'<p class="micro">راجع الدفع؛ الحجز لم يُحرّر.</p>':''}${o.review_due_at?`<p class="micro">موعد المراجعة: ${esc(new Date(o.review_due_at).toLocaleString('ar-SA'))}</p>`:''}</section>
+    <section><h3>الدفع</h3><p>${esc(PAYS[o.payment_status]||o.payment_status)}</p>${orderTransferMarkup(o.transfer_account_json)}${check}${electronicPaymentReviewGuidance(o)?`<p class="micro stockWarning">${esc(electronicPaymentReviewGuidance(o))}</p>`:orderNeedsReview(o)?'<p class="micro">راجع الدفع؛ الحجز لم يُحرّر.</p>':''}${o.review_due_at?`<p class="micro">موعد المراجعة: ${esc(new Date(o.review_due_at).toLocaleString('ar-SA'))}</p>`:''}</section>
     <section><h3>تحديث الطلب</h3><label>حالة التجهيز<select class="fulfilment" aria-label="حالة تجهيز الطلب ${esc(o.id)}">${options}</select></label><input class="orderNote" aria-label="ملاحظة الطلب ${esc(o.id)}" maxlength="250" placeholder="ملاحظة للتجهيز أو التحصيل" value="${esc(orderNoteValue(o.id))}" ${!open?'disabled':''}><div class="orderButtons"><button type="button" class="button primary orderSave" ${!open?'disabled':''}>حفظ التحديث</button>${o.method==='moyasar'&&o.invoice_id?'<button type="button" class="button outline checkOrderPayment">فحص الدفع</button>':''}<button class="button outline orderHistory" type="button">سجل الطلب</button></div></section></div></details></td></tr>`;
   }).join(''):'<tr><td>لا توجد طلبات مطابقة.</td></tr>';
   document.querySelectorAll('#ordersRows tr[data-oid]').forEach(tr=>{if(orderActionsPending.has(tr.dataset.oid))setOrderBusy(tr,true);});updateOrderDraftBanner();
