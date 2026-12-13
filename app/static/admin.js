@@ -181,7 +181,7 @@ $('ordersRows').addEventListener('click',async e=>{
   const tr=e.target.closest('tr[data-oid]');if(!tr)return;
   if(orderActionsPending.has(tr.dataset.oid))return;
   try{
-    if(e.target.closest('.checkOrderPayment')){orderActionsPending.add(tr.dataset.oid);setOrderBusy(tr,true);try{const result=await call('/api/admin/orders/'+encodeURIComponent(tr.dataset.oid)+'/check-payment','POST');await refreshAfterSave(result.message);}finally{orderActionsPending.delete(tr.dataset.oid);setOrderBusy(tr,false);document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row.dataset.oid===tr.dataset.oid)setOrderBusy(row,false);});}return;}
+    if(e.target.closest('.checkOrderPayment')){await checkOrderPayment(tr);return;}
     if(e.target.closest('.confirmManualCollection')){await confirmManualCollection(tr);return;}
     if(e.target.closest('.completeManualOrder')){await finishManualOrder(tr);return;}
     if(e.target.closest('.cancelManualOrder')){await finishManualOrder(tr,true);return;}
