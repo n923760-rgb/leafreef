@@ -193,6 +193,9 @@ def coverage_lifecycle(c):
     assert set(public_plans()) == {'all-cities'}
     review=c.get('/api/admin/data',auth=AUTH).json()['launch_review']['subscription_review']
     assert review['weekly_offers']==1 and review['monthly_offers']==0
+    with m.db() as conn:
+        conn.execute("UPDATE zones SET enabled=0 WHERE district=''" )
+    assert not c.get('/api/admin/data',auth=AUTH).json()['launch_review']['subscription_review']['inquiry_visible']
     assert c.get(URL, auth=AUTH).json() == result.json()
     assert c.put(city_url+'/'+city_id, auth=AUTH, json=city).status_code == 200
     assert public_plans()[PLAN['id']]['city_ids'] == [city_id]
