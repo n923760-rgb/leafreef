@@ -21,6 +21,11 @@ Arabic RTL mobile-first. Preserve existing data, identifiers, snapshots, audit, 
 | LR3-07 | Engineering | inspect duplication and CSS cascade, route extraction by domain with unchanged API/auth, shared UI, media optimization, documentation index; incremental PRs, no blanket rewrite | PLANNED |
 | LR3-08 | Commercial readiness | owner-approved offers, actual cost/margin review, pilot subscribers, verified manual collection and delivery operations, no auto renewal/payment | PLANNED |
 | LR3-09 | Release | full Python/Node/native PG/browser qualification, exact image vulnerability scan, verified backup/restore, isolated staging, owner-approved rollout and feature gates, post-deploy smoke and rollback | BLOCKED until prior gates |
+| LR3-10 | Full admin commerce control | products, categories, packages, preparation, stock, offers/boxes, subscriptions, banners, section order, theme, delivery/payment/notification settings; draft/preview/publish/restore | research PASS; partial gaps named in admin audit |
+| LR3-11 | Benchmark and original UX | 10–15 live references, captured notes/screenshots, three original prototypes, recommended hybrid | research and prototypes PASS locally |
+| LR3-12 | Storefront composer | composable homepage sections, draft/preview/publish/restore, audit history, no hardcoded commercial content | PLANNED |
+| LR3-13 | Delivery and commercial controls | cut-off, lead time, delivery windows, payment/notification readiness, owner-facing settings | PLANNED |
+| LR3-14 | Option and box inventory | optional preparation capacity, box composition, reservations, audit/replay | PLANNED |
 ## Test matrix
 320/390/768/1280 CSS px, RTL, keyboard/focus, touch 44px, no horizontal overflow; real API browser tests alongside synthetic fixtures. Test successful save, invalid/missing fields, weekly limit, no enabled plan, stale revision, failed request and retry, disabled/unavailable products, preservation of existing offers, auth/CSRF. Test enrollment/activation/renewal/collection/status/delivery in disposable PG17; no production test records. Performance targets LCP <=2.5s, CLS <=0.1, INP <=200ms measured where supported; distinguish lab and field. No skipped check counted PASS.
 ## Risks and operating rules
@@ -65,3 +70,21 @@ Visual review found a tall hero, inconsistent category marks, a redundant sort l
 
 ## LR3-06 repeat-order checkpoint — 2026-12-13
 Order tracking now offers explicit repeat-order reconstruction. Current catalog prices and stock are revalidated; missing or reduced lines are shown, confirmation is required before basket replacement, and no order, payment or charge is created. 654 Python passed/112 skipped/81 subtests; 274 Node passed; full browser suite PASS including the repeat dialog at 320/390/768/1280. Production, payment and stored order data unchanged.
+
+
+## Owner mandate — 2026-12-13
+
+The owner adopted a permanent requirement for full admin control of products,
+categories, weights, preparation, stock per package/choice, offers/boxes,
+subscriptions, banners, homepage content and ordering, appearance, delivery and
+commercial settings. Draft, preview, publish and restore are required for editable
+design/content. Commercial data must not be hardcoded when it can be administered.
+
+The permanent benchmark method (10–15 real stores, desktop/mobile screenshots,
+concrete strengths/weaknesses, three original RTL prototypes, browser/Lighthouse
+validation) is recorded in `product-engineering-standard` and applied in
+`LEAFREEF-BENCHMARK-2026-12-13.md`, `LEAFREEF-DESIGN-DIRECTIONS-2026-12-13.md`,
+and `LEAFREEF-ADMIN-CONTROL-AUDIT-2026-12-13.md`. The recommended first
+implementation is the A+B hybrid: market-first discovery with a preparation
+composer, and the weekly box as an optional retention path after commercial terms
+are approved.
