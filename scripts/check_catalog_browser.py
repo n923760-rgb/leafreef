@@ -535,6 +535,39 @@ def check_banner_collection(browser, base, catalog):
     print('PASS: banner responsive collection, RTL order, CTA alignment and missing-image collapse')
 
 
+def check_mobile_catalog_affordance(browser, base, catalog):
+    """Verify the mobile category rail communicates horizontal continuation and
+    the catalog add action keeps a comfortable touch target."""
+    product = dict(id='affordance', cat='a', name='خضار طازجة', enabled=True,
+                   unit='جم', weight=250, price_halalas=500, image=None)
+    preview = {**catalog, 'shop_active': True, 'contact_url': '',
+               'categories': [{'id': key, 'name': name} for key, name in
+                              (('a', 'أساسيات الطبخ اليومية'), ('b', 'خضار مقطعة ومجهزة'),
+                               ('c', 'فواكه موسمية طازجة'), ('d', 'تجهيزات الأسبوع'),
+                               ('e', 'بوكسات العائلة'), ('f', 'عروض المتجر'))],
+               'products': [dict(product, id='affordance-'+key, cat=key) for key in ('a','b','c','d','e','f')]}
+    page = browser.new_page(viewport={'width': 390, 'height': 760}, reduced_motion='reduce')
+    try:
+        page.route('**/api/catalog', lambda route: route.fulfill(json=preview))
+        page.goto(base)
+        expect(page.locator('#productsGrid .product')).to_have_count(6)
+        rail = page.locator('#categories')
+        assert rail.evaluate('el=>el.scrollWidth>el.clientWidth'), 'mobile category rail should scroll'
+        mask = rail.evaluate("el=>{const s=getComputedStyle(el);return s.maskImage||s.webkitMaskImage||'none'}")
+        assert mask != 'none' and 'to right' in mask, 'missing RTL continuation affordance'
+        assert rail.evaluate("el=>getComputedStyle(el).direction==='rtl'"), 'category rail must remain RTL'
+        last = page.locator('#categories [data-category]').last
+        last.scroll_into_view_if_needed()
+        box = last.bounding_box()
+        assert box and box['x'] >= -1 and box['x'] + box['width'] <= page.viewport_size['width'] + 1, 'last category clipped after scroll'
+        add = page.locator('#productsGrid .addBtn').first
+        add_box = add.bounding_box()
+        assert add_box['height'] >= 44 and add_box['width'] >= 44, 'add action below touch target'
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    finally:
+        page.close()
+    print('PASS: mobile category rail continuation and add touch target')
+
 def record_catalog_preview(browser, base, catalog):
     """Capture the shop with repository product photographs and sample prices."""
     seed = json.loads(Path('app/seed.json').read_text(encoding='utf-8'))
@@ -1089,6 +1122,7 @@ def main():
                     check_catalog_retry(browser, base, api.get('/api/catalog').json())
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
                     check_storefront_design_system(browser, base, api.get('/api/catalog').json())
+                    check_mobile_catalog_affordance(browser, base, api.get('/api/catalog').json())
                     check_product_cards(browser, base, api.get('/api/catalog').json())
                     check_basket_layout(browser, base, api.get('/api/catalog').json())
                     check_banner_collection(browser, base, api.get('/api/catalog').json())
