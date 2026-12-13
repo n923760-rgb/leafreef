@@ -24,7 +24,7 @@ landing page, which the first terminology pass left unchanged.
 ## Evidence
 
 - `node --check` on all changed scripts: PASS; `py_compile` on both changed APIs: PASS.
-- `node --test tests/*.test.cjs`: **272/272 PASS**.
+- `python -m pytest -q` (with the project test extras): **649 passed, 112 skipped, 81 subtests passed** on the current rebased head.
 - Browser-QA harnesses (`scripts/check_catalog_browser.py` and
   `scripts/qa_subscription_customer_ui.cjs`) assert the same period label; both
   changed with the migration.
