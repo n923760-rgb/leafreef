@@ -7,6 +7,9 @@ function drawLaunchReview(review){
   if(!review){target.textContent='تعذر تحميل مراجعة الإعدادات المحفوظة.';return;}
   const checks=[
     ['منتجات متاحة للبيع',review.saleable_products>0,` (${review.saleable_products})`],
+    ['لا توجد منتجات مفعلة في أقسام مخفية',review.hidden_enabled_products===0,` (${review.hidden_enabled_products??'—'})`],
+    ['لا توجد منتجات مفعلة بلا سعر معتمد أو خيار صالح',review.unpriced_enabled_products===0,` (${review.unpriced_enabled_products??'—'})`],
+    ['لا توجد منتجات مفعلة نفد مخزونها',review.out_of_stock_enabled_products===0,` (${review.out_of_stock_enabled_products??'—'})`],
     ['مناطق توصيل مفعلة',review.enabled_delivery_zones>0,` (${review.enabled_delivery_zones})`],
     ['طريقة طلب أو دفع مهيأة',review.configured_methods.length>0,''],
     ['سياسة التوصيل محفوظة',review.delivery_policy_saved,''],
