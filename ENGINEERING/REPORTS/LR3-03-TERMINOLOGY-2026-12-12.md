@@ -38,15 +38,15 @@ landing page, which the first terminology pass left unchanged.
 
 ## State
 
-Rebased onto current `main` `3f7f2d74982f6b3cb5498475de2c210b7f0e5acd`.
+Rebased onto current `main` `60127718f079b4e0f3ff692361cd470116e3ed90`.
 No LR3-03 terminology change was already merged on main; the branch contains
 only the LR3-03 commits plus the rebased evidence commits.
 
 Local branch `feat/lr3-03-subscriber-terminology`, code head
-`ab4a0c43a6a3d77ef5817ff69508dd56478bf7d6`; evidence commit contains this
-report. Base `3f7f2d74982f6b3cb5498475de2c210b7f0e5acd`. Full Python suite:
-649 passed, 112 skipped, 81 subtests passed; independent Codex review APPROVE;
-bundle generated from the exact head and verified after packing.
+`fedbef73588a3d381db762efb0074e6f3c6b47a5`; evidence commit contains this
+report. Base `60127718f079b4e0f3ff692361cd470116e3ed90`. Full Python suite:
+649 passed, 112 skipped, 81 subtests passed; bundle generated from the exact head
+and verified after packing.
 The earlier exact review was for the pre-rebase head and is not reused as a
 signed review for this head.
 
