@@ -217,14 +217,14 @@ class EvidenceTests(unittest.TestCase):
         from ci.sanitize_junit import sanitize_file
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp); name = 'native-results.xml'
-            for count, fails, skips in ((73,0,0),(75,0,0),(74,1,0),(74,0,1),(74,0,0)):
+            for count, fails, skips in ((74,0,0),(76,0,0),(78,0,0),(77,1,0),(77,0,1),(77,0,0)):
                 support.junit(folder/name,'native-postgres',count,failures=fails,skipped=skips)
                 sanitize_file(folder/name, folder)
-                if count != 74 or fails or skips:
+                if count != 77 or fails or skips:
                     with self.assertRaises(ValueError):
                         eb.read_results(folder,(name,),require_green=True)
                 else:
-                    self.assertEqual(eb.read_results(folder,(name,),require_green=True)[0]['cases'],74)
+                    self.assertEqual(eb.read_results(folder,(name,),require_green=True)[0]['cases'],77)
 
     def test_raw_unsanitized_junit_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
