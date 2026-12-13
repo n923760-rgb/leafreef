@@ -20,7 +20,7 @@ test('admin loads order controller once before startup',()=>{
  assert.equal(html.split(order).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(order));
  assert.ok(html.indexOf(order)<html.indexOf('/static/admin.js'));
- assert.match(html,/src="\/static\/admin-orders\.js\?v=payment-review-guidance-1" defer/);
+ assert.match(html,/src="\/static\/admin-orders\.js\?v=payment-check-lifecycle-1" defer/);
  assert.match(html,/id="resetOrderFilters" disabled/);
  assert.doesNotMatch(read('admin.js'),/function (?:drawOrders|saveOrderRow|openOrderHistory)\s*\(/);
 });
@@ -45,4 +45,16 @@ test('electronic payment guidance is specific and only shown on open Moyasar ord
  assert.equal(guide('refunded','canceled'),'');
  assert.equal(guide('expired','new','bank'),'');
  assert.match(read('admin-orders.js'),/esc\(electronicPaymentReviewGuidance\(o\)\)/);
+});
+
+test('payment check blocks duplicate requests and restores action state on failure',async()=>{
+ const c=vm.createContext({});vm.runInContext(read('admin-orders.js'),c);
+ vm.runInContext("const tr={dataset:{oid:'order-a'}};const calls=[];let rejectCheck;const document={querySelectorAll:()=>[]};setOrderBusy=(r,b)=>calls.push(b);updateOrderDraftBanner=()=>calls.push('banner');const call=()=>new Promise((resolve,reject)=>{calls.push('request');rejectCheck=reject;});",c);
+ const pending=vm.runInContext('checkOrderPayment(tr)',c);
+ await vm.runInContext('checkOrderPayment(tr)',c);
+ assert.equal(vm.runInContext('orderActionsPending.size',c),1);
+ vm.runInContext("rejectCheck(Error('unavailable'))",c);
+ await assert.rejects(pending,/unavailable/);
+ assert.equal(vm.runInContext('orderActionsPending.size',c),0);
+ assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls)',c)),[true,'banner','request','banner',false]);
 });

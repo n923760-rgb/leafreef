@@ -64,6 +64,15 @@ function endOrderAction(tr){
   orderActionsPending.delete(id);updateOrderDraftBanner();setOrderBusy(tr,false);
   document.querySelectorAll('#ordersRows tr[data-oid]').forEach(row=>{if(row!==tr&&row.dataset.oid===id)setOrderBusy(row,false);});
 }
+async function checkOrderPayment(tr){
+  const id=tr.dataset.oid;
+  if(orderActionsPending.has(id))return;
+  beginOrderAction(tr);
+  try{
+    const result=await call('/api/admin/orders/'+encodeURIComponent(id)+'/check-payment','POST');
+    await refreshAfterSave(result.message);
+  }finally{endOrderAction(tr);}
+}
 async function saveOrderRow(tr){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
   const verify_bank_transfer=!!tr.querySelector('.bankVerified')?.checked;
