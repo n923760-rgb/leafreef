@@ -158,3 +158,39 @@ class SubscriptionEnrollmentTests(unittest.TestCase):
             self.assertEqual(response.status_code,200)
             self.assertEqual(client.post(base+"/accept",json=accepted,headers=headers).json(),response.json())
             self.assertEqual(client.post(base+"/accept",json={**accepted,"accepted":False},headers=headers).status_code,422)
+
+
+    def test_monthly_enrollment_activation_collection_delivery_and_renewal(self):
+        from app.subscription_activation import activate_first_cycle
+        from app.subscription_collection import record_collection
+        from app.subscription_delivery_operations import advance_delivery
+        from app.subscription_renewal import renewal_preview, renew_cycle
+
+        offer = subscriptions.read(self.conn)['offers']
+        offer['plans'][0].update(cadence='monthly', deliveries=2)
+        config_documents.write_items(self.conn, subscriptions.KEY, [subscriptions.Offers.model_validate(offer).model_dump()])
+        revision = subscriptions.read(self.conn)['revision']
+        request = request_for(revision, anchor='2027-01-31')
+        quote = self.quote(request)
+        self.assertEqual(quote['total_halalas'], 7000)
+        contract = self.accept(acceptance_for(request, quote))
+        address = {'city_id':'abha','address':'Synthetic destination'}
+        dates = [date(2027,1,31), date(2027,2,27)]
+        # Portable sequential SQL test; advisory locks remain native-PG-only.
+        cycle = activate_first_cycle(self.cursor, contract, dates, address, confirmed=True, today=TODAY)
+        self.assertEqual(activate_first_cycle(self.cursor, contract, dates, address, confirmed=True, today=TODAY), cycle)
+        payment = record_collection(self.cursor, cycle, 'receipt1', 7000, receipt_verified=True)
+        self.assertEqual(record_collection(self.cursor, cycle, 'receipt1', 7000, receipt_verified=True), payment)
+        with self.assertRaises(ValueError):
+            record_collection(self.cursor, cycle, 'receipt2', 1, receipt_verified=True)
+        delivery = self.conn.execute('SELECT id FROM subscription_deliveries WHERE cycle_id=? ORDER BY delivery_date',(cycle,)).fetchone()[0]
+        for old,new in [('scheduled','preparing'),('preparing','delivering'),('delivering','delivered')]:
+            self.assertEqual(advance_delivery(self.cursor,contract,cycle,delivery,old,new,confirmed=True),new)
+            self.assertEqual(advance_delivery(self.cursor,contract,cycle,delivery,old,new,confirmed=True),new)
+        preview = renewal_preview(self.cursor, contract, today=TODAY)
+        self.assertEqual((preview['start_date'],preview['end_date'],preview['due_halalas']),('2027-02-28','2027-03-31',7000))
+        next_dates = [date(2027,2,28),date(2027,3,30)]
+        renewed = renew_cycle(self.cursor,contract,1,next_dates,address,confirmed=True,today=TODAY)
+        self.assertNotEqual(renewed,cycle)
+        self.assertEqual(renew_cycle(self.cursor,contract,1,next_dates,address,confirmed=True,today=TODAY),renewed)
+        self.assertEqual((self.count('contracts'),self.count('cycles'),self.count('deliveries'),self.count('payments')),(1,2,4,1))
