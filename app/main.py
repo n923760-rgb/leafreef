@@ -619,7 +619,7 @@ async def checkout(request: Request, order: Checkout):
             if previous:
                 if not hmac.compare_digest(previous['fingerprint'],fingerprint):raise HTTPException(409,'محاولة الطلب مرتبطة ببيانات مختلفة؛ راجع الطلب')
                 saved=conn.execute('SELECT * FROM orders WHERE id=?',(previous['order_id'],)).fetchone()
-                if saved['method']=='moyasar' and not trusted_invoice_url(saved['invoice_url']):
+                if saved['method']=='moyasar' and (not valid_invoice_id(saved['invoice_id']) or not trusted_invoice_url(saved['invoice_url'])):
                     raise HTTPException(409,'الطلب مسجّل ونتيجة تجهيز الدفع تحتاج مراجعة؛ لا تنشئ طلبًا جديدًا، تواصل مع المتجر')
                 return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
                         'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' else None,
@@ -674,7 +674,7 @@ async def checkout(request: Request, order: Checkout):
             raise
         invoice_id=invoice.get('id') if isinstance(invoice,dict) else None
         payment_url=invoice.get('url') if isinstance(invoice,dict) else None
-        if not isinstance(invoice_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',invoice_id) or not trusted_invoice_url(payment_url):
+        if not valid_invoice_id(invoice_id) or not trusted_invoice_url(payment_url):
             # Fail safely rather than redirect to an untrusted URL.
             with db() as conn:
                 database.begin_write(conn)
@@ -689,6 +689,10 @@ async def checkout(request: Request, order: Checkout):
             'whatsapp':cfg['whatsapp'] if order.method=='whatsapp' else None}
 
 
+def valid_invoice_id(value):
+    return isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', value) is not None
+
+
 def trusted_invoice_url(value):
     """Only allow the payment provider's HTTPS invoice host."""
     if not isinstance(value, str) or any(c.isspace() or ord(c) < 32 for c in value) or '\\' in value:
@@ -701,7 +705,7 @@ def trusted_invoice_url(value):
 
 
 async def reconcile_invoice(row):
-    if not row['invoice_id']: return row['payment_status']
+    if not valid_invoice_id(row['invoice_id']): return row['payment_status']
     invoice = await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
     # Never trust browser return URLs or callback bodies as payment evidence.
     if not (isinstance(invoice,dict) and invoice.get('id') == row['invoice_id'] and invoice.get('currency') == 'SAR'
@@ -758,7 +762,7 @@ async def public_order(oid: str, token: str):
     with db() as conn:
         result['whatsapp_url']=order_whatsapp_url(config(conn), row['id'])
         result['discount']=coupons.order_discount(conn,row['id'])
-    if row['method']=='moyasar' and status not in ('paid','test_paid','refunded','expired','canceled') and trusted_invoice_url(row['invoice_url']):
+    if row['method']=='moyasar' and status not in ('paid','test_paid','refunded','expired','canceled') and valid_invoice_id(row['invoice_id']) and trusted_invoice_url(row['invoice_url']):
         result['payment_url']=row['invoice_url']
     return result
 
@@ -769,7 +773,7 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
         row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
     if not row:raise HTTPException(404)
     if row['method']!='moyasar':raise HTTPException(400,'التحويل اليدوي يحتاج مراجعة حساب المنشأة')
-    if not row['invoice_id']:raise HTTPException(409,'لا توجد فاتورة مرتبطة يمكن فحصها؛ راجع مزود الدفع قبل الإلغاء')
+    if not valid_invoice_id(row['invoice_id']):raise HTTPException(409,'لا توجد فاتورة مرتبطة يمكن فحصها؛ راجع مزود الدفع قبل الإلغاء')
     status=await reconcile_invoice(row)
     labels = {
         'awaiting_payment': 'بانتظار الدفع؛ لا يوجد تأكيد دفع جديد',
