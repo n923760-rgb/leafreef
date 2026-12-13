@@ -85,6 +85,52 @@ def expect_saved_package(order, quantity, unit_price):
     assert [m['id'] for m in item['modifiers']] == [PREPARATION_ID]
 
 
+def check_admin_order_lifecycle(page, base, api, order_id):
+    page.set_viewport_size({'width':390,'height':850})
+    page.goto(base+'/admin')
+    page.locator('[data-panel="orders"]').first.click()
+    row=page.locator(f'#ordersRows tr[data-oid="{order_id}"]')
+    expect(row).to_be_visible()
+    def open_details():
+        if not row.locator('.orderCard').evaluate('e=>e.open'):
+            row.locator('.orderCard > summary').click()
+    def saved_order():
+        return next(o for o in api.get('/api/admin/data').json()['orders'] if o['id']==order_id)
+    open_details()
+    expect(row.locator('.statusPill')).to_have_text('لم يُؤكد التحصيل')
+    page.once('dialog',lambda dialog:dialog.accept())
+    with page.expect_response(lambda r:r.url.endswith('/'+order_id+'/complete-manual') and r.request.method=='POST') as completed:
+        row.locator('.completeManualOrder').click()
+    assert completed.value.ok
+    expect(row.locator('.completeManualOrder')).to_have_count(0)
+    saved=saved_order()
+    assert saved['fulfilment_status']=='delivered' and saved['payment_status']=='awaiting_confirmation'
+    open_details()
+    row.locator('.manualCollectionDetails > summary').click()
+    row.locator('.collectionNote').fill('تحقق من استلام كامل المبلغ في الاختبار')
+    page.once('dialog',lambda dialog:dialog.accept())
+    with page.expect_response(lambda r:r.url.endswith('/'+order_id+'/confirm-collection') and r.request.method=='POST') as collected:
+        row.locator('.confirmManualCollection').click()
+    assert collected.value.ok
+    expect(row.locator('.statusPill')).to_have_text('مدفوع')
+    saved=saved_order()
+    assert saved['fulfilment_status']=='delivered' and saved['payment_status']=='paid'
+    open_details()
+    row.locator('.orderHistory').click()
+    expect(page.locator('#orderHistoryDialog')).to_be_visible()
+    expect(page.locator('#orderHistoryContent')).to_contain_text('تحصيل يدوي مؤكّد')
+    page.locator('#closeOrderHistory').click()
+    page.locator('[data-panel="settings"]').first.click()
+    review=page.locator('#launchReviewSummary')
+    expect(review).to_contain_text('باقات أسبوعية قابلة للعرض')
+    expect(review).to_contain_text('باقات شهرية قابلة للعرض')
+    expect(review).to_contain_text('— بوابة تسجيل الاشتراك')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    events=api.get('/api/admin/orders/'+order_id+'/history').json()['events']
+    assert sum(e['event_type']=='manual_collection_verified' for e in events)==1
+    print('PASS: admin mobile completion, separate verified collection and audit history')
+
+
 def check_subscription_inquiry(page, base, api, zones):
     url='/api/admin/subscription-offers'
     saved=api.get(url).json()
@@ -433,6 +479,8 @@ def main(webkit=False):
                     assert not errors,errors
                     check_desktop_journey(browser, base, api, zones[0])
                     check_subscription_inquiry(store, base, api, zones)
+                    check_admin_order_lifecycle(page, base, api, orders[0]['id'])
+                    assert not errors,errors
                     browser.close()
             print('PASS: landing and admin at 320/390/768/1280, real coupon creation, invalid code, city and quantity requotes, free shipping, removal, discounted order and tracking')
         finally:
