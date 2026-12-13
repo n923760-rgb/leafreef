@@ -379,3 +379,19 @@ details[open]>.optionSummary .optionChevron{transform:rotate(180deg)}
   html:has(body.adminPage){scroll-padding-block-end:calc(96px + env(safe-area-inset-bottom));}
 }
 .adminPage .adminPanel h2:focus-visible{outline:2px solid var(--green);outline-offset:4px;}
+
+/* Task-first admin home: metric cards are real controls, and the fixed mobile
+   navigation cannot cover the final action card. */
+.adminPage .metricCard{
+  width:100%;
+  font:inherit;
+  cursor:pointer;
+  min-block-size:44px;
+}
+.adminPage .metricCard:focus-visible{
+  outline:2px solid var(--green);
+  outline-offset:2px;
+}
+@media(max-width:780px){
+  .adminPage{padding-bottom:calc(118px + env(safe-area-inset-bottom));}
+}
