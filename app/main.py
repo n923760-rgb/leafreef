@@ -804,8 +804,18 @@ def electronic_payment_readiness():
 def launch_review(conn, cfg, archived, zones):
     """Saved configuration checks only; no claim of operational approval."""
     visible = {r['id'] for r in conn.execute('SELECT id FROM categories WHERE enabled=1') if r['id'] not in archived}
-    saleable = sum(1 for p in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1')
-                   if p['cat'] in visible and product_options.package_options(p))
+    saleable = hidden = unpriced = out_of_stock = 0
+    for p in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1'):
+        if p['cat'] not in visible:
+            hidden += 1
+            continue
+        options = product_options.read_options(p)
+        if not product_options.package_options(p, include_unavailable=True, cfg=options):
+            unpriced += 1
+        elif not product_options.package_options(p, cfg=options):
+            out_of_stock += 1
+        else:
+            saleable += 1
     methods = []
     if cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']):
         methods.append('whatsapp')
@@ -813,7 +823,9 @@ def launch_review(conn, cfg, archived, zones):
         methods.append('bank')
     if cfg['moyasar_active']=='1' and electronic_payment_readiness()=='live_configured':
         methods.append('moyasar')
-    return {'saleable_products':saleable,'enabled_delivery_zones':sum(1 for z in zones if z['enabled']),
+    return {'saleable_products':saleable,'hidden_enabled_products':hidden,
+            'unpriced_enabled_products':unpriced,'out_of_stock_enabled_products':out_of_stock,
+            'enabled_delivery_zones':sum(1 for z in zones if z['enabled']),
             'configured_methods':methods,'delivery_policy_saved':bool(cfg.get('storefront_delivery_policy','').strip()),
             'returns_policy_saved':bool(cfg.get('storefront_returns_policy','').strip()),
             'checkout_gate_open':ALLOW_CHECKOUT,'shop_active_saved':cfg['shop_active']=='1'}
