@@ -12,7 +12,7 @@ test('settings controller loads once before admin startup and owns its functions
  assert.equal(html.split(src).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
  assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
- assert.ok(html.includes('src="'+src+'?v=payment-readiness-1" defer'));
+ assert.ok(html.includes('src="'+src+'?v=launch-review-1" defer'));
  for(const name of ['drawConfig','previewStorefrontCopy','saveSettings']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-settings.js'),re);
@@ -55,4 +55,15 @@ test('payment readiness explains configuration without pretending provider quali
  $('cfg-moyasar_active').checked=true;draw('manual_backend');assert.equal($('cfg-moyasar_active').disabled,false);
  $('cfg-moyasar_active').checked=false;draw('test_configured');assert.equal($('cfg-moyasar_active').disabled,false);assert.match($('paymentReadinessNote').textContent,/لا تعني/);
  draw(undefined);assert.equal($('cfg-moyasar_active').disabled,true);
+});
+
+test('launch review displays saved counts and does not claim approval',()=>{
+ const target={textContent:''};
+ const ctx=vm.createContext({$:()=>target});vm.runInContext(read('admin-settings.js'),ctx);
+ ctx.drawLaunchReview({saleable_products:2,enabled_delivery_zones:0,configured_methods:['bank'],delivery_policy_saved:true,returns_policy_saved:false,checkout_gate_open:false,shop_active_saved:false});
+ assert.match(target.textContent,/✓ منتجات متاحة للبيع \(2\)/);
+ assert.match(target.textContent,/— مناطق توصيل مفعلة \(0\)/);
+ assert.match(target.textContent,/— بوابة استقبال الطلبات/);
+ assert.match(read('admin.html'),/لا تعني اعتماد التشغيل/);
+ ctx.drawLaunchReview(null);assert.match(target.textContent,/تعذر/);
 });
