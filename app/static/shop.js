@@ -542,14 +542,18 @@ async function init(retrying = false) {
       renderBanners(catalog.banners, $('storeBanners'), populated);
     }
     const copy = catalog.storefront || {};
-    $('storeHeadline').textContent = copy.headline || 'خضار مقطّعة، جاهزة للطبخ';
-    $('storeSubtitle').textContent = copy.subtitle || 'وفّر وقت التقطيع.';
+    const managedCopy = copy.copy || {};
+    const eyebrow = String(managedCopy.eyebrow || '').trim();
+    $('storeEyebrow').textContent = eyebrow;
+    $('storeEyebrow').hidden = !eyebrow;
+    $('storeHeadline').textContent = managedCopy.headline || copy.headline || 'خضار مقطّعة، جاهزة للطبخ';
+    $('storeSubtitle').textContent = managedCopy.subtitle || copy.subtitle || 'وفّر وقت التقطيع.';
     const proof = Array.isArray(copy.proof) ? copy.proof.filter(label => typeof label === 'string' && label.trim()).slice(0, 2) : [];
     $('storefrontProof').hidden = !proof.length;
     $('storefrontProofFirst').textContent = proof[0] || '';
     $('storefrontProofSecond').textContent = proof[1] || '';
     $('storefrontProofSecond').hidden = !proof[1];
-    $('storeFootnote').textContent = copy.footnote || 'الصور توضيحية · تعليمات الحفظ على العبوة';
+    $('storeFootnote').textContent = managedCopy.footnote || copy.footnote || 'الصور توضيحية · تعليمات الحفظ على العبوة';
     $('storePromoTitle').textContent = copy.promo_title || '';
     $('storePromoText').textContent = copy.promo_text || '';
     $('storePromoText').hidden = !copy.promo_text;

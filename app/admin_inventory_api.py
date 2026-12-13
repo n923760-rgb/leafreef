@@ -44,6 +44,13 @@ class AppearanceProofEdit(BaseModel):
     second: str = Field(default='', max_length=60)
 
 
+class AppearanceCopyEdit(BaseModel):
+    eyebrow: str = Field(default='', max_length=40)
+    headline: str = Field(default='', max_length=80)
+    subtitle: str = Field(default='', max_length=100)
+    footnote: str = Field(default='', max_length=160)
+
+
 def make_inventory_router(db, auth):
     router = APIRouter(dependencies=[Depends(auth)])
 
@@ -57,6 +64,18 @@ def make_inventory_router(db, auth):
             before = dict(doc['hero'])
             doc['hero']['proof'] = {'first': first, 'second': second}
             _audit(conn, 'appearance_proof_updated', 'hero', before, doc['hero'])
+            return storefront_appearance.save(conn, doc)
+
+    @router.put('/api/admin/appearance/copy')
+    def update_appearance_copy(edit: AppearanceCopyEdit, revision: str):
+        values = {key: getattr(edit, key).strip()
+                  for key in ('eyebrow', 'headline', 'subtitle', 'footnote')}
+        with db() as conn:
+            database.begin_write(conn)
+            doc = storefront_appearance.checked(conn, revision)
+            before = dict(doc['hero'])
+            doc['hero']['copy'] = values
+            _audit(conn, 'appearance_copy_updated', 'hero', before, doc['hero'])
             return storefront_appearance.save(conn, doc)
 
     @router.post('/api/admin/products/{product_id}/stock-adjustment')

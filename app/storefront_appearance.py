@@ -10,7 +10,7 @@ KEY = 'storefront_appearance_v1'
 Slot = Literal['desktop', 'mobile', 'journey-1', 'journey-2', 'journey-3', 'journey-4']
 JOURNEY_SLOTS = ('journey-1', 'journey-2', 'journey-3', 'journey-4')
 HERO_SLOTS = ('desktop', 'mobile')
-DRAFT_FIELDS = ('hidden_sections', 'sections', 'reading_size', 'palette', 'button', 'proof')
+DRAFT_FIELDS = ('hidden_sections', 'sections', 'reading_size', 'palette', 'button', 'proof', 'copy')
 SECTION_IDS = frozenset(('preparationJourney', 'storeBanners', 'storePromo'))
 HIDEABLE_IDS = SECTION_IDS | {'featuredSection'}
 
@@ -57,7 +57,7 @@ def publish(conn, doc, restore=False):
         target = doc['previous']
     else:
         target = dict(doc['hero'])
-        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target and 'sections' not in target and 'palette' not in target and 'reading_size' not in target and 'proof' not in target:
+        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target and 'sections' not in target and 'palette' not in target and 'reading_size' not in target and 'proof' not in target and 'copy' not in target:
             raise HTTPException(400, 'ارفع صورة أو أضف محتوى قبل النشر')
     if target != doc['published']:
         doc['previous'] = doc['published'] if doc['published'] is not None else {}
@@ -123,4 +123,14 @@ def public_snapshot(conn):
                   if isinstance(value, str) and value.strip()]
         if labels and all(len(value) <= 60 for value in labels):
             result['proof'] = labels
+    copy = published.get('copy')
+    if isinstance(copy, dict):
+        limits = {'eyebrow': 40, 'headline': 80, 'subtitle': 100, 'footnote': 160}
+        values = {}
+        for key, limit in limits.items():
+            value = copy.get(key)
+            if isinstance(value, str) and value.strip() and len(value.strip()) <= limit:
+                values[key] = value.strip()
+        if values:
+            result['copy'] = values
     return result

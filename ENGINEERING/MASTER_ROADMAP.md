@@ -88,3 +88,28 @@ and `LEAFREEF-ADMIN-CONTROL-AUDIT-2026-12-13.md`. The recommended first
 implementation is the A+B hybrid: market-first discovery with a preparation
 composer, and the weekly box as an optional retention path after commercial terms
 are approved.
+
+
+## Leaf Reef Dynamic Store 3.0 sequence — 2026-12-13
+
+The owner approved the hybrid direction: market-first discovery (A), a preparation
+composer inside product detail (B), and an optional weekly box path (C) after
+commercial terms. Work proceeds in reviewed, independently merged slices:
+
+- **DS3-01 — owner-authored storefront copy:** eyebrow/headline/subtitle/footnote
+  through appearance draft/preview/publish/restore; admin-managed proof; larger
+  factual hero image and consistent check marks. Local PASS; delivery in review.
+- **DS3-02 — section composer:** extend the existing appearance sections to
+  owner-managed section copy/order/visibility with draft and rollback; no new CMS.
+- **DS3-03 — category and product presentation:** larger real imagery, professional
+  icon system, admin-managed category imagery/fallbacks.
+- **DS3-04 — option/box inventory:** per-choice capacity, box composition and
+  reservation semantics.
+- **DS3-05 — delivery/commercial controls:** cut-off, lead time, windows and
+  payment/notification readiness.
+- **DS3-06 — performance/accessibility:** responsive images, CSS reduction,
+  compression and Lighthouse regression gates.
+
+Each slice must keep the existing catalog, cart, checkout, subscriptions, inventory,
+snapshots, permissions and order history intact, and must be tested with synthetic
+products/categories at 320/390/768/1280 before merge.
