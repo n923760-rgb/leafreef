@@ -17,7 +17,7 @@ Arabic RTL mobile-first. Preserve existing data, identifiers, snapshots, audit, 
 | LR3-03 | Subscriber workflow | subscribers, preparation/delivery, collection; one guided enrollment with preview and explicit confirmation; renewal from subscriber; preserve idempotency, snapshots, financial audit and status invariants | PLANNED |
 | LR3-04 | Admin 3.0 | dashboard, orders, products/categories, subscriptions, preparation/delivery, appearance, reports, settings; task-first navigation, local feedback, no lost edits, mobile product editor | LR3-04A, LR3-04B, LR3-04C merged; batch/catalog mapping pending |
 | LR3-05 | Storefront 3.0 | natural identity, concise hero, catalog first on mobile, category cards, static preparation, optional subscription banner, accessible bottom nav; draft/publish/rollback compatibility | local PASS; delivery pending |
-| LR3-06 | Shopping flow | search, package/modifier choice, cart, delivery estimate, checkout, tracking; repeat-order only with explicit revalidation; no automatic charges | PLANNED |
+| LR3-06 | Shopping flow | search, package/modifier choice, cart, delivery estimate, checkout, tracking; repeat-order only with explicit revalidation; no automatic charges | local PASS; delivery pending |
 | LR3-07 | Engineering | inspect duplication and CSS cascade, route extraction by domain with unchanged API/auth, shared UI, media optimization, documentation index; incremental PRs, no blanket rewrite | PLANNED |
 | LR3-08 | Commercial readiness | owner-approved offers, actual cost/margin review, pilot subscribers, verified manual collection and delivery operations, no auto renewal/payment | PLANNED |
 | LR3-09 | Release | full Python/Node/native PG/browser qualification, exact image vulnerability scan, verified backup/restore, isolated staging, owner-approved rollout and feature gates, post-deploy smoke and rollback | BLOCKED until prior gates |
@@ -62,3 +62,6 @@ The admin now records reasoned, auditable stock movements for tracked base packa
 
 ## LR3-05 storefront checkpoint — 2026-12-13
 Visual review found a tall hero, inconsistent category marks, a redundant sort label, and low product-card density. The update adds two factual proof chips, a consistent all-products category mark, a single sort label, a 96px mobile image area, a 168px desktop hero image, and stronger price/add hierarchy while preserving 44px actions and the existing catalog, cart, checkout, banner, subscription and preparation journeys. 654 Python passed/112 skipped/81 subtests; 274 Node passed; full browser suite PASS at 320/390/768/1280. No catalog, price, payment, order, subscription or production data changed.
+
+## LR3-06 repeat-order checkpoint — 2026-12-13
+Order tracking now offers explicit repeat-order reconstruction. Current catalog prices and stock are revalidated; missing or reduced lines are shown, confirmation is required before basket replacement, and no order, payment or charge is created. 654 Python passed/112 skipped/81 subtests; 274 Node passed; full browser suite PASS including the repeat dialog at 320/390/768/1280. Production, payment and stored order data unchanged.

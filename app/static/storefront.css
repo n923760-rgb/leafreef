@@ -1057,3 +1057,13 @@
   .storePage .landingMedia { max-height: 168px; }
   .storePage .productsGrid .pImage { max-width: 168px; }
 }
+
+.repeatOrderDialog{max-width:520px}
+.repeatOrderDialog h2{margin-block-start:0;color:var(--green)}
+.repeatOrderItems{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px;max-height:42vh;overflow:auto}
+.repeatOrderItems li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.repeatOrderItems li strong{overflow-wrap:anywhere}
+.repeatOrderItems li small{grid-column:1;color:var(--muted)}
+.repeatOrderItems li span{grid-column:2;grid-row:1 / span 2;align-self:center;font-weight:800;color:var(--green);white-space:nowrap}
+.repeatOrderItems .repeatOrderIssue{display:block;color:#8b453b;background:#fff7f4;border-color:#e3cfc9;font-size:13px}
+.repeatOrderDialog .dialogActions{display:flex;gap:8px;flex-wrap:wrap;margin-block-start:12px}

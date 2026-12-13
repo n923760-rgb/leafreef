@@ -113,3 +113,18 @@ test('banner collection preserves authored content, ordering and category action
  render([]);
  assert.equal(box.hidden,true);
 });
+
+test('repeat allocation shares current stock across preparation choices',()=>{
+ const ctx=vm.createContext({Intl});
+ for(const name of ['shared-ui.js','shop-catalog.js','shop-cart-model.js'])vm.runInContext(read(name),ctx);
+ ctx.app={catalog:{products:[{id:'p',name:'خضار',enabled:true,weight:150,unit:'جم',price_halalas:550,legacy_default:true,
+  options:{stock:5,variants:[],modifiers:[{id:'cut',name:'مكعبات',enabled:true,extra_halalas:100},{id:'dice',name:'شرائح',enabled:true,extra_halalas:150}]}}]},cart:{}};
+ const items=[
+  {id:'p',variant_id:'default',name:'خضار',quantity:4,modifiers:[{id:'cut'}]},
+  {id:'p',variant_id:'default',name:'خضار',quantity:4,modifiers:[{id:'dice'}]},
+ ];
+ ctx.items=items;
+ const result=vm.runInContext('repeatOrderAllocation(items,resolveChoice)',ctx);
+ assert.equal(JSON.stringify(result.lines.map(line=>line.qty)),'[4,1]');
+ assert.match(result.issues.join(' '),/المتاح الآن 1 فقط/);
+});
