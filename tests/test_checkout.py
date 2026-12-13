@@ -661,3 +661,26 @@ def test_admin_launch_review_reflects_saved_config_without_exposing_it_publicly(
     assert review['shop_active_saved']
     assert 'launch_review' not in client.get('/api/catalog').json()
     assert client.get('/api/admin/data').status_code==401
+
+
+def test_launch_review_distinguishes_hidden_unpriced_and_out_of_stock(client):
+    zone=enable(client,'bank')
+    with m.db() as conn:
+        pid='BAS-ONI-150'
+        category=conn.execute('SELECT cat FROM products WHERE id=?',(pid,)).fetchone()['cat']
+        conn.execute('UPDATE categories SET enabled=0 WHERE id=?',(category,))
+    def review():
+        return client.get('/api/admin/data',auth=AUTH).json()['launch_review']
+    assert review()['hidden_enabled_products']==1
+    with m.db() as conn:
+        conn.execute('UPDATE categories SET enabled=1 WHERE id=?',(category,))
+        conn.execute('UPDATE products SET price_approved=0 WHERE id=?',(pid,))
+    assert review()['unpriced_enabled_products']==1
+    with m.db() as conn:
+        conn.execute('UPDATE products SET price_approved=1 WHERE id=?',(pid,))
+    assert client.put('/api/admin/products/'+pid,auth=AUTH,json={'options':{'revision':0,'stock':0,'variants':[],'modifiers':[]}}).status_code==200
+    result=review()
+    assert result['out_of_stock_enabled_products']==1
+    assert result['hidden_enabled_products']==0
+    assert result['unpriced_enabled_products']==0
+    assert result['saleable_products']==0
