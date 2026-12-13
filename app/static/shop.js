@@ -465,6 +465,56 @@ function setCatalogLoadState(state) {
   $('search').disabled = !ready;
 }
 
+
+function clearRepeatOrderQuery(){
+  try{
+    const page=new URL(location.href);
+    page.searchParams.delete('repeat');page.searchParams.delete('token');
+    history.replaceState(null,'',page.pathname+(page.search||'')+page.hash);
+  }catch{}
+}
+async function openRepeatOrder(){
+  let page;
+  try{page=new URL(location.href);}catch{return;}
+  const ref=page.searchParams.get('repeat'),token=page.searchParams.get('token');
+  if(!ref||!token||!/^[A-Za-z0-9_-]{4,40}$/.test(ref))return;
+  const dialog=$('repeatOrderDialog');
+  let order;
+  try{
+    const response=await fetch('/api/orders/'+encodeURIComponent(ref)+'?token='+encodeURIComponent(token),{cache:'no-store'});
+    if(!response.ok)throw Error();
+    order=await response.json();
+  }catch{
+    toast('تعذر فتح الطلب السابق. اطلب من جديد من المتجر.');
+    clearRepeatOrderQuery();return;
+  }
+  if(order.fulfilment==='canceled'||!Array.isArray(order.items)||!order.items.length){
+    toast('هذا الطلب ملغى أو لا يحتوي منتجات يمكن إعادتها.');
+    clearRepeatOrderQuery();return;
+  }
+  const {lines,issues}=repeatOrderAllocation(order.items,resolveChoice);
+  $('repeatOrderIntro').textContent=lines.length
+    ? 'راجعنا أسعار اليوم وتوفر العبوات. '+(count()?'ستستبدل هذه الإضافة سلتك الحالية.':'سنضيف المنتجات المتاحة إلى سلتك.')
+    : 'لا توجد منتجات من هذا الطلب متاحة حاليًا.';
+  $('repeatOrderItems').innerHTML=lines.map(line=>`<li><strong>${esc(line.name)}</strong>${line.choice?`<small>${esc(line.choice)}</small>`:''}<span>${line.qty} × ${money(line.price)}</span></li>`).join('')
+    + issues.map(issue=>`<li class="repeatOrderIssue">${esc(issue)}</li>`).join('');
+  $('repeatOrderNote').textContent=lines.length
+    ? 'الأسعار والتوفر مُعاد التحقق منهما الآن. لن يُخصم أي مبلغ تلقائيًا؛ أكمل الطلب من السلة.'
+    : 'لم نعدّل سلتك. يمكنك اختيار منتجات بديلة من المتجر.';
+  $('confirmRepeatOrder').disabled=!lines.length;
+  $('confirmRepeatOrder').onclick=()=>{
+    if(!lines.length)return;
+    app.cart={};
+    for(const line of lines)app.cart[line.key]={qty:line.qty,unit_halalas:line.price};
+    saveCart();cartUI();dialog.close();clearRepeatOrderQuery();toast('أضفنا المنتجات المتاحة إلى سلتك.');
+    showCart();
+  };
+  $('cancelRepeatOrder').onclick=()=>{dialog.close();clearRepeatOrderQuery();};
+  $('closeRepeatOrder').onclick=()=>{dialog.close();clearRepeatOrderQuery();};
+  dialog.showModal();
+  (lines.length?$('confirmRepeatOrder'):$('cancelRepeatOrder')).focus();
+}
+
 async function init(retrying = false) {
   if (catalogRequestPending) return;
   catalogRequestPending = true;
@@ -516,6 +566,7 @@ async function init(retrying = false) {
         catalogStart.scrollIntoView({block: 'start', behavior: 'instant'});
       }
       openSharedProduct();
+      void openRepeatOrder();
       if (restoreFocus && !fromBanner && !$('customerProduct').open) $('search').focus();
     }
   } catch {

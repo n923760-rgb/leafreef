@@ -52,3 +52,22 @@ function cartItems(){
 function cartBlocked(){return cartItems().some(x=>!x.available||x.price_changed);}
 const count=()=>cartItems().reduce((a,x)=>a+x.qty,0);
 const subtotal=()=>cartItems().reduce((a,x)=>a+x.qty*x.p.price_halalas,0);
+
+// Reallocate a historical order across current package stock. Preparation choices
+// of the same package share one stock pool, so each line cannot claim it separately.
+function repeatOrderAllocation(items, resolver){
+  const lines=[],issues=[],demand=new Map();
+  for(const item of items||[]){
+    const pid=String(item?.id||''),vid=String(item?.variant_id||'default');
+    const key=choiceKey(pid,vid,String(item?.modifiers?.[0]?.id||''));
+    const selection=resolver(key),requested=Math.max(0,Math.min(30,Number(item?.quantity)||0));
+    if(!selection||!requested){issues.push(`${item?.name||'منتج'} غير متاح حاليًا`);continue;}
+    const packageKey=JSON.stringify([pid,vid]),already=demand.get(packageKey)||0;
+    const available=selection.stock==null?requested:Math.max(0,Math.min(requested,Number(selection.stock)-already));
+    demand.set(packageKey,already+available);
+    if(available<requested)issues.push(`${item.name} — المتاح الآن ${available} فقط`);
+    if(available>0)lines.push({key,qty:available,name:selection.name,choice:selection.choice_label,price:selection.price_halalas});
+    else issues.push(`${item.name} — نفدت الكمية`);
+  }
+  return {lines,issues};
+}

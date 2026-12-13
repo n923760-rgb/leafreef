@@ -86,6 +86,7 @@ async function refreshStatus(){
   const items=Array.isArray(o.items)?o.items:[];
   el('orderItems').textContent=items.map(i=>{const weight=Number.isSafeInteger(i.weight)&&i.weight>0?(i.unit==='جم'&&i.weight>=1000?(i.weight/1000)+' كجم':i.weight+' '+String(i.unit||'جم')):'';const details=[weight,i.variant_id&&i.variant_id!=='default'?String(i.variant_name||''):'',...(Array.isArray(i.modifiers)?i.modifiers.filter(Boolean).map(m=>String(m.name||'')):[])].filter(Boolean);return String(i.name||'منتج')+(details.length?' · '+details.join(' · '):'')+' × '+String(i.quantity||0);}).join('\n');
   el('orderedItems').hidden=!items.length;
+  el('repeatOrder').hidden=!(items.length&&o.fulfilment!=='canceled');
   el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;
   if(o.payment_url&&/^https:\/\//.test(o.payment_url)){el('payLink').href=o.payment_url;el('payLink').hidden=false;}
   if(o.method==='bank'&&o.status==='awaiting_transfer'&&o.fulfilment!=='canceled'){
@@ -110,6 +111,12 @@ function refreshOnReturn(){
 }
 
 el('copyTrackingLink').onclick=copyTrackingLink;
+el('repeatOrder').onclick=()=>{
+  if(!ref||!token)return;
+  const url=new URL('/',location.origin);
+  url.searchParams.set('repeat',ref);url.searchParams.set('token',token);
+  location.assign(url.toString());
+};
 el('refreshStatus').onclick=refreshStatus;
 document.addEventListener('visibilitychange',refreshOnReturn);
 window.addEventListener('pageshow',event=>{
