@@ -9,6 +9,7 @@ from .subscription_schema import SUBSCRIPTION_TABLES
 from .subscription_dashboard import subscription_summary
 from .subscription_daily_operations import daily_subscription_operations
 from .subscription_admin_read import list_contracts, list_contract_cycles, list_cycle_deliveries, normalize_search, list_contract_payments
+from .admin_inventory_api import make_inventory_router
 
 
 @contextmanager
@@ -31,7 +32,7 @@ def subscription_schema_ready(cursor):
 
 
 def make_subscription_admin_router(db, auth, enabled):
-    router = APIRouter(prefix="/api/admin/subscription-contracts", dependencies=[Depends(auth)])
+    subscription_router = APIRouter(prefix="/api/admin/subscription-contracts", dependencies=[Depends(auth)])
 
     def unavailable():
         return HTTPException(503, "إدارة الاشتراكات غير جاهزة حاليًا")
@@ -48,7 +49,7 @@ def make_subscription_admin_router(db, auth, enabled):
             # Never return driver details, financial document blobs or stored PII.
             raise unavailable() from None
 
-    @router.get("/availability")
+    @subscription_router.get("/availability")
     def availability():
         try:
             return read(lambda cursor: {"ready": True})
@@ -57,7 +58,7 @@ def make_subscription_admin_router(db, auth, enabled):
                 raise
             return {"ready": False}
 
-    @router.get("")
+    @subscription_router.get("")
     def contracts(status: Literal["pending", "active", "paused", "canceled"] | None = None,
                   after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                   limit: int = Query(25, ge=1, le=100),
@@ -81,7 +82,7 @@ def make_subscription_admin_router(db, auth, enabled):
         except (ValueError, TypeError, RecursionError):
             raise HTTPException(422, "عبارة البحث غير صالحة") from None
 
-    @router.post("/search")
+    @subscription_router.post("/search")
     def search_contracts(search: str = Depends(search_term),
                          status: Literal["pending", "active", "paused", "canceled"] | None = None,
                          after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
@@ -91,15 +92,15 @@ def make_subscription_admin_router(db, auth, enabled):
         return read(lambda cursor: list_contracts(cursor, status=status, after=after, limit=limit,
                                                   attention=attention, search=search))
 
-    @router.get("/summary")
+    @subscription_router.get("/summary")
     def summary():
         return read(subscription_summary)
 
-    @router.get("/daily-operations")
+    @subscription_router.get("/daily-operations")
     def daily_operations(day: date | None = None):
         return read(lambda cursor: daily_subscription_operations(cursor, day=day))
 
-    @router.get("/{contract_id}/cycles")
+    @subscription_router.get("/{contract_id}/cycles")
     def cycles(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                after: int | None = Query(None, ge=0, le=2147483647),
                limit: int = Query(25, ge=1, le=100),
@@ -107,7 +108,7 @@ def make_subscription_admin_router(db, auth, enabled):
         return read(lambda cursor: list_contract_cycles(cursor, contract_id, after_index=after, limit=limit,
                                                         payment_state=payment_state))
 
-    @router.get("/{contract_id}/payments")
+    @subscription_router.get("/{contract_id}/payments")
     def payments(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                  cycle_id: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                  after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
@@ -115,9 +116,12 @@ def make_subscription_admin_router(db, auth, enabled):
         return read(lambda cursor: list_contract_payments(cursor, contract_id, cycle_id=cycle_id,
                                                           after=after, limit=limit))
 
-    @router.get("/{contract_id}/cycles/{cycle_id}/deliveries")
+    @subscription_router.get("/{contract_id}/cycles/{cycle_id}/deliveries")
     def deliveries(contract_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                    cycle_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")):
         return read(lambda cursor: list_cycle_deliveries(cursor, contract_id, cycle_id))
 
+    router = APIRouter()
+    router.include_router(subscription_router)
+    router.include_router(make_inventory_router(db, auth))
     return router
