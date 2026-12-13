@@ -801,6 +801,24 @@ def electronic_payment_readiness():
     return 'unknown_configuration'
 
 
+def launch_review(conn, cfg, archived, zones):
+    """Saved configuration checks only; no claim of operational approval."""
+    visible = {r['id'] for r in conn.execute('SELECT id FROM categories WHERE enabled=1') if r['id'] not in archived}
+    saleable = sum(1 for p in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1')
+                   if p['cat'] in visible and product_options.package_options(p))
+    methods = []
+    if cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']):
+        methods.append('whatsapp')
+    if cfg['bank_active']=='1' and transfer_accounts.available(conn,cfg):
+        methods.append('bank')
+    if cfg['moyasar_active']=='1' and electronic_payment_readiness()=='live_configured':
+        methods.append('moyasar')
+    return {'saleable_products':saleable,'enabled_delivery_zones':sum(1 for z in zones if z['enabled']),
+            'configured_methods':methods,'delivery_policy_saved':bool(cfg.get('storefront_delivery_policy','').strip()),
+            'returns_policy_saved':bool(cfg.get('storefront_returns_policy','').strip()),
+            'checkout_gate_open':ALLOW_CHECKOUT,'shop_active_saved':cfg['shop_active']=='1'}
+
+
 @app.get('/api/admin/data')
 def admin_data(_: bool=Depends(auth)):
     with db() as conn:
@@ -811,7 +829,9 @@ def admin_data(_: bool=Depends(auth)):
         discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
         for saved in orders:saved['discount']=discounts.get(saved['id'])
         zones=[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')]
-        return {'config':config(conn), 'launch_gate_open':ALLOW_CHECKOUT,
+        cfg=config(conn)
+        return {'config':cfg, 'launch_gate_open':ALLOW_CHECKOUT,
+                'launch_review':launch_review(conn,cfg,archived,zones),
                 'electronic_payment_readiness':electronic_payment_readiness(),
                 'transfer_accounts':transfer_accounts.list_accounts(conn),
                 'categories':[{**dict(r),'archived':r['id'] in archived} for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],

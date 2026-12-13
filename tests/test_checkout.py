@@ -644,3 +644,20 @@ def test_invalid_stored_invoice_identity_never_calls_provider(client, monkeypatc
     assert client.post('/api/admin/orders/'+result['id']+'/check-payment',auth=AUTH).status_code==409
     assert client.post('/api/checkout',json=body).status_code==409
     assert calls==[('POST','/invoices')]
+
+
+def test_admin_launch_review_reflects_saved_config_without_exposing_it_publicly(client):
+    initial=client.get('/api/admin/data',auth=AUTH).json()['launch_review']
+    assert initial['saleable_products']==0
+    assert initial['enabled_delivery_zones']==0
+    assert not initial['shop_active_saved']
+    zone=enable(client,'moyasar')
+    review=client.get('/api/admin/data',auth=AUTH).json()['launch_review']
+    assert review['saleable_products']==1
+    assert review['enabled_delivery_zones']==1
+    assert 'whatsapp' in review['configured_methods']
+    assert 'bank' in review['configured_methods']
+    assert 'moyasar' not in review['configured_methods']  # test key is not live readiness
+    assert review['shop_active_saved']
+    assert 'launch_review' not in client.get('/api/catalog').json()
+    assert client.get('/api/admin/data').status_code==401
