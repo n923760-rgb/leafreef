@@ -15,7 +15,7 @@ Arabic RTL mobile-first. Preserve existing data, identifiers, snapshots, audit, 
 | LR3-01 | Offer save diagnosis and repair | actual authenticated API/browser add/edit/save/reload; invalid field feedback; stale revision and unavailable products; no checkout impact | CODE_QA_PASS; production report unresolved |
 | LR3-02 | Simple offer editor | list + one-plan editor, per-plan save with revision-safe preservation of other plans; separate general settings; advanced city/rotation/choices/profit disclosures; hidden draft; keyboard/mobile | CORE PASS; release pending |
 | LR3-03 | Subscriber workflow | subscribers, preparation/delivery, collection; one guided enrollment with preview and explicit confirmation; renewal from subscriber; preserve idempotency, snapshots, financial audit and status invariants | PLANNED |
-| LR3-04 | Admin 3.0 | dashboard, orders, products/categories, subscriptions, preparation/delivery, appearance, reports, settings; task-first navigation, local feedback, no lost edits, mobile product editor | LR3-04A PASS; LR3-04C task-first home PASS locally; 04B pending |
+| LR3-04 | Admin 3.0 | dashboard, orders, products/categories, subscriptions, preparation/delivery, appearance, reports, settings; task-first navigation, local feedback, no lost edits, mobile product editor | LR3-04A PASS; LR3-04C PASS; LR3-04B inventory-adjustment slice PASS locally; batch/catalog mapping pending |
 | LR3-05 | Storefront 3.0 | natural identity, concise hero, catalog first on mobile, category cards, static preparation, optional subscription banner, accessible bottom nav; draft/publish/rollback compatibility | PLANNED |
 | LR3-06 | Shopping flow | search, package/modifier choice, cart, delivery estimate, checkout, tracking; repeat-order only with explicit revalidation; no automatic charges | PLANNED |
 | LR3-07 | Engineering | inspect duplication and CSS cascade, route extraction by domain with unchanged API/auth, shared UI, media optimization, documentation index; incremental PRs, no blanket rewrite | PLANNED |
@@ -56,3 +56,6 @@ The mobile category rail now exposes horizontal continuation with an inline fade
 
 ## LR3-04C admin task-first checkpoint — 2026-12-13
 Dashboard metrics are accessible buttons linked to their order views, and the mobile admin page clears the fixed bottom navigation. Exact local evidence: 649 Python passed/112 skipped/81 subtests, 274 Node passed, full browser suite PASS at 320/390/768/1440 including the new metric and clearance assertions. No orders, money, stock, permissions or production change. Bundle intake is the shared Secure Bundle Intake path.
+
+## LR3-04B inventory checkpoint — 2026-12-13
+The admin now records reasoned, auditable stock movements for tracked base packages and explicit variants without changing historical order snapshots. 652 Python passed/112 skipped/81 subtests; 274 Node passed; full browser suite PASS including the adjustment panel. No live catalog or production data was changed. Batch/lot expiry, box lifecycle, and the approved seven-section data mapping remain separate reviewed slices.

@@ -1273,6 +1273,60 @@ def update_product(product_id:str, value:ProductUpdate, _:bool=Depends(auth)):
     return {'ok':True}
 
 
+class StockAdjustment(BaseModel):
+    variant_id: str = Field(default='default', pattern=r'^[A-Za-z0-9_-]{1,40}$')
+    delta: int = Field(ge=-1000000, le=1000000)
+    reason: Literal['receipt','waste','correction','return']
+    note: str = Field(default='', max_length=200)
+
+    @model_validator(mode='after')
+    def nonzero(self):
+        if self.delta == 0:
+            raise ValueError('يجب أن تكون كمية التعديل أكبر من صفر أو أصغر من صفر')
+        return self
+
+
+@app.post('/api/admin/products/{product_id}/stock-adjustment')
+def adjust_product_stock(product_id:str, value:StockAdjustment, _:bool=Depends(auth)):
+    """Append an auditable stock movement without changing order snapshots."""
+    with db() as conn:
+        database.begin_write(conn)
+        old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
+        if not old: raise HTTPException(404)
+        cfg=product_options.read_options(old)
+        if value.variant_id == 'default':
+            if cfg.get('package_mode') == 'explicit':
+                raise HTTPException(409, 'المنتج يستخدم عبوات صريحة؛ اختر العبوة المحددة')
+            current=cfg.get('stock')
+            label='العبوة الأساسية'
+        else:
+            variant=next((v for v in cfg.get('variants',[]) if v.get('id')==value.variant_id), None)
+            if not variant:
+                raise HTTPException(409, 'العبوة المحددة غير موجودة')
+            current=variant.get('stock')
+            label=variant.get('name') or value.variant_id
+        if current is None:
+            raise HTTPException(409, 'هذه العبوة لا تتبع المخزون؛ فعّل تتبع الكمية أولًا')
+        if value.delta < 0 and value.reason in ('receipt','return'):
+            raise HTTPException(400, 'لا يمكن تسجيل استلام أو مرتجع بكمية سالبة')
+        if value.delta > 0 and value.reason in ('waste',):
+            raise HTTPException(400, 'لا يمكن تسجيل هدر بكمية موجبة')
+        new_stock=current+value.delta
+        if new_stock < 0:
+            raise HTTPException(409, 'لا يمكن أن يصبح المخزون سالبًا')
+        if value.variant_id == 'default':
+            cfg['stock']=new_stock
+        else:
+            next(v for v in cfg['variants'] if v['id']==value.variant_id)['stock']=new_stock
+        product_options.write_options(conn, product_id, cfg)
+        before={'variant_id':value.variant_id,'variant_name':label,'stock':current,
+                'reason':value.reason,'note':value.note.strip()}
+        after={'variant_id':value.variant_id,'variant_name':label,'stock':new_stock,
+               'reason':value.reason,'note':value.note.strip()}
+        audit(conn,'inventory_adjusted',product_id,before,after)
+    return {'ok':True,'variant_id':value.variant_id,'stock':new_stock,'revision':cfg['revision']}
+
+
 @app.post('/api/admin/products/{product_id}/archive')
 def archive_product(product_id:str, _:bool=Depends(auth)):
     with db() as conn:

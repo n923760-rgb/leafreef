@@ -160,11 +160,44 @@ function openProduct(id=null){
   $('editProductImage').value='';$('editProductImageName').textContent='لم تُختر صورة';
   $('editCurrentImage').innerHTML=p.image?`<img src="${esc(p.image)}" alt="الصورة الحالية"><span>الصورة الحالية — يمكنك اختيار صورة بديلة</span>`:'لا توجد صورة حالية';
   loadProductOptions(p);
+  populateStockAdjustment(p);
   drawProductDuplicateWarning();
   $('saveProductDetails').textContent=id?'حفظ التعديلات':'حفظ المنتج';
   document.querySelectorAll('#productEditor .editorExtras').forEach(el=>el.open=false);
   productEditorOpener={id};
   $('productEditor').showModal();$('editProductName').focus();
+}
+function populateStockAdjustment(p){
+  const panel=$('stockAdjustmentPanel'), select=$('stockAdjustVariant');
+  if(!p||!p.id){panel.hidden=true;return;}
+  const cfg=p.options||{};
+  const tracked=[];
+  if(cfg.stock!=null&&cfg.package_mode!=='explicit')tracked.push({id:'default',name:'العبوة الأساسية',stock:cfg.stock});
+  (cfg.variants||[]).forEach(v=>{if(v.stock!=null)tracked.push({id:v.id,name:v.name||v.id,stock:v.stock});});
+  panel.hidden=!tracked.length;
+  select.innerHTML=tracked.map(v=>`<option value="${esc(v.id)}">${esc(v.name)} · ${Number(v.stock)} متاحة</option>`).join('');
+  $('stockAdjustDelta').value='';$('stockAdjustNote').value='';$('stockAdjustStatus').textContent='';
+}
+async function submitStockAdjustment(){
+  if(!editingId)return message('احفظ المنتج أولًا قبل تسجيل حركة المخزون.',true);
+  const button=$('saveStockAdjustment'),status=$('stockAdjustStatus');
+  if(button.disabled)return;
+  const delta=Number($('stockAdjustDelta').value);
+  if(!Number.isInteger(delta)||delta===0){status.textContent='أدخل كمية صحيحة أكبر أو أصغر من صفر.';return;}
+  button.disabled=true;status.textContent='جارٍ تسجيل الحركة…';
+  try{
+    const result=await call('/api/admin/products/'+encodeURIComponent(editingId)+'/stock-adjustment','POST',{
+      variant_id:$('stockAdjustVariant').value,delta,reason:$('stockAdjustReason').value,
+      note:$('stockAdjustNote').value.trim()
+    });
+    const success='تم تسجيل الحركة. الرصيد الحالي: '+Number(result.stock)+' عبوة.';
+    status.textContent=success;
+    await reload();
+    const current=data.products.find(p=>p.id===editingId);
+    if(current){loadProductOptions(current);populateStockAdjustment(current);}
+    status.textContent=success;
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
 }
 function detailsBody(){
   const form=$('editProductForm');if(!form.reportValidity())throw Error('راجع الحقول المطلوبة');

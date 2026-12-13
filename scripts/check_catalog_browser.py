@@ -1313,6 +1313,18 @@ def main():
                     assert next(p for p in api.get('/api/admin/data').json()['products']
                                 if p['id']==ids[0])['options']['stock']==8
 
+                    page.locator(f'[data-pid="{ids[0]}"] .productEdit').click()
+                    page.locator('#stockAdjustmentPanel > summary').click()
+                    expect(page.locator('#stockAdjustmentPanel')).to_be_visible()
+                    page.locator('#stockAdjustVariant').select_option('default')
+                    page.locator('#stockAdjustDelta').fill('2')
+                    page.locator('#stockAdjustReason').select_option('receipt')
+                    page.locator('#stockAdjustNote').fill('استلام اختبار')
+                    page.locator('#saveStockAdjustment').click()
+                    page.wait_for_timeout(1500)
+                    expect(page.locator('#stockAdjustStatus')).to_contain_text('تم تسجيل الحركة')
+                    page.evaluate("document.getElementById('productEditor').close()")
+                    expect(page.locator('#productEditor')).to_be_hidden()
                     page.reload(wait_until='load')
                     page.locator('[data-panel="products"]').click()
                     page.locator(f'[data-pid="{ids[0]}"] .productEdit').click()
@@ -1322,7 +1334,7 @@ def main():
                     page.locator('#productEditor details.editorExtras', has=page.locator('#trackBaseStock')).locator('summary').click()
                     expect(page.locator('#trackBaseStock')).to_be_visible()
                     expect(page.locator('#trackBaseStock')).to_be_checked()
-                    expect(page.locator('#baseStock')).to_have_value('8')
+                    expect(page.locator('#baseStock')).to_have_value('10')
                     page.locator('#trackBaseStock').uncheck()
                     page.locator('#saveProductDetails').click()
                     expect(page.locator('#productEditor')).not_to_be_visible()
