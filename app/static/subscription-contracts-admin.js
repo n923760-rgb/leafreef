@@ -134,7 +134,7 @@
         }
         metrics.append(item);
       }
-      status.textContent='المؤشرات حتى '+summary.as_of+' · إجماليات جميع الدورات المسجلة';
+      status.textContent='المؤشرات حتى '+summary.as_of+' · إجماليات جميع الفترات المسجلة';
     }catch{
       if(serial===revision&&root.open)status.textContent='تعذّر تحميل المؤشرات. حدّث القائمة للمحاولة.';
     }
@@ -195,7 +195,7 @@
     const state=paymentState(c),heading=node('div',undefined,'subscriberHeading');
     const badge=node('span',({paid:'محصّل بالكامل',partial:'محصّل جزئيًا',unpaid:'غير محصّل'})[state]||'الرصيد غير متاح','subscriberStatus cyclePaymentStatus');
     badge.dataset.status=state||'unknown';
-    heading.append(node('h4','الدورة '+(c.index+1)),badge);
+    heading.append(node('h4','الفترة '+(c.index+1)),badge);
     const amounts=node('dl',undefined,'subscriberAmounts');
     for(const [title,value] of [['المستحق',c.due_halalas],['المحصل',c.collected_halalas],['المتبقي',c.remaining_halalas]]){
       const metric=node('div');metric.append(node('dt',title,'micro'),node('dd',state?sar(value):'غير متاح'));amounts.append(metric);
@@ -213,7 +213,7 @@
     const cursor=trail.at(-1);cycleTrail=trail;cycleAfter=null;
     const serial=++cycleRevision,contract=selected;
     ++deliveryRevision;cycleList.replaceChildren();deliveryList.replaceChildren();cycleNext.hidden=true;cyclePrev.hidden=true;
-    const status=el('subscriptionCycleStatus');status.textContent='جارٍ تحميل الدورات…';
+    const status=el('subscriptionCycleStatus');status.textContent='جارٍ تحميل الفترات…';
     const params=new URLSearchParams({limit:'15'});
     const filter=Object.hasOwn(cycleFilters,cycleFilter.value)?cycleFilter.value:'';
     if(filter)params.set('payment_state',filter);
@@ -222,19 +222,19 @@
       const page=await call(base+'/'+encodeURIComponent(contract)+'/cycles?'+params);
       if(serial!==cycleRevision||selected!==contract||!root.open)return;
       cycleList.replaceChildren(...page.items.map(c=>drawCycle(contract,c)));
-      status.textContent=page.items.length?(filter?'فترات '+cycleFilters[filter]:''):(filter?'لا توجد فترات مطابقة لحالة السداد.':'لا توجد دورات مسجلة.');
+      status.textContent=page.items.length?(filter?'فترات '+cycleFilters[filter]:''):(filter?'لا توجد فترات مطابقة لحالة السداد.':'لا توجد فترات مسجلة.');
       cycleAfter=page.next_after;cycleNext.hidden=cycleAfter===null;cyclePrev.hidden=trail.length===1;
     }catch{
       if(serial!==cycleRevision)return;
       cyclePrev.hidden=trail.length===1;
-      status.textContent='تعذّر تحميل الدورات. حدّث الفترات للمحاولة.';
+      status.textContent='تعذّر تحميل الفترات. حدّث الفترات للمحاولة.';
     }
   }
   async function loadPayments(contract,cycle=null,trail=[null]){
     if(!root.open||selected!==contract)return;
     const serial=++deliveryRevision;
     deliveryList.replaceChildren(node('p','جارٍ تحميل الدفعات…'));
-    const title=cycle?'سجل دفعات الدورة '+(cycle.index+1):'سجل جميع دفعات الاشتراك';
+    const title=cycle?'سجل دفعات الفترة '+(cycle.index+1):'سجل جميع دفعات الاشتراك';
     const params=new URLSearchParams({limit:'15'});
     if(cycle)params.set('cycle_id',cycle.id);
     const cursor=trail.at(-1);
@@ -260,7 +260,7 @@
           const receipt=node('article',undefined,'subscriptionReceipt');
           const reference=node('p','مرجع الدفعة: ','micro');reference.append(node('bdi',p.id));
           const recorded=node('p','وقت التسجيل: ','micro');recorded.append(node('bdi',p.created));
-          receipt.append(node('h5',sar(p.amount_halalas)),node('p','الدورة '+(p.cycle_index+1)+' · '+p.start_date+' — '+p.end_date,'micro'),recorded,reference);
+          receipt.append(node('h5',sar(p.amount_halalas)),node('p','الفترة '+(p.cycle_index+1)+' · '+p.start_date+' — '+p.end_date,'micro'),recorded,reference);
           deliveryList.append(receipt);
         }
       }
@@ -280,7 +280,7 @@
     try{
       const rows=await call(base+'/'+encodeURIComponent(contract)+'/cycles/'+encodeURIComponent(cycle.id)+'/deliveries');
       if(serial!==deliveryRevision||selected!==contract||!root.open)return;
-      deliveryList.replaceChildren(node('h4','شحنات الدورة '+(cycle.index+1)));
+      deliveryList.replaceChildren(node('h4','شحنات الفترة '+(cycle.index+1)));
       if(!rows.length)deliveryList.append(node('p','لا توجد شحنات.'));
       for(const d of rows)deliveryList.append(node('p',d.date+' · '+label(d.status)));
     }catch{

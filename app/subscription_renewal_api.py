@@ -23,7 +23,7 @@ def make_subscription_renewal_router(db, auth, enabled):
                     raise HTTPException(503, "تجديد الاشتراكات غير متاح")
                 return action(cursor)
         except (ValueError, TypeError, KeyError, OverflowError):
-            raise HTTPException(409, "راجع العقد وتسلسل الدورات ومواعيد التوصيل") from None
+            raise HTTPException(409, "راجع العقد وتسلسل الفترات ومواعيد التوصيل") from None
         except RuntimeError:
             raise HTTPException(503, "تعذر التحقق من نتيجة التجديد") from None
 

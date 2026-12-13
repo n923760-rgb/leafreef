@@ -33,7 +33,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
    assert.equal(await anchor.getAttribute('href'),null);
    await city.selectOption('a');
    assert.equal(await anchor.getAttribute('href'),null);
-   assert.match(await estimate.innerText(),/الإجمالي التقديري للدورة/);
+   assert.match(await estimate.innerText(),/الإجمالي التقديري للفترة/);
    const normalize=s=>s.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/٫/g,'.');
    assert.match(normalize(await estimate.innerText()),/120\.00/);
    await first.locator('input').first().check();

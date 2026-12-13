@@ -140,7 +140,7 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
   const costFields=[
     ['رسوم التوصيل لكل مرة','fee'],
     ['مجموع التوصيل','shipping'],
-    ['الإجمالي التقديري للدورة','total'],
+    ['الإجمالي التقديري للفترة','total'],
   ].map(([label,key])=>{
     const row=document.createElement('div');
     const term=document.createElement('dt');term.textContent=label;

@@ -90,10 +90,10 @@
   function drawQuote(data){
     const t=data.terms, terms=el('enrollmentTerms');
     terms.replaceChildren(node('h3',t.plan_name),node('p','بدء الاشتراك: '+data.anchor),
-      node('p','الدورة: '+(t.cadence==='weekly'?'أسبوعية':'شهرية')+' · '+t.deliveries+' توصيلات'),
+      node('p','الفترة: '+(t.cadence==='weekly'?'أسبوعية':'شهرية')+' · '+t.deliveries+' توصيلات'),
       node('p','سعر الباقة: '+sar(t.price_halalas)),
       node('p','رسوم التوصيل لكل شحنة: '+(t.delivery_included?'مشمولة':sar(t.delivery_fee_halalas))),
-      node('p','إجمالي الدورة: '+sar(data.total_halalas)));
+      node('p','إجمالي الفترة: '+sar(data.total_halalas)));
     data.delivery_menus.forEach((lines,i)=>{
       const menu=node('details');menu.append(node('summary','محتويات التوصيل '+(i+1)));
       for(const line of lines){

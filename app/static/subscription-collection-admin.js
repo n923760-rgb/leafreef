@@ -32,7 +32,7 @@
     if(!ready||busy||pending||!Number.isSafeInteger(cycle.remaining_halalas)||cycle.remaining_halalas<=0)return;
     selected={contract,cycle:cycle.id,remaining:cycle.remaining_halalas};
     root.hidden=false;root.open=true;
-    el('collectionSummary').textContent='المتبقي للدورة '+(cycle.index+1)+': '+money(selected.remaining)+' ر.س';
+    el('collectionSummary').textContent='المتبقي للفترة '+(cycle.index+1)+': '+money(selected.remaining)+' ر.س';
     amount.value=(selected.remaining/100).toFixed(2);confirm.checked=false;
     status('سجّل فقط المبلغ الذي استلمته فعليًا.');controls();
     amount.focus();
