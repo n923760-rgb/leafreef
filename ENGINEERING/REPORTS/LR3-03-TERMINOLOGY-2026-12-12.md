@@ -38,15 +38,17 @@ landing page, which the first terminology pass left unchanged.
 
 ## State
 
-Rebased onto current `main` `244fff661c04b21086981b52529a0259e20c5897`.
+Rebased onto current `main` `3f7f2d74982f6b3cb5498475de2c210b7f0e5acd`.
 No LR3-03 terminology change was already merged on main; the branch contains
-only the six LR3-03 commits plus the rebased evidence commits.
+only the LR3-03 commits plus the rebased evidence commits.
 
 Local branch `feat/lr3-03-subscriber-terminology`, code head
-`f22bef2`; evidence commit contains this
-report. Base `244fff661c04b21086981b52529a0259e20c5897`. The earlier exact
-review was for the pre-rebase head and is not reused as a signed review for
-this head.
+`ab4a0c43a6a3d77ef5817ff69508dd56478bf7d6`; evidence commit contains this
+report. Base `3f7f2d74982f6b3cb5498475de2c210b7f0e5acd`. Full Python suite:
+649 passed, 112 skipped, 81 subtests passed; independent Codex review APPROVE;
+bundle `266f24ee6b6cb4decb413f11c4ba868aa90b27e147b50ec798c6d91b49d0d1b2`.
+The earlier exact review was for the pre-rebase head and is not reused as a
+signed review for this head.
 
 This is a local development result, not a release acceptance. Browser and
 native-PostgreSQL qualification remain required before any release decision.
