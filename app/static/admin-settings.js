@@ -17,6 +17,19 @@ function drawLaunchReview(review){
     ['بوابة استقبال الطلبات',review.checkout_gate_open,''],
     ['استقبال الطلبات مفعّل',review.shop_active_saved,'']
   ];
+  const subscriptions=review.subscription_review;
+  if(subscriptions){
+    checks.push(['باقات أسبوعية قابلة للعرض',subscriptions.weekly_offers>0,` (${subscriptions.weekly_offers})`],
+      ['باقات شهرية قابلة للعرض',subscriptions.monthly_offers>0,` (${subscriptions.monthly_offers})`],
+      ['مدن اشتراكات مفعلة',subscriptions.active_cities>0,` (${subscriptions.active_cities})`],
+      ['استفسار الاشتراكات ظاهر للعميل',subscriptions.inquiry_visible,''],
+      ['بوابة قراءة العقود',subscriptions.admin_read,''],
+      ['بوابة تسجيل الاشتراك',subscriptions.enrollment,''],
+      ['بوابة التفعيل',subscriptions.activation,''],
+      ['بوابة التحصيل',subscriptions.collection,''],
+      ['بوابة التجديد',subscriptions.renewal,''],
+      ['بوابة إدارة التوصيلات',subscriptions.delivery,'']);
+  }
   target.textContent=checks.map(([label,ok,extra])=>`${ok?'✓':'—'} ${label}${extra}`).join('\n');
 }
 function drawPaymentReadiness(reason){
