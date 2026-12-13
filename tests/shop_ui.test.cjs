@@ -637,7 +637,8 @@ test('catalog refinement markup has explicit controls and keeps the preview clos
   assert.equal(run('count()'),0);
   const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');
   assert.match(html,/<div id="catalogRefinements"[^>]*hidden>/);
-  assert.match(html,/<label for="catalogSort">ترتيب المنتجات<\/label>/);
+  assert.match(html,/<label for="catalogSort">ترتيب حسب<\/label>/);
+  assert.match(html,/<p class="landingProof" aria-label="مزايا المتجر"><span>توصيل أبها وخميس مشيط<\/span><span>تجهيز حسب اختيارك<\/span><\/p>/);
   assert.match(html,/<label class="catalogAvailability"><input type="checkbox" id="catalogAvailableOnly">/);
   assert.match(html,/shop-catalog\.js\?v=product-cards-2/);
 });

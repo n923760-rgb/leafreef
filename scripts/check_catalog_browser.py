@@ -441,6 +441,9 @@ def check_storefront_design_system(browser, base, catalog):
             expect(page.locator('#storeBanners .imageBanner')).to_be_visible()
             expect(page.locator('#featuredSection')).to_be_visible()
             expect(page.locator('#deliveryPolicy')).to_be_visible()
+            expect(page.locator('.landingProof span')).to_have_count(2)
+            expect(page.locator('[data-category="all"] .categoryAllIcon')).to_have_count(1)
+            expect(page.locator('label[for="catalogSort"]')).to_have_text('ترتيب حسب')
             page.evaluate('document.fonts.ready')
             for width in (320, 390, 768, 1280):
                 page.set_viewport_size({'width': width, 'height': 900})
