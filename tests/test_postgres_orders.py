@@ -275,3 +275,27 @@ def test_native_concurrent_provider_reconciliation_records_one_event(pg_client,m
         events=conn.execute("SELECT previous,current FROM order_events WHERE order_id=? AND event_type='provider_payment'",(result['id'],)).fetchall()
         assert len(events)==1
         assert events[0]['previous']=='awaiting_payment' and events[0]['current']=='test_paid'
+
+
+@native_only
+def test_native_monthly_subscription_complete_cycle(pg_client):
+    from app.subscription_schema import DDL
+    from app.subscription_admin_api import subscription_read_cursor
+    from test_subscription_enrollment import SubscriptionEnrollmentTests, save_offer
+
+    # Reuse the exact portable lifecycle assertions against the native database
+    # in its randomly named disposable schema, using actual advisory locks.
+    with m.db() as conn, subscription_read_cursor(conn) as cursor:
+        for statement in DDL:
+            cursor.execute(statement)
+        case = SubscriptionEnrollmentTests('test_monthly_enrollment_activation_collection_delivery_and_renewal')
+        case.conn = conn
+        case.cursor = cursor
+        case.rev = save_offer(conn)
+        case.test_monthly_enrollment_activation_collection_delivery_and_renewal()
+    # Verify the completed transaction remains durable across connections.
+    with m.db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM subscription_contracts').fetchone()[0] == 1
+        assert conn.execute('SELECT COUNT(*) FROM subscription_cycles').fetchone()[0] == 2
+        assert conn.execute('SELECT COUNT(*) FROM subscription_deliveries').fetchone()[0] == 4
+        assert conn.execute('SELECT COUNT(*) FROM subscription_payments').fetchone()[0] == 1
