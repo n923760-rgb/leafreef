@@ -771,7 +771,17 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
     if row['method']!='moyasar':raise HTTPException(400,'التحويل اليدوي يحتاج مراجعة حساب المنشأة')
     if not row['invoice_id']:raise HTTPException(409,'لا توجد فاتورة مرتبطة يمكن فحصها؛ راجع مزود الدفع قبل الإلغاء')
     status=await reconcile_invoice(row)
-    return {'payment_status':status,'message':'فُحصت الفاتورة؛ لم يُلغ الطلب أو يُحرر الحجز تلقائيًا'}
+    labels = {
+        'awaiting_payment': 'بانتظار الدفع؛ لا يوجد تأكيد دفع جديد',
+        'paid': 'مدفوع',
+        'test_paid': 'دفع اختباري فقط، وليس تحصيلًا حقيقيًا',
+        'expired': 'فاتورة منتهية',
+        'canceled': 'دفع ملغى',
+        'refunded': 'دفع مسترد',
+        'payment_setup_failed': 'تعذر إعداد الفاتورة',
+    }
+    label = labels.get(status, 'تحتاج مراجعة')
+    return {'payment_status':status,'message':f'الحالة المسجلة: {label}؛ لم يُلغ الطلب أو يُحرر الحجز تلقائيًا'}
 
 
 def electronic_payment_readiness():
