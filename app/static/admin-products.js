@@ -182,11 +182,11 @@ function populateStockAdjustment(p){
 async function submitStockAdjustment(){
   if(!editingId)return message('احفظ المنتج أولًا قبل تسجيل حركة المخزون.',true);
   if(optionsDirty)return message('احفظ تعديلات العبوات أو ألغِها قبل تسجيل حركة المخزون؛ لن تُفقد تعديلاتك.',true);
-  const button=$('saveStockAdjustment'),status=$('stockAdjustStatus');
+  const button=$('saveStockAdjustment'),status=$('stockAdjustStatus'),optionsPanel=$('productOptions');
   if(button.disabled)return;
   const delta=Number($('stockAdjustDelta').value);
   if(!Number.isInteger(delta)||delta===0){status.textContent='أدخل كمية صحيحة أكبر أو أصغر من صفر.';return;}
-  button.disabled=true;status.textContent='جارٍ تسجيل الحركة…';
+  button.disabled=true;if(optionsPanel)optionsPanel.inert=true;status.textContent='جارٍ تسجيل الحركة…';
   if(!stockAdjustmentKey)stockAdjustmentKey=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,'0')).join('');
   try{
     const result=await call('/api/admin/products/'+encodeURIComponent(editingId)+'/stock-adjustment','POST',{
@@ -201,7 +201,7 @@ async function submitStockAdjustment(){
     if(current){loadProductOptions(current);populateStockAdjustment(current);}
     status.textContent=success;
   }catch(error){status.textContent=error.message;}
-  finally{button.disabled=false;}
+  finally{button.disabled=false;if(optionsPanel)optionsPanel.inert=false;}
 }
 function detailsBody(){
   const form=$('editProductForm');if(!form.reportValidity())throw Error('راجع الحقول المطلوبة');

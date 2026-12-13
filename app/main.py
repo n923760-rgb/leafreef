@@ -1295,7 +1295,7 @@ def adjust_product_stock(product_id:str, value:StockAdjustment, _:bool=Depends(a
         old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
         if not old: raise HTTPException(404)
         cfg=product_options.read_options(old)
-        for previous in conn.execute("SELECT before_json,after_json FROM audit_log WHERE action='inventory_adjusted' AND target=? ORDER BY id DESC LIMIT 100",(product_id,)).fetchall():
+        for previous in conn.execute("SELECT before_json,after_json FROM audit_log WHERE action='inventory_adjusted' AND target=? ORDER BY id DESC",(product_id,)).fetchall():
             try:
                 prior=json.loads(previous['after_json'] or '{}')
             except (TypeError,ValueError):

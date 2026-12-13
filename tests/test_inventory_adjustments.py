@@ -85,3 +85,18 @@ def test_adjustment_is_idempotent_and_rejects_upper_overflow(client):
                                  'reason': 'receipt'})
     assert overflow.status_code == 409
     assert product(client)['options']['stock'] == 4
+
+
+def test_idempotency_survives_many_later_movements(client):
+    configured(client)
+    body = {'operation_id': 'inv-durable-20261213a', 'variant_id': 'default',
+            'delta': 1, 'reason': 'receipt'}
+    assert client.post('/api/admin/products/' + PID + '/stock-adjustment', auth=AUTH, json=body).status_code == 200
+    for index in range(101):
+        later = {'operation_id': 'inv-later-%03d-20261213' % index, 'delta': 1, 'reason': 'receipt'}
+        assert client.post('/api/admin/products/' + PID + '/stock-adjustment', auth=AUTH, json=later).status_code == 200
+    snapshot = product(client)['options']['stock']
+    replay = client.post('/api/admin/products/' + PID + '/stock-adjustment', auth=AUTH, json=body)
+    assert replay.status_code == 200, replay.text
+    assert replay.json().get('replayed') is True
+    assert product(client)['options']['stock'] == snapshot

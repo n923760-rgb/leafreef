@@ -19,8 +19,9 @@ mapping; this package does not mutate any existing category or product.
   untracked stock, missing variants and explicit-mode base adjustments.
 - Writes an append-only `inventory_adjusted` audit record with a required
   idempotency operation ID and before/after quantities, variant label, reason
-  and note. Replaying the same movement returns the original result without
-  changing stock; the editor blocks adjustments while package edits are dirty.
+  and note. Replaying any recorded movement returns the original result without changing
+  stock; the lookup covers the full audit history. The editor blocks adjustments
+  while package edits are dirty and makes package fields inert during the request.
 - Product editor exposes a stock-movement panel populated only with tracked
   packages; it refreshes the visible balance after a successful movement.
 - Audit view labels inventory movements separately from ordinary product edits.
@@ -30,7 +31,7 @@ mapping; this package does not mutate any existing category or product.
 
 ```text
 pytest -q
-653 passed, 112 skipped, 81 subtests passed
+654 passed, 112 skipped, 81 subtests passed
 
 node --test tests/*.test.cjs
 274 passed, 0 failed
