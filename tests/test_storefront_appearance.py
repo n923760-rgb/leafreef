@@ -182,3 +182,24 @@ def test_public_snapshot_filters_malformed_stored_configuration(monkeypatch):
     assert appearance.public_snapshot(object())=={
         'hero_images':{'mobile':'/media/'+'a'*32+'.webp'},
         'hidden_sections':['featuredSection']}
+
+
+def test_proof_publication_is_admin_managed(client):
+    url='/api/admin/appearance'
+    doc=client.get(url,auth=AUTH).json()
+    params={'revision':doc['revision']}
+    payload={'first':'توصيل أبها وخميس مشيط','second':'تجهيز حسب اختيارك'}
+    assert client.put(url+'/proof',params=params,json=payload).status_code==401
+    response=client.put(url+'/proof',params=params,json=payload,auth=AUTH)
+    assert response.status_code==200,response.text
+    draft=response.json()
+    assert draft['hero']['proof']==payload
+    assert 'proof' not in client.get('/api/catalog').json()['storefront']
+    response=client.post(url+'/publish',params={'revision':draft['revision']},auth=AUTH)
+    assert response.status_code==200,response.text
+    assert client.get('/api/catalog').json()['storefront']['proof']==[payload['first'],payload['second']]
+    cleared=client.put(url+'/proof',params={'revision':response.json()['revision']},json={'first':'','second':''},auth=AUTH)
+    assert cleared.status_code==200,cleared.text
+    response=client.post(url+'/publish',params={'revision':cleared.json()['revision']},auth=AUTH)
+    assert response.status_code==200,response.text
+    assert 'proof' not in client.get('/api/catalog').json()['storefront']

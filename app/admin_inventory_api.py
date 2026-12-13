@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from . import database
 from . import options as product_options
+from . import storefront_appearance
 
 
 class StockAdjustment(BaseModel):
@@ -38,8 +39,25 @@ def _audit(conn, action, target, before, after):
     )
 
 
+class AppearanceProofEdit(BaseModel):
+    first: str = Field(default='', max_length=60)
+    second: str = Field(default='', max_length=60)
+
+
 def make_inventory_router(db, auth):
     router = APIRouter(dependencies=[Depends(auth)])
+
+    @router.put('/api/admin/appearance/proof')
+    def update_appearance_proof(edit: AppearanceProofEdit, revision: str):
+        first = edit.first.strip()
+        second = edit.second.strip()
+        with db() as conn:
+            database.begin_write(conn)
+            doc = storefront_appearance.checked(conn, revision)
+            before = dict(doc['hero'])
+            doc['hero']['proof'] = {'first': first, 'second': second}
+            _audit(conn, 'appearance_proof_updated', 'hero', before, doc['hero'])
+            return storefront_appearance.save(conn, doc)
 
     @router.post('/api/admin/products/{product_id}/stock-adjustment')
     def adjust_product_stock(product_id: str, value: StockAdjustment):

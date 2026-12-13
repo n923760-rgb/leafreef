@@ -10,7 +10,7 @@ KEY = 'storefront_appearance_v1'
 Slot = Literal['desktop', 'mobile', 'journey-1', 'journey-2', 'journey-3', 'journey-4']
 JOURNEY_SLOTS = ('journey-1', 'journey-2', 'journey-3', 'journey-4')
 HERO_SLOTS = ('desktop', 'mobile')
-DRAFT_FIELDS = ('hidden_sections', 'sections', 'reading_size', 'palette', 'button')
+DRAFT_FIELDS = ('hidden_sections', 'sections', 'reading_size', 'palette', 'button', 'proof')
 SECTION_IDS = frozenset(('preparationJourney', 'storeBanners', 'storePromo'))
 HIDEABLE_IDS = SECTION_IDS | {'featuredSection'}
 
@@ -57,8 +57,8 @@ def publish(conn, doc, restore=False):
         target = doc['previous']
     else:
         target = dict(doc['hero'])
-        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target and 'sections' not in target and 'palette' not in target and 'reading_size' not in target:
-            raise HTTPException(400, 'ارفع صورة قبل النشر')
+        if not any(target.get(slot) for slot in ('desktop', 'mobile', *JOURNEY_SLOTS)) and 'button' not in target and 'sections' not in target and 'palette' not in target and 'reading_size' not in target and 'proof' not in target:
+            raise HTTPException(400, 'ارفع صورة أو أضف محتوى قبل النشر')
     if target != doc['published']:
         doc['previous'] = doc['published'] if doc['published'] is not None else {}
         doc['published'] = target
@@ -115,4 +115,12 @@ def public_snapshot(conn):
         result['palette'] = published['palette']
     if published.get('reading_size') in ('standard', 'large'):
         result['reading_size'] = published['reading_size']
+    proof = published.get('proof')
+    if isinstance(proof, dict):
+        first = proof.get('first')
+        second = proof.get('second')
+        labels = [value.strip() for value in (first, second)
+                  if isinstance(value, str) and value.strip()]
+        if labels and all(len(value) <= 60 for value in labels):
+            result['proof'] = labels
     return result

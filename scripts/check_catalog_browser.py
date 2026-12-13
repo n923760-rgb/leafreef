@@ -618,6 +618,8 @@ def check_published_appearance(page, api, base):
         page.locator('#tabs [data-panel=settings]').click()
         page.locator('#appearanceSettings > summary').click()
         expect(page.locator('#appearanceFields')).to_be_enabled()
+        expect(page.locator('#appearanceProofFirst')).to_have_value('توصيل أبها وخميس مشيط')
+        expect(page.locator('#appearanceProofSecond')).to_have_value('تجهيز حسب اختيارك')
         return page.locator('#appearancePublicationStatus')
 
     try:
@@ -1117,6 +1119,10 @@ def main():
                     stream=BytesIO();image.save(stream,format='PNG')
                     api.post(f'/api/admin/products/{pid}/image',files={'image':('qa.png',stream.getvalue(),'image/png')}).raise_for_status()
                 api.put('/api/admin/config',json={'shop_active':False,'whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000','announcement_text':'إعلان اختبار المتجر · استخدم كود الخصم: LEAF10','announcement_enabled':True}).raise_for_status()
+                appearance=api.get('/api/admin/appearance').json()
+                proof=api.put('/api/admin/appearance/proof',params={'revision':appearance['revision']},json={'first':'توصيل أبها وخميس مشيط','second':'تجهيز حسب اختيارك'})
+                proof.raise_for_status()
+                api.post('/api/admin/appearance/publish',params={'revision':proof.json()['revision']}).raise_for_status()
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     record_lab_performance(browser, base)
