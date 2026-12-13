@@ -619,3 +619,28 @@ def test_persisted_untrusted_invoice_url_is_not_returned(client, monkeypatch):
     assert public.status_code == 200
     assert not public.json().get('payment_url')
     assert client.post('/api/checkout', json=body).status_code == 409
+
+
+def test_invalid_stored_invoice_identity_never_calls_provider(client, monkeypatch):
+    zone = enable(client, 'moyasar')
+    calls = []
+    async def fake(method, path, data=None):
+        calls.append((method,path))
+        assert method == 'POST'
+        return {'id':'inv_x','url':'https://checkout.moyasar.com/invoices/sample'}
+    monkeypatch.setattr(m,'moyasar_call',fake)
+    body=order(zone,'moyasar',1)
+    body['request_key']='0123456789abcdef0123456789abcdef'
+    result=client.post('/api/checkout',json=body).json()
+    with m.db() as conn:
+        row=conn.execute('SELECT invoice_token FROM orders WHERE id=?',(result['id'],)).fetchone()
+        callback=row['invoice_token']
+        conn.execute('UPDATE orders SET invoice_id=? WHERE id=?',('../invalid',result['id']))
+    public=client.get(f"/api/orders/{result['id']}?token={result['token']}")
+    assert public.status_code==200
+    assert public.json()['status']=='awaiting_payment'
+    assert not public.json().get('payment_url')
+    assert client.post('/api/moyasar/invoice-callback/'+callback).status_code==200
+    assert client.post('/api/admin/orders/'+result['id']+'/check-payment',auth=AUTH).status_code==409
+    assert client.post('/api/checkout',json=body).status_code==409
+    assert calls==[('POST','/invoices')]
