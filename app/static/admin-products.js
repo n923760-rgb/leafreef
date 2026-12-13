@@ -183,7 +183,7 @@ async function submitStockAdjustment(){
   if(!editingId)return message('احفظ المنتج أولًا قبل تسجيل حركة المخزون.',true);
   if(optionsDirty)return message('احفظ تعديلات العبوات أو ألغِها قبل تسجيل حركة المخزون؛ لن تُفقد تعديلاتك.',true);
   const button=$('saveStockAdjustment'),status=$('stockAdjustStatus');
-  const optionsControls=[$('productOptions'),$('trackBaseStock'),$('baseStockField')].filter(Boolean);
+  const optionsControls=[$('productOptions'),$('editProductUnit'),$('trackBaseStock'),$('baseStockField')].filter(Boolean);
   if(button.disabled)return;
   const delta=Number($('stockAdjustDelta').value);
   if(!Number.isInteger(delta)||delta===0){status.textContent='أدخل كمية صحيحة أكبر أو أصغر من صفر.';return;}
