@@ -130,9 +130,12 @@ function recentOrdersMarkup(orders){
 function drawHome(){
   const summary=data.operations_summary;
   const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['مدفوعات إلكترونية تحتاج مراجعة','electronic_payment_review_orders'],['طلبات مدفوعة','paid_orders']];
+  const shortcuts={new_orders:'new',preparing_orders:'preparation',pending_collection_orders:'pending',electronic_payment_review_orders:'electronic-review'};
   $('operationSummary').innerHTML=cards.map(([label,key])=>{
     const value=summary?.[key];
-    return `<div class="metricCard"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></div>`;
+    const action=shortcuts[key];
+    const attrs=action?`data-operation-action="${action}"`:'data-go="orders"';
+    return `<button type="button" class="metricCard" ${attrs} aria-label="عرض ${label}"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></button>`;
   }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
   (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
   $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="electronic-review">مراجعة الدفع الإلكتروني</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
