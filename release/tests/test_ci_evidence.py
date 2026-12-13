@@ -198,11 +198,11 @@ class WorkflowInvariantTests(unittest.TestCase):
         self.assertIn("if-no-files-found: error", transport)
         self.assertNotIn("release/evidence/junit", transport)
 
-    def test_seventy_seven_native_cases_gate_is_intact(self):
-        self.assertIn("assert len(cases) == 77", self.qualification)
-        self.assertIn("Expected all 77 native cases", self.qualification)
+    def test_seventy_eight_native_cases_gate_is_intact(self):
+        self.assertIn("assert len(cases) == 78", self.qualification)
+        self.assertIn("Expected all 78 native cases", self.qualification)
         from validate_release_manifest import SUITE_CASE_GATES
-        self.assertEqual(SUITE_CASE_GATES["native-postgres"], 77)
+        self.assertEqual(SUITE_CASE_GATES["native-postgres"], 78)
 
     def test_skip_detection_is_intact(self):
         self.assertIn("c.find('skipped') is None", self.qualification)
