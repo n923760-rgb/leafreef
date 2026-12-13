@@ -85,6 +85,43 @@ def expect_saved_package(order, quantity, unit_price):
     assert [m['id'] for m in item['modifiers']] == [PREPARATION_ID]
 
 
+def check_subscription_inquiry(page, base, api, zones):
+    url='/api/admin/subscription-offers'
+    saved=api.get(url).json()
+    plan={'id':'qa-week','name':'باقة أسبوعية تجريبية','description':'خضار مجهزة',
+          'cadence':'weekly','deliveries':2,'price_halalas':5000,'delivery_included':False,'enabled':True,
+          'city_ids':[zones[0]]}
+    monthly={**plan,'id':'qa-month','name':'باقة شهرية تجريبية','cadence':'monthly',
+             'deliveries':4,'price_halalas':15000,'delivery_included':True,'city_ids':[zones[1]]}
+    api.put(url,params={'revision':saved['revision']},json={**saved['offers'],'enabled':True,
+            'banner_enabled':True,'plans':[plan,monthly]}).raise_for_status()
+    before=len(api.get('/api/admin/data').json()['orders'])
+    page.goto(base)
+    root=page.locator('#subscriptionOffers')
+    expect(root).to_be_visible()
+    expect(page.locator('#subscriptionBannerLabel')).to_have_text('اشتراكات أسبوعية أو شهرية')
+    expect(root.locator('.subscriptionPlan')).to_have_count(2)
+    for index, city, total in [(0,zones[0],7000),(1,zones[1],15000)]:
+        card=root.locator('.subscriptionPlan').nth(index)
+        link=card.get_by_role('link',name='استفسر عن الباقة')
+        # Anchors without href have no implicit link role; use text initially.
+        link=card.get_by_text('استفسر عن الباقة',exact=True)
+        expect(link).to_have_attribute('aria-disabled','true')
+        assert link.get_attribute('href') is None
+        select=card.locator('.subscriptionCity select')
+        expect(select.locator('option')).to_have_count(2)
+        select.select_option(city)
+        expect(link).to_have_attribute('aria-disabled','false')
+        expect(card.locator('.subscriptionEstimate dd').last).to_have_text(money(page,total))
+        from urllib.parse import urlsplit, parse_qs
+        parsed=urlsplit(link.get_attribute('href'))
+        assert parsed.scheme=='https' and parsed.netloc=='wa.me'
+        assert 'أرغب بتأكيد التفاصيل' in parse_qs(parsed.query)['text'][0]
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert len(api.get('/api/admin/data').json()['orders'])==before
+    print('PASS: weekly/monthly inquiry, city coverage, accurate estimate and no order creation')
+
+
 def check_desktop_journey(browser, base, api, zone):
     unit_price, shipping = 850, 1000
     configure_family_package(api, unit_price)
@@ -199,6 +236,7 @@ def check_webkit_checkout(pw, base, api, zones):
         expect_layout(store, '.resultCard')
         assert store.evaluate("new URLSearchParams(location.search).get('ref')") == orders[0]['id']
         assert len(api.get('/api/admin/data').json()['orders']) == 1
+        check_subscription_inquiry(store, base, api, zones)
         assert not errors, errors
     finally:
         browser.close()
@@ -394,6 +432,7 @@ def main(webkit=False):
                     expect(store.locator('#storeSocial-instagram')).to_be_hidden()
                     assert not errors,errors
                     check_desktop_journey(browser, base, api, zones[0])
+                    check_subscription_inquiry(store, base, api, zones)
                     browser.close()
             print('PASS: landing and admin at 320/390/768/1280, real coupon creation, invalid code, city and quantity requotes, free shipping, removal, discounted order and tracking')
         finally:

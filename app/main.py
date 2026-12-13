@@ -833,7 +833,7 @@ def launch_review(conn, cfg, archived, zones):
     return {'subscription_review':{'weekly_offers':sum(p['cadence']=='weekly' for p in subscription_plans),
                                     'monthly_offers':sum(p['cadence']=='monthly' for p in subscription_plans),
                                     'active_cities':len(subscription_cities_active),
-                                    'inquiry_visible':bool(subscription_plans and ALLOW_CHECKOUT and cfg['shop_active']=='1' and 'whatsapp' in methods),
+                                    'inquiry_visible':bool(subscription_plans and subscription_cities_active and ALLOW_CHECKOUT and cfg['shop_active']=='1' and 'whatsapp' in methods),
                                     'admin_read':subscription_read,'enrollment':subscription_write,
                                     'activation':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ACTIVATION','0')=='1',
                                     'collection':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_COLLECTION','0')=='1',
