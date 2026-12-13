@@ -620,6 +620,8 @@ def check_published_appearance(page, api, base):
         expect(page.locator('#appearanceFields')).to_be_enabled()
         expect(page.locator('#appearanceProofFirst')).to_have_value('توصيل أبها وخميس مشيط')
         expect(page.locator('#appearanceProofSecond')).to_have_value('تجهيز حسب اختيارك')
+        expect(page.locator('#appearanceCopyEyebrow')).to_have_value('حصاد هذا الأسبوع')
+        expect(page.locator('#appearanceCopyHeadline')).to_have_value('خضار مقطّعة، جاهزة لطبخك')
         return page.locator('#appearancePublicationStatus')
 
     try:
@@ -1122,7 +1124,9 @@ def main():
                 appearance=api.get('/api/admin/appearance').json()
                 proof=api.put('/api/admin/appearance/proof',params={'revision':appearance['revision']},json={'first':'توصيل أبها وخميس مشيط','second':'تجهيز حسب اختيارك'})
                 proof.raise_for_status()
-                api.post('/api/admin/appearance/publish',params={'revision':proof.json()['revision']}).raise_for_status()
+                copy=api.put('/api/admin/appearance/copy',params={'revision':proof.json()['revision']},json={'eyebrow':'حصاد هذا الأسبوع','headline':'خضار مقطّعة، جاهزة لطبخك','subtitle':'اختر العبوة والتجهيز، ونحن نجهّزها.','footnote':'الصور توضيحية · تعليمات الحفظ على العبوة'})
+                copy.raise_for_status()
+                api.post('/api/admin/appearance/publish',params={'revision':copy.json()['revision']}).raise_for_status()
                 with sync_playwright() as pw:
                     browser=pw.chromium.launch(executable_path=os.environ.get("LEAFREEF_BROWSER_EXECUTABLE"))
                     record_lab_performance(browser, base)
@@ -1215,7 +1219,9 @@ def main():
                     expect(page.locator('#announcementText bdi')).to_have_text('LEAF10')
                     expect(page.locator('#announcementText bdi')).to_have_attribute('dir','ltr')
                     assert page.locator('#announcementPause').bounding_box()['height'] >= 44
-                    expect(page.locator('#storeHeadline')).to_contain_text('خضار مقطّعة، جاهزة للطبخ')
+                    expect(page.locator('#storeHeadline')).to_contain_text('خضار مقطّعة، جاهزة لطبخك')
+                    expect(page.locator('#storeEyebrow')).to_have_text('حصاد هذا الأسبوع')
+                    expect(page.locator('#storeSubtitle')).to_contain_text('اختر العبوة والتجهيز')
                     track = page.locator('#announcementTrack')
                     assert track.evaluate('''async node => {
                         const start = node.getBoundingClientRect().x;
