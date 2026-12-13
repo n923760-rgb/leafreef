@@ -1274,6 +1274,7 @@ def update_product(product_id:str, value:ProductUpdate, _:bool=Depends(auth)):
 
 
 class StockAdjustment(BaseModel):
+    operation_id: str = Field(pattern=r'^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$')
     variant_id: str = Field(default='default', pattern=r'^[A-Za-z0-9_-]{1,40}$')
     delta: int = Field(ge=-1000000, le=1000000)
     reason: Literal['receipt','waste','correction','return']
@@ -1294,6 +1295,17 @@ def adjust_product_stock(product_id:str, value:StockAdjustment, _:bool=Depends(a
         old=conn.execute('SELECT * FROM products WHERE id=? AND archived=0',(product_id,)).fetchone()
         if not old: raise HTTPException(404)
         cfg=product_options.read_options(old)
+        for previous in conn.execute("SELECT before_json,after_json FROM audit_log WHERE action='inventory_adjusted' AND target=? ORDER BY id DESC LIMIT 100",(product_id,)).fetchall():
+            try:
+                prior=json.loads(previous['after_json'] or '{}')
+            except (TypeError,ValueError):
+                continue
+            if prior.get('operation_id') != value.operation_id:
+                continue
+            if (prior.get('variant_id'),prior.get('delta'),prior.get('reason')) != (value.variant_id,value.delta,value.reason):
+                raise HTTPException(409, 'معرّف الحركة مستخدم لحركة مخزون مختلفة')
+            return {'ok':True,'variant_id':value.variant_id,'stock':prior.get('stock'),
+                    'revision':cfg.get('revision'),'replayed':True}
         if value.variant_id == 'default':
             if cfg.get('package_mode') == 'explicit':
                 raise HTTPException(409, 'المنتج يستخدم عبوات صريحة؛ اختر العبوة المحددة')
@@ -1312,17 +1324,17 @@ def adjust_product_stock(product_id:str, value:StockAdjustment, _:bool=Depends(a
         if value.delta > 0 and value.reason in ('waste',):
             raise HTTPException(400, 'لا يمكن تسجيل هدر بكمية موجبة')
         new_stock=current+value.delta
-        if new_stock < 0:
-            raise HTTPException(409, 'لا يمكن أن يصبح المخزون سالبًا')
+        if new_stock < 0 or new_stock > 1000000:
+            raise HTTPException(409, 'الكمية الناتجة خارج نطاق المخزون المسموح')
         if value.variant_id == 'default':
             cfg['stock']=new_stock
         else:
             next(v for v in cfg['variants'] if v['id']==value.variant_id)['stock']=new_stock
         product_options.write_options(conn, product_id, cfg)
-        before={'variant_id':value.variant_id,'variant_name':label,'stock':current,
-                'reason':value.reason,'note':value.note.strip()}
-        after={'variant_id':value.variant_id,'variant_name':label,'stock':new_stock,
-               'reason':value.reason,'note':value.note.strip()}
+        before={'operation_id':value.operation_id,'variant_id':value.variant_id,'variant_name':label,
+                'stock':current,'delta':value.delta,'reason':value.reason,'note':value.note.strip()}
+        after={'operation_id':value.operation_id,'variant_id':value.variant_id,'variant_name':label,
+               'stock':new_stock,'delta':value.delta,'reason':value.reason,'note':value.note.strip()}
         audit(conn,'inventory_adjusted',product_id,before,after)
     return {'ok':True,'variant_id':value.variant_id,'stock':new_stock,'revision':cfg['revision']}
 

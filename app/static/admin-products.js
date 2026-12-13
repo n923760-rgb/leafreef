@@ -167,6 +167,7 @@ function openProduct(id=null){
   productEditorOpener={id};
   $('productEditor').showModal();$('editProductName').focus();
 }
+let stockAdjustmentKey=null;
 function populateStockAdjustment(p){
   const panel=$('stockAdjustmentPanel'), select=$('stockAdjustVariant');
   if(!p||!p.id){panel.hidden=true;return;}
@@ -176,24 +177,27 @@ function populateStockAdjustment(p){
   (cfg.variants||[]).forEach(v=>{if(v.stock!=null)tracked.push({id:v.id,name:v.name||v.id,stock:v.stock});});
   panel.hidden=!tracked.length;
   select.innerHTML=tracked.map(v=>`<option value="${esc(v.id)}">${esc(v.name)} · ${Number(v.stock)} متاحة</option>`).join('');
-  $('stockAdjustDelta').value='';$('stockAdjustNote').value='';$('stockAdjustStatus').textContent='';
+  $('stockAdjustDelta').value='';$('stockAdjustNote').value='';$('stockAdjustStatus').textContent='';stockAdjustmentKey=null;
 }
 async function submitStockAdjustment(){
   if(!editingId)return message('احفظ المنتج أولًا قبل تسجيل حركة المخزون.',true);
+  if(optionsDirty)return message('احفظ تعديلات العبوات أو ألغِها قبل تسجيل حركة المخزون؛ لن تُفقد تعديلاتك.',true);
   const button=$('saveStockAdjustment'),status=$('stockAdjustStatus');
   if(button.disabled)return;
   const delta=Number($('stockAdjustDelta').value);
   if(!Number.isInteger(delta)||delta===0){status.textContent='أدخل كمية صحيحة أكبر أو أصغر من صفر.';return;}
   button.disabled=true;status.textContent='جارٍ تسجيل الحركة…';
+  if(!stockAdjustmentKey)stockAdjustmentKey=[...crypto.getRandomValues(new Uint8Array(16))].map(v=>v.toString(16).padStart(2,'0')).join('');
   try{
     const result=await call('/api/admin/products/'+encodeURIComponent(editingId)+'/stock-adjustment','POST',{
-      variant_id:$('stockAdjustVariant').value,delta,reason:$('stockAdjustReason').value,
-      note:$('stockAdjustNote').value.trim()
+      operation_id:stockAdjustmentKey,variant_id:$('stockAdjustVariant').value,delta,
+      reason:$('stockAdjustReason').value,note:$('stockAdjustNote').value.trim()
     });
     const success='تم تسجيل الحركة. الرصيد الحالي: '+Number(result.stock)+' عبوة.';
     status.textContent=success;
     await reload();
     const current=data.products.find(p=>p.id===editingId);
+    stockAdjustmentKey=null;
     if(current){loadProductOptions(current);populateStockAdjustment(current);}
     status.textContent=success;
   }catch(error){status.textContent=error.message;}
