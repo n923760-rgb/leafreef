@@ -23,3 +23,12 @@ The existing CSS is the implementation reference for palette variants. Check tex
 - **Campaign banner.** Use a clear photo and a short headline. Give one campaign visual priority and schedule its visibility from the admin when needed.
 - **Admin settings.** Put frequent tasks up front. Use named disclosure sections for scheduling, tracked quantities, and other secondary fields. Keep save feedback next to the editing surface.
 - **Controls.** Keep touch targets at least 44 CSS pixels on primary mobile actions. Use clear Arabic labels and put dates, prices and identifiers in their appropriate text direction.
+
+## Modern 4.1 direction
+
+Approved direction: **Fresh Minimal+**. Compact mobile hero, two-column product
+cards with uncropped packshots, one unified bottom navigation, owner-editable
+tagline and category presentation, and an attention-first light admin. The hero
+may use an editorial surface but must keep product/package imagery uncropped.
+Anti-patterns: duplicate “all products” labels, duplicate cart/search entries,
+hidden totals without an accessible alternative, and fixed bars covering actions.
