@@ -548,7 +548,8 @@ async function init(retrying = false) {
     const eyebrow = String(managedCopy.eyebrow || '').trim();
     $('storeEyebrow').textContent = eyebrow;
     $('storeEyebrow').hidden = !eyebrow;
-    const headlineText = (copy.headline ? (managedCopy.headline || copy.headline) : (copy.copy ? (managedCopy.headline || '') : '')) || 'العشاء يبدأ من هنا.';
+    let headlineText = (copy.headline ? (managedCopy.headline || copy.headline) : (copy.copy ? (managedCopy.headline || '') : '')) || 'العشاء يبدأ من هنا.';
+    if (headlineText === 'خضار مقطّعة، جاهزة للطبخ') headlineText = 'العشاء يبدأ من هنا.';
     if (headlineText === 'العشاء يبدأ من هنا.') $('storeHeadline').innerHTML = '<span>العشاء يبدأ </span><em>من هنا.</em>';
     else $('storeHeadline').textContent = headlineText;
     $('storeSubtitle').textContent = managedCopy.subtitle || copy.subtitle || 'خضار مغسولة ومقطّعة، جاهزة للطبق الذي تفكر فيه الآن.';
