@@ -161,8 +161,8 @@ body.storePage.modern4 .notice{border-radius:10px}
   body.storePage.modern4 .storeFooterInfo section+section{margin-top:14px}
   body.storePage.modern4 .floatingContact{bottom:76px;min-height:40px;padding:7px 9px}
   body.storePage.modern4 .modernBottomNav{
-    display:grid;grid-template-columns:repeat(4,1fr);position:fixed;inset-inline:0;bottom:0;z-index:60;
-    background:#fffffff5;border-top:1px solid var(--modern-line);padding:5px 6px calc(5px + env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:repeat(4,1fr);position:fixed;inset-inline:0;bottom:0;
+    background:#fffffff5;border-top:1px solid var(--modern-line);padding:5px 6px calc(5px + env(safe-area-inset-bottom));z-index:35;
     backdrop-filter:blur(14px);box-shadow:0 -8px 25px #10241910;
   }
   body.storePage.modern4 .modernBottomNav a,body.storePage.modern4 .modernBottomNav button{
@@ -177,7 +177,7 @@ body.storePage.modern4 .notice{border-radius:10px}
   body.storePage.modern4 .customerProduct>div{padding:12px}
   body.storePage.modern4 .customerProduct .pImage{aspect-ratio:1.35;max-height:260px}
   body.storePage.modern4 .cartPanel{max-width:none;width:100%}
-  body.storePage.modern4 .cartContent{padding:10px}
+  body.storePage.modern4 .cartContent{padding:10px 10px calc(24px + env(safe-area-inset-bottom))}
 }
 @media(min-width:701px){
   body.storePage.modern4 .modernBottomNav{display:none}
