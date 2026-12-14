@@ -30,7 +30,7 @@ Weaknesses / fixes made:
 - Initial hero was too tall and pushed the first product below 1,200px; the
   mobile stats block was removed and the media frame was compacted.
 - Add actions were increased to 44px; box image now follows the box copy so the
-  offer is not detached.
+  offer is not detached; the hero image now carries a direct price/add action.
 - Remaining risk: the page is still the longest of the three; the hero is a
   deliberate brand moment, not a fast-search screen.
 
@@ -65,7 +65,7 @@ Strengths:
 
 Weaknesses / fixes made:
 - Initial product grid had only four cards while the heading claimed eight;
-  added the four missing cards.
+  added the four missing cards; the hero now carries a direct add action.
 - Added an explicit search row and a search entry in the header.
 - Removed the duplicate mobile header cart; enlarged add controls.
 - Remaining risk: the box builder total is static in the prototype; a real
@@ -93,7 +93,8 @@ Weaknesses / fixes made:
 
 - Chromium at 320, 390, 768 and 1440: no horizontal overflow on any prototype.
 - Product dialog, add-to-cart, cart drawer, search and admin panel switching were
-  exercised with Playwright; all passed.
+  exercised with Playwright; all passed. Header carts were hidden on mobile and
+  the bottom cart retained to remove duplication.
 - No external JS/CSS/font dependency; fonts and product images are local.
 - All product images in these prototypes are Leaf Reef assets. The “mix” image is
   a locally composed illustration from Leaf Reef product photos and is marked as

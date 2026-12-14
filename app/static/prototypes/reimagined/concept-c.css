@@ -24,8 +24,10 @@ main{max-width:1220px;margin:auto;padding:0 max(18px,4vw)}
 .cPlate img{width:100%;height:100%;object-fit:cover}
 .cSmallPlate{position:absolute;inset-inline-start:0;bottom:0;width:48%;aspect-ratio:1/1;border-radius:50%;overflow:hidden;border:7px solid var(--cPaper);background:#d8d2c1;box-shadow:0 14px 30px #4b3c241c}
 .cSmallPlate img{width:100%;height:100%;object-fit:cover}
-.cHeroNote{position:absolute;inset-inline-end:0;bottom:12%;background:#f4eddd;border:1px solid var(--cLine);padding:10px 12px;font-size:9px;line-height:1.6;color:#6a6456;transform:rotate(-3deg)}
-.cHeroNote strong{display:block;font-size:11px;color:var(--cInk)}
+.cHeroNote{position:absolute;inset-inline-end:0;bottom:12%;background:#f4eddd;border:1px solid var(--cLine);padding:8px 10px;font-size:9px;line-height:1.6;color:#6a6456;transform:rotate(-3deg);display:grid;gap:5px}
+.cHeroNote button{border:1px solid var(--cInk);background:var(--cInk);color:#fff;min-height:36px;padding:5px 8px;font-size:8px;font-weight:700;white-space:nowrap;transform:none}
+.cHeroNote b{font-size:12px;margin-inline-start:2px}
+
 .cSteps{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(22px,4vw,54px);align-items:start;border-top:1px solid var(--cLine);border-bottom:1px solid var(--cLine);padding:clamp(24px,4vw,40px) 0;margin:10px 0 18px}
 .cSteps h2{font-size:clamp(28px,4vw,43px);line-height:1;letter-spacing:-.05em;margin:0}
 .cSteps ol{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0;padding:0}

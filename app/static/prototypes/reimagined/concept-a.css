@@ -32,6 +32,9 @@ main{max-width:1280px;margin:auto;padding:0 max(20px,4vw)}
 .aHeroStamp span{font-family:'Kufi',sans-serif;font-size:9px;letter-spacing:.08em}
 .aHeroStamp strong{font-family:'Naskh',serif;font-size:34px;font-weight:700}
 .aHeroVisual figcaption{font-size:10px;color:#687267;margin-top:10px;letter-spacing:.03em}
+.aHeroCaption{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.aHeroCaption button{border:1px solid var(--forest);background:transparent;color:var(--forest);min-height:40px;padding:5px 9px;font-size:9px;font-weight:700;white-space:nowrap}
+.aHeroCaption b{font-size:14px;margin-inline-start:3px}
 .aHeroSide{position:absolute;inset-inline-end:-30px;top:28%;writing-mode:vertical-rl;font-family:'Kufi',sans-serif;font-size:9px;letter-spacing:.14em;color:#7c8477}
 .aRule{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid var(--line);font-family:'Kufi',sans-serif;font-size:9px;letter-spacing:.06em;color:#6d776b;overflow:auto;white-space:nowrap}
 .aSectionHead{padding:clamp(30px,5vw,56px) 0 22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.55fr);column-gap:40px;align-items:end;border-bottom:1px solid var(--line)}
