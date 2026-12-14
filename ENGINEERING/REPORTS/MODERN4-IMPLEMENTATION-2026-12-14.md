@@ -16,7 +16,8 @@ Direction: owner-approved 02 Fresh Minimal, developed as Fresh Minimal+.
 - Light task-first admin shell: sticky compact tabs, light cards, responsive
   category manager, full-width quick-action area and 44px collection control.
 - Owner category presentation control: image thumbnails or plain text buttons,
-  with existing category order, hide and archive controls unchanged.
+  stored in the appearance copy draft and published with it; existing category
+  order, hide and archive controls are unchanged.
 - Weekly Harvest treatment for subscription offers; no new hard-coded commercial
   data.
 - Optimized logo asset (134 KB to 7 KB) and loading skeleton for the product grid.
