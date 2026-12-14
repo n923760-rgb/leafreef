@@ -209,7 +209,7 @@ def test_owner_copy_publication_and_clear(client):
     url='/api/admin/appearance'
     doc=client.get(url,auth=AUTH).json()
     payload={'eyebrow':'حصاد هذا الأسبوع','headline':'خضار مقطّعة، جاهزة لطبخك',
-             'subtitle':'اختر العبوة والتجهيز، ونحن نجهّزها.','footnote':'الصور توضيحية'}
+             'subtitle':'اختر العبوة والتجهيز، ونحن نجهّزها.','tagline':'الطزاجة في كل تفصيلة','footnote':'الصور توضيحية'}
     assert client.put(url+'/copy',params={'revision':doc['revision']},json=payload).status_code==401
     response=client.put(url+'/copy',params={'revision':doc['revision']},json=payload,auth=AUTH)
     assert response.status_code==200,response.text
@@ -220,7 +220,7 @@ def test_owner_copy_publication_and_clear(client):
     assert response.status_code==200,response.text
     assert client.get('/api/catalog').json()['storefront']['copy']==payload
     cleared=client.put(url+'/copy',params={'revision':response.json()['revision']},
-                       json={'eyebrow':'','headline':'','subtitle':'','footnote':''},auth=AUTH)
+                       json={'eyebrow':'','headline':'','subtitle':'','tagline':'','footnote':''},auth=AUTH)
     assert cleared.status_code==200,cleared.text
     response=client.post(url+'/publish',params={'revision':cleared.json()['revision']},auth=AUTH)
     assert response.status_code==200,response.text

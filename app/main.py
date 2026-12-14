@@ -396,6 +396,8 @@ def catalog():
         'returns_policy':cfg.get('storefront_returns_policy','').strip(),
         'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if pid in visible_product_ids],
     }
+    if cfg.get('storefront_category_style') == 'text':
+        storefront['category_style'] = 'text'
     storefront.update(appearance)
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
     return {**({'subscription_offers':offers} if offers and active and cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']) else {}), 'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
@@ -900,6 +902,7 @@ class AdminConfig(BaseModel):
     storefront_order_title: str = Field(default='', max_length=60)
     storefront_order_steps: str = Field(default='', max_length=420)
     storefront_hero_photo_mode: Literal['legacy', 'none'] = 'legacy'
+    storefront_category_style: Literal['images', 'text'] = 'images'
     storefront_journey_title: str = Field(default='', max_length=60)
     storefront_journey_steps: str = Field(default='', max_length=420)
     storefront_journey_enabled: bool = False
@@ -945,7 +948,7 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
         'storefront_promo_title', 'storefront_promo_text', 'storefront_promo_enabled',
         'storefront_about', 'storefront_featured_ids', 'storefront_delivery_policy', 'storefront_returns_policy',
         'storefront_about_title', 'storefront_order_title', 'storefront_order_steps',
-        'storefront_hero_photo_mode',
+        'storefront_hero_photo_mode', 'storefront_category_style',
         'storefront_journey_title', 'storefront_journey_steps', 'storefront_journey_enabled',
         *(f'storefront_{platform}_url' for platform in SOCIAL_PLATFORMS),
     )

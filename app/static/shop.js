@@ -97,7 +97,9 @@ function categoryUI(){
   const categories=$('categories');
   const focused=document.activeElement?.closest?.('[data-category]');
   const focusedId=focused&&categories.contains(focused)?focused.dataset.category:null;
+  const textOnly = app.catalog.storefront?.category_style === 'text';
   const categoryIcon = category => {
+    if (textOnly) return '';
     if (category.id === 'all') return '<span class="categoryAllIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span>';
     const photo = categoryPhotos.get(category.id);
     if (photo) return `<img class="categoryThumb" src="${esc(photo)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
@@ -553,6 +555,7 @@ async function init(retrying = false) {
     $('storefrontProofFirst').textContent = proof[0] || '';
     $('storefrontProofSecond').textContent = proof[1] || '';
     $('storefrontProofSecond').hidden = !proof[1];
+    $('storeTagline').textContent = managedCopy.tagline || copy.tagline || 'الطزاجة في كل تفصيلة';
     $('storeFootnote').textContent = managedCopy.footnote || copy.footnote || 'الصور توضيحية · تعليمات الحفظ على العبوة';
     $('storePromoTitle').textContent = copy.promo_title || '';
     $('storePromoText').textContent = copy.promo_text || '';

@@ -125,7 +125,7 @@ def public_snapshot(conn):
             result['proof'] = labels
     copy = published.get('copy')
     if isinstance(copy, dict):
-        limits = {'eyebrow': 40, 'headline': 80, 'subtitle': 100, 'footnote': 160}
+        limits = {'eyebrow': 40, 'headline': 80, 'subtitle': 100, 'tagline': 60, 'footnote': 160}
         values = {}
         for key, limit in limits.items():
             value = copy.get(key)

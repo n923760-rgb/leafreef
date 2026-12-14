@@ -168,3 +168,17 @@ def test_hero_photo_mode_is_authenticated_and_preserved(client):
     assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
     assert client.get('/api/catalog').json()['storefront']['hero_photo_mode'] == 'none'
     assert client.put('/api/admin/config', auth=AUTH, json={**basic, 'storefront_hero_photo_mode': 'invalid'}).status_code == 422
+
+
+def test_category_presentation_is_owner_controlled(client):
+    basic = dict(shop_active=False, whatsapp_active=False, bank_active=False,
+                 moyasar_active=False, minimum_halalas=0)
+    assert 'category_style' not in client.get('/api/catalog').json()['storefront']
+    response = client.put('/api/admin/config', auth=AUTH,
+                          json={**basic, 'storefront_category_style': 'text'})
+    assert response.status_code == 200, response.text
+    assert client.get('/api/catalog').json()['storefront']['category_style'] == 'text'
+    response = client.put('/api/admin/config', auth=AUTH,
+                          json={**basic, 'storefront_category_style': 'images'})
+    assert response.status_code == 200, response.text
+    assert 'category_style' not in client.get('/api/catalog').json()['storefront']
