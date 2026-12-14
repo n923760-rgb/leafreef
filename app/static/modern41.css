@@ -1,0 +1,86 @@
+/* Modern 4.1 visual layer — richer editorial surface on top of Fresh Minimal+. */
+body.storePage.modern4 .landingHero{
+  position:relative;isolation:isolate;overflow:hidden;
+  background-color:var(--pale,#edf2e8);
+  background-image:
+    radial-gradient(120% 140% at 100% 0%, #f7faf2 0%, transparent 46%),
+    linear-gradient(135deg, var(--pale,#edf2e8) 0%, #e5eddd 100%);
+  border-color:#dce7d4;box-shadow:0 16px 40px #1b3b2a0d;
+}
+body.storePage.modern4 .landingHero::before{
+  content:"";position:absolute;z-index:-1;width:230px;height:230px;border-radius:50%;
+  inset-inline-start:-70px;bottom:-130px;background:#d6e4cb;opacity:.55;
+}
+body.storePage.modern4 .landingHero::after{
+  content:"";position:absolute;z-index:-1;width:110px;height:110px;border-radius:30px;
+  inset-inline-end:28%;top:-58px;background:#fff8;transform:rotate(18deg);
+}
+body.storePage.modern4 .landingEyebrow{
+  display:inline-flex;align-items:center;gap:5px;width:max-content;
+  background:#fff9;border:1px solid #d9e5d1;border-radius:999px;padding:4px 8px;margin-bottom:7px;
+}
+body.storePage.modern4 .landingHero h1{letter-spacing:-.06em;font-weight:800}
+body.storePage.modern4 .landingTagline{display:inline-flex;align-items:center;gap:5px}
+body.storePage.modern4 .landingTagline::before{content:"";width:14px;height:1px;background:currentColor;opacity:.65}
+body.storePage.modern4 .landingMedia{
+  box-shadow:0 14px 30px #193b281f;border:1px solid #ffffffb8;background:#f8faf5;
+}
+body.storePage.modern4 .landingMedia img,body.storePage.modern4 .landingPhoto{
+  object-fit:contain;object-position:center;padding:4px;
+}
+body.storePage.modern4 .productsGrid .product{
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+  border-color:#e3ebde;
+}
+@media(hover:hover){
+  body.storePage.modern4 .productsGrid .product:hover{transform:translateY(-2px);box-shadow:0 14px 28px #173b2d10;border-color:#cfdfc7}
+}
+body.storePage.modern4 .productsGrid .pImage{background:linear-gradient(145deg,#f7f9f3,#eef4e9)}
+body.storePage.modern4 .productsGrid .productName{color:var(--modern-ink)}
+body.storePage.modern4 .productsGrid .price{color:var(--modern-green)}
+body.storePage.modern4 .categoryChip{
+  border-color:#dde8d7;background:#fff;box-shadow:0 1px 0 #173b2d08;
+}
+body.storePage.modern4 .categoryChip .categoryThumb,body.storePage.modern4 .categoryChip .categoryAllIcon{
+  width:26px;height:26px;border-radius:8px;object-fit:contain;background:#f2f6ed;
+}
+body.storePage.modern4 .simpleResults{
+  border-top:1px solid var(--modern-line);padding-top:12px;margin-top:16px;
+}
+body.storePage.modern4 .landingSectionHeading{
+  background-color:var(--pale,#edf2e8);background-image:linear-gradient(90deg,var(--pale,#edf2e8),#f8faf5);
+  border-color:#e0e9da;
+}
+body.storePage.modern4 .storeFooter{background-color:var(--pale,#edf2e8);background-image:linear-gradient(180deg,var(--pale,#edf2e8),#f4f7ef)}
+body.storePage.modern4 .modernBottomNav{box-shadow:0 -10px 30px #173b2d12}
+body.storePage.modern4 .modernBottomNav .is-active{background:var(--pale,#edf2e8);box-shadow:inset 0 0 0 1px #dbe7d3}
+/* Admin attention queue: the owner sees the next action before the counters. */
+body.adminPage #adminAttention{
+  grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  background:linear-gradient(100deg,#eef5e8,#f8faf4);border:1px solid #dce8d4;border-radius:14px;padding:11px 12px;margin:0 0 2px;
+}
+body.adminPage #adminAttention .attentionCopy{display:flex;flex-direction:column;gap:2px;min-width:0}
+body.adminPage #adminAttention strong{font-size:13px;color:#1d4a34}
+body.adminPage #adminAttention small{font-size:10px;color:#5c6d61}
+body.adminPage #adminAttention .attentionActions{display:flex;gap:5px;flex-wrap:wrap}
+body.adminPage #adminAttention .button{min-height:36px;font-size:10px;padding:5px 9px;border-radius:8px;background:#fff;border-color:#d5e3cc;color:#20543b}
+body.adminPage #adminAttention .button:first-child{background:#20543b;color:#fff;border-color:#20543b}
+@media(max-width:700px){
+  body.storePage.modern4 .landingHero::after{display:none}
+  body.storePage.modern4 .landingHero::before{width:160px;height:160px;bottom:-95px}
+  body.storePage.modern4 .landingEyebrow{font-size:8px;padding:3px 6px;margin-bottom:4px}
+  body.storePage.modern4 .landingMedia{box-shadow:0 8px 18px #193b281a}
+  body.storePage.modern4 .productsGrid .product{border-color:#e5ece0}
+  body.storePage.modern4 .productsGrid .pImage{background:linear-gradient(145deg,#f7f9f3,#eef4e9)}
+}
+@media(max-width:700px){
+  body.storePage.modern4 .landingHero{padding:7px 10px}
+  body.storePage.modern4 .simpleResults{padding-top:0;border-top:0;margin:4px 0 3px}
+  body.storePage.modern4 .simpleTools{min-height:80px;margin-top:7px}
+}
+
+@media(max-width:700px){
+  body.adminPage #operationSummary .metricCard[data-metric="today_orders"],
+  body.adminPage #operationSummary .metricCard[data-metric="open_orders"],
+  body.adminPage #operationSummary .metricCard[data-metric="paid_orders"]{display:none}
+}
