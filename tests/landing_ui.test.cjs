@@ -28,7 +28,7 @@ test('floating contact follows the configured WhatsApp link and hides blank owne
 test('owner introduction and policy text remain literal, featured names escape HTML',()=>{
  const {node,render}=fixture();render({cities:[],products:[{id:'onion',name:'<script>x</script>',image:'/static/test.webp',price_halalas:550}],storefront:{about:'<b>نبذة</b>',featured_ids:['onion'],returns_policy:'<img onerror=x>'}});
  assert.equal(node('landingMedia').hidden,false);
- assert.match(node('landingMedia').innerHTML,/src="\/static\/test.webp" alt="&lt;script&gt;/);
+ assert.match(node('landingMedia').innerHTML,/src="\/static\/test.webp"[^>]* alt="&lt;script&gt;/);
  assert.equal(node('landingAbout').textContent,'<b>نبذة</b>');assert.equal(node('returnsPolicyText').textContent,'<img onerror=x>');assert.equal(node('storePolicies').hidden,false);assert.equal(node('deliveryPolicy').hidden,true);assert.match(node('featuredProducts').innerHTML,/&lt;script&gt;/);assert.doesNotMatch(node('featuredProducts').innerHTML,/<script>/);
 });
 

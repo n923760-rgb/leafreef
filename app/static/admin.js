@@ -132,11 +132,20 @@ function drawHome(){
   const summary=data.operations_summary;
   const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['مدفوعات إلكترونية تحتاج مراجعة','electronic_payment_review_orders'],['طلبات مدفوعة','paid_orders']];
   const shortcuts={new_orders:'new',preparing_orders:'preparation',pending_collection_orders:'pending',electronic_payment_review_orders:'electronic-review'};
-  $('operationSummary').innerHTML=cards.map(([label,key])=>{
+  const lowStock=(data.products||[]).filter(p=>!p.archived && p.enabled && typeof inventoryStatus==='function' && inventoryStatus(p).length>0).length;
+  const attention=[];
+  if(summary?.new_orders>0)attention.push(['طلبات جديدة','new']);
+  if(summary?.electronic_payment_review_orders>0)attention.push(['مدفوعات تحتاج مراجعة','electronic-review']);
+  if(summary?.pending_collection_orders>0)attention.push(['بانتظار التحصيل','pending']);
+  if(lowStock>0)attention.push(['مخزون منخفض','stock']);
+  const attentionHtml=attention.length
+    ? `<div id="adminAttention"><span class="attentionCopy"><strong>يحتاج انتباهك الآن</strong><small>${attention.map(x=>x[0]).join(' · ')}</small></span><span class="attentionActions">${attention.slice(0,3).map(x=>`<button type="button" class="button outline" data-operation-action="${x[1]}">${x[0]}</button>`).join('')}</span></div>`
+    : `<div id="adminAttention"><span class="attentionCopy"><strong>لا توجد مهام عاجلة</strong><small>كل الطلبات والمخزون تحت السيطرة.</small></span></div>`;
+  $('operationSummary').innerHTML=attentionHtml+cards.map(([label,key])=>{
     const value=summary?.[key];
     const action=shortcuts[key];
     const attrs=action?`data-operation-action="${action}"`:'data-go="orders"';
-    return `<button type="button" class="metricCard" ${attrs} aria-label="عرض ${label}"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></button>`;
+    return `<button type="button" class="metricCard" data-metric="${key}" ${attrs} aria-label="عرض ${label}"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></button>`;
   }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
   (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
   $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard quickActionsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="electronic-review">مراجعة الدفع الإلكتروني</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
