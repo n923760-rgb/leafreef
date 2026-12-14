@@ -93,8 +93,8 @@ Evidence:
 - Node: 275 passed.
 - Chromium catalog: PASS at 320/390/768/1280.
 - Chromium coupons/checkout: PASS.
-- Lighthouse: performance 86, accessibility 100, best-practices 93, SEO 66;
-  LCP 3.8s, CLS 0.039.
+- Lighthouse: performance 87, accessibility 100, best-practices 93, SEO 66;
+  LCP 3.7s, CLS 0.013.
 - Vision review performed on actual before/after screenshots; it identified
   hero-image scale and crop balance issues, which were corrected in the final
   media sizing.
@@ -102,9 +102,12 @@ Evidence:
 
 Limitation:
 - The corrected Leaf 4.1 head has not been merged. PR #234 passed CI but its
-  earlier head was rejected for two issues that were fixed; publishing the
-  corrected head returned Broker `GIT_OPERATION_FAILED` (not an authorization
-  denial). PR #232 remains an older accessibility follow-up. The preview runs
+  earlier head was rejected for two issues that were fixed; three attempts to
+  publish the corrected head on new branches returned empty
+  `GIT_OPERATION_FAILED` (not an authorization denial). The Broker's publish
+  path only pushes new branches and rejects existing branches with
+  `REMOTE_BRANCH_CONFLICT`, so the corrected head cannot replace the old PR head
+  without a Broker fix or an owner-authorized branch operation. PR #232 remains an older accessibility follow-up. The preview runs
   the corrected working tree, but `main` is still at `1258342`.
 
 ## HDI-09 — cross-platform qualification (PARTIAL)
