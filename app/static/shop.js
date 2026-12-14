@@ -72,7 +72,7 @@ function qtyUI(p,inCart=false){
   const increase=`<button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1"${limit?' disabled':''}>+</button>`;
   if(qty)return `<div><div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b>${increase}</div>${limit?`<small class="micro">${limit}</small>`:''}</div>`;
   return limit?`<button class="addBtn" disabled>${limit}</button>`:
-    `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`;
+    `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="أضف ${esc(p.name)} إلى السلة">+ أضف</button>`;
 }
 function catalogAction(product){
   if(!app.catalog.shop_active || !product.enabled) return '';
