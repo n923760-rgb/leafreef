@@ -167,6 +167,39 @@ Limitation:
 - No repository installer, hook, credential request or telemetry was imported.
 - Leaf Reef authorization is not extended to other repositories.
 
+## Delivery blocker diagnosis
+
+The corrected Leaf branch (`bd4a73a`) passes evidence and local qualification,
+but cannot be published:
+
+1. `evidence` returns PASS for every bundle.
+2. `publish` on new `feat/*` and `fix/*` branches returns empty
+   `BROKER_BLOCKED=GIT_OPERATION_FAILED:` before a PR is created.
+3. `publish` on an existing branch cannot be used because Broker's `_publish`
+   only calls git when `_remote_branch()` is `None`; otherwise it raises
+   `REMOTE_BRANCH_CONFLICT`.
+4. This is not an authorization failure (`AUTHORIZATION_*`), not a CI failure
+   and not a Gate failure. The write path is the blocker.
+
+Open PRs at the time of this report: #232 (`feat/modern4-a11y2`, older),
+#233 (`feat/modern41`, older) and #234 (`feat/modern41b`, older). #233/#234 are
+duplicate visual attempts at stale heads; #232 is an older accessibility branch.
+They should be closed or superseded only after a working write path exists.
+
+## Functional backlog status
+
+| Area | Status | Evidence/limit |
+|---|---|---|
+| Homepage copy, images, category style, order/hide | PASS | Existing appearance APIs/tests |
+| Full arbitrary homepage composer | PARTIAL | Current model supports three optional sections, not a full block composer |
+| Products/categories/options/packages | PASS | Existing browser/API suites |
+| Inventory movements and batches | PASS for recorded movements; expiry NOT VERIFIED | Inventory movement tests; expiry UI not exercised here |
+| Box builder and components | PASS by existing suite; not re-qualified visually this package | Existing tests |
+| Weekly/monthly subscriptions | PASS by existing suite; not re-qualified visually this package | Existing tests |
+| Delivery/cities/schedules | PASS | Existing checkout/browser tests |
+| Performance 95+/LCP ≤2.5s | FAIL | 87 / 3.7s measured |
+| Commercial launch readiness | PARTIAL | Delivery blocker and performance gap remain |
+
 ## Remaining gaps
 
 1. Performance 95+ and LCP ≤2.5s are not met; the legacy CSS/catalog render path
