@@ -79,8 +79,3 @@ body.adminPage #adminAttention .button:first-child{background:#20543b;color:#fff
   body.storePage.modern4 .simpleTools{min-height:80px;margin-top:7px}
 }
 
-@media(max-width:700px){
-  body.adminPage #operationSummary .metricCard[data-metric="today_orders"],
-  body.adminPage #operationSummary .metricCard[data-metric="open_orders"],
-  body.adminPage #operationSummary .metricCard[data-metric="paid_orders"]{display:none}
-}
