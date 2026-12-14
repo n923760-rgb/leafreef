@@ -1838,7 +1838,7 @@ def main():
                                 expect(announcement).to_be_hidden()
                                 announcement_settings.click()
                                 expect(announcement).to_be_visible()
-                                assert announcement.bounding_box()['height']>=112
+                                assert announcement.bounding_box()['height'] >= 112
                                 assert announcement.evaluate("e=>parseFloat(getComputedStyle(e).fontSize)>=16")
                                 assert announcement.evaluate("e=>{const p=e.parentElement,s=getComputedStyle(p);return Math.abs(e.offsetWidth-(p.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)))<=1}"), 'Announcement must use available card width'
                                 announcement_settings.click()

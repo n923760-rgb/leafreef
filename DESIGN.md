@@ -32,3 +32,16 @@ tagline and category presentation, and an attention-first light admin. The hero
 may use an editorial surface but must keep product/package imagery uncropped.
 Anti-patterns: duplicate “all products” labels, duplicate cart/search entries,
 hidden totals without an accessible alternative, and fixed bars covering actions.
+
+## Kitchen Lifestyle+ (approved 2026-12-14)
+
+Concept C is the approved visual direction: warm cream paper, olive/terracotta
+accents, natural product photography, and a calm kitchen-lifestyle tone. The
+storefront keeps traditional category/search shopping as the primary path and
+adds “ماذا تطبخ اليوم؟” only as an optional discovery shortcut. Product images
+stay uncropped inside 4:3 frames; primary mobile actions remain at least 44px.
+
+Admin direction is **Leaf Ops**: task-first attention queue, compact operational
+tabs, warm surfaces, and no removal of existing controls. The visual layer must
+not become a second source of business content; prices, copy, sections, banners,
+delivery and product options stay owner-managed.

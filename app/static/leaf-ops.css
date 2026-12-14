@@ -1,0 +1,100 @@
+@font-face{font-family:'KitchenDisplay';src:url('fonts/NotoNaskhArabic-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+/* Leaf Ops — task-first visual layer for the existing administration. */
+body.adminPage.leafOps{
+  --ops-cream:#f3eee3;--ops-paper:#fbf7ee;--ops-ink:#25231d;--ops-muted:#6b6a5c;--ops-line:#ded4c3;--ops-olive:#53633f;--ops-deep:#35432c;--ops-terra:#b45a3c;--ops-soft:#e7ebdc;
+  background:var(--ops-cream);color:var(--ops-ink);font-family:Leafreef,Tajawal,sans-serif;
+}
+html:has(body.adminPage.leafOps),body.adminPage.leafOps{max-width:100%;overflow-x:clip}
+body.adminPage.leafOps .adminShell{width:100%;max-width:1180px;margin:0 auto;padding:0 18px 50px}
+body.adminPage.leafOps .adminHeader{display:flex;align-items:center;gap:10px;padding:15px 0 10px;border:0;background:transparent;margin-inline:0;width:100%;max-width:100%}
+body.adminPage.leafOps .adminHeader h1{display:flex;align-items:center;gap:8px;margin:0}
+body.adminPage.leafOps .adminHeader h1::after{content:"Leaf Ops";font-family:Leafreef,sans-serif;font-size:13px;font-weight:700;color:var(--ops-deep);letter-spacing:-.02em}
+body.adminPage.leafOps .adminLogo{width:60px;height:38px;object-fit:cover;border-radius:4px}
+body.adminPage.leafOps .adminHeader>.button{min-height:38px;border-radius:999px;background:#fffaf0;border:1px solid var(--ops-line);color:var(--ops-deep);font-size:10px;margin-inline-start:auto}
+body.adminPage.leafOps #adminAttention{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:linear-gradient(100deg,#35432c,#53633f);color:#fff;border-radius:12px;padding:13px 14px;margin:0 0 9px;border:1px solid #35432c}
+body.adminPage.leafOps #adminAttention .attentionCopy{display:grid;gap:2px}body.adminPage.leafOps #adminAttention .attentionCopy strong{font-family:Leafreef,sans-serif;font-size:13px}body.adminPage.leafOps #adminAttention .attentionCopy small{font-size:9px;color:#dbe4cf}body.adminPage.leafOps #adminAttention .attentionActions{display:flex;gap:5px;flex-wrap:wrap}body.adminPage.leafOps #adminAttention .button{background:#fff8e9;color:#35432c;border:1px solid #fff8e9;border-radius:8px;font-size:9px;min-height:34px}body.adminPage.leafOps #adminAttention .button:first-child{background:#e8c878;border-color:#e8c878;color:#35432c}
+body.adminPage.leafOps .metricCard{border:1px solid var(--ops-line);border-radius:10px;background:#fffaf0;padding:9px;display:grid;gap:2px;text-align:start;min-height:66px;color:var(--ops-ink)}body.adminPage.leafOps .metricCard span{font-size:8px;color:#6f7061;line-height:1.35}body.adminPage.leafOps .metricCard strong{font-family:Leafreef,sans-serif;font-size:20px;color:var(--ops-deep);line-height:1.1}body.adminPage.leafOps .metricCard:hover{border-color:#bfc9b1;background:#fff}
+body.adminPage.leafOps .quickActionsCard{grid-column:1/-1;border:0;background:transparent;padding:0;margin:6px 0 0}body.adminPage.leafOps .quickActionsCard h3{font-family:'KitchenDisplay',serif;font-size:19px;margin:0 0 3px}body.adminPage.leafOps .quickActionsCard .adminGrid{grid-template-columns:repeat(3,1fr)}
+body.adminPage.leafOps .adminHint{background:#fbf0dc;border:1px solid #e8d3ae;color:#6f5128;border-radius:10px;font-size:10px;padding:9px 11px;margin:2px 0 8px}
+body.adminPage.leafOps .adminTabs{position:sticky;top:0;z-index:35;display:flex;gap:3px;overflow:auto;background:#f3eee3ef;backdrop-filter:blur(12px);border-bottom:1px solid var(--ops-line);padding:5px 0 6px;margin:0 0 14px;scrollbar-width:none}
+body.adminPage.leafOps .adminTabs::-webkit-scrollbar{display:none}
+body.adminPage.leafOps .adminTabs button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#6f7061;min-height:40px;padding:7px 9px;border-radius:8px;font-size:10px;white-space:nowrap;flex:none}
+body.adminPage.leafOps .adminTabs button svg{width:15px;height:15px}
+body.adminPage.leafOps .adminTabs button.selected{background:var(--ops-deep);color:#fff;border:0}
+body.adminPage.leafOps .adminPanel{background:var(--ops-paper);border:1px solid var(--ops-line);border-radius:16px;padding:15px;margin:0 0 12px;box-shadow:0 5px 18px #4b3f2910}
+body.adminPage.leafOps .homeIntro h2,body.adminPage.leafOps .adminPanel>h2{font-family:'KitchenDisplay',serif;font-size:27px;line-height:1;letter-spacing:-.04em;margin:0 0 4px;font-weight:700}
+body.adminPage.leafOps .homeIntro .micro,body.adminPage.leafOps .adminPanel>p.micro{font-size:10px;color:var(--ops-muted);line-height:1.7}
+body.adminPage.leafOps .operationSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+body.adminPage.leafOps .operationSummary>*{border:1px solid var(--ops-line);border-radius:10px;padding:10px;background:#fffaf0;min-width:0}
+body.adminPage.leafOps .operationSummary strong,body.adminPage.leafOps .operationSummary b{font-family:Leafreef,sans-serif;font-size:18px;color:var(--ops-deep)}
+body.adminPage.leafOps .operationSummary small,body.adminPage.leafOps .operationSummary span{font-size:8px;color:var(--ops-muted)}
+body.adminPage.leafOps .adminTaskLinks{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+body.adminPage.leafOps .adminTaskLinks .button,body.adminPage.leafOps .button{min-height:40px;border-radius:8px;font-size:10px}
+body.adminPage.leafOps .button.primary{background:var(--ops-deep);border-color:var(--ops-deep);color:#fff}
+body.adminPage.leafOps .button.secondary,body.adminPage.leafOps .button.outline{background:#fffaf0;border-color:var(--ops-line);color:var(--ops-deep)}
+body.adminPage.leafOps .catalogHeading{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:11px 0}
+body.adminPage.leafOps .catalogHeading h2,body.adminPage.leafOps .catalogHeading h3{font-family:'KitchenDisplay',serif;font-size:21px;letter-spacing:-.03em;margin:0;font-weight:700}
+body.adminPage.leafOps .catalogHeading .button.primary{margin-inline-start:auto}
+body.adminPage.leafOps .recentOrders{display:grid;gap:6px}
+body.adminPage.leafOps .tableScroll{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--ops-line);border-radius:10px;overflow:auto;margin-top:9px;background:#fffdf8}
+body.adminPage.leafOps table{width:100%;border-collapse:collapse;font-size:10px}
+body.adminPage.leafOps th{background:#efe8db;color:#6b6a5c;font-weight:400;text-align:start;padding:8px;border-bottom:1px solid var(--ops-line);white-space:normal}
+body.adminPage.leafOps td{padding:8px;border-bottom:1px solid #eee7da;text-align:start;vertical-align:top}
+body.adminPage.leafOps tr:last-child td{border-bottom:0}
+body.adminPage.leafOps .categoryManager,body.adminPage.leafOps .compactDisclosure,body.adminPage.leafOps .settingsCard,body.adminPage.leafOps details{border:1px solid var(--ops-line);border-radius:10px;background:#fffdf8;padding:9px;margin:8px 0}
+body.adminPage.leafOps summary{cursor:pointer;font-size:10px;font-weight:700;min-height:32px;display:flex;align-items:center;color:#4c5742}
+body.adminPage.leafOps label{font-size:9.5px;color:#5e6454;margin-top:7px;display:block}
+body.adminPage.leafOps input,body.adminPage.leafOps select,body.adminPage.leafOps textarea{border:1px solid var(--ops-line);background:#fffaf0;border-radius:8px;min-height:44px;padding:7px 8px;color:var(--ops-ink);font:inherit;font-size:16px;width:100%}
+body.adminPage.leafOps textarea{min-height:112px;font-size:16px}
+body.adminPage.leafOps .adminGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+body.adminPage.leafOps .adminGrid>div,body.adminPage.leafOps .wideField{min-width:0}
+body.adminPage.leafOps .wideField{grid-column:1/-1}
+body.adminPage.leafOps .dialogHeading{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ops-line);padding-bottom:8px;margin-bottom:9px}
+body.adminPage.leafOps .dialogHeading h2{font-family:'KitchenDisplay',serif;font-size:24px;margin:0;font-weight:700}
+body.adminPage.leafOps .roundClose{width:40px;height:40px;border:1px solid var(--ops-line);border-radius:50%;background:#fffaf0;color:#554f43}
+body.adminPage.leafOps .productDialog{width:min(900px,calc(100% - 18px));max-width:100%;overflow-x:clip;max-height:92vh;border:1px solid var(--ops-line);border-radius:16px;padding:0;background:var(--ops-paper);color:var(--ops-ink)}
+body.adminPage.leafOps .productDialog>form,body.adminPage.leafOps .productDialog>div{padding:14px;max-width:100%;min-width:0;overflow-x:clip}
+body.adminPage.leafOps .dialogActions{display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--ops-line);padding-top:10px;margin-top:10px}
+body.adminPage.leafOps .dialogActions .full{flex:1}
+body.adminPage.leafOps .productOptions{border:1px solid var(--ops-line);border-radius:10px;padding:10px;margin:9px 0;background:#fbf6ec}
+body.adminPage.leafOps .productOptions h3{font-family:'KitchenDisplay',serif;font-size:17px;margin:3px 0;font-weight:700}
+body.adminPage.leafOps .inlineOption{display:flex;align-items:center;gap:7px;font-size:10px;min-height:38px;margin:2px 0}
+body.adminPage.leafOps .inlineOption input{width:20px;min-height:20px}
+body.adminPage.leafOps .errorBox{border-radius:8px;padding:8px 9px;font-size:9px}
+body.adminPage.leafOps .successBox{border-radius:8px;padding:8px 9px;font-size:9px}
+body.adminPage.leafOps .adminPanel .tableScroll table th:last-child,body.adminPage.leafOps .adminPanel .tableScroll table td:last-child{text-align:end}
+body.adminPage.leafOps .adminPanel .tableScroll table td:last-child button{min-height:36px;border-radius:7px;border:1px solid var(--ops-line);background:#fffaf0;color:var(--ops-deep);font-size:9px;padding:5px 8px}
+body.adminPage.leafOps .appearanceDraftPreview{background:#f1eadc;border-radius:10px;border:1px solid var(--ops-line)}
+body.adminPage.leafOps .appearanceGroup,body.adminPage.leafOps .settingsCard{border-radius:10px;background:#fffdf8}
+body.adminPage.leafOps .appearanceGroup summary,body.adminPage.leafOps .settingsCard summary{font-size:11px}
+body.adminPage.leafOps .appearancePublicationStatus{border-radius:8px;font-size:9px;padding:7px 8px}
+body.adminPage.leafOps .orderCard,body.adminPage.leafOps .orderRow{border-color:var(--ops-line);border-radius:10px;background:#fffdf8}
+body.adminPage.leafOps .emptyState{border-radius:10px;background:#f1eadc;border-color:var(--ops-line)}
+body.adminPage.leafOps .adminTaskLinks .button,body.adminPage.leafOps .settingsShortcuts .button,body.adminPage.leafOps .subscriptionShortcuts .button{background:#fffaf0;border-color:var(--ops-line);color:var(--ops-deep)}
+body.adminPage.leafOps .settingsCard>summary{font-family:'KitchenDisplay',serif;font-size:17px}
+body.adminPage.leafOps .orderCard summary{font-size:10px}
+body.adminPage.leafOps .catalogSearch input{background:#fffaf0}
+body.adminPage.leafOps .quickEditsBanner{background:#fbf0dc;border-color:#e8d3ae;border-radius:8px;font-size:9px}
+@media(max-width:700px){
+  body.adminPage.leafOps .quickActionsCard .adminGrid{grid-template-columns:1fr 1fr}
+  body.adminPage.leafOps #adminAttention{padding:11px}body.adminPage.leafOps #adminAttention .attentionActions{width:100%}body.adminPage.leafOps #adminAttention .button{flex:1}
+  body.adminPage.leafOps .adminShell{padding:0 10px 76px}
+  body.adminPage.leafOps .adminHeader{padding:10px 0 6px}
+  body.adminPage.leafOps .adminLogo{width:54px;height:34px}
+  body.adminPage.leafOps .adminHeader h1::after{font-size:11px}
+  body.adminPage.leafOps .adminHeader>.button{font-size:9px;min-height:36px;padding:5px 8px}
+  body.adminPage.leafOps .adminTabs{margin-bottom:10px;padding:4px 0 5px}
+  body.adminPage.leafOps .adminTabs button{min-height:44px;padding:6px 7px;font-size:9px;flex-direction:column;gap:1px;min-width:58px}
+  body.adminPage.leafOps .adminTabs button svg{width:17px;height:17px}
+  body.adminPage.leafOps .adminPanel{padding:11px;border-radius:12px}
+  body.adminPage.leafOps .homeIntro h2,body.adminPage.leafOps .adminPanel>h2{font-size:24px}
+  body.adminPage.leafOps .operationSummary{grid-template-columns:1fr 1fr;gap:6px}
+  body.adminPage.leafOps .operationSummary>*{padding:8px}
+  body.adminPage.leafOps .adminGrid{grid-template-columns:1fr}
+  body.adminPage.leafOps .productDialog{width:calc(100% - 10px);max-height:94vh}
+  body.adminPage.leafOps .productDialog>form,body.adminPage.leafOps .productDialog>div{padding:10px}
+  body.adminPage.leafOps .adminTaskLinks{display:grid;grid-template-columns:1fr 1fr}
+  body.adminPage.leafOps .adminTaskLinks .button{width:100%}
+  body.adminPage.leafOps .settingsShortcuts,body.adminPage.leafOps .subscriptionShortcuts{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  body.adminPage.leafOps table{min-width:560px}
+}

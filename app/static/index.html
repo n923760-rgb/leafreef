@@ -1,7 +1,8 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/refinements.css?v=admin-cleanup-1"><link rel="stylesheet" href="/static/storefront.css?v=storefront-4"><link rel="stylesheet" href="/static/modern4.css?v=1"><link rel="stylesheet" href="/static/modern41.css?v=2"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف">
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/refinements.css?v=admin-cleanup-1"><link rel="stylesheet" href="/static/storefront.css?v=storefront-4"><link rel="stylesheet" href="/static/modern4.css?v=1"><link rel="stylesheet" href="/static/modern41.css?v=2"><link rel="stylesheet" href="/static/kitchen.css?v=1"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف">
 <!-- storefront-public-metadata -->
 </head>
-<body class="storePage modern4">
+<body class="storePage modern4 kitchen">
 <a class="skipLink" href="#catalogStart">انتقل إلى المنتجات</a>
 <div id="storeAnnouncement" class="storeAnnouncement" hidden>
   <div class="announcementInner">
@@ -16,7 +17,7 @@
     </button>
   </div>
 </div>
-<header class="simpleHeader"><a href="/" class="simpleBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف — خضار مقطعة جاهزة للطبخ" width="180" height="108"></a><span class="modernHeaderTagline">طازج · مقطّع · جاهز</span><button type="button" id="openCart" class="headerCart" aria-label="فتح سلة المشتريات"><i class="controlIcon basketIcon" aria-hidden="true"></i>السلة <span id="cartCount">0</span></button></header>
+<header class="simpleHeader"><a href="/" class="simpleBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف — خضار مقطعة جاهزة للطبخ" width="180" height="108"></a><span class="modernHeaderTagline">طازج · مقطّع · جاهز</span><button type="button" id="kitchenHeaderSearch" class="kitchenHeaderSearch" aria-label="بحث عن المنتجات"><span aria-hidden="true">⌕</span></button><button type="button" id="openCart" class="headerCart" aria-label="فتح سلة المشتريات"><i class="controlIcon basketIcon" aria-hidden="true"></i>السلة <span id="cartCount">0</span></button></header>
 <main class="simpleMain">
   <section class="landingHero" aria-labelledby="storeHeadline">
     <div class="landingCopy">
@@ -40,6 +41,15 @@
   <section id="storePromo" class="storePromo" aria-labelledby="storePromoTitle" hidden><h2 id="storePromoTitle"></h2><p id="storePromoText"></p></section>
   <div class="catalogAnchor" id="catalogStart" tabindex="-1"></div>
   <div class="simpleTools"><div class="searchBox"><i class="controlIcon searchGlyph" aria-hidden="true"></i><input id="search" type="search" disabled autocomplete="off" placeholder="ابحث عن منتج" aria-label="بحث عن المنتجات"><button id="clearCatalogSearch" class="clearCatalogSearch" type="button" aria-label="مسح البحث" hidden>مسح</button></div><h2 class="catalogHeading">تصفّح الأقسام</h2><nav id="categories" class="topCategories" aria-label="أقسام المنتجات"></nav></div>
+  <section id="kitchenMeals" class="kitchenMeals" aria-labelledby="kitchenMealsTitle" hidden>
+    <div class="kitchenMealsHead"><p class="kitchenEyebrow">ماذا تطبخ اليوم؟</p><h2 id="kitchenMealsTitle">اختر فكرة، ثم تصفّح الأقسام.</h2></div>
+    <div class="kitchenMealChips" role="group" aria-label="أفكار طبخ سريعة">
+      <button type="button" data-kitchen-meal="طماطم">سلطة سريعة</button>
+      <button type="button" data-kitchen-meal="جزر">شوربة أو صينية</button>
+      <button type="button" data-kitchen-meal="بصل">أساس طبخ</button>
+      <button type="button" data-kitchen-meal="مكعبات">خلطة جاهزة</button>
+    </div>
+  </section>
   <details class="catalogDelivery" id="catalogDelivery" hidden>
     <summary>رسوم التوصيل حسب المدينة<span id="catalogDeliveryMinimum"></span></summary>
     <dl id="catalogDeliveryCities"></dl>
@@ -121,5 +131,5 @@
 </dialog>
 <div id="toast" class="toast hidden" role="status"></div>
 <script src="/static/shared-ui.js?v=3" defer></script><script src="/static/shop-catalog.js?v=product-cards-3" defer></script><script src="/static/shop-cart-model.js?v=stock-recovery-1" defer></script><script src="/static/banner-shop.js?v=image-priority-1" defer></script><script src="/static/landing.js?v=terms-3" defer></script>
-<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=3" defer></script><script src="/static/shop-checkout.js?v=3" defer></script><script src="/static/modern4.js?v=1" defer></script><script src="/static/shop.js?v=storefront-copy-1" defer></script></body></html>
+<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=3" defer></script><script src="/static/shop-checkout.js?v=3" defer></script><script src="/static/modern4.js?v=1" defer></script><script src="/static/shop.js?v=storefront-copy-1" defer></script><script src="/static/kitchen.js?v=1" defer></script></body></html>
 

@@ -1,0 +1,164 @@
+@font-face{font-family:'KitchenDisplay';src:url('fonts/NotoNaskhArabic-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+/* Kitchen Lifestyle+ — a warm, product-first storefront layer over the existing commerce DOM. */
+body.storePage.kitchen{
+  --k-cream:#f3ecdf;--k-paper:#fbf6ec;--k-ink:#25231d;--k-muted:#6c6a5e;--k-olive:#64724c;--k-olive-dark:#3f4c32;--k-terra:#b45a3c;--k-line:#ded3c1;--k-sage:#dfe6d3;--k-surface:#fffdf8;
+  --pale:var(--k-sage);--line:var(--k-line);--green:var(--k-olive-dark);--modern-paper:var(--k-paper);--modern-surface:var(--k-surface);--modern-ink:var(--k-ink);--modern-muted:var(--k-muted);--modern-line:var(--k-line);--modern-green:var(--k-olive-dark);--modern-soft:var(--k-sage);
+  background:var(--k-paper);color:var(--k-ink);font-family:Leafreef,Tajawal,sans-serif;padding-bottom:0;
+}
+body.storePage.kitchen .simpleHeader{max-width:1180px;margin:auto;min-height:64px;padding:10px 16px;gap:10px;background:#fbf6ecf2;border-bottom:1px solid var(--k-line)}
+body.storePage.kitchen .simpleBrand img{width:76px;height:46px;object-fit:cover;border-radius:4px}
+body.storePage.kitchen .modernHeaderTagline{font-size:10px;color:#7a7668;letter-spacing:.02em}
+body.storePage.kitchen .kitchenHeaderSearch{display:inline-grid;place-items:center;min-width:40px;min-height:40px;border:1px solid var(--k-line);border-radius:50%;background:transparent;color:var(--k-olive-dark);font-size:20px;margin-inline-start:auto}
+body.storePage.kitchen .headerCart{min-height:44px;min-width:44px;border:1px solid var(--k-line);border-radius:999px;background:var(--k-surface);color:var(--k-ink);padding:6px 11px;font-size:11px;font-weight:700;margin-inline-start:0}
+body.storePage.kitchen .headerCart #cartCount{background:var(--k-terra);color:#fff;min-width:19px;height:19px;font-size:9px}
+body.storePage.kitchen .simpleMain{max-width:1120px;padding:0 16px 34px}
+body.storePage.kitchen .landingHero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);align-items:center;gap:clamp(20px,4vw,48px);background:linear-gradient(135deg,#eee6d7,#f7f0e3 52%,#e6ead9);border:1px solid #ded3c1;border-radius:24px;padding:clamp(20px,3.4vw,34px);margin:14px 0 0;min-height:0}
+body.storePage.kitchen .landingHero::before{content:"";position:absolute;z-index:-1;width:260px;height:260px;border-radius:50%;inset-inline-start:-90px;bottom:-150px;background:#d7dfc6;opacity:.7}
+body.storePage.kitchen .landingHero::after{content:"";position:absolute;z-index:-1;width:120px;height:120px;border-radius:30% 70% 55% 45%;inset-inline-end:37%;top:-55px;background:#e8d8bd;opacity:.55;transform:rotate(28deg)}
+body.storePage.kitchen .landingCopy{display:flex;flex-direction:column;justify-content:center;min-width:0}
+body.storePage.kitchen .landingEyebrow{font-size:9px;letter-spacing:.1em;color:#95472e;font-weight:700;margin:0 0 7px;background:none;border:0;padding:0;display:block}
+body.storePage.kitchen .landingHero h1{font-family:'KitchenDisplay',serif;font-size:clamp(31px,4.6vw,52px);line-height:1.12;letter-spacing:-.04em;max-width:11ch;margin:0;text-align:start;color:var(--k-ink)}
+body.storePage.kitchen .landingSubtitle{font-size:12px;color:#646356;line-height:1.85;max-width:42ch;margin:10px 0 0}
+body.storePage.kitchen .landingTagline{font-family:'KitchenDisplay',serif;font-size:16px;color:var(--k-olive-dark);margin:9px 0 0;display:inline-flex;align-items:center;gap:7px}
+body.storePage.kitchen .landingTagline::before{content:"";width:20px;height:1px;background:var(--k-terra)}
+body.storePage.kitchen .landingProof{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0 0}
+body.storePage.kitchen .landingProof span{font-size:9px;min-height:24px;padding:3px 7px;border:1px solid #d8cdbb;background:#fff9;color:#616052;border-radius:999px}
+body.storePage.kitchen .storeQuickLinks{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap;grid-column:auto}
+body.storePage.kitchen .catalogShortcut{display:inline-flex;align-items:center;gap:8px;background:var(--k-ink);color:#fff;text-decoration:none;min-height:44px;padding:9px 15px;border-radius:999px;font-size:11px;font-weight:700}
+body.storePage.kitchen #heroShopButton{background:#3d492b;border-color:#3d492b;color:#fff;border-radius:999px;min-height:44px;padding:9px 15px;font-size:11px;font-weight:700;max-width:100%;white-space:normal;text-align:center}
+body.storePage.kitchen .orderingShortcut{font-size:10px;color:#646356;text-decoration:underline;text-underline-offset:4px;min-height:40px;display:inline-flex;align-items:center}
+body.storePage.kitchen .landingMedia{width:100%;height:250px;min-height:0;border-radius:24px;overflow:hidden;background:#fff;align-self:stretch;box-shadow:0 14px 28px #4a3c2418;border:6px solid #fbf6ec}
+body.storePage.kitchen .landingMedia img,body.storePage.kitchen .landingPhoto{width:100%;height:100%;object-fit:contain;object-position:center;padding:4px}
+body.storePage.kitchen .landingMedia .landingMediaEmpty{display:none}
+body.storePage.kitchen .storeAnnouncement{max-width:none;margin:0;border-radius:0;min-height:28px;font-size:9px;background:#3f4c32;color:#f7f1e4}
+body.storePage.kitchen .kitchenMeals{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0 3px;flex-wrap:wrap}
+body.storePage.kitchen .kitchenMealsHead{display:grid;gap:1px}
+body.storePage.kitchen .kitchenEyebrow{font-size:8px;letter-spacing:.1em;color:#95472e;font-weight:700;margin:0}
+body.storePage.kitchen .kitchenMeals h2{font-family:'KitchenDisplay',serif;font-size:clamp(20px,2.5vw,27px);letter-spacing:-.03em;margin:0;font-weight:700}
+body.storePage.kitchen .kitchenMealChips{display:flex;gap:6px;flex-wrap:wrap}
+body.storePage.kitchen .kitchenMealChips button{border:1px solid var(--k-line);background:#fff9;color:#5c604f;border-radius:999px;min-height:38px;padding:6px 11px;font-size:9px}
+body.storePage.kitchen .kitchenMealChips button:hover,body.storePage.kitchen .kitchenMealChips button:focus-visible{background:var(--k-olive);border-color:var(--k-olive);color:#fff}
+body.storePage.kitchen .simpleTools{position:static;padding:0;margin:10px 0 0;background:transparent;min-height:0;display:block}
+body.storePage.kitchen .searchBox{height:46px;border-radius:12px;background:var(--k-surface);border:1px solid var(--k-line);box-shadow:none;padding:0 13px}
+body.storePage.kitchen .searchBox input{font-size:12px;color:var(--k-ink)}
+body.storePage.kitchen .catalogHeading{display:block;font-family:'KitchenDisplay',serif;font-size:17px;margin:13px 0 5px;letter-spacing:-.02em;color:#575b4b;font-weight:700}
+body.storePage.kitchen .topCategories{gap:6px;padding:2px 0 4px;margin:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
+body.storePage.kitchen .topCategories::-webkit-scrollbar{display:none}
+body.storePage.kitchen .categoryChip{min-height:40px;padding:5px 9px;border-radius:999px;border:1px solid var(--k-line);background:var(--k-surface);color:#626456;font-size:10px;gap:6px;white-space:nowrap}
+body.storePage.kitchen .categoryChip .categoryThumb,body.storePage.kitchen .categoryChip .categoryAllIcon{width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--k-sage)}
+body.storePage.kitchen .categoryChip.active,body.storePage.kitchen .categoryChip[aria-pressed=true]{background:var(--k-olive-dark);border-color:var(--k-olive-dark);color:#fff}
+body.storePage.kitchen .simpleResults{margin:13px 0 4px;display:flex;align-items:baseline;justify-content:space-between;border:0;padding:0}
+body.storePage.kitchen .simpleResults h2{font-family:'KitchenDisplay',serif;font-size:24px;letter-spacing:-.04em;margin:0}
+body.storePage.kitchen #resultCount{font-size:9px;color:#777565}
+body.storePage.kitchen .catalogRefinements:not([hidden]){margin:7px 0 12px;padding:7px 9px;border-radius:10px;background:#fff9;border:1px solid var(--k-line)}
+body.storePage.kitchen .catalogRefinements label,body.storePage.kitchen .catalogRefinements select{font-size:10px}
+body.storePage.kitchen .catalogDelivery{margin:8px 0;font-size:10px}
+body.storePage.kitchen .productsGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 9px;margin-top:4px}
+@media(min-width:860px){body.storePage.kitchen .productsGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 11px}}
+body.storePage.kitchen .productsGrid .product{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0 0 8px;border:1px solid #e4dac9;border-radius:16px;background:var(--k-surface);box-shadow:0 3px 10px #4a3c2408;overflow:hidden;min-width:0;transition:transform .18s,box-shadow .18s}
+@media(hover:hover){body.storePage.kitchen .productsGrid .product:hover{transform:translateY(-2px);box-shadow:0 10px 22px #4a3c2414}}
+body.storePage.kitchen .productsGrid .pImage{width:100%;height:auto;aspect-ratio:4/3;padding:0;border:0;border-radius:0;overflow:hidden;background:#f0eadf;align-self:stretch;flex:none}
+body.storePage.kitchen .productsGrid .pImage img{width:100%;height:100%;object-fit:contain;object-position:center;padding:4px}
+body.storePage.kitchen .productsGrid .productBody{padding:8px 9px 0;gap:2px;border:0;min-width:0}
+body.storePage.kitchen .productsGrid .productName{font-family:Leafreef,sans-serif;font-size:13px;min-height:36px;line-height:1.35;font-weight:700;padding:0;color:var(--k-ink)}
+body.storePage.kitchen .productsGrid .weightLabel{font-size:9.5px;line-height:1.45;color:#655f50}
+body.storePage.kitchen .productsGrid .pBottom{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:6px 0 0;padding:0}
+body.storePage.kitchen .productsGrid .price{font-size:16px;line-height:1.2;font-weight:800;display:flex;gap:4px;align-items:baseline;color:var(--k-olive-dark)}
+body.storePage.kitchen .productsGrid .price small{font-size:8px;font-weight:400;color:#7f7968}
+body.storePage.kitchen .productsGrid .addBtn{min-height:44px;border-radius:10px;background:var(--k-terra);border-color:var(--k-terra);color:#fff;font-size:10px;font-weight:700;width:100%;padding:7px 8px}
+body.storePage.kitchen .productsGrid .qtyRow{justify-content:space-between}
+body.storePage.kitchen .productsGrid .qtyRow button{min-width:44px;min-height:44px;border-radius:9px}
+body.storePage.kitchen .featuredSection,body.storePage.kitchen .preparationJourney,body.storePage.kitchen .storeFooter{margin-top:24px}
+body.storePage.kitchen .landingSectionHeading{background:transparent;border:0;padding:0;margin:12px 0 8px}
+body.storePage.kitchen .landingSectionHeading h2,body.storePage.kitchen #storePromoTitle,body.storePage.kitchen #storeBanners h2,body.storePage.kitchen .storeFooter h2{font-family:'KitchenDisplay',serif;font-size:19px;color:#294936;letter-spacing:-.04em}
+body.storePage.kitchen .landingSectionHeading a{font-size:10px;color:var(--k-olive-dark)}
+body.storePage.kitchen .subscriptionOffers:not([hidden]){background:var(--k-sage);border:1px solid #d2dcc4;border-radius:18px;padding:16px;margin:22px 0}
+body.storePage.kitchen .subscriptionOffers h2{font-family:'KitchenDisplay',serif;font-size:27px;letter-spacing:-.04em;margin:0 0 4px}
+body.storePage.kitchen .subscriptionOffers p{font-size:11px;line-height:1.8}
+body.storePage.kitchen .subscriptionPlanCards{gap:7px}
+body.storePage.kitchen .subscriptionPlan{border-radius:12px;background:#fffdf8;border-color:#cfd8c2}
+body.storePage.kitchen .preparationJourney{background:var(--k-surface);border:1px solid var(--k-line);border-radius:18px;padding:15px}
+body.storePage.kitchen .preparationJourney h2{font-family:'KitchenDisplay',serif;font-size:19px;color:#294936;letter-spacing:-.04em}
+body.storePage.kitchen .journeyTiles{gap:7px;margin-top:9px}
+body.storePage.kitchen .journeyTiles li{font-size:9px;padding:9px 4px;border-radius:10px;background:#efe7d9;border:1px solid #e3d8c5}
+body.storePage.kitchen .journeyTiles svg{width:22px;height:22px;color:var(--k-olive)}
+body.storePage.kitchen .storeFooter{border-top:1px solid #e2e7dd;background:#e8efe3;padding:18px 12px 12px;font-size:10px;border-radius:16px;margin-top:24px}
+body.storePage.kitchen .storeFooterInfo{gap:18px}
+body.storePage.kitchen .storeFooter h2{font-family:'KitchenDisplay',serif;font-size:19px;color:#294936;letter-spacing:-.02em}
+body.storePage.kitchen .floatingContact{bottom:82px;min-height:44px;border-radius:999px;background:var(--k-olive-dark);font-size:10px;padding:8px 11px}
+body.storePage.kitchen .modernBottomNav{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:45;height:60px;background:#fbf6ecf7;backdrop-filter:blur(14px);border-top:1px solid var(--k-line);padding:5px 8px max(5px,env(safe-area-inset-bottom));justify-content:space-around;align-items:center;box-shadow:0 -8px 24px #3f3a2b0d}
+body.storePage.kitchen .modernBottomNav a,body.storePage.kitchen .modernBottomNav button{border:0;background:none;color:#7d7b6b;font-family:Leafreef,sans-serif;font-size:8px;text-decoration:none;min-height:46px;display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:2px 7px;border-radius:9px}
+body.storePage.kitchen .modernBottomNav a span,body.storePage.kitchen .modernBottomNav button span{font-size:16px;line-height:1}
+body.storePage.kitchen .modernBottomNav .is-active{color:var(--k-olive-dark);background:#e9e4d4;font-weight:700}
+body.storePage.kitchen .modernBottomNav b{background:var(--k-terra);color:#fff;border-radius:50%;min-width:17px;height:17px;display:inline-grid;place-items:center;font-size:8px;margin-inline-start:2px}
+body.storePage.kitchen .mobileBar{bottom:60px;background:#fbf6ecf5;border-top:1px solid var(--k-line);padding:7px 12px;font-size:10px}
+body.storePage.kitchen .mobileBar .button{background:var(--k-olive-dark);border-color:var(--k-olive-dark);border-radius:9px;min-height:40px;font-size:10px}
+body.storePage.kitchen .customerProduct{background:var(--k-paper);border:1px solid var(--k-line);border-radius:18px;color:var(--k-ink);padding:14px}
+body.storePage.kitchen .customerProduct .pImage{background:#efe7d9;border-radius:12px}
+body.storePage.kitchen .customerProduct button.button.primary,body.storePage.kitchen .customerProduct .addBtn{background:var(--k-olive-dark);border-color:var(--k-olive-dark);border-radius:9px;min-height:44px}
+body.storePage.kitchen .overlayShade{background:#211f16b8}
+body.storePage.kitchen .cartPanel{background:var(--k-paper);color:var(--k-ink);border-inline-start:1px solid var(--k-line);font-family:Leafreef,sans-serif}
+body.storePage.kitchen .cartHeader h2{font-family:'KitchenDisplay',serif;font-size:27px}
+body.storePage.kitchen .cartPanel .button.primary{background:var(--k-olive-dark);border-color:var(--k-olive-dark);border-radius:9px;min-height:44px}
+body.storePage.kitchen .cartPanel input,body.storePage.kitchen .cartPanel select,body.storePage.kitchen .cartPanel textarea{border-color:var(--k-line);background:#fffdf8;border-radius:9px;min-height:44px}
+body.storePage.kitchen .cartPanel .basketTotal{border-color:var(--k-line)}
+body.storePage.kitchen .checkoutSteps span[aria-current]{background:var(--k-olive-dark);color:#fff}
+body.storePage.kitchen .roundClose{border-color:var(--k-line);background:#fffdf8}
+@media(max-width:700px){
+  body.storePage.kitchen{padding-bottom:0}
+  body.storePage.kitchen .simpleHeader{min-height:56px;padding:8px 12px}
+  body.storePage.kitchen .simpleBrand img{width:66px;height:40px}
+  body.storePage.kitchen .modernHeaderTagline{display:none}
+  body.storePage.kitchen .kitchenHeaderSearch{display:none}
+  body.storePage.kitchen .headerCart{display:none}
+  body.storePage.kitchen .landingHero{grid-template-columns:1fr;gap:12px;border-radius:18px;padding:14px 12px 12px;margin:9px 0 0}
+  body.storePage.kitchen .landingHero::after{display:none}
+  body.storePage.kitchen .landingHero h1{font-size:clamp(28px,9vw,38px);max-width:12ch;line-height:1.12}
+  body.storePage.kitchen .landingEyebrow{font-size:8px;margin-bottom:5px}
+  body.storePage.kitchen .landingSubtitle{font-size:10.5px;line-height:1.75;margin-top:7px;max-width:35ch}
+  body.storePage.kitchen .landingTagline{font-size:14px;margin-top:7px}
+  body.storePage.kitchen .landingProof span{font-size:8px;min-height:21px;padding:2px 6px}
+  body.storePage.kitchen .storeQuickLinks{margin-top:10px;gap:9px}
+  body.storePage.kitchen .catalogShortcut{min-height:44px;font-size:10px;padding:8px 13px}
+  body.storePage.kitchen .landingMedia{height:148px;border-width:5px;border-radius:18px;margin-top:0}
+  body.storePage.kitchen .kitchenMeals{padding:8px 0 0;display:block}
+  body.storePage.kitchen .kitchenMeals h2{font-size:17px;line-height:1.15}
+  body.storePage.kitchen .kitchenMealChips{flex-wrap:nowrap;overflow:auto;padding:5px 0 1px;scrollbar-width:none}
+  body.storePage.kitchen .kitchenMealChips::-webkit-scrollbar{display:none}
+  body.storePage.kitchen .kitchenMealChips button{min-height:34px;font-size:8.5px;white-space:nowrap;padding:5px 9px}
+  body.storePage.kitchen .simpleTools{margin-top:9px}
+  body.storePage.kitchen .searchBox{height:44px}
+  body.storePage.kitchen .catalogHeading{font-size:16px;margin:10px 0 3px}
+  body.storePage.kitchen .topCategories{padding-bottom:2px}
+  body.storePage.kitchen .categoryChip{min-height:38px;font-size:9px;padding:4px 8px}
+  body.storePage.kitchen .categoryChip .categoryThumb,body.storePage.kitchen .categoryChip .categoryAllIcon{width:24px;height:24px}
+  body.storePage.kitchen .simpleResults{margin:10px 0 2px}
+  body.storePage.kitchen .simpleResults h2{font-size:21px}
+  body.storePage.kitchen .simpleResults h2{position:static;width:auto;height:auto;clip:auto;overflow:visible;white-space:normal}
+  body.storePage.kitchen .productsGrid{gap:17px 8px}
+  body.storePage.kitchen .productsGrid .product{border-radius:16px}
+  body.storePage.kitchen .productsGrid .pImage{aspect-ratio:4/3}
+  body.storePage.kitchen .productsGrid .productName{font-size:12px;min-height:35px}
+  body.storePage.kitchen .productsGrid .weightLabel{font-size:8.5px}
+  body.storePage.kitchen .productsGrid .price{font-size:15px}
+  body.storePage.kitchen .productsGrid .addBtn{min-height:44px;font-size:9.5px}
+  body.storePage.kitchen .subscriptionOffers{padding:13px;border-radius:14px;margin:18px 0}
+  body.storePage.kitchen .subscriptionOffers h2{font-size:23px}
+  body.storePage.kitchen .preparationJourney{padding:12px;border-radius:14px}
+  body.storePage.kitchen .preparationJourney h2{font-size:20px}
+  body.storePage.kitchen .journeyTiles{grid-template-columns:repeat(3,1fr)!important;gap:5px}
+  body.storePage.kitchen .journeyTiles li{font-size:8px;padding:7px 2px}
+  body.storePage.kitchen .storeFooter{border-radius:12px;padding:16px 11px 84px;font-size:9px}
+  body.storePage.kitchen .storeFooterInfo{gap:12px;display:block}
+  body.storePage.kitchen .storeFooter section{padding-bottom:12px}
+  body.storePage.kitchen .storeFooter h2{font-size:17px}
+  body.storePage.kitchen .modernBottomNav{display:flex}
+}
+@media(min-width:701px){body.storePage.kitchen .modernBottomNav{display:none}}
+@media(max-width:1000px){body.storePage.kitchen .landingSectionHeading h2,body.storePage.kitchen .subscriptionOffers h2,body.storePage.kitchen .preparationJourney h2,body.storePage.kitchen #storePromoTitle,body.storePage.kitchen #storeBanners h2,body.storePage.kitchen .storeFooter h2,body.storePage.kitchen .simpleResults h2{font-size:19.2px!important;color:#294936}}
+body.storePage.kitchen #storePromo,body.storePage.kitchen .storeFooter,body.storePage.kitchen .catalogRefinements,body.storePage.kitchen #storeBanners .imageBanner{border-color:#e2e7dd!important;background-color:#e8efe3}
+body.storePage.kitchen #storePromoTitle,body.storePage.kitchen #featuredTitle,body.storePage.kitchen #storeAboutHeading,body.storePage.kitchen #journeyTitle,body.storePage.kitchen #storeBanners h2{color:#294936!important}
+body.storePage.kitchen[data-palette=olive] #storePromo,body.storePage.kitchen[data-palette=olive] .storeFooter,body.storePage.kitchen[data-palette=olive] .catalogRefinements,body.storePage.kitchen[data-palette=olive] #storeBanners .imageBanner{border-color:#e0e3d5!important;background-color:#e9edda}
+body.storePage.kitchen[data-palette=olive] #storePromoTitle,body.storePage.kitchen[data-palette=olive] #featuredTitle,body.storePage.kitchen[data-palette=olive] #storeAboutHeading,body.storePage.kitchen[data-palette=olive] #journeyTitle,body.storePage.kitchen[data-palette=olive] #storeBanners h2{color:#3d492b!important}
+body.storePage.kitchen #storePromo,body.storePage.kitchen .storeFooter{background:#e8efe3}
+@media(prefers-reduced-motion:reduce){body.storePage.kitchen *{animation-duration:.001ms!important;transition-duration:.001ms!important}}
