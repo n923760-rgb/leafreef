@@ -66,6 +66,29 @@ Updated:
 
 No third-party skill was copied wholesale. No parallel orchestrator was created.
 
+## Applied source practices
+
+The skills are not merely catalogued. `design-intelligence/references/field-notes.md`
+records the specific practices extracted from the approved sources and how they
+were applied:
+
+- UI UX Pro Max: visual language selected from audience/product before components;
+  compact rule sheet; existing stack retained.
+- Taste: rejected generic centered/AI-default composition; one composition idea,
+  type/spacing before decoration.
+- Awesome DESIGN.md: compact project contract with exact tokens and anti-patterns.
+- Anthropic Frontend Design: subject-specific produce/harvest identity; production
+  states and responsive behavior, not a static mock.
+
+The executable Taste hook, Stitch MCP, Superdesign CLI and Vercel text were not
+imported.
+
+## Visual gate result
+
+Score: 51/64 (3.19/4). Accessibility, RTL and overflow pass; performance is 2/4
+because the 95+/LCP target is not met. The visual gate is therefore PASS for the
+desktop/mobile visual package, but **not** a performance-target sign-off.
+
 ## HDI-06 — visual quality gate (PASS)
 
 `references/review-rubric.md` defines a 16-dimension 0–4 rubric with evidence
