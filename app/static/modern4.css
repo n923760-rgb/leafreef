@@ -195,5 +195,4 @@ body.storePage.modern4 .productSkeleton{height:333px;border:1px solid #edf1e9;bo
 body.storePage.modern4 .productSkeleton span{display:block;aspect-ratio:1/1;background:#f1f5ee;border-radius:0;margin:0 -9px}
 body.storePage.modern4 .productSkeleton i,body.storePage.modern4 .productSkeleton b{display:block;height:12px;border-radius:5px;background:#eef2ea;margin-top:9px;width:78%}
 body.storePage.modern4 .productSkeleton b{width:45%;height:16px;margin-top:8px}
-body.storePage.modern4 #catalogLoad{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){body.storePage.modern4 .productSkeleton{height:333px}}
