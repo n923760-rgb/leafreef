@@ -36,7 +36,7 @@ body.adminPage .catalogHeading .button.primary{margin-inline-start:auto}
 body.adminPage .recentOrders{display:grid;gap:7px}
 body.adminPage .tableScroll{border:1px solid #e3e9df;border-radius:12px;overflow:auto;margin-top:10px}
 body.adminPage table{width:100%;border-collapse:collapse;font-size:11px}
-body.adminPage th{background:#f4f7f0;color:#6d7a70;font-weight:400;text-align:start;padding:9px 8px;white-space:normal;border-bottom:1px solid #e3e9df}
+body.adminPage th{background:#f4f7f0;color:#52655a;font-weight:400;text-align:start;padding:9px 8px;white-space:normal;border-bottom:1px solid #e3e9df}
 body.adminPage td{padding:9px 8px;border-bottom:1px solid #edf1e9;text-align:start;vertical-align:top}
 body.adminPage tr:last-child td{border-bottom:0}
 body.adminPage .categoryManager,body.adminPage .compactDisclosure,body.adminPage .settingsCard,body.adminPage details{border:1px solid #e3e9df;border-radius:12px;background:#fff;padding:10px;margin:9px 0}
