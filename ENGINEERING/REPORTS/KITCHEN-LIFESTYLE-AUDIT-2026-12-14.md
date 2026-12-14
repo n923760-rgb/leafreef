@@ -7,8 +7,9 @@ No production data, live prices, customer data or payment credentials were touch
 ## Baseline
 
 - `main` remains `12583425a95fcacdb6c5386a0721c7f6dad14ba6` until remote delivery.
-- Local implementation branch: `feat/modern41` (working tree contains the approved
-  Kitchen Lifestyle+ layer).
+- Local implementation branch: `feat/modern41`; implementation commit
+  `c355f5628b8486b293079cf4c7ba788389a97d4e` contains the approved
+  Kitchen Lifestyle+ and Leaf Ops layers.
 - Existing suite before this package: 657 Python passed / 112 skipped; 275 Node passed.
 - The current preview uses the synthetic development database and closed checkout.
 
