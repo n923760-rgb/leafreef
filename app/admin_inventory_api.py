@@ -48,6 +48,8 @@ class AppearanceCopyEdit(BaseModel):
     eyebrow: str = Field(default='', max_length=40)
     headline: str = Field(default='', max_length=80)
     subtitle: str = Field(default='', max_length=100)
+    tagline: str = Field(default='', max_length=60)
+    category_style: str = Field(default='images', max_length=10)
     footnote: str = Field(default='', max_length=160)
 
 
@@ -69,7 +71,7 @@ def make_inventory_router(db, auth):
     @router.put('/api/admin/appearance/copy')
     def update_appearance_copy(edit: AppearanceCopyEdit, revision: str):
         values = {key: getattr(edit, key).strip()
-                  for key in ('eyebrow', 'headline', 'subtitle', 'footnote')}
+                  for key in ('eyebrow', 'headline', 'subtitle', 'tagline', 'category_style', 'footnote')}
         with db() as conn:
             database.begin_write(conn)
             doc = storefront_appearance.checked(conn, revision)

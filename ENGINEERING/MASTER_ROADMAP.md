@@ -128,3 +128,27 @@ Recommended entry: **Fresh Minimal** as the primary surface, with Editorial's la
 photography and Market Studio's task-oriented admin language. No visual direction is
 implemented in the application until the owner selects it. Functional DS3 work can
 continue independently; production data, payments and Hermes V5 remain untouched.
+
+
+## Leaf Reef Modern 4.0 — Fresh Minimal+ implementation — 2026-12-14
+
+Owner selected **02 Fresh Minimal** and approved **Fresh Minimal+**. The first
+implementation slice is now in the application, not only in prototypes:
+
+- **M4-01 — storefront shell:** compact RTL hero, early products, two-column mobile
+  cards with uncropped imagery, unified bottom navigation, single search path,
+  owner-editable tagline “الطزاجة في كل تفصيلة”, compact Weekly Harvest styling,
+  and product/cart/checkout visual alignment.
+- **M4-02 — light task-first admin:** light surfaces, compact sticky tabs, task-first
+  home cards, responsive category controls, and the same controls/APIs preserved.
+- **M4-03 — owner presentation control:** category chips can be image-led or plain
+  text from settings; existing category order/visibility and appearance draft/
+  preview/publish/restore remain the source of truth.
+- **Performance:** logo reduced from 134 KB to 7 KB; skeleton grid and early body
+  class removed the large CLS event. Local Lighthouse (staging, 390px):
+  performance 62, accessibility 98, best-practices 93, SEO 66; LCP 3.9s, CLS 0.55
+  in the last run (CLS varies with lazy product loading). Performance 95+ remains
+  a measured gap, not an accepted claim.
+
+Verification: pytest 657 passed / 112 skipped; Node 275 passed; Chromium journey
+suite PASS at 320/390/768/1280. Production data, payments and Hermes V5 unchanged.

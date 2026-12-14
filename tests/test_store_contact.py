@@ -168,3 +168,25 @@ def test_hero_photo_mode_is_authenticated_and_preserved(client):
     assert client.put('/api/admin/config', auth=AUTH, json=basic).status_code == 200
     assert client.get('/api/catalog').json()['storefront']['hero_photo_mode'] == 'none'
     assert client.put('/api/admin/config', auth=AUTH, json={**basic, 'storefront_hero_photo_mode': 'invalid'}).status_code == 422
+
+
+def test_category_presentation_is_owner_controlled(client):
+    url = '/api/admin/appearance'
+    doc = client.get(url, auth=AUTH).json()
+    assert 'copy' not in client.get('/api/catalog').json()['storefront']
+    payload = {'eyebrow': '', 'headline': '', 'subtitle': '', 'tagline': '',
+               'category_style': 'text', 'footnote': ''}
+    response = client.put(url + '/copy', params={'revision': doc['revision']},
+                          json=payload, auth=AUTH)
+    assert response.status_code == 200, response.text
+    draft = response.json()
+    published = client.post(url + '/publish', params={'revision': draft['revision']},
+                            auth=AUTH)
+    assert published.status_code == 200, published.text
+    storefront = client.get('/api/catalog').json()['storefront']
+    assert storefront['copy']['category_style'] == 'text'
+    cleared = client.put(url + '/copy', params={'revision': published.json()['revision']},
+                         json={**payload, 'category_style': ''}, auth=AUTH)
+    assert cleared.status_code == 200, cleared.text
+    response = client.post(url + '/publish', params={'revision': cleared.json()['revision']}, auth=AUTH)
+    assert response.status_code == 200, response.text
