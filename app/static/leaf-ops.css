@@ -98,3 +98,17 @@ body.adminPage.leafOps .quickEditsBanner{background:#fbf0dc;border-color:#e8d3ae
   body.adminPage.leafOps .settingsShortcuts,body.adminPage.leafOps .subscriptionShortcuts{display:grid;grid-template-columns:1fr 1fr;gap:5px}
   body.adminPage.leafOps table{min-width:560px}
 }
+/* Desktop Leaf Ops rail: reuse the existing functional tabs as the navigation. */
+@media(min-width:901px){
+  body.adminPage.leafOps{padding-inline-end:220px;background:#f3eee3}
+  body.adminPage.leafOps .adminShell{width:auto;max-width:none;margin:0;padding:0 26px 50px}
+  body.adminPage.leafOps .adminTabs{position:fixed;inset-block:0;inset-inline-end:0;width:220px;height:100vh;z-index:50;display:flex;flex-direction:column;align-items:stretch;gap:2px;background:#fffaf0;border-inline-start:1px solid var(--ops-line);border-bottom:0;padding:18px 11px;margin:0;overflow:auto;backdrop-filter:none}
+  body.adminPage.leafOps .adminTabs::before{content:"Leaf Ops";font-family:'KitchenDisplay',serif;font-size:22px;font-weight:700;color:var(--ops-deep);padding:2px 10px 16px;border-bottom:1px solid var(--ops-line);margin-bottom:9px}
+  body.adminPage.leafOps .adminTabs button{width:100%;justify-content:flex-start;min-height:42px;padding:8px 10px;border-radius:8px;flex-direction:row;font-size:11px}
+  body.adminPage.leafOps .adminTabs button svg{width:17px;height:17px}
+  body.adminPage.leafOps .adminTabs button.selected{background:var(--ops-deep);color:#fff}
+  body.adminPage.leafOps .adminHeader{padding:18px 0 10px}
+  body.adminPage.leafOps .adminHeader h1::after{font-size:14px}
+  body.adminPage.leafOps .adminPanel{max-width:none}
+  body.adminPage.leafOps #panel-home{max-width:980px;margin:0}
+}

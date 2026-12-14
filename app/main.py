@@ -39,6 +39,7 @@ from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forward
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.security import HTTPBasic
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 ROOT = Path(__file__).resolve().parent
@@ -74,6 +75,7 @@ async def lifespan(application):
 
 
 app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=600)
 basic = HTTPBasic(auto_error=False)
 admin_login_limiter = AdminLoginLimiter()
 
@@ -374,8 +376,8 @@ def catalog():
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     # Public storefront copy is owner-editable; defaults retain the prior display.
     storefront = {
-        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، جاهزة للطبخ',
-        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'وفّر وقت التقطيع.',
+        'headline':cfg.get('storefront_headline', '').strip() or 'العشاء يبدأ من هنا.',
+        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'خضار مغسولة ومقطّعة، جاهزة للطبق الذي تفكر فيه الآن.',
         'footnote':cfg.get('storefront_footnote', '').strip() or 'الصور توضيحية · تعليمات الحفظ على العبوة',
         'promo_title':cfg.get('storefront_promo_title', '').strip(),
         'promo_text':cfg.get('storefront_promo_text', '').strip(),

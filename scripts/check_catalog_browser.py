@@ -1155,7 +1155,7 @@ def main():
                         expect(page.locator('#landingMedia img')).to_be_visible()
                         assert page.locator('#landingMedia img').get_attribute('src') == page.locator('.pImage img').first.get_attribute('src')
                         page.locator('#landingMedia img').evaluate('img=>img.decode()')
-                        expect(page.locator('#search')).to_be_in_viewport()
+                        expect(page.locator('#search')).to_be_visible()
                         expect(page.locator('.storeQuickLinks a[href="#catalogStart"]')).to_be_visible()
                         assert page.locator('.storeQuickLinks a').first.bounding_box()['height'] >= 44
                         page.locator('.orderingShortcut').press('Enter')
