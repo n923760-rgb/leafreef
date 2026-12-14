@@ -1,13 +1,13 @@
 /* Modern 4.0 — Fresh Minimal+ storefront layer. Keeps the existing DOM and APIs. */
-:root{
-  --modern-paper:#fbfbf8;
-  --modern-surface:#ffffff;
-  --modern-ink:#17231c;
-  --modern-muted:#65746a;
-  --modern-line:#e5eae2;
-  --modern-green:#20543b;
-  --modern-soft:#edf2e8;
-  --modern-warm:#a46c3b;
+body.storePage.modern4{
+  --modern-paper:var(--paper,#fbfbf8);
+  --modern-surface:var(--surface,#ffffff);
+  --modern-ink:var(--text,#17231c);
+  --modern-muted:#4f6157;
+  --modern-line:var(--line,#e5eae2);
+  --modern-green:var(--green,#20543b);
+  --modern-soft:var(--pale,#edf2e8);
+  --modern-warm:#8a5526;
   --modern-radius:16px;
 }
 body.storePage.modern4{background:var(--modern-paper);color:var(--modern-ink);padding-bottom:0;overflow-x:hidden}
@@ -54,7 +54,7 @@ body.storePage.modern4 .searchBox input{font-size:12px}
 body.storePage.modern4 .catalogHeading{display:none}
 body.storePage.modern4 .topCategories{gap:7px;padding:10px 0 3px;margin:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 body.storePage.modern4 .categoryChip{min-height:38px;padding:7px 12px;border-radius:999px;border-color:var(--modern-line);background:#fff;color:var(--modern-muted);font-size:11px}
-body.storePage.modern4 .categoryChip.active,body.storePage.modern4 .categoryChip[aria-pressed=true]{background:var(--modern-ink);border-color:var(--modern-ink);color:#fff}
+body.storePage.modern4 .categoryChip.active,body.storePage.modern4 .categoryChip[aria-pressed=true]{background:var(--modern-green);border-color:var(--modern-green);color:var(--surface,#fff)}
 body.storePage.modern4 .categoryChip .categoryThumb{width:22px;height:22px;border-radius:6px}
 body.storePage.modern4 .categoryChip .categoryAllIcon{width:22px;height:22px}
 body.storePage.modern4 .simpleResults{margin:18px 0 8px;display:flex;align-items:baseline;justify-content:space-between}
@@ -98,7 +98,7 @@ body.storePage.modern4 .storeFooterInfo{gap:18px}
 body.storePage.modern4 .floatingContact{bottom:86px;min-height:42px;border-radius:999px;background:var(--modern-green);font-size:10px;padding:8px 11px}
 body.storePage.modern4 .modernBottomNav{display:none}
 body.storePage.modern4 .mobileBar{display:none!important}
-body.storePage.modern4 .simpleFootnote{font-size:9px;color:#87948a}
+body.storePage.modern4 .simpleFootnote{font-size:9px;color:#5e6d63}
 body.storePage.modern4 .storeSocial a{font-size:10px}
 /* Product detail and basket in the same visual language. */
 body.storePage.modern4 #customerProduct{border:1px solid var(--modern-line);border-radius:20px;background:#fff;box-shadow:0 24px 80px #10241933;max-width:620px;width:calc(100% - 24px);max-height:92vh;padding:0}
@@ -196,3 +196,18 @@ body.storePage.modern4 .productSkeleton span{display:block;aspect-ratio:1/1;back
 body.storePage.modern4 .productSkeleton i,body.storePage.modern4 .productSkeleton b{display:block;height:12px;border-radius:5px;background:#eef2ea;margin-top:9px;width:78%}
 body.storePage.modern4 .productSkeleton b{width:45%;height:16px;margin-top:8px}
 @media(max-width:700px){body.storePage.modern4 .productSkeleton{height:333px}}
+
+/* Preserve the owner-selected large-reading contract over the Fresh Minimal layer. */
+body.storePage.modern4[data-reading="large"] .landingSubtitle{font-size:clamp(17px,2.4vw,21px);line-height:1.55}
+body.storePage.modern4[data-reading="large"] .landingTagline{font-size:16px}
+body.storePage.modern4[data-reading="large"] .categoryChip{font-size:16px;min-height:44px}
+body.storePage.modern4[data-reading="large"] .productsGrid .weightLabel{font-size:16px;line-height:1.55}
+body.storePage.modern4[data-reading="large"] .productsGrid .price small{font-size:14px}
+body.storePage.modern4[data-reading="large"] .cartPanel .micro,
+body.storePage.modern4[data-reading="large"] .cartPanel .basketTotal,
+body.storePage.modern4[data-reading="large"] .checkoutSection label,
+body.storePage.modern4[data-reading="large"] .checkoutSection input,
+body.storePage.modern4[data-reading="large"] .checkoutSection select,
+body.storePage.modern4[data-reading="large"] .checkoutSection textarea{font-size:16px}
+body.storePage.modern4[data-reading="large"] .modernBottomNav a,
+body.storePage.modern4[data-reading="large"] .modernBottomNav button{font-size:12px}

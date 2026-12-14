@@ -15,6 +15,6 @@ function applySectionVisibility(hidden){
   const allowed=['preparationJourney','storeBanners','storePromo','featuredSection'];
   for(const id of allowed){
     const node=document.getElementById(id);
-    if(node){const isHidden=Array.isArray(hidden)&&hidden.includes(id);node.hidden=isHidden;node.classList.toggle('appearanceHidden',isHidden);}
+    if(node){const isHidden=Array.isArray(hidden)&&hidden.includes(id);if(isHidden)node.hidden=true;else if(id!=='featuredSection')node.hidden=false;node.classList.toggle('appearanceHidden',isHidden);}
   }
 }

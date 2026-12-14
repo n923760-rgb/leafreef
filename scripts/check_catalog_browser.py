@@ -1174,14 +1174,15 @@ def main():
                         assert journey.evaluate("section => Boolean(section.compareDocumentPosition(document.getElementById('productsGrid')) & Node.DOCUMENT_POSITION_PRECEDING)")
                         expect(page.locator('#announcementTrack > span')).to_have_count(2)
                         assert page.locator('#announcementText').text_content()=='إعلان اختبار المتجر · استخدم كود الخصم: LEAF10'
-                        page.locator('.pImage img').evaluate_all('(imgs)=>Promise.all(imgs.map(i=>i.decode().catch(()=>null)))')
+                        for image in page.locator('.pImage img').all():
+                            image.scroll_into_view_if_needed()
+                        page.wait_for_timeout(120)
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
                         for frame in page.locator('.pImage').all():
                             box=frame.bounding_box()
                             assert abs(box['width']-box['height'])<1
                         for img in page.locator('.pImage img').all():
-                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).mixBlendMode==='normal'")
-                        assert page.locator('.pImage img').first.evaluate('i=>i.complete && i.naturalWidth>0')
+                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).mixBlendMode==='normal' && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
                         # R3 compacts dialog media: a bounded, smaller image height.
