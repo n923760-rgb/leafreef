@@ -10,6 +10,7 @@ Status: **awaiting owner direction selection**. No production storefront was rep
 - B — Modern Market: `concept-b-market.html`
 - C — Kitchen Lifestyle: `concept-c-kitchen.html`
 - Admin — Leaf Ops: `admin-concept.html`
+- Shared experience states: `flows.html` — checkout, tracking, account/reorder, empty/loading/error
 
 All are independent HTML/CSS/JS. They do not load the current storefront CSS and
 do not call production APIs. The cart and product dialogs are demonstrative only;
@@ -88,6 +89,10 @@ Weaknesses / fixes made:
   status labels; added icons and an active background to mobile navigation.
 - Remaining risk: prototype order rows do not yet expose per-row payment
   confirmation or a real order drawer; those are implementation requirements.
+
+## Shared experience flows
+
+The shared `flows.html` demonstrates the non-home surfaces: checkout summary and delivery window, order tracking, account/reorder, and empty/loading/error states. It uses the Modern Market skin because these are functional screens; the chosen direction will reskin them, not re-architect them.
 
 ## Measured checks
 
