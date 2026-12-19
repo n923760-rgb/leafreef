@@ -83,7 +83,7 @@ def record_lab_performance(browser, base):
         context = browser.new_context(viewport={'width':width,'height':900}, reduced_motion='reduce')
         try:
             context.add_init_script("""(() => {
-                const metrics = {lcp_ms:null,cls:null,session:0,first:null,last:null};
+                const metrics = {lcp_ms:null,cls:null,session:0,first:null,last:null,layout_shifts:[]};
                 window.__leafreefLab = metrics;
                 const types = PerformanceObserver.supportedEntryTypes || [];
                 if (types.includes('largest-contentful-paint')) {
@@ -102,6 +102,14 @@ def record_lab_performance(browser, base):
                             }
                             metrics.session+=entry.value;metrics.last=entry.startTime;
                             metrics.cls=Math.max(metrics.cls,metrics.session);
+                            const sources=(entry.sources||[]).map(source=>{
+                                const node=source.node;
+                                return {selector:node?(node.id?'#'+node.id:node.tagName?.toLowerCase()||'unknown'):'unknown',
+                                    className:typeof node?.className==='string'?node.className:'',
+                                    previousRect:source.previousRect?{x:source.previousRect.x,y:source.previousRect.y,width:source.previousRect.width,height:source.previousRect.height}:null,
+                                    currentRect:source.currentRect?{x:source.currentRect.x,y:source.currentRect.y,width:source.currentRect.width,height:source.currentRect.height}:null};
+                            });
+                            metrics.layout_shifts.push({startTime:entry.startTime,value:entry.value,sources});
                         }
                     }).observe({type:'layout-shift',buffered:true});
                 }
@@ -117,7 +125,10 @@ def record_lab_performance(browser, base):
             sample = page.evaluate("""() => {
                 const nav = performance.getEntriesByType('navigation')[0];
                 const resources = performance.getEntriesByType('resource');
+                const hero=document.querySelector('#landingMedia img');
                 return {lcp_ms:window.__leafreefLab.lcp_ms, cls:window.__leafreefLab.cls,
+                    layout_shifts:window.__leafreefLab.layout_shifts,
+                    hero_image:hero?{src:hero.currentSrc||hero.src,naturalWidth:hero.naturalWidth,naturalHeight:hero.naturalHeight}:null,
                     dom_content_loaded_ms:nav.domContentLoadedEventEnd,
                     response_start_ms:nav.responseStart,
                     resource_count:resources.length,
