@@ -449,7 +449,8 @@ def main(webkit=False):
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
                     (out/'landing-hero-diagnostic.json').write_text(json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True,indent=2)+'\\n',encoding='utf-8')
                     hero_image.screenshot(path=str(out/'landing-hero-crop.png'))
-                    store.screenshot(path=str(out/'landing-mobile.png'),full_page=True)
+                    store.screenshot(path=str(out/'landing-mobile.png'))
+                    store.screenshot(path=str(out/'landing-mobile-fullpage.png'),full_page=True)
                     store.set_viewport_size({'width':1280,'height':900})
                     hero_image.evaluate('(img) => img.decode()')
                     assert hero_image.evaluate('(img) => img.naturalWidth > 0'), 'Desktop landing hero image failed to decode'
