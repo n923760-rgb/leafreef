@@ -413,7 +413,25 @@ def main(webkit=False):
                     hero_image=store.locator('.landingHero img')
                     expect(hero_image).to_have_count(1)
                     hero_image.evaluate('(img) => img.decode()')
-                    assert hero_image.evaluate('(img) => img.naturalWidth > 0'), 'Landing hero image failed to decode'
+                    hero_metrics=hero_image.evaluate('''img => {
+                        const rect=img.getBoundingClientRect();
+                        const canvas=document.createElement('canvas');
+                        canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+                        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+                        ctx.drawImage(img,0,0);
+                        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                        let visible=0,nonWhite=0;
+                        for(let i=0;i<pixels.length;i+=4){
+                            if(pixels[i+3]>16){visible++;
+                                if(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245)nonWhite++;
+                            }
+                        }
+                        return {src:img.src,currentSrc:img.currentSrc,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,
+                            rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},visiblePixels:visible,nonWhitePixels:nonWhite,
+                            pictureRect:img.parentElement.getBoundingClientRect().toJSON()};
+                    }''')
+                    assert hero_metrics['naturalWidth'] > 0, 'Landing hero image failed to decode'
+                    print('LANDING_HERO_IMAGE_DIAGNOSTIC='+json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True))
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
                     store.screenshot(path=str(out/'landing-mobile.png'),full_page=True)
                     store.set_viewport_size({'width':1280,'height':900})
