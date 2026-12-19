@@ -135,8 +135,15 @@ def record_lab_performance(browser, base):
                     resource_transfer_bytes:resources.reduce((n,e)=>n+e.transferSize,0)};
             }""")
             assert sample['resource_count'] > 0
-            for key, value in sample.items():
+            for key in ('lcp_ms','cls','dom_content_loaded_ms','response_start_ms',
+                        'resource_count','resource_transfer_bytes'):
+                value=sample[key]
                 assert value is None or (isinstance(value, (int,float)) and value >= 0), key
+            assert isinstance(sample['layout_shifts'], list), 'layout_shifts'
+            assert sample['hero_image'] is None or (
+                isinstance(sample['hero_image'], dict) and
+                sample['hero_image']['naturalWidth'] >= 0 and
+                sample['hero_image']['naturalHeight'] >= 0), 'hero_image'
             samples.append({'viewport_width':width, **sample})
         finally:
             context.close()
