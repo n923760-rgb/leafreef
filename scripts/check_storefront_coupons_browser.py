@@ -428,17 +428,27 @@ def main(webkit=False):
                         }
                         const style=getComputedStyle(img),parentStyle=getComputedStyle(img.parentElement),mediaStyle=getComputedStyle(img.parentElement.parentElement);
                         const parent=img.parentElement.getBoundingClientRect(),media=img.parentElement.parentElement.getBoundingClientRect();
+                        const pseudo=(node,which)=>{const s=getComputedStyle(node,which);return {content:s.content,display:s.display,position:s.position,zIndex:s.zIndex,opacity:s.opacity,background:s.background,filter:s.filter,transform:s.transform,pointerEvents:s.pointerEvents};};
+                        const center={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+                        const stack=document.elementsFromPoint(center.x,center.y).slice(0,10).map(node=>({
+                            tag:node.tagName,id:node.id,className:typeof node.className==='string'?node.className:'',
+                            position:getComputedStyle(node).position,zIndex:getComputedStyle(node).zIndex,
+                            opacity:getComputedStyle(node).opacity,background:getComputedStyle(node).backgroundColor
+                        }));
                         return {src:img.src,currentSrc:img.currentSrc,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,
                             rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},visiblePixels:visible,nonWhitePixels:nonWhite,
-                            imageStyle:{display:style.display,visibility:style.visibility,opacity:style.opacity,filter:style.filter,objectFit:style.objectFit,position:style.position,zIndex:style.zIndex},
-                            pictureStyle:{display:parentStyle.display,visibility:parentStyle.visibility,opacity:parentStyle.opacity,overflow:parentStyle.overflow,position:parentStyle.position,zIndex:parentStyle.zIndex},
-                            mediaStyle:{display:mediaStyle.display,visibility:mediaStyle.visibility,opacity:mediaStyle.opacity,backgroundColor:mediaStyle.backgroundColor,overflow:mediaStyle.overflow,position:mediaStyle.position,zIndex:mediaStyle.zIndex},
-                            pictureRect:parent.toJSON(),mediaRect:media.toJSON()};
+                            imageStyle:{display:style.display,visibility:style.visibility,opacity:style.opacity,filter:style.filter,objectFit:style.objectFit,objectPosition:style.objectPosition,position:style.position,zIndex:style.zIndex,transform:style.transform,clipPath:style.clipPath,mask:style.mask,mixBlendMode:style.mixBlendMode,background:style.background},
+                            pictureStyle:{display:parentStyle.display,visibility:parentStyle.visibility,opacity:parentStyle.opacity,overflow:parentStyle.overflow,position:parentStyle.position,zIndex:parentStyle.zIndex,transform:parentStyle.transform,clipPath:parentStyle.clipPath,mixBlendMode:parentStyle.mixBlendMode},
+                            mediaStyle:{display:mediaStyle.display,visibility:mediaStyle.visibility,opacity:mediaStyle.opacity,backgroundColor:mediaStyle.backgroundColor,backgroundImage:mediaStyle.backgroundImage,overflow:mediaStyle.overflow,position:mediaStyle.position,zIndex:mediaStyle.zIndex,transform:mediaStyle.transform,clipPath:mediaStyle.clipPath,mixBlendMode:mediaStyle.mixBlendMode},
+                            picturePseudo:{before:pseudo(img.parentElement,'::before'),after:pseudo(img.parentElement,'::after')},
+                            mediaPseudo:{before:pseudo(img.parentElement.parentElement,'::before'),after:pseudo(img.parentElement.parentElement,'::after')},
+                            hitTestStack:stack,pictureRect:parent.toJSON(),mediaRect:media.toJSON()};
                     }''')
                     assert hero_metrics['naturalWidth'] > 0, 'Landing hero image failed to decode'
                     print('LANDING_HERO_IMAGE_DIAGNOSTIC='+json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True))
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
                     (out/'landing-hero-diagnostic.json').write_text(json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True,indent=2)+'\\n',encoding='utf-8')
+                    hero_image.screenshot(path=str(out/'landing-hero-crop.png'))
                     store.screenshot(path=str(out/'landing-mobile.png'),full_page=True)
                     store.set_viewport_size({'width':1280,'height':900})
                     hero_image.evaluate('(img) => img.decode()')
