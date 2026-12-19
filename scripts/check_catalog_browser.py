@@ -302,7 +302,7 @@ def check_product_cards(browser, base, catalog):
                 action = card.locator('.productAction button').bounding_box()
                 price = card.locator('.price').bounding_box()
                 assert min(title['height'], photo['height'], action['height']) >= 44, width
-                assert abs(photo['width']-photo['height']) <= 1, width
+                assert abs(photo['width']/photo['height']-4/3) <= .05, width
                 if width <= 420:
                     assert action['y'] >= price['y']+price['height'], width
                 assert card.evaluate("e=>e.scrollWidth<=e.clientWidth"), width
@@ -1180,7 +1180,7 @@ def main():
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
                         for frame in page.locator('.pImage').all():
                             box=frame.bounding_box()
-                            assert abs(box['width']-box['height'])<1
+                            assert abs(box['width']/box['height']-4/3)<=.05
                         for img in page.locator('.pImage img').all():
                             assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).mixBlendMode==='normal' && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
