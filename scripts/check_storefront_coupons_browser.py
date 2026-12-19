@@ -426,9 +426,14 @@ def main(webkit=False):
                                 if(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245)nonWhite++;
                             }
                         }
+                        const style=getComputedStyle(img),parentStyle=getComputedStyle(img.parentElement),mediaStyle=getComputedStyle(img.parentElement.parentElement);
+                        const parent=img.parentElement.getBoundingClientRect(),media=img.parentElement.parentElement.getBoundingClientRect();
                         return {src:img.src,currentSrc:img.currentSrc,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,
                             rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},visiblePixels:visible,nonWhitePixels:nonWhite,
-                            pictureRect:img.parentElement.getBoundingClientRect().toJSON()};
+                            imageStyle:{display:style.display,visibility:style.visibility,opacity:style.opacity,filter:style.filter,objectFit:style.objectFit,position:style.position,zIndex:style.zIndex},
+                            pictureStyle:{display:parentStyle.display,visibility:parentStyle.visibility,opacity:parentStyle.opacity,overflow:parentStyle.overflow,position:parentStyle.position,zIndex:parentStyle.zIndex},
+                            mediaStyle:{display:mediaStyle.display,visibility:mediaStyle.visibility,opacity:mediaStyle.opacity,backgroundColor:mediaStyle.backgroundColor,overflow:mediaStyle.overflow,position:mediaStyle.position,zIndex:mediaStyle.zIndex},
+                            pictureRect:parent.toJSON(),mediaRect:media.toJSON()};
                     }''')
                     assert hero_metrics['naturalWidth'] > 0, 'Landing hero image failed to decode'
                     print('LANDING_HERO_IMAGE_DIAGNOSTIC='+json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True))
