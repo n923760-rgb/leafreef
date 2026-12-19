@@ -50,7 +50,7 @@ function catalogDuplicateCount(products){
 }
 function catalogContentSummary(categories,products){const active=categories.filter(c=>!c.archived&&c.enabled!==0),ids=new Set(active.map(c=>c.id)),visible=products.filter(p=>!p.archived&&p.enabled&&p.price_approved&&p.price_halalas>0&&ids.has(p.cat));return {missingDescriptions:visible.filter(p=>!String(p.description||'').trim()).length,missingPhotos:visible.filter(p=>!p.image).length,emptyCategories:active.filter(c=>!visible.some(p=>p.cat===c.id)).length,duplicateProducts:catalogDuplicateCount(products.filter(p=>categories.some(c=>c.id===p.cat&&!c.archived)))};}
 function inventoryStatus(p){
-  const o=p.options||{},entries=[{name:'العبوة الأساسية',stock:o.stock},...(o.variants||[]).filter(v=>v.enabled)];
+  const o=p.options||{},entries=[...(o.package_mode==='explicit'?[]:[{name:'العبوة الأساسية',stock:o.stock}]),...(o.variants||[]).filter(v=>v.enabled)];
   return entries.filter(v=>Number.isInteger(v.stock)&&v.stock>=0&&v.stock<=5).map(v=>({name:v.name,stock:v.stock,empty:v.stock===0}));
 }
 function productPreviewMarkup(v){
