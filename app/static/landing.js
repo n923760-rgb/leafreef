@@ -16,7 +16,9 @@ function renderLanding(catalog){
   } else if (copy.hero_photo_mode !== 'none') {
     const product = selected.find(item => item.image) || catalog.products.find(item => item.image);
     if (product) {
-      heroMarkup = `<img class="landingPhoto" src="${esc(product.image)}" alt="${esc(product.name)}" fetchpriority="high">`;
+      const heroSet = /^\/static\/assets\/[^/]+\.webp$/.test(product.image)
+        ? ` srcset="${esc(product.image.replace(/\.webp$/, '-400.webp'))} 400w, ${esc(product.image)} 800w" sizes="(max-width:700px) 112px, 240px"` : '';
+      heroMarkup = `<img class="landingPhoto" src="${esc(product.image)}"${heroSet} width="400" height="267" alt="${esc(product.name)}" fetchpriority="high" decoding="async">`;
     }
   }
   // Choose the source before insertion so the browser never sees a discarded hero image.
