@@ -479,6 +479,36 @@ def main(webkit=False):
                     hero_image=store.locator('.landingHero img')
                     expect(hero_image).to_have_count(1)
                     hero_image.evaluate('(img) => img.decode()')
+                    layout_diagnostic=store.evaluate("""() => {
+                      const d=window.__leafreefLayoutDiag;
+                      if(!d)return {status:'instrumentation-missing'};
+                      const rect=node=>{if(!node)return null;const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
+                      const final={};
+                      for(const selector of ['.simpleHeader','#storeAnnouncement','.simpleMain','.landingHero',
+                        '.landingCopy','#storeEyebrow','#storeHeadline','#storeSubtitle','#storeTagline',
+                        '#storefrontProof','.storeQuickLinks','#landingMedia','.landingMedia img',
+                        '.simpleTools','#categories','#catalogLoad','#catalogLoadStatus','#productsGrid']){
+                        const node=document.querySelector(selector);
+                        if(!node){final[selector]=null;continue;}
+                        const s=getComputedStyle(node);
+                        final[selector]={rect:rect(node),hidden:!!node.hidden,display:s.display,visibility:s.visibility,
+                          minHeight:s.minHeight,height:s.height,margin:s.margin,padding:s.padding,
+                          gridTemplateRows:s.gridTemplateRows,gridTemplateColumns:s.gridTemplateColumns,
+                          gridTemplateAreas:s.gridTemplateAreas,text:(node.innerText||'').trim().slice(0,180)};
+                      }
+                      d.final={at:performance.now(),fonts:document.fonts.status,readyState:document.readyState,
+                        bodyClass:document.body.className,viewport:{width:innerWidth,height:innerHeight},elements:final};
+                      return d;
+                    }""")
+                    out=Path('browser-evidence');out.mkdir(exist_ok=True)
+                    (out/'storefront-layout-timeline.json').write_text(
+                      json.dumps(layout_diagnostic,ensure_ascii=False,sort_keys=True,indent=2)+'\\n',encoding='utf-8')
+                    print('STOREFRONT_LAYOUT_TIMELINE='+json.dumps({
+                      'snapshots':len(layout_diagnostic.get('snapshots',[])),
+                      'mutations':len(layout_diagnostic.get('mutations',[])),
+                      'layout_shifts':len(layout_diagnostic.get('shifts',[])),
+                      'final':layout_diagnostic.get('final',{})
+                    },ensure_ascii=False,sort_keys=True))
                     hero_metrics=hero_image.evaluate('''img => {
                         const rect=img.getBoundingClientRect();
                         const canvas=document.createElement('canvas');
