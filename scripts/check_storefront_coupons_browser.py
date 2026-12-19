@@ -408,11 +408,148 @@ def main(webkit=False):
                     assert 0 <= catalog_start.bounding_box()['y'] <= 24
                     assert store.locator('#catalogStart').evaluate("node => getComputedStyle(node).outlineStyle") == 'none'
                     store.set_viewport_size({'width':390,'height':850})
+                    store.add_init_script(r"""
+                    (() => {
+                      const state = window.__leafreefLayoutDiag = {snapshots: [], mutations: [], shifts: []};
+                      const selectors = ['.simpleHeader', '#storeAnnouncement', '.simpleMain', '.landingHero',
+                        '.landingCopy', '#storeEyebrow', '#storeHeadline', '#storeSubtitle', '#storeTagline',
+                        '#storefrontProof', '.storeQuickLinks', '#landingMedia', '.landingMedia img',
+                        '.simpleTools', '#categories', '#catalogLoad', '#catalogLoadStatus', '#productsGrid'];
+                      const rect = node => {
+                        if (!node) return null;
+                        const r = node.getBoundingClientRect();
+                        return {x:+r.x.toFixed(2), y:+r.y.toFixed(2), width:+r.width.toFixed(2), height:+r.height.toFixed(2)};
+                      };
+                      const snapshot = label => {
+                        const elements = {};
+                        for (const selector of selectors) {
+                          const node = document.querySelector(selector);
+                          if (!node) { elements[selector] = null; continue; }
+                          const s = getComputedStyle(node);
+                          elements[selector] = {
+                            rect: rect(node), hidden: !!node.hidden, display:s.display, visibility:s.visibility,
+                            position:s.position, minHeight:s.minHeight, height:s.height, margin:s.margin,
+                            padding:s.padding, gridTemplateRows:s.gridTemplateRows, gridTemplateColumns:s.gridTemplateColumns,
+                            gridTemplateAreas:s.gridTemplateAreas, font:s.font, lineHeight:s.lineHeight,
+                            text:(node.innerText || '').trim().slice(0,180)
+                          };
+                        }
+                        state.snapshots.push({label, at:performance.now(), readyState:document.readyState,
+                          fonts:document.fonts ? document.fonts.status : 'unavailable',
+                          bodyClass:document.body?.className || '', viewport:{width:innerWidth,height:innerHeight}, elements});
+                        if (state.snapshots.length > 100) state.snapshots.shift();
+                      };
+                      const relevant = node => node?.nodeType === 1 &&
+                        (selectors.some(sel => { try { return node.matches(sel) || node.querySelector(sel); } catch { return false; } })
+                          || ['storeAnnouncement','landingMedia','categories','catalogLoad','storeEyebrow','storefrontProof'].includes(node.id));
+                      const mo = new MutationObserver(records => {
+                        for (const m of records) {
+                          if (m.type === 'attributes' && relevant(m.target)) {
+                            state.mutations.push({at:performance.now(),target:m.target.id || m.target.className || m.target.tagName,
+                              attribute:m.attributeName,oldValue:m.oldValue,newValue:m.target.getAttribute(m.attributeName)});
+                          } else if (m.type === 'childList' && relevant(m.target)) {
+                            state.mutations.push({at:performance.now(),target:m.target.id || m.target.className || m.target.tagName,
+                              added:m.addedNodes.length,removed:m.removedNodes.length});
+                          }
+                        }
+                        if (state.mutations.length > 150) state.mutations.splice(0,state.mutations.length-150);
+                        requestAnimationFrame(() => snapshot('relevant-dom-mutation'));
+                      });
+                      mo.observe(document, {subtree:true,childList:true,attributes:true,attributeOldValue:true,
+                        attributeFilter:['hidden','class','style','aria-hidden']});
+                      try {
+                        new PerformanceObserver(list => {
+                          for (const entry of list.getEntries()) {
+                            if (entry.hadRecentInput) continue;
+                            state.shifts.push({at:entry.startTime,value:entry.value,
+                              sources:(entry.sources || []).map(source => ({node:source.node?.id || source.node?.className || source.node?.tagName,
+                                previousRect:source.previousRect && {x:source.previousRect.x,y:source.previousRect.y,width:source.previousRect.width,height:source.previousRect.height},
+                                currentRect:source.currentRect && {x:source.currentRect.x,y:source.currentRect.y,width:source.currentRect.width,height:source.currentRect.height}}))});
+                          }
+                        }).observe({type:'layout-shift',buffered:true});
+                      } catch {}
+                      document.addEventListener('DOMContentLoaded', () => snapshot('DOMContentLoaded'), {once:true});
+                      addEventListener('load', () => snapshot('window-load'), {once:true});
+                      if (document.fonts?.ready) document.fonts.ready.then(() => snapshot('fonts-ready'));
+                      for (const delay of [0,50,100,250,500,1000,2000]) setTimeout(() => snapshot('timer-'+delay+'ms'),delay);
+                    })();
+                    """)
                     store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
+                    hero_image=store.locator('.landingHero img')
+                    expect(hero_image).to_have_count(1)
+                    hero_image.evaluate('(img) => img.decode()')
+                    layout_diagnostic=store.evaluate("""() => {
+                      const d=window.__leafreefLayoutDiag;
+                      if(!d)return {status:'instrumentation-missing'};
+                      const rect=node=>{if(!node)return null;const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
+                      const final={};
+                      for(const selector of ['.simpleHeader','#storeAnnouncement','.simpleMain','.landingHero',
+                        '.landingCopy','#storeEyebrow','#storeHeadline','#storeSubtitle','#storeTagline',
+                        '#storefrontProof','.storeQuickLinks','#landingMedia','.landingMedia img',
+                        '.simpleTools','#categories','#catalogLoad','#catalogLoadStatus','#productsGrid']){
+                        const node=document.querySelector(selector);
+                        if(!node){final[selector]=null;continue;}
+                        const s=getComputedStyle(node);
+                        final[selector]={rect:rect(node),hidden:!!node.hidden,display:s.display,visibility:s.visibility,
+                          minHeight:s.minHeight,height:s.height,margin:s.margin,padding:s.padding,
+                          gridTemplateRows:s.gridTemplateRows,gridTemplateColumns:s.gridTemplateColumns,
+                          gridTemplateAreas:s.gridTemplateAreas,text:(node.innerText||'').trim().slice(0,180)};
+                      }
+                      d.final={at:performance.now(),fonts:document.fonts.status,readyState:document.readyState,
+                        bodyClass:document.body.className,viewport:{width:innerWidth,height:innerHeight},elements:final};
+                      return d;
+                    }""")
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
-                    store.screenshot(path=str(out/'landing-mobile.png'),full_page=True)
+                    (out/'storefront-layout-timeline.json').write_text(
+                      json.dumps(layout_diagnostic,ensure_ascii=False,sort_keys=True,indent=2)+'\\n',encoding='utf-8')
+                    print('STOREFRONT_LAYOUT_TIMELINE='+json.dumps({
+                      'snapshots':len(layout_diagnostic.get('snapshots',[])),
+                      'mutations':len(layout_diagnostic.get('mutations',[])),
+                      'layout_shifts':len(layout_diagnostic.get('shifts',[])),
+                      'final':layout_diagnostic.get('final',{})
+                    },ensure_ascii=False,sort_keys=True))
+                    hero_metrics=hero_image.evaluate('''img => {
+                        const rect=img.getBoundingClientRect();
+                        const canvas=document.createElement('canvas');
+                        canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+                        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+                        ctx.drawImage(img,0,0);
+                        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                        let visible=0,nonWhite=0;
+                        for(let i=0;i<pixels.length;i+=4){
+                            if(pixels[i+3]>16){visible++;
+                                if(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245)nonWhite++;
+                            }
+                        }
+                        const style=getComputedStyle(img),parentStyle=getComputedStyle(img.parentElement),mediaStyle=getComputedStyle(img.parentElement.parentElement);
+                        const parent=img.parentElement.getBoundingClientRect(),media=img.parentElement.parentElement.getBoundingClientRect();
+                        const pseudo=(node,which)=>{const s=getComputedStyle(node,which);return {content:s.content,display:s.display,position:s.position,zIndex:s.zIndex,opacity:s.opacity,background:s.background,filter:s.filter,transform:s.transform,pointerEvents:s.pointerEvents};};
+                        const center={x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+                        const stack=document.elementsFromPoint(center.x,center.y).slice(0,10).map(node=>({
+                            tag:node.tagName,id:node.id,className:typeof node.className==='string'?node.className:'',
+                            position:getComputedStyle(node).position,zIndex:getComputedStyle(node).zIndex,
+                            opacity:getComputedStyle(node).opacity,background:getComputedStyle(node).backgroundColor
+                        }));
+                        return {src:img.src,currentSrc:img.currentSrc,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,
+                            rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},visiblePixels:visible,nonWhitePixels:nonWhite,
+                            imageStyle:{display:style.display,visibility:style.visibility,opacity:style.opacity,filter:style.filter,objectFit:style.objectFit,objectPosition:style.objectPosition,position:style.position,zIndex:style.zIndex,transform:style.transform,clipPath:style.clipPath,mask:style.mask,mixBlendMode:style.mixBlendMode,background:style.background},
+                            pictureStyle:{display:parentStyle.display,visibility:parentStyle.visibility,opacity:parentStyle.opacity,overflow:parentStyle.overflow,position:parentStyle.position,zIndex:parentStyle.zIndex,transform:parentStyle.transform,clipPath:parentStyle.clipPath,mixBlendMode:parentStyle.mixBlendMode},
+                            mediaStyle:{display:mediaStyle.display,visibility:mediaStyle.visibility,opacity:mediaStyle.opacity,backgroundColor:mediaStyle.backgroundColor,backgroundImage:mediaStyle.backgroundImage,overflow:mediaStyle.overflow,position:mediaStyle.position,zIndex:mediaStyle.zIndex,transform:mediaStyle.transform,clipPath:mediaStyle.clipPath,mixBlendMode:mediaStyle.mixBlendMode},
+                            picturePseudo:{before:pseudo(img.parentElement,'::before'),after:pseudo(img.parentElement,'::after')},
+                            mediaPseudo:{before:pseudo(img.parentElement.parentElement,'::before'),after:pseudo(img.parentElement.parentElement,'::after')},
+                            hitTestStack:stack,pictureRect:parent.toJSON(),mediaRect:media.toJSON()};
+                    }''')
+                    assert hero_metrics['naturalWidth'] > 0, 'Landing hero image failed to decode'
+                    print('LANDING_HERO_IMAGE_DIAGNOSTIC='+json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True))
+                    out=Path('browser-evidence');out.mkdir(exist_ok=True)
+                    (out/'landing-hero-diagnostic.json').write_text(json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True,indent=2)+'\\n',encoding='utf-8')
+                    hero_image.screenshot(path=str(out/'landing-hero-crop.png'))
+                    store.screenshot(path=str(out/'landing-mobile.png'))
+                    store.screenshot(path=str(out/'landing-mobile-fullpage.png'),full_page=True)
                     store.set_viewport_size({'width':1280,'height':900})
+                    hero_image.evaluate('(img) => img.decode()')
+                    assert hero_image.evaluate('(img) => img.naturalWidth > 0'), 'Desktop landing hero image failed to decode'
                     store.screenshot(path=str(out/'landing-desktop.png'))
                     store.set_viewport_size({'width':390,'height':850})
                     store.locator('#productsGrid button[data-delta="1"]').click()
