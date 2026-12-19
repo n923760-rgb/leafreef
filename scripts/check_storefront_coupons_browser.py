@@ -410,9 +410,15 @@ def main(webkit=False):
                     store.set_viewport_size({'width':390,'height':850})
                     store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
+                    hero_image=store.locator('.landingHero img')
+                    expect(hero_image).to_have_count(1)
+                    hero_image.evaluate('(img) => img.decode()')
+                    assert hero_image.evaluate('(img) => img.naturalWidth > 0'), 'Landing hero image failed to decode'
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
                     store.screenshot(path=str(out/'landing-mobile.png'),full_page=True)
                     store.set_viewport_size({'width':1280,'height':900})
+                    hero_image.evaluate('(img) => img.decode()')
+                    assert hero_image.evaluate('(img) => img.naturalWidth > 0'), 'Desktop landing hero image failed to decode'
                     store.screenshot(path=str(out/'landing-desktop.png'))
                     store.set_viewport_size({'width':390,'height':850})
                     store.locator('#productsGrid button[data-delta="1"]').click()
