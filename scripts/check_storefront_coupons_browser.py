@@ -408,6 +408,72 @@ def main(webkit=False):
                     assert 0 <= catalog_start.bounding_box()['y'] <= 24
                     assert store.locator('#catalogStart').evaluate("node => getComputedStyle(node).outlineStyle") == 'none'
                     store.set_viewport_size({'width':390,'height':850})
+                    store.add_init_script(r"""
+                    (() => {
+                      const state = window.__leafreefLayoutDiag = {snapshots: [], mutations: [], shifts: []};
+                      const selectors = ['.simpleHeader', '#storeAnnouncement', '.simpleMain', '.landingHero',
+                        '.landingCopy', '#storeEyebrow', '#storeHeadline', '#storeSubtitle', '#storeTagline',
+                        '#storefrontProof', '.storeQuickLinks', '#landingMedia', '.landingMedia img',
+                        '.simpleTools', '#categories', '#catalogLoad', '#catalogLoadStatus', '#productsGrid'];
+                      const rect = node => {
+                        if (!node) return null;
+                        const r = node.getBoundingClientRect();
+                        return {x:+r.x.toFixed(2), y:+r.y.toFixed(2), width:+r.width.toFixed(2), height:+r.height.toFixed(2)};
+                      };
+                      const snapshot = label => {
+                        const elements = {};
+                        for (const selector of selectors) {
+                          const node = document.querySelector(selector);
+                          if (!node) { elements[selector] = null; continue; }
+                          const s = getComputedStyle(node);
+                          elements[selector] = {
+                            rect: rect(node), hidden: !!node.hidden, display:s.display, visibility:s.visibility,
+                            position:s.position, minHeight:s.minHeight, height:s.height, margin:s.margin,
+                            padding:s.padding, gridTemplateRows:s.gridTemplateRows, gridTemplateColumns:s.gridTemplateColumns,
+                            gridTemplateAreas:s.gridTemplateAreas, font:s.font, lineHeight:s.lineHeight,
+                            text:(node.innerText || '').trim().slice(0,180)
+                          };
+                        }
+                        state.snapshots.push({label, at:performance.now(), readyState:document.readyState,
+                          fonts:document.fonts ? document.fonts.status : 'unavailable',
+                          bodyClass:document.body?.className || '', viewport:{width:innerWidth,height:innerHeight}, elements});
+                        if (state.snapshots.length > 100) state.snapshots.shift();
+                      };
+                      const relevant = node => node?.nodeType === 1 &&
+                        (selectors.some(sel => { try { return node.matches(sel) || node.querySelector(sel); } catch { return false; } })
+                          || ['storeAnnouncement','landingMedia','categories','catalogLoad','storeEyebrow','storefrontProof'].includes(node.id));
+                      const mo = new MutationObserver(records => {
+                        for (const m of records) {
+                          if (m.type === 'attributes' && relevant(m.target)) {
+                            state.mutations.push({at:performance.now(),target:m.target.id || m.target.className || m.target.tagName,
+                              attribute:m.attributeName,oldValue:m.oldValue,newValue:m.target.getAttribute(m.attributeName)});
+                          } else if (m.type === 'childList' && relevant(m.target)) {
+                            state.mutations.push({at:performance.now(),target:m.target.id || m.target.className || m.target.tagName,
+                              added:m.addedNodes.length,removed:m.removedNodes.length});
+                          }
+                        }
+                        if (state.mutations.length > 150) state.mutations.splice(0,state.mutations.length-150);
+                        requestAnimationFrame(() => snapshot('relevant-dom-mutation'));
+                      });
+                      mo.observe(document, {subtree:true,childList:true,attributes:true,attributeOldValue:true,
+                        attributeFilter:['hidden','class','style','aria-hidden']});
+                      try {
+                        new PerformanceObserver(list => {
+                          for (const entry of list.getEntries()) {
+                            if (entry.hadRecentInput) continue;
+                            state.shifts.push({at:entry.startTime,value:entry.value,
+                              sources:(entry.sources || []).map(source => ({node:source.node?.id || source.node?.className || source.node?.tagName,
+                                previousRect:source.previousRect && {x:source.previousRect.x,y:source.previousRect.y,width:source.previousRect.width,height:source.previousRect.height},
+                                currentRect:source.currentRect && {x:source.currentRect.x,y:source.currentRect.y,width:source.currentRect.width,height:source.currentRect.height}}))});
+                          }
+                        }).observe({type:'layout-shift',buffered:true});
+                      } catch {}
+                      document.addEventListener('DOMContentLoaded', () => snapshot('DOMContentLoaded'), {once:true});
+                      addEventListener('load', () => snapshot('window-load'), {once:true});
+                      if (document.fonts?.ready) document.fonts.ready.then(() => snapshot('fonts-ready'));
+                      for (const delay of [0,50,100,250,500,1000,2000]) setTimeout(() => snapshot('timer-'+delay+'ms'),delay);
+                    })();
+                    """)
                     store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
                     hero_image=store.locator('.landingHero img')
