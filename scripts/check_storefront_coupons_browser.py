@@ -433,6 +433,7 @@ def main(webkit=False):
                     assert hero_metrics['naturalWidth'] > 0, 'Landing hero image failed to decode'
                     print('LANDING_HERO_IMAGE_DIAGNOSTIC='+json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True))
                     out=Path('browser-evidence');out.mkdir(exist_ok=True)
+                    (out/'landing-hero-diagnostic.json').write_text(json.dumps(hero_metrics,ensure_ascii=False,sort_keys=True,indent=2)+'\\n',encoding='utf-8')
                     store.screenshot(path=str(out/'landing-mobile.png'),full_page=True)
                     store.set_viewport_size({'width':1280,'height':900})
                     hero_image.evaluate('(img) => img.decode()')
