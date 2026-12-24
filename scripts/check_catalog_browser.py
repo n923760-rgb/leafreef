@@ -83,7 +83,7 @@ def record_lab_performance(browser, base):
         context = browser.new_context(viewport={'width':width,'height':900}, reduced_motion='reduce')
         try:
             context.add_init_script("""(() => {
-                const metrics = {lcp_ms:null,cls:null,session:0,first:null,last:null};
+                const metrics = {lcp_ms:null,cls:null,session:0,first:null,last:null,layout_shifts:[]};
                 window.__leafreefLab = metrics;
                 const types = PerformanceObserver.supportedEntryTypes || [];
                 if (types.includes('largest-contentful-paint')) {
@@ -102,6 +102,14 @@ def record_lab_performance(browser, base):
                             }
                             metrics.session+=entry.value;metrics.last=entry.startTime;
                             metrics.cls=Math.max(metrics.cls,metrics.session);
+                            const sources=(entry.sources||[]).map(source=>{
+                                const node=source.node;
+                                return {selector:node?(node.id?'#'+node.id:node.tagName?.toLowerCase()||'unknown'):'unknown',
+                                    className:typeof node?.className==='string'?node.className:'',
+                                    previousRect:source.previousRect?{x:source.previousRect.x,y:source.previousRect.y,width:source.previousRect.width,height:source.previousRect.height}:null,
+                                    currentRect:source.currentRect?{x:source.currentRect.x,y:source.currentRect.y,width:source.currentRect.width,height:source.currentRect.height}:null};
+                            });
+                            metrics.layout_shifts.push({startTime:entry.startTime,value:entry.value,sources});
                         }
                     }).observe({type:'layout-shift',buffered:true});
                 }
@@ -117,15 +125,25 @@ def record_lab_performance(browser, base):
             sample = page.evaluate("""() => {
                 const nav = performance.getEntriesByType('navigation')[0];
                 const resources = performance.getEntriesByType('resource');
+                const hero=document.querySelector('#landingMedia img');
                 return {lcp_ms:window.__leafreefLab.lcp_ms, cls:window.__leafreefLab.cls,
+                    layout_shifts:window.__leafreefLab.layout_shifts,
+                    hero_image:hero?{src:hero.currentSrc||hero.src,naturalWidth:hero.naturalWidth,naturalHeight:hero.naturalHeight}:null,
                     dom_content_loaded_ms:nav.domContentLoadedEventEnd,
                     response_start_ms:nav.responseStart,
                     resource_count:resources.length,
                     resource_transfer_bytes:resources.reduce((n,e)=>n+e.transferSize,0)};
             }""")
             assert sample['resource_count'] > 0
-            for key, value in sample.items():
+            for key in ('lcp_ms','cls','dom_content_loaded_ms','response_start_ms',
+                        'resource_count','resource_transfer_bytes'):
+                value=sample[key]
                 assert value is None or (isinstance(value, (int,float)) and value >= 0), key
+            assert isinstance(sample['layout_shifts'], list), 'layout_shifts'
+            assert sample['hero_image'] is None or (
+                isinstance(sample['hero_image'], dict) and
+                sample['hero_image']['naturalWidth'] >= 0 and
+                sample['hero_image']['naturalHeight'] >= 0), 'hero_image'
             samples.append({'viewport_width':width, **sample})
         finally:
             context.close()
@@ -302,7 +320,7 @@ def check_product_cards(browser, base, catalog):
                 action = card.locator('.productAction button').bounding_box()
                 price = card.locator('.price').bounding_box()
                 assert min(title['height'], photo['height'], action['height']) >= 44, width
-                assert abs(photo['width']-photo['height']) <= 1, width
+                assert abs(photo['width']/photo['height']-4/3) <= .05, width
                 if width <= 420:
                     assert action['y'] >= price['y']+price['height'], width
                 assert card.evaluate("e=>e.scrollWidth<=e.clientWidth"), width
@@ -1180,7 +1198,7 @@ def main():
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
                         for frame in page.locator('.pImage').all():
                             box=frame.bounding_box()
-                            assert abs(box['width']-box['height'])<1
+                            assert abs(box['width']/box['height']-4/3)<=.05
                         for img in page.locator('.pImage img').all():
                             assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).mixBlendMode==='normal' && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
