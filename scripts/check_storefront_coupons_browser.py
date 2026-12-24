@@ -395,7 +395,7 @@ def main(webkit=False):
                         assert store.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Store overflow {width}'
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
-                    store.locator('#catalogStart').scroll_into_view_if_needed()
+                    store.locator('#search').scroll_into_view_if_needed()
                     expect(store.locator('#search')).to_be_in_viewport()
                     store.set_viewport_size({'width':390,'height':480})
                     back=store.locator('#backToProducts')
