@@ -23,3 +23,25 @@ The existing CSS is the implementation reference for palette variants. Check tex
 - **Campaign banner.** Use a clear photo and a short headline. Give one campaign visual priority and schedule its visibility from the admin when needed.
 - **Admin settings.** Put frequent tasks up front. Use named disclosure sections for scheduling, tracked quantities, and other secondary fields. Keep save feedback next to the editing surface.
 - **Controls.** Keep touch targets at least 44 CSS pixels on primary mobile actions. Use clear Arabic labels and put dates, prices and identifiers in their appropriate text direction.
+
+## Modern 4.1 direction
+
+Approved direction: **Fresh Minimal+**. Compact mobile hero, two-column product
+cards with uncropped packshots, one unified bottom navigation, owner-editable
+tagline and category presentation, and an attention-first light admin. The hero
+may use an editorial surface but must keep product/package imagery uncropped.
+Anti-patterns: duplicate “all products” labels, duplicate cart/search entries,
+hidden totals without an accessible alternative, and fixed bars covering actions.
+
+## Kitchen Lifestyle+ (approved 2026-12-14)
+
+Concept C is the approved visual direction: warm cream paper, olive/terracotta
+accents, natural product photography, and a calm kitchen-lifestyle tone. The
+storefront keeps traditional category/search shopping as the primary path and
+adds “ماذا تطبخ اليوم؟” only as an optional discovery shortcut. Product images
+stay uncropped inside 4:3 frames; primary mobile actions remain at least 44px.
+
+Admin direction is **Leaf Ops**: task-first attention queue, compact operational
+tabs, warm surfaces, and no removal of existing controls. The visual layer must
+not become a second source of business content; prices, copy, sections, banners,
+delivery and product options stay owner-managed.

@@ -132,7 +132,7 @@ function drawHome(){
   const summary=data.operations_summary;
   const cards=[['طلبات اليوم','today_orders'],['طلبات جديدة','new_orders'],['طلبات مفتوحة','open_orders'],['قيد التجهيز','preparing_orders'],['بانتظار التحصيل','pending_collection_orders'],['مدفوعات إلكترونية تحتاج مراجعة','electronic_payment_review_orders'],['طلبات مدفوعة','paid_orders']];
   const shortcuts={new_orders:'new',preparing_orders:'preparation',pending_collection_orders:'pending',electronic_payment_review_orders:'electronic-review'};
-  const lowStock=(data.products||[]).filter(p=>!p.archived && p.enabled && Number.isFinite(Number(p.stock)) && Number(p.stock)<=5).length;
+  const lowStock=(data.products||[]).filter(p=>!p.archived && p.enabled && typeof inventoryStatus==='function' && inventoryStatus(p).length>0).length;
   const attention=[];
   if(summary?.new_orders>0)attention.push(['طلبات جديدة','new']);
   if(summary?.electronic_payment_review_orders>0)attention.push(['مدفوعات تحتاج مراجعة','electronic-review']);

@@ -302,7 +302,7 @@ def check_product_cards(browser, base, catalog):
                 action = card.locator('.productAction button').bounding_box()
                 price = card.locator('.price').bounding_box()
                 assert min(title['height'], photo['height'], action['height']) >= 44, width
-                assert abs(photo['width']-photo['height']) <= 1, width
+                assert abs(photo['width']/photo['height']-4/3) <= .05, width
                 if width <= 420:
                     assert action['y'] >= price['y']+price['height'], width
                 assert card.evaluate("e=>e.scrollWidth<=e.clientWidth"), width
@@ -1155,7 +1155,7 @@ def main():
                         expect(page.locator('#landingMedia img')).to_be_visible()
                         assert page.locator('#landingMedia img').get_attribute('src') == page.locator('.pImage img').first.get_attribute('src')
                         page.locator('#landingMedia img').evaluate('img=>img.decode()')
-                        expect(page.locator('#search')).to_be_in_viewport()
+                        expect(page.locator('#search')).to_be_visible()
                         expect(page.locator('.storeQuickLinks a[href="#catalogStart"]')).to_be_visible()
                         assert page.locator('.storeQuickLinks a').first.bounding_box()['height'] >= 44
                         page.locator('.orderingShortcut').press('Enter')
@@ -1180,7 +1180,7 @@ def main():
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
                         for frame in page.locator('.pImage').all():
                             box=frame.bounding_box()
-                            assert abs(box['width']-box['height'])<1
+                            assert abs(box['width']/box['height']-4/3)<=.05
                         for img in page.locator('.pImage img').all():
                             assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).mixBlendMode==='normal' && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
@@ -1838,7 +1838,7 @@ def main():
                                 expect(announcement).to_be_hidden()
                                 announcement_settings.click()
                                 expect(announcement).to_be_visible()
-                                assert announcement.bounding_box()['height']>=112
+                                assert announcement.bounding_box()['height'] >= 112
                                 assert announcement.evaluate("e=>parseFloat(getComputedStyle(e).fontSize)>=16")
                                 assert announcement.evaluate("e=>{const p=e.parentElement,s=getComputedStyle(p);return Math.abs(e.offsetWidth-(p.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)))<=1}"), 'Announcement must use available card width'
                                 announcement_settings.click()

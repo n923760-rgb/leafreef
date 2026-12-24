@@ -1,7 +1,9 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/refinements.css?v=admin-cleanup-1"><link rel="stylesheet" href="/static/storefront.css?v=storefront-4"><link rel="stylesheet" href="/static/modern4.css?v=1"><link rel="stylesheet" href="/static/modern41.css?v=1"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف">
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/kitchen.css?v=3"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/static/fonts/Tajawal-Bold.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف">
 <!-- storefront-public-metadata -->
+  <link rel="preload" as="image" href="/static/assets/onion-400.webp" fetchpriority="high">
 </head>
-<body class="storePage modern4">
+<body class="storePage modern4 kitchen cPage">
 <a class="skipLink" href="#catalogStart">انتقل إلى المنتجات</a>
 <div id="storeAnnouncement" class="storeAnnouncement" hidden>
   <div class="announcementInner">
@@ -16,30 +18,43 @@
     </button>
   </div>
 </div>
-<header class="simpleHeader"><a href="/" class="simpleBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف — خضار مقطعة جاهزة للطبخ" width="180" height="108"></a><span class="modernHeaderTagline">طازج · مقطّع · جاهز</span><button type="button" id="openCart" class="headerCart" aria-label="فتح سلة المشتريات"><i class="controlIcon basketIcon" aria-hidden="true"></i>السلة <span id="cartCount">0</span></button></header>
+<header class="simpleHeader cHeader">
+  <a href="/" class="simpleBrand cBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف — خضرة مقطعة جاهزة للطبخ" width="180" height="108"></a>
+  <nav class="cNav" aria-label="التنقل الرئيسي"><a href="#catalogStart">المنتجات</a><a href="#subscriptionOffers">الاشتراكات</a><a href="#preparationJourney">كيف نجهّز</a><a href="#storeAboutHeading">عن ليف ريف</a></nav>
+  <button type="button" id="kitchenHeaderSearch" class="kitchenHeaderSearch" aria-label="بحث عن المنتجات"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg></button>
+  <button type="button" id="openCart" class="headerCart cCart" aria-label="فتح سلة المشتريات"><i class="controlIcon basketIcon" aria-hidden="true"></i>السلة <span id="cartCount">0</span></button>
+</header>
 <main class="simpleMain">
-  <section class="landingHero" aria-labelledby="storeHeadline">
-    <div class="landingCopy">
-      <p class="landingEyebrow" id="storeEyebrow" hidden></p>
-      <h1 id="storeHeadline">خضار مقطّعة، جاهزة للطبخ</h1>
-      <p class="landingSubtitle" id="storeSubtitle">وفّر وقت التقطيع.</p>
+  <section class="landingHero cHero" aria-labelledby="storeHeadline">
+    <div class="landingCopy cHeroCopy">
+      <p class="landingEyebrow cKicker" id="storeEyebrow" hidden></p>
+      <p class="cKicker cStaticKicker">ليف ريف · مطبخك اليومي</p>
+      <h1 id="storeHeadline"><span>العشاء يبدأ </span><em>من هنا.</em></h1>
+      <p class="landingSubtitle" id="storeSubtitle">خضار مغسولة ومقطّعة، جاهزة للطبق الذي تفكر فيه الآن.</p>
+      <div class="cMealChips cHeroChips" aria-label="أفكار سريعة" id="heroIdeaChips"><a href="#catalogStart">كل الأصناف</a><a href="#catalogStart">٥ دقائق</a><a href="#catalogStart">طبق خفيف</a><a href="#catalogStart">طبخ طويل</a></div>
       <p class="landingTagline" id="storeTagline">الطزاجة في كل تفصيلة</p>
       <p class="landingProof" id="storefrontProof" aria-label="مزايا المتجر" hidden><span id="storefrontProofFirst"></span><span id="storefrontProofSecond"></span></p>
+      <div class="storeQuickLinks"><div id="heroActions" hidden></div><a class="catalogShortcut cButton" href="#catalogStart">اختر تجهيزك! <span aria-hidden="true">←</span></a><a class="orderingShortcut" href="#storeOrderHeading">كيف أطلب؟</a></div>
     </div>
-    <nav class="storeQuickLinks" aria-label="تصفح المتجر">
-      <div id="heroActions" hidden></div>
-      <a class="catalogShortcut" href="#catalogStart">تسوّق المنتجات <span aria-hidden="true">←</span></a>
-      <a class="orderingShortcut" href="#storeOrderHeading">كيف أطلب؟</a>
-    </nav>
-    <div id="landingMedia" class="landingMedia" hidden></div>
+    <div class="cHeroVisual"><div id="landingMedia" class="landingMedia cPlate" hidden></div><div class="cSmallPlate"><img src="/static/assets/pepper-400.webp" alt="فلفل أخضر مقطّع" width="400" height="267" loading="lazy"></div><a class="cRecipeBanner" href="#preparationJourney"><span>طبق اليوم</span><strong>جاهز خلال<br>دقائق.</strong></a><div class="cHeroNote"><span>مقطّع اليوم</span><strong>جاهز للطبخ</strong></div></div>
   </section>
   <a id="subscriptionBanner" class="subscriptionBanner" href="#subscriptionOffersTitle" hidden>
     <span id="subscriptionBannerLabel"></span><span aria-hidden="true">←</span>
   </a>
   <section id="storeBanners" aria-label="عروض المتجر" hidden></section>
   <section id="storePromo" class="storePromo" aria-labelledby="storePromoTitle" hidden><h2 id="storePromoTitle"></h2><p id="storePromoText"></p></section>
+  <section class="cSteps" aria-labelledby="kitchenStepsTitle"><div><p class="cKicker">من الطلب إلى الطبق</p><h2 id="kitchenStepsTitle">ثلاث خطوات،<br>بلا طوابير.</h2></div><ol><li><span>٠١</span><strong>اختر</strong><p>حدّد المنتج والعبوة والتجهيز.</p></li><li><span>٠٢</span><strong>نجهّز</strong><p>نقطّع ونحفظ في اليوم نفسه.</p></li><li><span>٠٣</span><strong>اطبخ</strong><p>افتح العبوة وابدأ مباشرة.</p></li></ol></section>
   <div class="catalogAnchor" id="catalogStart" tabindex="-1"></div>
   <div class="simpleTools"><div class="searchBox"><i class="controlIcon searchGlyph" aria-hidden="true"></i><input id="search" type="search" disabled autocomplete="off" placeholder="ابحث عن منتج" aria-label="بحث عن المنتجات"><button id="clearCatalogSearch" class="clearCatalogSearch" type="button" aria-label="مسح البحث" hidden>مسح</button></div><h2 class="catalogHeading">تصفّح الأقسام</h2><nav id="categories" class="topCategories" aria-label="أقسام المنتجات"></nav></div>
+  <section id="kitchenMeals" class="kitchenMeals" aria-labelledby="kitchenMealsTitle" hidden>
+    <div class="kitchenMealsHead"><p class="kitchenEyebrow">ماذا تطبخ اليوم؟</p><h2 id="kitchenMealsTitle">اختر فكرة، ثم تصفّح الأقسام.</h2></div>
+    <div class="kitchenMealChips" role="group" aria-label="أفكار طبخ سريعة">
+      <button type="button" data-kitchen-meal="طماطم">سلطة سريعة</button>
+      <button type="button" data-kitchen-meal="جزر">شوربة أو صينية</button>
+      <button type="button" data-kitchen-meal="بصل">أساس طبخ</button>
+      <button type="button" data-kitchen-meal="مكعبات">خلطة جاهزة</button>
+    </div>
+  </section>
   <details class="catalogDelivery" id="catalogDelivery" hidden>
     <summary>رسوم التوصيل حسب المدينة<span id="catalogDeliveryMinimum"></span></summary>
     <dl id="catalogDeliveryCities"></dl>
@@ -63,6 +78,7 @@
     <div id="subscriptionPlanCards" class="subscriptionPlanCards"></div>
     <p class="micro">الاستفسار لا ينشئ طلبًا أو اشتراكًا ملزمًا. يتم تأكيد المواعيد والتوصيل مع المتجر.</p>
   </section>
+
   <section id="preparationJourney" class="preparationJourney" aria-labelledby="journeyTitle" hidden>
     <h2 id="journeyTitle">من المزرعة إلى مطبخك</h2>
     <ol class="journeyTiles">
@@ -107,7 +123,7 @@
   </footer>
 </main>
 <a id="storeContact" class="floatingContact" hidden target="_blank" rel="noopener noreferrer" aria-label="تواصل معنا عبر واتساب"><i class="controlIcon chatIcon" aria-hidden="true"></i>واتساب</a>
-<nav class="modernBottomNav" aria-label="تنقل المتجر"><a href="/" class="is-active"><span aria-hidden="true">⌂</span>الرئيسية</a><a href="#catalogStart"><span aria-hidden="true">▦</span>الأقسام</a><button type="button" id="modernSearchButton"><span aria-hidden="true">⌕</span>البحث</button><button type="button" id="modernCartButton"><span aria-hidden="true">🛍</span>السلة <b id="modernNavCount">0</b></button></nav>
+<nav class="modernBottomNav" aria-label="تنقل المتجر"><a href="/" class="is-active"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg>الرئيسية</a><a href="#catalogStart"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>المنتجات</a><button type="button" id="modernSearchButton"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>البحث</button><button type="button" id="modernCartButton"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14l-1 13H6L5 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>السلة <b id="modernNavCount">0</b></button></nav>
 <div class="mobileBar" id="basketBar" hidden><div><small>سلّتك</small><strong id="mobileSummary">0 عبوة</strong></div><button class="button primary" id="mobileOpenCart">عرض السلة <span id="mobileTotal">—</span></button></div>
 <div class="overlay" id="cartOverlay" hidden><div class="overlayShade" id="closeShade"></div><aside class="cartPanel" role="dialog" aria-modal="true" aria-labelledby="cartTitle"><div class="cartHeader"><div><span class="eyebrow">طلبك</span><h2 id="cartTitle">سلة المشتريات</h2></div><button class="roundClose" type="button" id="closeCart" aria-label="إغلاق السلة">✕</button></div><div class="checkoutSteps" aria-label="مراحل الطلب"><span id="stepBasket" aria-current="step">١ · السلة</span><span id="stepDelivery">٢ · إتمام الطلب</span></div><div class="cartContent"><div id="notice" class="notice hidden"></div><p id="basketReviewNotice" class="optionError" role="status" tabindex="-1" hidden></p><div id="cartLines"></div><div id="basketActions"><div class="basketDeliveryChoice"><label for="basketCity">مدينة التوصيل</label><select id="basketCity" required aria-describedby="basketCityFeedback basketDeliveryNote"><option value="">اختر المدينة</option></select><p class="micro" id="basketCityFeedback" role="status" aria-atomic="true"></p><p class="micro" id="basketDeliveryNote" hidden></p></div><details class="couponBox"><summary>عندك كود خصم؟</summary><label for="couponInput">كود الخصم</label><div class="couponEntry"><input id="couponInput" maxlength="32" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="مثال: LEAF10"><button id="applyCoupon" type="button" class="button secondary">تطبيق</button></div><p id="couponMessage" role="status" aria-live="polite" class="micro"></p><button id="removeCoupon" type="button" class="textButton" hidden>إزالة الكود</button></details><div class="basketTotal"><span>مجموع المنتجات</span><strong id="basketSubtotal">—</strong></div><div class="basketTotal"><span>التوصيل</span><strong id="basketShipping">يُحدد بالمدينة</strong></div><div id="basketDiscountRow" class="basketTotal couponSaving" hidden><span id="basketDiscountLabel">خصم الكود</span><strong id="basketDiscount"></strong></div><div class="basketTotal"><span>الإجمالي مع التوصيل</span><strong id="basketGrandTotal">—</strong></div><p class="micro" id="basketMinimumTarget" hidden></p><p class="micro" id="minimumNote" role="status"></p><button class="button primary full" id="continueCheckout" aria-describedby="basketMinimumTarget minimumNote">إتمام الطلب ←</button></div><button type="button" class="button outline full" id="continueShopping">مواصلة التسوق</button><section class="checkoutSection hidden" id="checkoutDetails"><button class="textButton" id="backToBasket">→ تعديل السلة</button><h3>بيانات التواصل</h3><p class="micro">نحتاج اسمك وجوالك للتواصل. يمكنك إرسال بقية التفاصيل عبر واتساب.</p><label for="customer">الاسم (مطلوب)</label><input required minlength="2" id="customer" maxlength="80" autocomplete="name" placeholder="اسمك"><label for="phone">رقم الجوال (مطلوب)</label><input required pattern="(?:05[0-9]{8}|9665[0-9]{8}|\+9665[0-9]{8})" title="أدخل رقم جوال سعودي مثل 05xxxxxxxx" dir="ltr" id="phone" maxlength="16" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx"><div class="deliverySummary"><p id="deliverySummary" class="micro"></p><button type="button" class="textButton" id="changeCity">تغيير المدينة</button></div><details class="deliveryExtras" id="optionalDelivery"><summary>إضافة عنوان أو ملاحظة (اختياري)</summary><label for="address" id="addressLabel">العنوان ووصف الموقع (اختياري)</label><input id="address" maxlength="240" autocomplete="street-address" placeholder="يمكنك إرساله لاحقًا على واتساب"><label for="locationUrl">رابط Google Maps أو Apple Maps (اختياري)</label><input id="locationUrl" type="url" maxlength="500" dir="ltr" placeholder="https://maps.app.goo.gl/…"><label for="notes">ملاحظات (اختياري)</label><textarea id="notes" maxlength="400" rows="2" placeholder="أي تفاصيل تحب إضافتها"></textarea></details><h3 id="paymentOptionsHeading">طريقة إتمام الطلب</h3><div id="paymentOptions" class="paymentOptions"></div><div class="paySummary"><div><span>المنتجات</span><strong id="subtotal">—</strong></div><div><span>التوصيل</span><strong id="shipping">يُحدد بالمدينة</strong></div><div id="checkoutDiscountRow" class="couponSaving" hidden><span id="checkoutDiscountLabel">خصم الكود</span><strong id="checkoutDiscount"></strong></div><div class="grand"><span>الإجمالي</span><strong id="grandTotal">—</strong></div></div><p id="checkoutCouponNote" class="micro"></p><p class="micro">تتم مراجعة توفر المنتجات ومواعيد التوصيل قبل تجهيز الطلب. سنتواصل معك لتنسيق التوصيل والدفع.</p><div id="checkoutError" class="errorBox hidden" role="alert"></div><button class="button primary full" id="submitOrder">إرسال الطلب</button></section></div></aside></div>
 <dialog id="customerProduct" class="customerProduct" aria-labelledby="customerProductTitle"><button type="button" id="closeProduct" class="roundClose" aria-label="إغلاق تفاصيل المنتج">✕</button><div id="customerProductContent"></div><p id="productChoiceStatus" role="status" aria-atomic="true"></p></dialog>
@@ -120,6 +136,6 @@
   <div class="dialogActions"><button type="button" class="button primary" id="confirmRepeatOrder">إضافة إلى السلة</button><button type="button" class="button outline" id="cancelRepeatOrder">إلغاء</button></div>
 </dialog>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/shared-ui.js?v=3" defer></script><script src="/static/shop-catalog.js?v=product-cards-2" defer></script><script src="/static/shop-cart-model.js?v=stock-recovery-1" defer></script><script src="/static/banner-shop.js?v=image-priority-1" defer></script><script src="/static/landing.js?v=terms-2" defer></script>
-<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=3" defer></script><script src="/static/shop-checkout.js?v=3" defer></script><script src="/static/modern4.js?v=1" defer></script><script src="/static/shop.js?v=storefront-copy-1" defer></script></body></html>
+<script src="/static/shared-ui.js?v=3" defer></script><script src="/static/shop-catalog.js?v=product-cards-3" defer></script><script src="/static/shop-cart-model.js?v=stock-recovery-1" defer></script><script src="/static/banner-shop.js?v=image-priority-1" defer></script><script src="/static/landing.js?v=terms-3" defer></script>
+<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=3" defer></script><script src="/static/shop-checkout.js?v=3" defer></script><script src="/static/modern4.js?v=1" defer></script><script src="/static/shop.js?v=storefront-copy-1" defer></script><script src="/static/kitchen.js?v=1" defer></script></body></html>
 

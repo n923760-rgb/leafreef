@@ -28,6 +28,7 @@ body.storePage.modern4 .landingMedia{
 body.storePage.modern4 .landingMedia img,body.storePage.modern4 .landingPhoto{
   object-fit:contain;object-position:center;padding:4px;
 }
+body.storePage.modern4 .productsGrid .pImage{aspect-ratio:4/3}
 body.storePage.modern4 .productsGrid .product{
   transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
   border-color:#e3ebde;
@@ -69,18 +70,12 @@ body.adminPage #adminAttention .button:first-child{background:#20543b;color:#fff
   body.storePage.modern4 .landingHero::after{display:none}
   body.storePage.modern4 .landingHero::before{width:160px;height:160px;bottom:-95px}
   body.storePage.modern4 .landingEyebrow{font-size:8px;padding:3px 6px;margin-bottom:4px}
-  body.storePage.modern4 .landingMedia{box-shadow:0 8px 18px #193b281a}
+  body.storePage.modern4 .landingMedia{box-shadow:0 8px 18px #193b281a;height:88px;min-height:88px;width:112px}
   body.storePage.modern4 .productsGrid .product{border-color:#e5ece0}
   body.storePage.modern4 .productsGrid .pImage{background:linear-gradient(145deg,#f7f9f3,#eef4e9)}
 }
 @media(max-width:700px){
-  body.storePage.modern4 .landingHero{padding:7px 10px}
+  body.storePage.modern4 .landingHero{grid-template-columns:minmax(0,1fr) 112px;padding:7px 10px}
   body.storePage.modern4 .simpleResults{padding-top:0;border-top:0;margin:4px 0 3px}
   body.storePage.modern4 .simpleTools{min-height:80px;margin-top:7px}
-}
-
-@media(max-width:700px){
-  body.adminPage #operationSummary .metricCard[data-metric="today_orders"],
-  body.adminPage #operationSummary .metricCard[data-metric="open_orders"],
-  body.adminPage #operationSummary .metricCard[data-metric="paid_orders"]{display:none}
 }

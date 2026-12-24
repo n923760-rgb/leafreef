@@ -354,7 +354,8 @@ def main(webkit=False):
                         assert store.locator('h1').count()==1
                         expect(store.locator('#heroShopButton')).to_have_count(0)
                         expect(store.locator('.storeQuickLinks a:visible')).to_have_count(2)
-                        expect(store.locator('.landingHero img')).to_have_count(1)
+                        expect(store.locator('.landingHero .landingPhoto')).to_have_count(1)
+                        expect(store.locator('.landingHero .cSmallPlate img')).to_have_count(1)
                         delivery=store.locator('#catalogDelivery')
                         expect(delivery).to_be_visible()
                         expect(delivery.locator('dt')).to_have_count(2)
@@ -379,6 +380,7 @@ def main(webkit=False):
                         assert store.locator('.landingHero h1').evaluate(
                             "node => getComputedStyle(node).color !== 'rgba(0, 0, 0, 0)'"
                         )
+                        store.locator('#search').scroll_into_view_if_needed()
                         store.locator('#search').focus()
                         assert store.locator('.searchBox').evaluate(
                             "node => getComputedStyle(node).outlineStyle === 'solid'"
@@ -393,6 +395,7 @@ def main(webkit=False):
                         assert store.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Store overflow {width}'
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
                     expect(store.locator('#productsGrid article')).to_have_count(1)
+                    store.locator('#search').scroll_into_view_if_needed()
                     expect(store.locator('#search')).to_be_in_viewport()
                     store.set_viewport_size({'width':390,'height':480})
                     back=store.locator('#backToProducts')

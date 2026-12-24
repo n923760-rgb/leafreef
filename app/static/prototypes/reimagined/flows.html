@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Leaf Reef — تجربة الطلب والحساب والحالات</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="concept-b.css">
+<style>
+.flowPage{background:#f6f8f4}
+.flowTop{position:sticky;top:0;z-index:30;background:#fffffff5;backdrop-filter:blur(12px);border-bottom:1px solid #e2e9e2;padding:10px max(16px,4vw);display:flex;align-items:center;gap:12px}
+.flowTop a{text-decoration:none;color:#51655a;font-size:11px}
+.flowTop img{width:58px;height:35px;object-fit:cover;border-radius:3px}
+.flowTop strong{font-size:12px;margin-inline-start:4px}
+.flowTabs{display:flex;gap:5px;overflow:auto;padding:10px max(16px,4vw) 0;max-width:1100px;margin:auto;scrollbar-width:none}
+.flowTabs button{border:1px solid #dce6dd;background:#fff;color:#5e7064;border-radius:999px;min-height:36px;padding:6px 11px;font-size:10px;white-space:nowrap}
+.flowTabs button[aria-selected=true]{background:#0d5b43;border-color:#0d5b43;color:#fff}
+.flowMain{max-width:1100px;margin:auto;padding:14px max(16px,4vw) 40px}
+.flowPanel{display:grid;grid-template-columns:1.15fr .85fr;gap:12px;align-items:start}
+.flowPanel[hidden]{display:none}
+.flowCard{background:#fff;border:1px solid #e2e9e2;border-radius:14px;padding:16px;min-width:0}
+.flowCard h2{font-family:'Kufi',sans-serif;font-size:20px;letter-spacing:-.04em;margin:0 0 4px}.flowCard h3{font-size:13px;margin:14px 0 7px}.flowCard p{font-size:11px;line-height:1.8;color:#66766b;margin:0}
+.flowEyebrow{font-size:8px;letter-spacing:.06em;color:#0d5b43;font-weight:700;margin:0 0 5px}
+.flowLine{display:flex;align-items:center;gap:9px;border-top:1px solid #edf1eb;padding:9px 0}.flowLine:first-of-type{border-top:0}.flowLine img{width:44px;height:44px;object-fit:contain;background:#f1f5ef;border-radius:7px}.flowLine div{display:grid;gap:2px;flex:1;min-width:0}.flowLine strong{font-size:10px}.flowLine small{font-size:8px;color:#829085}.flowLine b{font-size:10px;white-space:nowrap}
+.flowTotal{display:grid;gap:5px;border-top:1px solid #dfe7dd;padding-top:10px;margin-top:10px}.flowTotal div{display:flex;justify-content:space-between;font-size:10px;color:#65756a}.flowTotal strong{font-size:15px;color:#17231b}
+.flowPrimary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:0;border-radius:999px;background:#0d5b43;color:#fff;padding:9px 16px;font-size:11px;font-weight:700;text-decoration:none}
+.flowGhost{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border:1px solid #dce6dd;border-radius:999px;background:#fff;color:#476052;padding:7px 12px;font-size:10px;text-decoration:none}
+.flowActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.flowSelect{display:grid;gap:5px;font-size:10px;font-weight:700;margin-top:10px}.flowSelect select,.flowSelect input{min-height:44px;border:1px solid #dce6dd;border-radius:8px;background:#fff;padding:8px;font:inherit;font-size:11px;font-weight:400}
+.flowNotice{background:#fbf4e7;border:1px solid #efdfc5;color:#7a5925;border-radius:8px;padding:9px 10px;font-size:10px;line-height:1.7;margin:10px 0}
+.flowTimeline{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:0}
+.flowTimeline li{position:relative;padding:0 22px 17px 0;border-inline-start:1px solid #dce6dd;margin-inline-start:6px}.flowTimeline li:last-child{border-color:transparent;padding-bottom:0}.flowTimeline li::before{content:"";position:absolute;inset-inline-start:-5px;top:2px;width:9px;height:9px;border-radius:50%;background:#dce6dd;border:2px solid #fff}.flowTimeline li.done::before{background:#0d5b43}.flowTimeline strong{font-size:11px;display:block}.flowTimeline small{font-size:8px;color:#819083}
+.flowAccount{display:grid;gap:8px}.flowAccount .flowCard{padding:13px}.flowAccount .flowLine{padding:7px 0}
+.flowSkeleton{display:grid;gap:7px}.flowSkeleton span{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#eef2ec,#f8faf7,#eef2ec);background-size:200% 100%;animation:shimmer 1.4s infinite}.flowSkeleton span:nth-child(2){width:70%}.flowSkeleton span:nth-child(3){width:45%}
+@keyframes shimmer{to{background-position:-200% 0}}
+.flowEmpty{text-align:center;padding:26px 8px;border:1px dashed #cfdccf;border-radius:10px;background:#fbfcf9}.flowEmpty strong{display:block;font-size:13px;margin-bottom:5px}.flowEmpty p{font-size:10px;margin-bottom:10px}
+.flowError{border:1px solid #efd3cb;background:#fdf4f1;border-radius:10px;padding:12px;color:#8a3f2b;font-size:10px;line-height:1.8}
+.flowGrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.flowBadge{display:inline-flex;align-items:center;border-radius:999px;background:#e6f1e4;color:#357040;font-size:8px;padding:3px 7px;width:max-content}
+@media(max-width:800px){.flowPanel{grid-template-columns:1fr}.flowTop strong{font-size:11px}.flowCard{padding:13px}.flowTabs{padding-top:8px}.flowMain{padding-top:10px}.flowGrid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="flowPage">
+<header class="flowTop"><a href="index.html" aria-label="رجوع إلى الاتجاهات">→</a><img src="assets/leafreef-logo.jpg" alt="ليف ريف"><strong>تجربة الطلب والحساب</strong><a href="concept-b-market.html" style="margin-inline-start:auto">المتجر ↗</a></header>
+<nav class="flowTabs" aria-label="حالات التجربة"><button type="button" data-flow="checkout" aria-selected="true">إتمام الطلب</button><button type="button" data-flow="tracking" aria-selected="false">تتبع الطلب</button><button type="button" data-flow="account" aria-selected="false">الحساب وإعادة الطلب</button><button type="button" data-flow="states" aria-selected="false">الحالات</button></nav>
+<main class="flowMain">
+  <section class="flowPanel" id="flow-checkout">
+    <article class="flowCard"><p class="flowEyebrow">الخطوة ٢ من ٢</p><h2>إتمام الطلب</h2><p>اختر مدينة التوصيل والنافذة الزمنية. الأسعار تُحسب من الخادم قبل التأكيد.</p>
+      <div class="flowLine"><img src="assets/tomato.webp" alt=""><div><strong>طماطم مقطّعة</strong><small>٢٥٠ جم · مقطّع</small></div><b>١٢٫٠٠ ر.س</b></div>
+      <div class="flowLine"><img src="assets/pepper.webp" alt=""><div><strong>فلفل أخضر</strong><small>٢٥٠ جم · طبيعي</small></div><b>١٤٫٠٠ ر.س</b></div>
+      <div class="flowSelect"><label for="flowCity">مدينة التوصيل</label><select id="flowCity"><option>أبها — الثلاثاء ٤–٦ م</option><option>خميس مشيط — الثلاثاء ٦:٣٠–٩ م</option></select></div>
+      <div class="flowSelect"><label for="flowName">الاسم</label><input id="flowName" placeholder="اسمك" autocomplete="name"></div>
+      <div class="flowSelect"><label for="flowPhone">الجوال</label><input id="flowPhone" type="tel" inputmode="tel" placeholder="05xxxxxxxx" dir="ltr"></div>
+      <div class="flowNotice">هذه شاشة تصميمية. لا يتم إنشاء طلب أو تحصيل أي مبلغ.</div>
+      <div class="flowActions"><button class="flowPrimary" type="button" data-demo>تأكيد الطلب</button><a class="flowGhost" href="concept-b-market.html">تعديل السلة</a></div>
+    </article>
+    <aside class="flowCard"><p class="flowEyebrow">ملخص الطلب</p><h2>٢٦٫٠٠ ر.س</h2><p>التوصيل مجاني لهذا الطلب.</p><div class="flowTotal"><div><span>المنتجات</span><span>٢٦٫٠٠ ر.س</span></div><div><span>التوصيل</span><span>مجاني</span></div><div><strong>الإجمالي</strong><strong>٢٦٫٠٠ ر.س</strong></div></div><div class="flowNotice">الدفع عند الاستلام أو تحويل بنكي. لا تُفعّل المدفوعات الإلكترونية في هذه النسخة.</div></aside>
+  </section>
+
+  <section class="flowPanel" id="flow-tracking" hidden>
+    <article class="flowCard"><p class="flowEyebrow">الطلب #1048</p><h2>في الطريق إليك</h2><p>نافذة التوصيل: الثلاثاء ٤:٠٠–٦:٠٠ م · أبها</p><ol class="flowTimeline"><li class="done"><strong>تم استلام الطلب</strong><small>١٠:٢٠ ص</small></li><li class="done"><strong>قيد التجهيز</strong><small>١١:٤٥ ص</small></li><li class="done"><strong>خرج مع المندوب</strong><small>٤:١٠ م</small></li><li><strong>التسليم</strong><small>متوقع ٤:٤٠ م</small></li></ol><div class="flowActions"><button class="flowPrimary" type="button" data-demo>تواصل واتساب</button><a class="flowGhost" href="concept-b-market.html">إعادة الطلب</a></div></article>
+    <aside class="flowCard"><p class="flowEyebrow">تفاصيل الطلب</p><div class="flowLine"><img src="assets/tomato.webp" alt=""><div><strong>طماطم مقطّعة</strong><small>١ × ٢٥٠ جم</small></div><b>١٢٫٠٠</b></div><div class="flowLine"><img src="assets/pepper.webp" alt=""><div><strong>فلفل أخضر</strong><small>١ × ٢٥٠ جم</small></div><b>١٤٫٠٠</b></div><div class="flowTotal"><div><span>الإجمالي</span><span>٢٦٫٠٠ ر.س</span></div></div><p style="margin-top:10px">الدفع: عند الاستلام · العنوان: أبها، حي النميص</p></aside>
+  </section>
+
+  <section class="flowPanel" id="flow-account" hidden>
+    <article class="flowCard"><p class="flowEyebrow">حسابك</p><h2>أهلًا، نورة</h2><p>طلباتك وعناوينك واشتراكك في مكان واحد.</p><div class="flowAccount"><div class="flowCard"><div class="flowLine"><div><strong>الطلب الأخير</strong><small>#1048 · في الطريق</small></div><span class="flowBadge">نشط</span></div><div class="flowActions"><a class="flowGhost" href="#" data-flow-jump="tracking">تتبع</a><button class="flowGhost" type="button" data-demo>إعادة الطلب</button></div></div><div class="flowCard"><div class="flowLine"><div><strong>اشتراك المطبخ</strong><small>كل ثلاثاء · ١٦٩ ر.س شهريًا</small></div><span class="flowBadge">نشط</span></div><div class="flowActions"><button class="flowGhost" type="button" data-demo>تعديل الاشتراك</button></div></div><div class="flowCard"><div class="flowLine"><div><strong>العناوين</strong><small>أبها، حي النميص · افتراضي</small></div><button class="flowGhost" type="button" data-demo>إدارة</button></div></div></div></article>
+    <aside class="flowCard"><p class="flowEyebrow">حفظ الوقت</p><h2>إعادة الطلب</h2><p>أعد طلب آخر سلة بضغطة، مع مراجعة التوفر والسعر قبل التأكيد.</p><div class="flowActions"><button class="flowPrimary" type="button" data-demo>إعادة آخر طلب</button></div></aside>
+  </section>
+
+  <section class="flowPanel" id="flow-states" hidden>
+    <article class="flowCard"><p class="flowEyebrow">حالات التصميم</p><h2>واضحة قبل أن تحدث</h2><p>كل حالة لها رسالة وإجراء تالٍ، لا شاشة فارغة.</p><div class="flowGrid2"><div class="flowEmpty"><strong>سلتك فارغة</strong><p>ابدأ من حصاد هذا الأسبوع.</p><a class="flowPrimary" href="concept-b-market.html">تسوّق الآن</a></div><div class="flowEmpty"><strong>هذا الصنف غير متوفر</strong><p>يمكنك اختيار عبوة أخرى أو تركه.</p><button class="flowGhost" type="button" data-demo>العبوات البديلة</button></div></div><h3>تحميل</h3><div class="flowSkeleton" aria-label="تحميل المحتوى"><span></span><span></span><span></span></div><h3>خطأ قابل لإعادة المحاولة</h3><div class="flowError">تعذّر تحديث حالة الطلب. تحقق من الاتصال ثم أعد المحاولة. لم يُفقد أي شيء.</div><div class="flowActions"><button class="flowPrimary" type="button" data-demo>إعادة المحاولة</button></div></article>
+    <aside class="flowCard"><p class="flowEyebrow">مبدأ</p><h2>لا نطلب من العميل أن يخمّن.</h2><p>الأسعار والتوفر من الخادم. الأخطاء تشرح ما حدث وما الإجراء التالي. الحالات الفارغة تقترح بداية، لا تعتذر فقط.</p></aside>
+  </section>
+</main>
+<script>
+const tabs=[...document.querySelectorAll('[data-flow]')],panels=[...document.querySelectorAll('.flowPanel')];
+function showFlow(id){tabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.flow===id)));panels.forEach(p=>p.hidden=p.id!=='flow-'+id);window.scrollTo({top:0,behavior:'smooth'})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-flow]');if(b){showFlow(b.dataset.flow);return}const j=e.target.closest('[data-flow-jump]');if(j){showFlow(j.dataset.flowJump);return}if(e.target.closest('[data-demo]')){alert('نسخة تصميمية: لا يتم إنشاء طلب أو دفع.')}});
+</script>
+</body>
+</html>
