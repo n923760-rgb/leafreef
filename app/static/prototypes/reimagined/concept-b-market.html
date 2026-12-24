@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>سوق ليف ريف — مفهوم Modern Market</title>
+<meta name="description" content="مفهوم تصميمي لمتجر ليف ريف: سوق خضار حديث وسريع.">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="concept-b.css">
+</head>
+<body class="bPage">
+<div class="bTop"><span>توصيل أبها وخميس مشيط</span><span>اطلب قبل ٢ م · توصيل في نفس اليوم</span></div>
+<header class="bHeader">
+  <a class="bBrand" href="#" aria-label="ليف ريف"><img src="assets/leafreef-logo.jpg" alt="ليف ريف" width="180" height="108"></a>
+  <label class="bSearch"><span class="srOnly">ابحث</span><i aria-hidden="true">⌕</i><input type="search" placeholder="ابحث عن طماطم، جزر، خلطة…" data-search autocomplete="off"></label>
+  <button class="bCart" type="button" data-open-cart><span aria-hidden="true">🛒</span><span>السلة</span><b data-cart-count>0</b></button>
+</header>
+<main>
+  <section class="bHero" aria-labelledby="bTitle">
+    <div class="bHeroCopy"><p class="bKicker">خضار مقطّع · تجهيز يومي</p><h1 id="bTitle">خضارك المقطّع،<br><span>بضغطة.</span></h1><p>اختر العبوة والتجهيز، وأضف للسلة. نوصلها إلى مطبخك في أبها وخميس مشيط.</p><div class="bHeroTags"><span>تقطيع يومي</span><span>عبوات محكمة</span><span>دفع عند الاستلام</span></div><a class="bPrimary" href="#products">ابدأ التسوق <span aria-hidden="true">←</span></a></div>
+    <div class="bHeroCollage" aria-label="صور خضار"><img class="bCollageMain" src="assets/pepper.webp" alt="فلفل أخضر" width="800" height="534" fetchpriority="high"><img src="assets/tomato.webp" alt="طماطم مقطّعة" width="400" height="267"><img src="assets/carrot.webp" alt="جزر مقطّع" width="400" height="267"><span class="bHeroBadge">حصاد<br><strong>اليوم</strong></span></div>
+  </section>
+
+  <section class="bCategories" aria-labelledby="bCatTitle"><div class="bSectionTop"><div><p class="bKicker">تصفّح بسرعة</p><h2 id="bCatTitle">الأقسام</h2></div><a href="#products">كل المنتجات ←</a></div><div class="bCatGrid" data-filter-group>
+    <button class="bCatTile" type="button" data-filter="ثمار"><img src="assets/tomato-400.webp" alt="" width="400" height="267"><span><strong>ثمار</strong><small>طماطم · فلفل</small></span></button>
+    <button class="bCatTile" type="button" data-filter="جذور"><img src="assets/onion-400.webp" alt="" width="400" height="267"><span><strong>جذور</strong><small>بصل · زنجبيل</small></span></button>
+    <button class="bCatTile" type="button" data-filter="مجهّز"><img src="assets/carrot-400.webp" alt="" width="400" height="267"><span><strong>مجهّز</strong><small>مقطّع · جاهز</small></span></button>
+    <button class="bCatTile" type="button" data-filter="all"><img src="assets/garlic-400.webp" alt="" width="400" height="267"><span><strong>الكل</strong><small>٨ أصناف</small></span></button>
+  </div></section>
+
+  <section class="bProducts" id="products" aria-labelledby="bProductsTitle">
+    <div class="bSectionTop bProductsTop"><div><p class="bKicker">حصاد هذا الأسبوع</p><h2 id="bProductsTitle">اختر، أضف، واطبخ.</h2></div><div class="bFilterChips" data-filter-group aria-label="تصفية المنتجات"><button type="button" data-filter="all" aria-pressed="true">الكل</button><button type="button" data-filter="ثمار" aria-pressed="false">ثمار</button><button type="button" data-filter="جذور" aria-pressed="false">جذور</button><button type="button" data-filter="مجهّز" aria-pressed="false">مجهّز</button></div></div>
+    <div class="bProductGrid">
+      <article class="bCard" data-product-card data-category="ثمار" data-search="طماطم مقطّعة tomato"><span class="bBadge">الأكثر طلبًا</span><button class="bPhoto" type="button" data-open-product="tomato"><img src="assets/tomato-400.webp" srcset="assets/tomato-400.webp 400w, assets/tomato.webp 800w" sizes="(max-width:700px) 45vw, 250px" alt="طماطم مقطّعة" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">ثمار · ٢٥٠ جم</p><h3><button type="button" data-open-product="tomato">طماطم مقطّعة</button></h3><div class="bCardBuy"><strong>١٢٫٠٠ <small>ر.س</small></strong><button type="button" data-add="tomato" aria-label="أضف طماطم مقطّعة">+</button></div></div></article>
+      <article class="bCard" data-product-card data-category="جذور" data-search="بصل أحمر onion"><button class="bPhoto" type="button" data-open-product="onion"><img src="assets/onion-400.webp" srcset="assets/onion-400.webp 400w, assets/onion.webp 800w" sizes="(max-width:700px) 45vw, 250px" alt="بصل أحمر" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">جذور · ٥٠٠ جم</p><h3><button type="button" data-open-product="onion">بصل أحمر</button></h3><div class="bCardBuy"><strong>٧٫٥٠ <small>ر.س</small></strong><button type="button" data-add="onion" aria-label="أضف بصل أحمر">+</button></div></div></article>
+      <article class="bCard" data-product-card data-category="مجهّز" data-search="جزر مقطّع carrot"><span class="bBadge bBadgeSoft">مجهّز</span><button class="bPhoto" type="button" data-open-product="carrot"><img src="assets/carrot-400.webp" srcset="assets/carrot-400.webp 400w, assets/carrot.webp 800w" sizes="(max-width:700px) 45vw, 250px" alt="جزر مقطّع" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">مجهّز · ٣٠٠ جم</p><h3><button type="button" data-open-product="carrot">جزر مقطّع</button></h3><div class="bCardBuy"><strong>٨٫٠٠ <small>ر.س</small></strong><button type="button" data-add="carrot" aria-label="أضف جزر مقطّع">+</button></div></div></article>
+      <article class="bCard" data-product-card data-category="ثمار" data-search="فلفل أخضر pepper"><button class="bPhoto" type="button" data-open-product="pepper"><img src="assets/pepper-400.webp" srcset="assets/pepper-400.webp 400w, assets/pepper.webp 800w" sizes="(max-width:700px) 45vw, 250px" alt="فلفل أخضر" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">ثمار · ٢٥٠ جم</p><h3><button type="button" data-open-product="pepper">فلفل أخضر</button></h3><div class="bCardBuy"><strong>١٤٫٠٠ <small>ر.س</small></strong><button type="button" data-add="pepper" aria-label="أضف فلفل أخضر">+</button></div></div></article>
+      <article class="bCard" data-product-card data-category="مجهّز" data-search="ثوم مقشّر garlic"><button class="bPhoto" type="button" data-open-product="garlic"><img src="assets/garlic-400.webp" alt="ثوم مقشّر" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">مجهّز · ١٠٠ جم</p><h3><button type="button" data-open-product="garlic">ثوم مقشّر</button></h3><div class="bCardBuy"><strong>٩٫٠٠ <small>ر.س</small></strong><button type="button" data-add="garlic" aria-label="أضف ثوم مقشّر">+</button></div></div></article>
+      <article class="bCard" data-product-card data-category="جذور" data-search="زنجبيل مقطّع ginger"><button class="bPhoto" type="button" data-open-product="ginger"><img src="assets/ginger-400.webp" alt="زنجبيل مقطّع" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">جذور · ١٠٠ جم</p><h3><button type="button" data-open-product="ginger">زنجبيل مقطّع</button></h3><div class="bCardBuy"><strong>٨٫٥٠ <small>ر.س</small></strong><button type="button" data-add="ginger" aria-label="أضف زنجبيل مقطّع">+</button></div></div></article>
+      <article class="bCard" data-product-card data-category="ثمار" data-search="فلفل حار chili"><button class="bPhoto" type="button" data-open-product="chili"><img src="assets/chili-400.webp" alt="فلفل حار" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">ثمار · ١٠٠ جم</p><h3><button type="button" data-open-product="chili">فلفل حار</button></h3><div class="bCardBuy"><strong>٦٫٠٠ <small>ر.س</small></strong><button type="button" data-add="chili" aria-label="أضف فلفل حار">+</button></div></div></article>
+      <article class="bCard" data-product-card data-category="مجهّز" data-search="خلطة الطبخ اليومية mix"><span class="bBadge bBadgeYellow">وفّر وقتك</span><button class="bPhoto" type="button" data-open-product="mix"><img src="assets/mix.webp" alt="خلطة الطبخ اليومية" width="400" height="267" loading="eager"></button><div class="bCardBody"><p class="bKicker">مجهّز · ٤٠٠ جم</p><h3><button type="button" data-open-product="mix">خلطة الطبخ اليومية</button></h3><div class="bCardBuy"><strong>١٨٫٠٠ <small>ر.س</small></strong><button type="button" data-add="mix" aria-label="أضف خلطة الطبخ">+</button></div></div></article>
+    </div>
+    <p class="bEmpty" data-empty-search hidden>لا توجد نتيجة. جرّب كلمة أخرى أو اعرض الكل.</p>
+  </section>
+
+  <section class="bBoxes" id="boxes" aria-labelledby="bBoxTitle"><div class="bSectionTop"><div><p class="bKicker">بوكسات جاهزة</p><h2 id="bBoxTitle">صندوق أسبوعك</h2></div><a href="#">كل البوكسات ←</a></div><div class="bBoxGrid">
+    <article class="bBoxCard"><div><span>٠٥ أصناف</span><h3>صندوق الطبخ الخفيف</h3><p>خضار أساسية، مقطعة، تكفي ٣–٤ وجبات.</p><strong>٤٩٫٠٠ ر.س</strong><button class="bPrimary" type="button" data-checkout>أضف الصندوق</button></div><img src="assets/pepper.webp" alt="صندوق الطبخ الخفيف" width="600" height="400" loading="eager"></article>
+    <article class="bBoxCard bBoxDark"><div><span>٠٦ أصناف</span><h3>صندوق السلطات</h3><p>قرمشة، ألوان، وتجهيز جاهز لسلطات الأسبوع.</p><strong>٥٩٫٠٠ ر.س</strong><button class="bPrimary bPrimaryYellow" type="button" data-checkout>أضف الصندوق</button></div><img src="assets/tomato.webp" alt="صندوق السلطات" width="600" height="400" loading="eager"></article>
+  </div></section>
+
+  <section class="bSub" id="subscription"><div><p class="bKicker">وفّر أكثر</p><h2>اشتراك أسبوعي،<br>بلا تعقيد.</h2><p>صندوق كل ثلاثاء. أوقف أو عدّل قبل ٢٤ ساعة.</p></div><div class="bSubPrice"><strong>١٦٩</strong><span>ر.س / ٤ صناديق</span><small>بدل ١٩٦ ر.س</small><button class="bPrimary" type="button" data-checkout>جرّب شهرًا</button></div></section>
+</main>
+<footer class="bFooter"><div><img src="assets/leafreef-logo.jpg" alt="ليف ريف" width="80" height="48"><p>خضار مقطّعة وجاهزة للطبخ.<br>أبها · خميس مشيط</p></div><div><strong>المتجر</strong><a href="#products">المنتجات</a><a href="#boxes">البوكسات</a><a href="#subscription">الاشتراكات</a></div><div><strong>المساعدة</strong><a href="#">التوصيل</a><a href="#">الاستبدال</a><a href="#">واتساب</a></div><p>© ٢٠٢٦ ليف ريف · نموذج تصميمي</p></footer>
+<nav class="bBottom" aria-label="تنقل الجوال"><a class="isActive" href="#">الرئيسية</a><a href="#products">المنتجات</a><a href="#boxes">البوكسات</a><button type="button" data-open-cart>السلة <span data-cart-count>0</span></button></nav>
+
+<div class="leafOverlay" id="leafProduct" hidden><section class="leafSheet leafProductSheet" role="dialog" aria-modal="true" aria-labelledby="leafProductTitle"><button class="leafSheetClose" type="button" id="leafProductClose" data-close-product aria-label="إغلاق">×</button><div id="leafProductBody" class="leafProductBody"></div></section></div>
+<div class="leafOverlay" id="leafCart" hidden><section class="leafSheet leafCartSheet" role="dialog" aria-modal="true" aria-labelledby="leafCartTitle"><button class="leafSheetClose" type="button" id="leafCartClose" data-cart-close aria-label="إغلاق السلة">×</button><h2 id="leafCartTitle">السلة</h2><div id="leafCartBody"></div></section></div>
+<script src="shared.js"></script>
+</body>
+</html>

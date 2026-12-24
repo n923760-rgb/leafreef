@@ -152,3 +152,24 @@ implementation slice is now in the application, not only in prototypes:
 
 Verification: pytest 657 passed / 112 skipped; Node 275 passed; Chromium journey
 suite PASS at 320/390/768/1280. Production data, payments and Hermes V5 unchanged.
+
+
+## Leaf Reef Kitchen Lifestyle+ — 2026-12-14
+
+Owner selected Concept C (Kitchen Lifestyle) and Leaf Ops as the final visual
+directions. The application now loads a warm Kitchen Lifestyle+ layer over the
+existing commerce DOM and a Leaf Ops admin layer over the existing controls.
+
+- Storefront: compact hero, rounded uncropped packshots, optional “what are you
+  cooking?” shortcut, search/categories retained, 4:3 cards, 44px actions,
+  single mobile cart and a warm bottom navigation.
+- Admin: task-first attention queue, warm task tabs, compact forms; all existing
+  product/category/package/modifier, orders, coupons, banners, subscriptions,
+  delivery, appearance and audit controls retained.
+- Verification: 657 Python passed / 112 skipped; 275 Node passed; Chromium full
+  suite PASS at 320/390/768/1280/1440; Lighthouse accessibility 100, performance
+  68–74, LCP 4.9–5.9s.
+- Gaps recorded in `ENGINEERING/REPORTS/KITCHEN-LIFESTYLE-AUDIT-2026-12-14.md`:
+  performance target, full composer, box component inventory, batches/expiry,
+  customer account/reports. No production, payment, live price or customer data
+  change. Remote delivery remains blocked by Broker GIT_OPERATION_FAILED.

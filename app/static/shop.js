@@ -72,7 +72,7 @@ function qtyUI(p,inCart=false){
   const increase=`<button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1"${limit?' disabled':''}>+</button>`;
   if(qty)return `<div><div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b>${increase}</div>${limit?`<small class="micro">${limit}</small>`:''}</div>`;
   return limit?`<button class="addBtn" disabled>${limit}</button>`:
-    `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="إضافة ${esc(p.name)} للسلة">+ أضف</button>`;
+    `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="أضف ${esc(p.name)} إلى السلة">+ أضف</button>`;
 }
 function catalogAction(product){
   if(!app.catalog.shop_active || !product.enabled) return '';
@@ -548,8 +548,11 @@ async function init(retrying = false) {
     const eyebrow = String(managedCopy.eyebrow || '').trim();
     $('storeEyebrow').textContent = eyebrow;
     $('storeEyebrow').hidden = !eyebrow;
-    $('storeHeadline').textContent = managedCopy.headline || copy.headline || 'خضار مقطّعة، جاهزة للطبخ';
-    $('storeSubtitle').textContent = managedCopy.subtitle || copy.subtitle || 'وفّر وقت التقطيع.';
+    let headlineText = (copy.headline ? (managedCopy.headline || copy.headline) : (copy.copy ? (managedCopy.headline || '') : '')) || 'العشاء يبدأ من هنا.';
+    if (headlineText === 'خضار مقطّعة، جاهزة للطبخ') headlineText = 'العشاء يبدأ من هنا.';
+    if (headlineText === 'العشاء يبدأ من هنا.') $('storeHeadline').innerHTML = '<span>العشاء يبدأ </span><em>من هنا.</em>';
+    else $('storeHeadline').textContent = headlineText;
+    $('storeSubtitle').textContent = managedCopy.subtitle || copy.subtitle || 'خضار مغسولة ومقطّعة، جاهزة للطبق الذي تفكر فيه الآن.';
     const proof = Array.isArray(copy.proof) ? copy.proof.filter(label => typeof label === 'string' && label.trim()).slice(0, 2) : [];
     $('storefrontProof').hidden = !proof.length;
     $('storefrontProofFirst').textContent = proof[0] || '';
