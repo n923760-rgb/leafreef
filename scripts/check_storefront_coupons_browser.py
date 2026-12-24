@@ -380,6 +380,7 @@ def main(webkit=False):
                         assert store.locator('.landingHero h1').evaluate(
                             "node => getComputedStyle(node).color !== 'rgba(0, 0, 0, 0)'"
                         )
+                        store.locator('#search').scroll_into_view_if_needed()
                         store.locator('#search').focus()
                         assert store.locator('.searchBox').evaluate(
                             "node => getComputedStyle(node).outlineStyle === 'solid'"

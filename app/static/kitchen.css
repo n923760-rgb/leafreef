@@ -276,6 +276,7 @@ body.storePage.kitchen .productsGrid .productAction .addBtn{min-height:44px}
 body.storePage.kitchen #featuredCatalogLink{min-height:44px;display:inline-flex;align-items:center}
 
 body.storePage.kitchen .cartPanel .qtyRow button,body.storePage.kitchen .cartPanel .removeLine,body.storePage.kitchen .cartPanel .cartLine button{min-height:44px;min-width:44px}
+body.storePage.kitchen .customerProduct .qtyRow button,body.storePage.kitchen .customerProduct .addBtn{min-height:44px;min-width:44px}
 
 @media(min-width:701px){body.storePage.kitchen #storeBanners{display:grid;grid-template-columns:1fr;gap:10px}body.storePage.kitchen #storeBanners:has(.imageBanner:nth-of-type(2):not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
 body.storePage.kitchen #storeBanners .imageBanner{min-width:0}
