@@ -127,7 +127,10 @@ body.storePage.kitchen .cBrand img{width:76px;height:46px;object-fit:cover}
 body.storePage.kitchen .cNav{margin-inline-start:auto}
 body.storePage.kitchen .cCart{margin-inline-start:0;min-height:44px}
 body.storePage.kitchen .kitchenHeaderSearch{display:none}
-body.storePage.kitchen .cHero{max-width:1120px;margin:auto;padding:clamp(24px,4vw,46px) max(18px,4vw) 20px}
+body.storePage.kitchen .searchBox:focus-within{outline:2px solid #9fcca2;outline-offset:2px}
+body.storePage.kitchen .catalogAnchor{scroll-margin-top:16px}
+body.storePage.kitchen #catalogStart:focus{outline:none}
+body.storePage.kitchen .cHero{max-width:1120px;margin:auto;padding:clamp(24px,4vw,46px) max(18px,4vw) 20px;background:var(--cPaper)}
 body.storePage.kitchen .cHero h1{font-family:'SansAr',sans-serif;font-weight:700}
 body.storePage.kitchen .cHeroVisual{min-height:390px;position:relative}
 body.storePage.kitchen .cPlate{position:absolute;z-index:1;inset-inline:0;top:0;width:82%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 18px 40px #4b3c2418;border:6px solid #f8f3e9}
@@ -185,7 +188,11 @@ body.storePage.kitchen .journeyTiles li{background:#f8f3e9;border:1px solid #d6c
 body.storePage.kitchen .storeFooter{max-width:1120px;margin:24px auto 0;border:1px solid #ded3c1;border-radius:16px;background:#e9e2d3;padding:20px 16px 12px;font-size:10px}
 body.storePage.kitchen .storeFooter h2{font-family:'SansAr',sans-serif;font-size:19px}
 body.storePage.kitchen .storeFooterInfo{gap:18px}
-body.storePage.kitchen .floatingContact{bottom:82px;min-height:44px;border-radius:999px;background:var(--cOlive);font-size:10px;padding:8px 11px}
+body.storePage.kitchen .floatingContact{position:fixed;z-index:24;inset-inline-end:max(calc(16px + env(safe-area-inset-left)),calc((100% - 790px) / 2));bottom:82px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:999px;background:var(--cOlive);color:#fff;font-weight:700;text-decoration:none;box-shadow:0 3px 12px #173f3233;font-size:10px;padding:8px 11px}
+body.storePage.kitchen .floatingContact:hover{background:#125536}
+body.storePage.kitchen:has(#cartOverlay:not([hidden])) .floatingContact,body.storePage.kitchen:has(#customerProduct[open]) .floatingContact{display:none}
+body.storePage.kitchen:has(#storeContact:not([hidden])) .simpleMain{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+body.storePage.kitchen .landingPhoto{display:block;width:100%;height:100%;object-fit:contain}
 body.storePage.kitchen .modernBottomNav{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:45;height:60px;background:#f8f3e9f7;backdrop-filter:blur(14px);border-top:1px solid var(--cLine);padding:5px 8px max(5px,env(safe-area-inset-bottom));justify-content:space-around;align-items:center;box-shadow:0 -8px 24px #3f3a2b0d}
 body.storePage.kitchen .modernBottomNav a,body.storePage.kitchen .modernBottomNav button{border:0;background:none;color:#7d7b6b;font-family:'SansAr',sans-serif;font-size:8px;text-decoration:none;min-height:46px;display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:2px 7px;border-radius:9px}
 body.storePage.kitchen .modernBottomNav a span,body.storePage.kitchen .modernBottomNav button span{font-size:16px;line-height:1}
