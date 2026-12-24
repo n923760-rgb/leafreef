@@ -382,3 +382,67 @@ body.storePage.kitchen .modernBottomNav a.is-active{color:#3d492b}
 body.storePage.kitchen .modernBottomNav a.is-active svg{color:#3d492b}
 
 body.storePage.kitchen{--cTerra:#8f3a22}
+
+/* Accessibility/readability pass: functional text floor, Arabic tracking, contrast. */
+body.storePage.kitchen .cKicker,body.storePage.kitchen .cStaticKicker{font-size:12px!important;letter-spacing:0!important}
+body.storePage.kitchen .cMealChips button,body.storePage.kitchen .kitchenMealChips button{font-size:12px;min-height:44px}
+body.storePage.kitchen .cHeroNote{font-size:12px;color:#4f5a50;line-height:1.6}
+body.storePage.kitchen .cHeroNote strong{font-size:14px}
+body.storePage.kitchen .cHeroNote button{font-size:12px}
+body.storePage.kitchen .cSteps li span{font-size:12px;letter-spacing:0}
+body.storePage.kitchen .cSteps li strong{font-size:14px}
+body.storePage.kitchen .cSteps li p{font-size:13px;color:#4f5a50}
+body.storePage.kitchen .cRecipeBanner{width:150px;font-size:12px}
+body.storePage.kitchen .cRecipeBanner span{font-size:12px;letter-spacing:0}
+body.storePage.kitchen .cRecipeBanner strong{font-size:14px}
+body.storePage.kitchen .cBentoBig a,body.storePage.kitchen .cBentoSmall a{font-size:12px}
+body.storePage.kitchen .cBentoSmall p:not(.cKicker){font-size:12px}
+body.storePage.kitchen .cSearchRow label{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .cSearchRow input{font-size:14px}
+body.storePage.kitchen .cCount{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .cProductBody h3{font-size:14px}
+body.storePage.kitchen .cProductNote{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .cBuy strong{font-size:13px}
+body.storePage.kitchen .cBuy button{font-size:12px}
+body.storePage.kitchen .cEmpty{font-size:13px;color:#4f5a50}
+body.storePage.kitchen .cBoxImage span{font-size:12px}
+body.storePage.kitchen .cBoxCopy>p:not(.cKicker){font-size:13px}
+body.storePage.kitchen .cBoxOptions label{font-size:12px}
+body.storePage.kitchen .cSub p:not(.cKicker){font-size:13px}
+body.storePage.kitchen .cSubCard span,body.storePage.kitchen .cSubCard small{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .cFooter{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .cFooter strong{font-size:12px}
+body.storePage.kitchen .cFooter>p{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .cFooter a{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .cFooter div{font-size:12px}
+body.storePage.kitchen .cBottom a,body.storePage.kitchen .cBottom button{font-size:11px;color:#4f5a50}
+body.storePage.kitchen .cBottom span{font-size:11px}
+body.storePage.kitchen .modernBottomNav a,body.storePage.kitchen .modernBottomNav button{font-size:11px;color:#4f5a50}
+body.storePage.kitchen .modernBottomNav b{font-size:11px}
+body.storePage.kitchen .categoryChip{font-size:12px}
+body.storePage.kitchen .simpleResults #resultCount{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .catalogRefinements label,body.storePage.kitchen .catalogRefinements select{font-size:12px}
+body.storePage.kitchen .catalogDelivery{font-size:12px}
+body.storePage.kitchen .productsGrid .price small{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .productsGrid .addBtn{font-size:12px}
+body.storePage.kitchen .journeyTiles li{font-size:12px}
+body.storePage.kitchen .storeFooter,body.storePage.kitchen .storeFooterInfo{font-size:12px}
+body.storePage.kitchen .floatingContact{font-size:12px}
+body.storePage.kitchen .micro{font-size:12px;color:#4f5a50}
+body.storePage.kitchen #catalogLoadStatus{font-size:12px;color:#4f5a50}
+@media(max-width:700px){
+  body.storePage.kitchen .cRecipeBanner{width:136px}
+  body.storePage.kitchen .cSteps li p{font-size:12px}
+  body.storePage.kitchen .cFooter a,body.storePage.kitchen .cFooter p{font-size:12px}
+  body.storePage.kitchen .cProductNote{font-size:12px}
+  body.storePage.kitchen .cProductBody h3{font-size:14px}
+  body.storePage.kitchen .cBuy button{font-size:12px}
+  body.storePage.kitchen .cBoxOptions label{font-size:12px}
+  body.storePage.kitchen .cSub p:not(.cKicker){font-size:12px}
+}
+body.storePage.kitchen .orderingShortcut,body.storePage.kitchen .storeQuickLinks .orderingShortcut{font-size:12px;letter-spacing:0}
+body.storePage.kitchen .subscriptionOffers p{font-size:13px;line-height:1.8}
+body.storePage.kitchen .mobileBar{font-size:12px}
+body.storePage.kitchen .mobileBar small{font-size:12px;color:#4f5a50}
+body.storePage.kitchen .mobileBar .button{font-size:12px;min-height:44px}
+body.storePage.kitchen .eyebrow{letter-spacing:0}
