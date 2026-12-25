@@ -1,5 +1,6 @@
 """Owner-managed subscription offers; inquiry only, no orders or recurring charges."""
 from typing import Annotated, Literal
+import re
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -36,11 +37,14 @@ class Plan(BaseModel):
     id: str = Field(pattern=r'^[a-zA-Z0-9_-]{1,40}$')
     name: str = Field(min_length=2, max_length=80)
     description: str = Field(min_length=2, max_length=400)
-    cadence: Literal['weekly', 'monthly']
+    cadence: Literal['daily', 'weekly', 'monthly']
     deliveries: int = Field(strict=True, ge=1, le=31)
     price_halalas: int = Field(strict=True, gt=0, le=1000000)
     delivery_included: bool = Field(strict=True)
     enabled: bool = Field(strict=True, default=False)
+    purchase_type: Literal['one_time', 'recurring'] = 'one_time'
+    badge: str = Field(default='', max_length=30)
+    image: str = Field(default='', max_length=500)
 
     contents: list[ContentLine] = Field(default_factory=list, max_length=30)
     selection: Selection | None = None
@@ -49,8 +53,12 @@ class Plan(BaseModel):
 
     @model_validator(mode='after')
     def validate_contents(self):
+        if self.cadence == 'daily' and self.deliveries != 1:
+            raise ValueError('بوكس اليوم يقبل توصيلة واحدة فقط')
         if self.cadence == 'weekly' and self.deliveries > recurring_delivery_limit(self.cadence):
             raise ValueError('Weekly plans allow at most seven deliveries')
+        if self.image and not re.fullmatch(r'/(?:static/assets|media)/[A-Za-z0-9_.-]+\.(?:webp|jpg|jpeg|png)', self.image):
+            raise ValueError('مسار صورة البوكس غير صالح')
         if len(self.city_ids) != len(set(self.city_ids)):
             raise ValueError('اختر كل مدينة مرة واحدة')
         lines = self.contents
@@ -143,10 +151,12 @@ def update(conn, revision, offers, products, city_ids):
     for plan in value['plans']:
         # Keep legacy inquiry-only plans readable and permit unrelated saves or
         # disabling them. New or modified plans must fit every recurring cycle.
-        if plan['deliveries'] > recurring_delivery_limit(plan['cadence']):
+        limit = 1 if plan['cadence'] == 'daily' else recurring_delivery_limit(plan['cadence'])
+        if plan['deliveries'] > limit:
             previous = previous_plans.get(plan['id'])
             if previous is None or (plan != previous and plan != {**previous, 'enabled': False}):
-                raise HTTPException(422, 'الباقة الشهرية تسمح بـ 28 توصيلة كحد أقصى لضمان جدولتها في جميع الشهور.')
+                message = 'بوكس اليوم يقبل توصيلة واحدة فقط.' if plan['cadence'] == 'daily' else 'الباقة الشهرية تسمح بـ 28 توصيلة كحد أقصى لضمان جدولتها في جميع الشهور.'
+                raise HTTPException(422, message)
         if set(plan['city_ids']) - city_ids:
             raise HTTPException(409, 'إحدى مدن الباقة غير موجودة في إعدادات التوصيل')
         if not plan['enabled']:
@@ -184,6 +194,12 @@ def public(conn, products, cities):
         except (HTTPException, ValueError, KeyError, TypeError):
             continue
         visible = {k: v for k, v in plan.items() if k not in ('contents', 'selection', 'delivery_menus', 'city_ids')}
+        if visible.get('purchase_type') == 'one_time':
+            visible.pop('purchase_type', None)
+        if not visible.get('badge'):
+            visible.pop('badge', None)
+        if not visible.get('image'):
+            visible.pop('image', None)
         if contents:
             visible['contents'] = contents
         if selection:

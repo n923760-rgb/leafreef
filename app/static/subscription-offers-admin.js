@@ -8,11 +8,13 @@
   let doc=null,busy=false,dirty=false,choices=[],cities=[];
   let visiblePlanIds;
   const status=message=>{el('subscriptionOffersStatus').textContent=message;};
-  const deliveryLimit=cadence=>cadence==='weekly'?7:28;
+  const deliveryLimit=cadence=>cadence==='daily'?1:cadence==='weekly'?7:28;
   function legacyDeliveryAllowed(plan,previous){
-    return plan.cadence==='monthly'&&previous?.cadence==='monthly'&&
-      previous.deliveries>deliveryLimit(previous.cadence)&&
-      (sameValue(plan,previous)||sameValue(plan,{...previous,enabled:false}));
+    const norm=item=>item?{...item,purchase_type:item.purchase_type||'one_time',badge:item.badge||'',image:item.image||''}:null;
+    const current=norm(plan),legacy=norm(previous);
+    return current?.cadence==='monthly'&&legacy?.cadence==='monthly'&&
+      legacy.deliveries>deliveryLimit(legacy.cadence)&&
+      (sameValue(current,legacy)||sameValue(current,{...legacy,enabled:false}));
   }
   async function loadVisiblePlans(){
     try{
@@ -202,7 +204,10 @@
       '<button type="button" class="button outline" data-plan-up>نقل للأعلى</button> '+
       '<button type="button" class="button outline" data-plan-down>نقل للأسفل</button></div>'+
       '<label>محتويات الباقة وتفاصيلها<textarea data-field="description" maxlength="400" required></textarea>'+
-      '<label>الفترة<select data-field="cadence"><option value="weekly">أسبوعية</option><option value="monthly">شهرية</option></select></label>'+
+      '<label>نوع البوكس<select data-field="cadence"><option value="daily">بوكس اليوم (يومي)</option><option value="weekly">بوكس الأسبوع (أسبوعي)</option><option value="monthly">بوكس الشهر (شهري)</option></select></label>'+
+      '<label>نوع الشراء<select data-field="purchase_type"><option value="one_time">مرة واحدة</option><option value="recurring">متكرر (استفسار عبر واتساب)</option></select></label>'+
+      '<label>وسم ترويجي (اختياري)<input data-field="badge" maxlength="30" placeholder="مثال: الأكثر طلباً"></label>'+
+      '<label>صورة البوكس (اختياري)<input data-field="image" maxlength="500" placeholder="/static/assets/box.webp" pattern="/?(static/assets|media)/[A-Za-z0-9_.-]+\\.(webp|jpg|jpeg|png)" dir="ltr"></label>'+
       '<label>عدد التوصيلات في الفترة<input data-field="deliveries" type="number" min="1" max="31" step="1" required></label>'+
       '<p class="micro" data-delivery-limit aria-live="polite"></p>'+
       '<label>إجمالي السعر (ر.س)<input data-field="price_halalas" type="number" min="0.01" max="10000" step="0.01" required></label>'+
@@ -227,6 +232,8 @@
     for(const input of row.querySelectorAll('[data-field]')){
       const key=input.dataset.field;
       if(input.type==='checkbox')input.checked=plan[key]===true;
+      else if(key==='purchase_type')input.value=plan[key]||'one_time';
+      else if(key==='badge'||key==='image')input.value=plan[key]||'';
       else input.value=key==='price_halalas'?money(plan[key]):(plan[key]??'');
     }
     const editor=row.querySelector('[data-plan-editor]');
@@ -243,7 +250,7 @@
       const legacy=previous?.cadence==='monthly'&&cadenceControl.value==='monthly'&&
         previous.deliveries>limit&&previous.deliveries===count;
       deliveryControl.setAttribute('aria-invalid',String(count>limit&&!legacy));
-      const message='الحد الأقصى '+limit+(limit===7?' توصيلات':' توصيلة')+' في الفترة.';
+      const message=cadenceControl.value==='daily'?'بوكس اليوم يقبل توصيلة واحدة فقط.':'الحد الأقصى '+limit+(limit===7?' توصيلات':' توصيلة')+' في الفترة.';
       const next=legacy?message+' باقة قديمة: يمكن إبقاؤها دون تغيير أو إيقافها، ويجب تصحيح العدد قبل تعديلها.':
         count>limit?message+' قلّل عدد التوصيلات قبل الحفظ.':message;
       if(deliveryHint.textContent!==next)deliveryHint.textContent=next;
@@ -252,9 +259,10 @@
     row.addEventListener('change',refreshDeliveryLimit);
     refreshDeliveryLimit();
     function refreshPlanSummary(){
-      const name=row.querySelector('[data-field=name]').value.trim()||'باقة جديدة';
-      const cadence=row.querySelector('[data-field=cadence]').value==='weekly'?'أسبوعية':'شهرية';
-      const enabled=row.querySelector('[data-field=enabled]').checked?'مفعّلة':'مخفية';
+      const name=row.querySelector('[data-field=name]').value.trim()||'بوكس جديد';
+      const cadenceValue=row.querySelector('[data-field=cadence]').value;
+      const cadence=cadenceValue==='daily'?'يومي':cadenceValue==='weekly'?'أسبوعي':'شهري';
+      const enabled=row.querySelector('[data-field=enabled]').checked?'مفعّل':'مخفي';
       summary.textContent=name+' · '+cadence+' · '+enabled;
     }
     summary.addEventListener('click',event=>{
@@ -329,7 +337,8 @@
         try{allowed=legacyDeliveryAllowed(readPlan(row),previous);}catch{}
       }
       if(!allowed){
-        status(cadence.value==='weekly'?'الباقة الأسبوعية تسمح بسبعة توصيلات كحد أقصى.':
+        status(cadence.value==='daily'?'بوكس اليوم يقبل توصيلة واحدة فقط.':
+          cadence.value==='weekly'?'الباقة الأسبوعية تسمح بسبعة توصيلات كحد أقصى.':
           'الباقة الشهرية تسمح بـ 28 توصيلة كحد أقصى. صحّح العدد قبل الحفظ.');
         revealControl(deliveries);return false;
       }
@@ -362,6 +371,7 @@
       cadence:get('cadence').value,deliveries:Number(get('deliveries').value),
       price_halalas:Math.round(Number(get('price_halalas').value)*100),
       delivery_included:get('delivery_included').checked,enabled:get('enabled').checked,
+      purchase_type:get('purchase_type')?.value||'one_time',badge:(get('badge')?.value||'').trim(),image:(get('image')?.value||'').trim(),
       city_ids:row.querySelector('[data-restrict-cities]').checked?
         Array.from(row.querySelectorAll('[data-plan-cities] input:checked'),input=>input.value):[],
       contents:readContents(row.querySelector('[data-contents]')),
@@ -459,7 +469,7 @@
   }
   el('subscriptionOfferAdd').onclick=()=>{
     if(list.children.length>=20){status('يمكن إضافة 20 باقة كحد أقصى.');return;}
-    planRow({id:crypto.randomUUID(),cadence:'weekly',deliveries:1,enabled:false,delivery_included:false});
+    planRow({id:crypto.randomUUID(),cadence:'weekly',deliveries:1,enabled:false,delivery_included:false,purchase_type:'one_time',badge:'',image:''});
     dirty=true;
     updatePlanOrderControls();
     openPlan(list.lastElementChild);

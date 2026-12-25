@@ -5,6 +5,8 @@
   const money = halalas => arDigits((Number(halalas) / 100).toFixed(2)) + ' ر.س';
   const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
   const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
+  const cadenceAdverb = c => c === 'daily' ? 'يومياً' : c === 'weekly' ? 'أسبوعياً' : 'شهرياً';
+  const cadenceUnit = c => c === 'daily' ? ' / يوم' : c === 'weekly' ? ' / أسبوع' : ' / شهر';
   const itemLabel = item => arDigits([item.name, item.variant_name, `${item.weight} ${item.unit} × ${item.quantity}`, ...(Array.isArray(item.modifiers) ? item.modifiers : [])].filter(Boolean).join(' · '));
   let catalog = null, current = null, selected = new Set(), cityFee = null, contact = '', productImages = new Map();
 
@@ -22,12 +24,14 @@
       btn.type = 'button'; btn.className = 'planBtn'; btn.dataset.plan = plan.id;
       btn.setAttribute('aria-pressed', String(index === 0));
       const head = document.createElement('span'); head.className = 'planBtnHead';
-      head.append(text('b', plan.name), text('strong', money(plan.price_halalas) + (plan.cadence === 'weekly' ? ' / أسبوع' : ' / شهر')));
+      head.append(text('b', plan.name), text('strong', money(plan.price_halalas) + cadenceUnit(plan.cadence)));
       const deliveryWord = plan.deliveries === 1 ? 'توصيلة' : plan.deliveries === 2 ? 'توصيلتان' : 'توصيلات';
       const deliveryCount = `${arDigits(plan.deliveries)} ${deliveryWord}`;
-      const feeNote = plan.delivery_included ? 'شامل التوصيل · ' : '';
-      if (plan.description) btn.append(head, text('span', plan.description, 'planDesc'));
-      else btn.append(head, text('small', feeNote + deliveryCount));
+      const purchase = plan.purchase_type === 'recurring' ? 'متكرر — استفسار عبر واتساب' : 'مرة واحدة';
+      const details = [cadenceAdverb(plan.cadence), deliveryCount, purchase, plan.delivery_included ? 'شامل التوصيل' : null].filter(Boolean).join(' · ');
+      if (plan.badge) btn.append(text('span', plan.badge, 'planBadge'));
+      if (plan.description) btn.append(head, text('span', plan.description, 'planDesc'), text('small', details));
+      else btn.append(head, text('small', details));
       btn.addEventListener('click', () => selectPlan(plan.id));
       list.append(btn);
     });
@@ -117,7 +121,7 @@
     const status = $('pickStatus');
     if (pick) status.textContent = selected.size === pick ? `اكتمل الاختيار · ${arDigits(selected.size)} من ${arDigits(pick)}` : `مطلوب ${arDigits(pick)} · اخترت ${arDigits(selected.size)}`;
     else status.textContent = 'لا يتطلب اختيارات إضافية';
-    $('planChip').textContent = `${plan.name} · ${money(plan.price_halalas)} ${plan.cadence === 'weekly' ? 'أسبوعياً' : 'شهرياً'}`;
+    $('planChip').textContent = `${plan.name} · ${money(plan.price_halalas)} ${cadenceAdverb(plan.cadence)}`;
     $('estPlan').textContent = money(plan.price_halalas);
     const city = eligibleCities(plan).find(c => c.id === $('citySelect').value);
     const amounts = estimate(plan, city);
@@ -127,16 +131,17 @@
     const needMore = Math.max(0, pick - selected.size);
     const link = $('inquiryLink'), stickyLink = $('inquiryLinkSticky');
     $('readyNote').textContent = ready ? 'جاهز — نكمل التفاصيل عبر واتساب.' : (!city ? 'اختر المدينة لحساب التوصيل.' : `اختر ${arDigits(pick - selected.size)} مكوّناً إضافياً.`);
-    const cadenceLabel = plan.cadence === 'weekly' ? 'أسبوعياً' : 'شهرياً';
+    const cadenceLabel = cadenceAdverb(plan.cadence);
     const missing = needMore ? `باقي ${arDigits(needMore)} ${needMore === 1 ? 'مكون' : 'مكونات'}${city ? '' : ' + المدينة'}` : (!city ? 'اختر المدينة للتوصيل' : 'شامل التوصيل التقديري');
     $('stickyPlan').textContent = `${plan.name} · ${cadenceLabel} · ${missing}`;
     $('stickyTotal').textContent = amounts ? money(amounts.total) : `${money(plan.price_halalas)} + التوصيل`;
     if (!ready) { [link, stickyLink].forEach(item => { item.removeAttribute('href'); item.setAttribute('aria-disabled', 'true'); }); return; }
     const lines = [
-      `مرحبًا، أرغب بالاستفسار عن بوكس ${plan.name} (${plan.id})`,
+      `مرحبًا، أرغب بالاستفسار عن ${plan.name} (${plan.id})`,
       `مدينة التوصيل: ${city.city}`,
-      `سعر البوكس المعروض: ${money(plan.price_halalas)} ${plan.cadence === 'weekly' ? '/ أسبوع' : '/ شهر'}`,
-      `عدد التوصيلات: ${plan.deliveries} · ${plan.delivery_included ? 'شامل التوصيل' : 'التوصيل يُحسب حسب المدينة'}`,
+      `سعر البوكس المعروض: ${money(plan.price_halalas)}${cadenceUnit(plan.cadence)}`,
+      `نوع الشراء: ${plan.purchase_type === 'recurring' ? 'متكرر (استفسار عبر واتساب)' : 'مرة واحدة'}`,
+      `عدد التوصيلات: ${arDigits(plan.deliveries)} · ${plan.delivery_included ? 'شامل التوصيل' : 'التوصيل يُحسب حسب المدينة'}`,
     ];
     if (amounts) lines.push(`التوصيل: ${money(amounts.shipping)}`, `الإجمالي التقديري: ${money(amounts.total)}`);
     else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');

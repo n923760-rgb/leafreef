@@ -218,7 +218,7 @@ function renderSubscriptionOffers(catalog){
     title.tabIndex=-1;
     const desc=document.createElement('p');desc.textContent=plan.description;
     const price=document.createElement('strong');price.className='subscriptionPlanPrice';
-    price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='weekly'?' / أسبوع':' / شهر');
+    price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='daily'?' / يوم':plan.cadence==='weekly'?' / أسبوع':' / شهر');
     const summary=document.createElement('div');summary.className='subscriptionPlanSummary';
     const deliveries=document.createElement('p');
     deliveries.textContent='عدد التوصيلات: '+plan.deliveries;
