@@ -246,13 +246,13 @@ body.storePage.kitchen .storePolicies details{border-top:1px solid var(--line2);
 body.storePage.kitchen .storePolicies summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--ink2)}
 body.storePage.kitchen .storeFooterMeta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;border-top:1.5px solid var(--line2);padding:12px 0 26px;font-size:12px;color:var(--muted2)}
 body.storePage.kitchen #backToProducts{color:var(--forest);font-weight:700;min-height:44px;display:inline-flex;align-items:center}
-body.storePage.kitchen .floatingContact{position:fixed;z-index:34;inset-inline-end:16px;bottom:86px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 15px;border-radius:10px;background:var(--forest);color:#fff;font-weight:700;font-size:13px;box-shadow:0 10px 24px rgba(21,37,27,.25)}
+body.storePage.kitchen .floatingContact{position:fixed;z-index:34;inset-inline-end:16px;bottom:86px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 15px;border-radius:10px;background:var(--forest);color:#fff;font-weight:700;font-size:13px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
 body.storePage.kitchen .floatingContact:hover{background:var(--forest-2)}
 body.storePage.kitchen .modernBottomNav{background:rgba(255,255,255,.96);border-top:1.5px solid var(--line2)}
 body.storePage.kitchen .modernBottomNav a,body.storePage.kitchen .modernBottomNav button{color:var(--muted2);font-family:'Tajawal',sans-serif;font-size:12px;font-weight:700}
 body.storePage.kitchen .modernBottomNav a.is-active{color:var(--forest)}
 body.storePage.kitchen .modernBottomNav b{background:var(--forest);color:#fff}
-body.storePage.kitchen .mobileBar{background:var(--forest);color:#fff;border-radius:12px;box-shadow:0 14px 30px rgba(21,37,27,.25)}
+body.storePage.kitchen .mobileBar{background:var(--forest);color:#fff;border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.2)}
 body.storePage.kitchen .mobileBar small{color:#DCE7DC}
 body.storePage.kitchen .mobileBar strong{color:#fff}
 body.storePage.kitchen .mobileBar .button{background:var(--lemon);color:var(--forest);border-radius:8px;min-height:44px;padding:0 14px;font-weight:700}
@@ -314,7 +314,7 @@ body.storePage.kitchen .categoryChip.active .categoryAllIcon,body.storePage.kitc
   body.storePage.kitchen .storeQuickLinks .orderingShortcut{grid-column:1 / -1;justify-self:start;min-height:36px;font-size:12px}
   body.subsPage.hasBuilder{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
   html{scroll-padding-bottom:120px}
-  .subsSticky{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:55;background:#fff;border-top:2px solid var(--forest);padding:10px 14px calc(10px + env(safe-area-inset-bottom));align-items:center;gap:10px;box-shadow:0 -10px 24px rgba(21,37,27,.12)}
+  .subsSticky{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:55;background:#fff;border-top:2px solid var(--forest);padding:10px 14px calc(10px + env(safe-area-inset-bottom));align-items:center;gap:10px;box-shadow:0 -10px 24px rgba(0,0,0,.12)}
   .subsSticky[hidden]{display:none}
   .subsStickyInfo{display:grid;gap:0;min-width:0;flex:1}
   .subsStickyInfo small{font-size:11px;color:var(--muted2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

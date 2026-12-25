@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "app/static/admin.html"
+        ],
+        "createdAt": "2026-12-25T15:41:52.986Z",
+        "reason": "Agent: admin modal dialog forms contain section cards; dialogs are overlays, not nested content cards (visual review clean)"
+      }
+    ]
+  }
+}

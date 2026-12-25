@@ -22,9 +22,9 @@ main{max-width:1220px;margin:auto;padding:0 max(18px,4vw)}
 .cButton span{font-size:16px}
 .cButtonLight{background:#fff;color:var(--cInk)}
 .cHeroVisual{position:relative;min-height:390px}
-.cPlate{position:absolute;inset-inline:0;top:0;width:82%;aspect-ratio:1/1;border-radius:50%;overflow:hidden;background:#d8d2c1;box-shadow:0 22px 50px #4b3c241c}
+.cPlate{position:absolute;inset-inline:0;top:0;width:82%;aspect-ratio:1/1;border-radius:50%;overflow:hidden;background:#d8d2c1;box-shadow:0 22px 50px rgba(0,0,0,.11)}
 .cPlate img{width:100%;height:100%;object-fit:cover}
-.cSmallPlate{position:absolute;inset-inline-start:0;bottom:0;width:48%;aspect-ratio:1/1;border-radius:50%;overflow:hidden;border:7px solid var(--cPaper);background:#d8d2c1;box-shadow:0 14px 30px #4b3c241c}
+.cSmallPlate{position:absolute;inset-inline-start:0;bottom:0;width:48%;aspect-ratio:1/1;border-radius:50%;overflow:hidden;border:7px solid var(--cPaper);background:#d8d2c1;box-shadow:0 14px 30px rgba(0,0,0,.11)}
 .cSmallPlate img{width:100%;height:100%;object-fit:cover}
 .cHeroNote{position:absolute;inset-inline-end:0;bottom:12%;background:#f4eddd;border:1px solid var(--cLine);padding:8px 10px;font-size:9px;line-height:1.6;color:#6a6456;transform:rotate(-3deg);display:grid;gap:5px}
 .cHeroNote button{border:1px solid var(--cInk);background:var(--cInk);color:#fff;min-height:36px;padding:5px 8px;font-size:8px;font-weight:700;white-space:nowrap;transform:none}
@@ -133,7 +133,7 @@ body.storePage.kitchen #catalogStart:focus{outline:none}
 body.storePage.kitchen .cHero{max-width:1120px;margin:auto;padding:clamp(24px,4vw,46px) max(18px,4vw) 20px;background:var(--cPaper)}
 body.storePage.kitchen .cHero h1{font-family:'SansAr',sans-serif;font-weight:700}
 body.storePage.kitchen .cHeroVisual{min-height:390px;position:relative}
-body.storePage.kitchen .cPlate{position:absolute;z-index:1;inset-inline:0;top:0;width:82%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 18px 40px #4b3c2418;border:6px solid #f8f3e9}
+body.storePage.kitchen .cPlate{position:absolute;z-index:1;inset-inline:0;top:0;width:82%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 18px 40px rgba(0,0,0,.094);border:6px solid #f8f3e9}
 body.storePage.kitchen .cPlate img{width:100%;height:100%;object-fit:cover;padding:0;background:#fff}
 body.storePage.kitchen .cHeroNote{z-index:2;display:grid;gap:1px;bottom:10%;inset-inline-end:8px;transform:none;background:#f8f3e9e8;border:1px solid #ded3c1;padding:8px 10px;font-size:9px;color:#6f6a5e}
 body.storePage.kitchen .cHeroNote strong{font-size:11px;color:#25231d}
@@ -164,7 +164,7 @@ body.storePage.kitchen .catalogDelivery{max-width:1084px;margin:8px auto;font-si
 body.storePage.kitchen .productsGrid{max-width:1120px;margin:auto;padding:0 max(18px,4vw);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:860px){body.storePage.kitchen .productsGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
 body.storePage.kitchen .productsGrid .product{background:#fff;border:1px solid #e7dfd1;border-radius:16px;overflow:hidden;min-width:0;display:flex;flex-direction:column;padding:0 0 8px;box-shadow:none;transition:transform .18s,box-shadow .18s}
-@media(hover:hover){body.storePage.kitchen .productsGrid .product:hover{transform:translateY(-2px);box-shadow:0 12px 26px #4b3c2418}}
+@media(hover:hover){body.storePage.kitchen .productsGrid .product:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(0,0,0,.094)}}
 body.storePage.kitchen .productsGrid .pImage{width:100%;height:auto;aspect-ratio:4/3;padding:0;border:0;border-radius:0;overflow:hidden;background:#f0eadf;flex:none}
 body.storePage.kitchen .productsGrid .pImage img{width:100%;height:100%;object-fit:contain;padding:4px}
 body.storePage.kitchen .productsGrid .productBody{padding:8px 9px 0;gap:2px;border:0;min-width:0}
@@ -188,12 +188,12 @@ body.storePage.kitchen .journeyTiles li{background:#f8f3e9;border:1px solid #d6c
 body.storePage.kitchen .storeFooter{max-width:1120px;margin:24px auto 0;border:1px solid #ded3c1;border-radius:16px;background:#e9e2d3;padding:20px 16px 12px;font-size:10px}
 body.storePage.kitchen .storeFooter h2{font-family:'SansAr',sans-serif;font-size:19px}
 body.storePage.kitchen .storeFooterInfo{gap:18px}
-body.storePage.kitchen .floatingContact{position:fixed;z-index:24;inset-inline-end:max(calc(16px + env(safe-area-inset-left)),calc((100% - 790px) / 2));bottom:82px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:999px;background:var(--cOlive);color:#fff;font-weight:700;text-decoration:none;box-shadow:0 3px 12px #173f3233;font-size:10px;padding:8px 11px}
+body.storePage.kitchen .floatingContact{position:fixed;z-index:24;inset-inline-end:max(calc(16px + env(safe-area-inset-left)),calc((100% - 790px) / 2));bottom:82px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:999px;background:var(--cOlive);color:#fff;font-weight:700;text-decoration:none;box-shadow:0 3px 12px rgba(0,0,0,.2);font-size:10px;padding:8px 11px}
 body.storePage.kitchen .floatingContact:hover{background:#125536}
 body.storePage.kitchen:has(#cartOverlay:not([hidden])) .floatingContact,body.storePage.kitchen:has(#customerProduct[open]) .floatingContact{display:none}
 body.storePage.kitchen:has(#storeContact:not([hidden])) .simpleMain{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 body.storePage.kitchen .landingPhoto{display:block;width:100%;height:100%;object-fit:contain}
-body.storePage.kitchen .modernBottomNav{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:45;height:60px;background:#f8f3e9f7;backdrop-filter:blur(14px);border-top:1px solid var(--cLine);padding:5px 8px max(5px,env(safe-area-inset-bottom));justify-content:space-around;align-items:center;box-shadow:0 -8px 24px #3f3a2b0d}
+body.storePage.kitchen .modernBottomNav{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:45;height:60px;background:#f8f3e9f7;backdrop-filter:blur(14px);border-top:1px solid var(--cLine);padding:5px 8px max(5px,env(safe-area-inset-bottom));justify-content:space-around;align-items:center;box-shadow:0 -8px 24px rgba(0,0,0,.05)}
 body.storePage.kitchen .modernBottomNav a,body.storePage.kitchen .modernBottomNav button{border:0;background:none;color:#7d7b6b;font-family:'SansAr',sans-serif;font-size:8px;text-decoration:none;min-height:46px;display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:2px 7px;border-radius:9px}
 body.storePage.kitchen .modernBottomNav a span,body.storePage.kitchen .modernBottomNav button span{font-size:16px;line-height:1}
 body.storePage.kitchen .modernBottomNav .is-active{color:var(--cInk);background:#e9e4d4;font-weight:700}
@@ -354,7 +354,7 @@ body.storePage.kitchen .cStaticKicker{display:block!important;color:#8f3a22!impo
 body.storePage.kitchen .cHeroChips{display:flex;gap:7px;overflow-x:auto;margin:14px 0 16px;padding:2px 0 4px;scrollbar-width:none}
 body.storePage.kitchen .cHeroChips a{flex:0 0 auto;min-height:38px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid #d8cdb8;border-radius:999px;background:#f8f3e9;color:#4a493d;text-decoration:none;font-size:11px;font-weight:700;white-space:nowrap}
 body.storePage.kitchen .cHeroChips a:first-child{background:#25231d;color:#fff;border-color:#25231d}
-body.storePage.kitchen .cSmallPlate{position:absolute;width:42%;aspect-ratio:1;border-radius:50%;overflow:hidden;border:6px solid #f8f3e9;inset-inline-start:0;bottom:0;z-index:2;box-shadow:0 14px 28px #4b3c2420}
+body.storePage.kitchen .cSmallPlate{position:absolute;width:42%;aspect-ratio:1;border-radius:50%;overflow:hidden;border:6px solid #f8f3e9;inset-inline-start:0;bottom:0;z-index:2;box-shadow:0 14px 28px rgba(0,0,0,.125)}
 body.storePage.kitchen .cSmallPlate img{width:100%;height:100%;object-fit:cover;mix-blend-mode:multiply}
 body.storePage.kitchen .cRecipeBanner{position:absolute;z-index:3;inset-inline-end:4%;top:12%;width:148px;min-height:78px;display:flex;flex-direction:column;justify-content:center;padding:10px 12px;background:#25231d;color:#fff;text-decoration:none;transform:rotate(-5deg);font-size:9px;line-height:1.5}
 body.storePage.kitchen .cRecipeBanner span{color:#d9a28e;font-size:8px;font-weight:800;letter-spacing:.04em;margin-bottom:3px}
