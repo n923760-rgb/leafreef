@@ -419,7 +419,7 @@ def sitemap():
     url = storefront_url()
     if not url or not ALLOW_CHECKOUT:
         raise HTTPException(404)
-    paths = ['', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
     try:
         with db() as conn:
             archived = archived_category_ids(conn)
@@ -443,7 +443,7 @@ def sitemap():
             except (ValueError, ValidationError, TypeError):
                 pass
     except (sqlite3.Error, RuntimeError):
-        paths = ['', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+        paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
     seen = list(dict.fromkeys(paths))
     entries = ''.join(f'<url><loc>{escape(url + path, quote=True)}</loc></url>' for path in seen)
     return Response(
@@ -2123,3 +2123,28 @@ def store_contact_page():
 @app.get('/policies')
 def store_policies_page():
     return store_page_response('policies')
+
+
+@app.get('/offers')
+def store_offers_page():
+    title = 'العروض والبوكسات | ليف ريف'
+    description = 'عروض ليف ريف والبوكسات الموسمية والعرض الترويجي الحالي في مكان واحد.'
+    url = storefront_url()
+    tags = []
+    if url:
+        canonical = f'{url}offers'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            f'<meta property="og:title" content="{escape(title, quote=True)}">',
+            f'<meta property="og:description" content="{escape(description, quote=True)}">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/offers.html').read_text(encoding='utf-8')
+    html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
+    return HTMLResponse(html)

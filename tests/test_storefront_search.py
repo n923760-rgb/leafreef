@@ -26,7 +26,7 @@ def test_public_storefront_metadata_and_sitemap(client, monkeypatch):
     sitemap = client.get('/sitemap.xml')
     assert sitemap.headers['content-type'].startswith('application/xml')
     urls = ElementTree.fromstring(sitemap.content).findall('.//{*}loc')
-    assert {url.text for url in urls} >= {f'{origin}/', f'{origin}/boxes', f'{origin}/about', f'{origin}/how-we-prepare', f'{origin}/delivery', f'{origin}/contact', f'{origin}/policies'}
+    assert {url.text for url in urls} >= {f'{origin}/', f'{origin}/offers', f'{origin}/boxes', f'{origin}/about', f'{origin}/how-we-prepare', f'{origin}/delivery', f'{origin}/contact', f'{origin}/policies'}
     for path in ('/admin', '/status?token=test-token', '/static/index.html'):
         assert client.get(path).headers['X-Robots-Tag'] == 'noindex'
 

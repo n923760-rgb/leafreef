@@ -4,6 +4,7 @@ from app import main
 from test_checkout import client
 
 PAGES = {
+    '/offers': 'العروض والبوكسات | ليف ريف',
     '/about': 'من نحن | ليف ريف',
     '/how-we-prepare': 'كيف نجهّز طلبك | ليف ريف',
     '/delivery': 'التوصيل والمدن | ليف ريف',
@@ -21,8 +22,12 @@ def test_store_pages_have_metadata_and_assets(client, monkeypatch, path, title):
     assert response.status_code == 200
     assert f'<title>{title}</title>' in response.text
     assert f'<link rel="canonical" href="{origin}{path}">' in response.text
-    assert '/static/pages.css' in response.text
-    assert '/static/pages.js' in response.text
+    if path == '/offers':
+        assert '/static/offers.css' in response.text
+        assert '/static/offers.js' in response.text
+    else:
+        assert '/static/pages.css' in response.text
+        assert '/static/pages.js' in response.text
     assert 'noindex' not in response.text
     assert 'untrusted.example' not in response.text
 
