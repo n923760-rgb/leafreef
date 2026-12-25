@@ -6,7 +6,7 @@
   const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
   const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
   const itemLabel = item => arDigits([item.name, item.variant_name, `${item.weight} ${item.unit} × ${item.quantity}`, ...(Array.isArray(item.modifiers) ? item.modifiers : [])].filter(Boolean).join(' · '));
-  let catalog = null, current = null, selected = new Set(), cityFee = null, contact = '';
+  let catalog = null, current = null, selected = new Set(), cityFee = null, contact = '', productImages = new Map();
 
   function showEmpty(message) {
     $('builder').hidden = true;
@@ -73,7 +73,9 @@
       const label = document.createElement('label'); label.className = 'choiceCard';
       const input = document.createElement('input'); input.type = 'checkbox'; input.value = id;
       const mark = document.createElement('span'); mark.className = 'choiceMark'; mark.setAttribute('aria-hidden', 'true');
-      mark.textContent = String(item.name || '•').trim().charAt(0);
+      const imgSrc = productImages.get(item.name);
+      if (imgSrc) { const img = document.createElement('img'); img.src = imgSrc; img.alt = ''; img.loading = 'lazy'; mark.append(img); }
+      else mark.textContent = String(item.name || '•').trim().charAt(0);
       const body = document.createElement('span'); body.className = 'choiceBody';
       body.append(text('b', item.name), text('small', itemLabel({ ...item, name: '', modifiers: [] }).replace(/^ · /, '')));
       label.append(input, mark, body);
@@ -120,13 +122,15 @@
     const city = eligibleCities(plan).find(c => c.id === $('citySelect').value);
     const amounts = estimate(plan, city);
     $('estShip').textContent = amounts ? money(amounts.shipping) : 'يُحدد بالمدينة';
-    $('estTotal').textContent = amounts ? money(amounts.total) : '—';
+    $('estTotal').textContent = amounts ? money(amounts.total) : 'بانتظار المدينة';
     const ready = Boolean(city) && selected.size === pick;
+    const needMore = Math.max(0, pick - selected.size);
     const link = $('inquiryLink'), stickyLink = $('inquiryLinkSticky');
     $('readyNote').textContent = ready ? 'جاهز — نكمل التفاصيل عبر واتساب.' : (!city ? 'اختر المدينة لحساب التوصيل.' : `اختر ${arDigits(pick - selected.size)} مكوّناً إضافياً.`);
     const cadenceLabel = plan.cadence === 'weekly' ? 'أسبوعياً' : 'شهرياً';
-    $('stickyPlan').textContent = `${plan.name} · ${cadenceLabel}${amounts ? ' · شامل التوصيل التقديري' : ' · اختر المدينة'}`;
-    $('stickyTotal').textContent = amounts ? money(amounts.total) : money(plan.price_halalas);
+    const missing = needMore ? `باقي ${arDigits(needMore)} ${needMore === 1 ? 'مكون' : 'مكونات'}${city ? '' : ' + المدينة'}` : (!city ? 'اختر المدينة للتوصيل' : 'شامل التوصيل التقديري');
+    $('stickyPlan').textContent = `${plan.name} · ${cadenceLabel} · ${missing}`;
+    $('stickyTotal').textContent = amounts ? money(amounts.total) : `${money(plan.price_halalas)} + التوصيل`;
     if (!ready) { [link, stickyLink].forEach(item => { item.removeAttribute('href'); item.setAttribute('aria-disabled', 'true'); }); return; }
     const lines = [
       `مرحبًا، أرغب بالاستفسار عن باقة ${plan.name} (${plan.id})`,
@@ -153,6 +157,7 @@
   function init(data) {
     catalog = data;
     contact = safeContact(data.contact_url);
+    productImages = new Map((Array.isArray(data.products) ? data.products : []).filter(product => product && product.name && typeof product.image === 'string' && /^\/static\/assets\/[a-zA-Z0-9_.-]+\.(?:webp|jpg|jpeg|png)$/.test(product.image)).map(product => [product.name, product.image]));
     const offers = data.subscription_offers;
     const cities = data.cities ?? (data.zones ?? []).filter(zone => !zone.district);
     if (!data.shop_active || offers?.mode !== 'inquiry' || !Array.isArray(offers.plans) || !offers.plans.length || !Array.isArray(cities) || !cities.length || !contact) {
