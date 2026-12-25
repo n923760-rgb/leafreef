@@ -38,7 +38,7 @@
     const items = [];
     if (Array.isArray(plan.contents)) items.push(...plan.contents);
     else if (Array.isArray(plan.delivery_menus)) items.push(...plan.delivery_menus.flat());
-    if (!items.length) { list.append(text('li', 'تُحدد المحتويات عند تأكيد الباقة.', 'mutedLine')); return; }
+    if (!items.length) { list.append(text('li', 'تُحدد المحتويات عند تأكيد البوكس.', 'mutedLine')); return; }
     items.forEach(item => {
       const row = document.createElement('li');
       row.append(text('span', itemLabel(item)));
@@ -67,7 +67,7 @@
     const wrap = $('choiceList'); wrap.replaceChildren();
     const choices = Array.isArray(plan.selection?.choices) ? plan.selection.choices : [];
     selected = new Set();
-    if (!choices.length) { wrap.append(text('p', 'هذه الباقة لا تتطلب اختيار مكونات إضافية.', 'mutedLine')); return; }
+    if (!choices.length) { wrap.append(text('p', 'هذا البوكس لا يتطلب اختيار مكونات إضافية.', 'mutedLine')); return; }
     choices.forEach((item, index) => {
       const id = String(item.product_id || item.id || index);
       const label = document.createElement('label'); label.className = 'choiceCard';
@@ -133,16 +133,16 @@
     $('stickyTotal').textContent = amounts ? money(amounts.total) : `${money(plan.price_halalas)} + التوصيل`;
     if (!ready) { [link, stickyLink].forEach(item => { item.removeAttribute('href'); item.setAttribute('aria-disabled', 'true'); }); return; }
     const lines = [
-      `مرحبًا، أرغب بالاستفسار عن باقة ${plan.name} (${plan.id})`,
+      `مرحبًا، أرغب بالاستفسار عن بوكس ${plan.name} (${plan.id})`,
       `مدينة التوصيل: ${city.city}`,
-      `سعر الباقة المعروض: ${money(plan.price_halalas)} ${plan.cadence === 'weekly' ? '/ أسبوع' : '/ شهر'}`,
+      `سعر البوكس المعروض: ${money(plan.price_halalas)} ${plan.cadence === 'weekly' ? '/ أسبوع' : '/ شهر'}`,
       `عدد التوصيلات: ${plan.deliveries} · ${plan.delivery_included ? 'شامل التوصيل' : 'التوصيل يُحسب حسب المدينة'}`,
     ];
     if (amounts) lines.push(`التوصيل: ${money(amounts.shipping)}`, `الإجمالي التقديري: ${money(amounts.total)}`);
     else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');
     const chosen = Array.from(document.querySelectorAll('#choiceList input:checked')).map(input => input.closest('.choiceCard')?.querySelector('.choiceBody b')?.textContent || '');
     if (chosen.length) lines.push('اختيارات كل توصيل:', ...chosen);
-    lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل الاشتراك.');
+    lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل تأكيد البوكس.');
     const href = contact + '?text=' + encodeURIComponent(lines.join('\n'));
     [link, stickyLink].forEach(item => { item.href = href; item.removeAttribute('aria-disabled'); });
   }
@@ -184,5 +184,5 @@
   fetch('/api/catalog', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
     .then(response => { if (!response.ok) throw new Error('catalog'); return response.json(); })
     .then(init)
-    .catch(() => showEmpty('تعذّر تحميل الباقات حالياً. حدّث الصفحة أو تواصل معنا عبر واتساب.'));
+    .catch(() => showEmpty('تعذّر تحميل البوكسات حالياً. حدّث الصفحة أو تواصل معنا عبر واتساب.'));
 })();

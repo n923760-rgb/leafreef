@@ -37,7 +37,7 @@ from . import csrf
 from . import database
 from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -276,26 +276,32 @@ def home(product: str | None = None):
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
 
-@app.get('/subscriptions')
-def subscriptions_page():
+@app.get('/boxes')
+def boxes_page():
     url = storefront_url()
     tags = []
     if url:
-        canonical = f'{url}subscriptions'
+        canonical = f'{url}boxes'
         image = f'{url}static/assets/storefront-share.jpg'
         tags = [
             f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
             '<meta property="og:type" content="website">',
-            '<meta property="og:title" content="قفّة الأسبوع | اشتراكات ليف ريف الأسبوعية">',
-            '<meta property="og:description" content="اشترك أسبوعياً، اختر مكونات قفّتك، واحسب التوصيل حسب مدينتك.">',
+            '<meta property="og:title" content="بوكسات ليف ريف | خضار مقطّعة وجاهزة للطبخ">',
+            '<meta property="og:description" content="اكتشف بوكسات ليف ريف: اختر بوكسك ومكوناتك، واحسب التوصيل حسب مدينتك.">',
             f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
             f'<meta property="og:image" content="{escape(image, quote=True)}">',
             '<meta name="twitter:card" content="summary_large_image">',
         ]
     if not url or not ALLOW_CHECKOUT:
         tags.append('<meta name="robots" content="noindex">')
-    html = (ROOT/'static/subscriptions.html').read_text(encoding='utf-8')
+    html = (ROOT/'static/boxes.html').read_text(encoding='utf-8')
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1))
+
+
+@app.get('/subscriptions')
+def subscriptions_redirect():
+    # Preserve old links; the official section name is «بوكسات ليف ريف».
+    return RedirectResponse('/boxes', status_code=308)
 
 
 @app.get('/robots.txt')
@@ -397,8 +403,8 @@ def catalog():
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     # Public storefront copy is owner-editable; defaults retain the prior display.
     storefront = {
-        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، جاهزة للطبخ',
-        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'وفّر وقت التقطيع.',
+        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، بطزاجة يومية.',
+        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'نغسل ونجهّز خضارك بعناية، ونقطّعه طازجًا ليكون جاهزًا لمطبخك.',
         'footnote':cfg.get('storefront_footnote', '').strip() or 'الصور توضيحية · تعليمات الحفظ على العبوة',
         'promo_title':cfg.get('storefront_promo_title', '').strip(),
         'promo_text':cfg.get('storefront_promo_text', '').strip(),

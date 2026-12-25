@@ -43,7 +43,7 @@ body.subsPage{padding-bottom:20px}
 .planBtn{position:relative;text-align:start;background:#fff;border:2px solid var(--line2);border-radius:12px;padding:12px 14px;display:grid;gap:2px;min-height:44px;transition:border-color .2s,box-shadow .2s,background .2s}
 .planBtn:hover{border-color:var(--forest)}
 .planBtn[aria-pressed="true"]{border-color:var(--forest);background:var(--lemon-soft);box-shadow:4px 4px 0 var(--lemon)}
-.planBtn[aria-pressed="true"] .planBtnHead b::after{content:' · مختارة';font-size:12px;color:var(--forest);font-weight:700}
+.planBtn[aria-pressed="true"] .planBtnHead b::after{content:' · مختار';font-size:12px;color:var(--forest);font-weight:700}
 .planBtnHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .planBtnHead b{font-size:17px;color:var(--ink2)}
 .planBtnHead strong{font-size:18px;color:var(--forest);white-space:nowrap}
@@ -408,3 +408,122 @@ body.storePage.kitchen .categoryChip.active .categoryAllIcon,body.storePage.kitc
   body.storePage.kitchen .catalogShortcut,body.storePage.kitchen .crateShortcut,body.storePage.kitchen .orderingShortcut{min-height:46px;padding:0 16px;font-size:14px}
   body.storePage.kitchen .subscriptionPlanCards{gap:10px}
 }
+
+
+/* ================= Naqi alignment (new unified direction) ================= */
+body.subsPage .cHeader{background:rgba(255,255,255,.94);border-bottom:1px solid var(--line2);color:var(--forest);backdrop-filter:blur(10px)}
+body.subsPage .cHeader .cBrand img{background:transparent}
+body.subsPage .cHeader .brandWord{color:var(--forest)}
+body.subsPage .cHeader .cNav{color:#4C5D52}
+body.subsPage .cHeader .cNav a{color:#4C5D52}
+body.subsPage .cHeader .cNav a:hover,body.subsPage .cHeader .cNav a[aria-current="page"]{color:var(--forest);border-bottom-color:var(--forest)}
+body.subsPage .cHeader .cCartHeader{background:var(--forest);border-color:var(--forest);color:#fff}
+body.subsPage .planBtn[aria-pressed="true"]{background:#fff;border-color:var(--forest);box-shadow:inset 0 0 0 1px var(--forest)}
+body.subsPage .pickStatus,body.subsPage .planChip{background:var(--soft);border-color:var(--line2)}
+body.subsPage .subsIntro h1{font-size:clamp(38px,5vw,64px)}
+body.subsPage .siteFooter{background:var(--forest)}
+
+body.storePage.kitchen #storeAnnouncement{background:var(--soft);color:#415247}
+body.storePage.kitchen .announcementMessage{color:#415247}
+body.storePage.kitchen #announcementPause{color:#415247}
+body.storePage.kitchen .announcementCode{color:var(--forest);background:#fff}
+body.storePage.kitchen .cHeader{background:rgba(255,255,255,.94);color:var(--forest);border-bottom:1px solid var(--line2);backdrop-filter:blur(10px);min-height:72px;padding:9px max(22px,calc((100vw - 1180px) / 2))}
+body.storePage.kitchen .cHeader .cBrand img{background:transparent;border-radius:6px;width:60px;height:40px}
+body.storePage.kitchen .cHeader .brandWord{color:var(--forest);font-size:19px}
+body.storePage.kitchen .cHeader .cNav{gap:24px;margin-inline-start:14px}
+body.storePage.kitchen .cHeader .cNav a{color:#4C5D52;border-bottom:2px solid transparent}
+body.storePage.kitchen .cHeader .cNav a:hover{color:var(--forest);border-bottom-color:var(--forest)}
+body.storePage.kitchen .cHeader .kitchenHeaderSearch{margin-inline-start:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--forest)}
+body.storePage.kitchen .cHeader .cCart{background:transparent;color:var(--forest);padding:0 4px;gap:7px}
+body.storePage.kitchen .cHeader .cCart span{background:var(--forest);color:#fff}
+body.storePage.kitchen .cHero{grid-template-columns:1.06fr .94fr;gap:52px;max-width:1200px;padding:50px 22px 36px}
+body.storePage.kitchen .cHero h1{font-size:clamp(44px,5.4vw,72px);line-height:1.08;letter-spacing:-.4px;color:var(--forest);max-width:12ch}
+body.storePage.kitchen .cHero h1 em{color:var(--forest)}
+body.storePage.kitchen .cHero .landingSubtitle{font-size:17px;line-height:1.85;color:var(--muted2);max-width:38ch;margin:18px 0 24px}
+body.storePage.kitchen .landingTagline{font-size:13px;color:var(--muted2)}
+body.storePage.kitchen .storeQuickLinks{gap:14px;margin-top:18px}
+body.storePage.kitchen .catalogShortcut,body.storePage.kitchen .crateShortcut{min-height:52px;padding:0 26px;border-radius:99px;font-size:15px;font-weight:700;border:2px solid var(--forest)}
+body.storePage.kitchen .catalogShortcut{background:var(--forest);color:#fff;border-color:var(--forest)}
+body.storePage.kitchen .catalogShortcut:hover{background:var(--forest-2)}
+body.storePage.kitchen .crateShortcut{background:transparent;color:var(--forest)}
+body.storePage.kitchen .crateShortcut:hover{background:var(--soft)}
+body.storePage.kitchen .orderingShortcut{display:none}
+body.storePage.kitchen .cHeroVisual{min-height:420px;background:var(--soft);border:0;border-radius:28px;box-shadow:none;overflow:hidden}
+body.storePage.kitchen .cHeroVisual:before{content:'';position:absolute;width:64%;aspect-ratio:1;border-radius:50%;background:#E3ECE1;top:50%;left:50%;transform:translate(-50%,-50%)}
+body.storePage.kitchen .cHeroVisual #landingMedia{position:relative;inset:auto;z-index:1;width:min(80%,340px);aspect-ratio:1;border-radius:50%;background:#fff;border:1px solid #DCE7DC;box-shadow:none;overflow:hidden}
+body.storePage.kitchen .cHeroVisual #landingMedia img{width:92%;height:92%;object-fit:contain;mix-blend-mode:multiply;border-radius:0}
+body.storePage.kitchen .cHeroNote{z-index:2;position:absolute;bottom:18px;inset-inline-end:18px;background:#fff;border:1px solid #DCE7DC;border-radius:14px;padding:9px 14px;box-shadow:none;transform:none}
+body.storePage.kitchen .cSteps{max-width:1200px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);background:#fff;padding:24px 22px}
+body.storePage.kitchen .cSteps li{border-top:2px solid var(--forest)}
+body.storePage.kitchen .cSteps li span{background:var(--soft);color:var(--forest)}
+body.storePage.kitchen .simpleTools{position:static;max-width:1200px;padding:0 22px;margin:22px auto 0}
+body.storePage.kitchen .searchBox{background:#F6F8F5;border:1px solid var(--line2);border-radius:16px;height:52px}
+body.storePage.kitchen .topCategories .categoryChip,body.storePage.kitchen .categoryChip{border-radius:99px;border:1px solid var(--line2);background:#fff;min-height:44px;padding:6px 14px 6px 8px;font-size:13px}
+body.storePage.kitchen .topCategories .categoryChip.active,body.storePage.kitchen .categoryChip.active{background:var(--forest);border-color:var(--forest);color:#fff;background-image:none}
+body.storePage.kitchen .simpleResults,body.storePage.kitchen .catalogRefinements,body.storePage.kitchen #featuredSection,body.storePage.kitchen .preparationJourney,body.storePage.kitchen .storeFooter{max-width:1200px;padding-inline:22px}
+body.storePage.kitchen .catalogRefinements{background:var(--soft);border:0;border-radius:16px;padding:12px 14px}
+body.storePage.kitchen .productsGrid{max-width:1200px;padding-inline:22px;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+body.storePage.kitchen .product{border:0;background:transparent;border-radius:0;padding:0;gap:7px;box-shadow:none}
+body.storePage.kitchen .product:hover{border-color:transparent;transform:none;box-shadow:none}
+body.storePage.kitchen .pImage{height:auto;aspect-ratio:1;background:#F6F8F5;border:0;border-radius:22px;padding:12px;margin:0}
+body.storePage.kitchen .pImage img{width:88%;height:88%;object-fit:contain;mix-blend-mode:multiply}
+body.storePage.kitchen .productBody{gap:5px;padding:0}
+body.storePage.kitchen .productName,body.storePage.kitchen .productBody h3{font-size:16px;line-height:1.35}
+body.storePage.kitchen .weightLabel{font-size:13px;color:var(--muted2)}
+body.storePage.kitchen .price{font-size:17px;color:var(--forest);font-weight:700}
+body.storePage.kitchen .addBtn,body.storePage.kitchen .customerProduct .addBtn{min-height:44px;padding:0 15px;border-radius:99px;background:var(--forest);color:#fff;font-size:13px;font-weight:700;border:0}
+body.storePage.kitchen .addBtn:hover{background:var(--forest-2)}
+body.storePage.kitchen .subscriptionOffers:not([hidden]){background:var(--soft);border:0;border-radius:28px;padding:30px;max-width:1200px}
+body.storePage.kitchen .subscriptionPlanCards{gap:18px}
+body.storePage.kitchen .subscriptionPlan{background:#fff;border:1px solid #DCE7DC;border-radius:22px;padding:20px;gap:7px}
+body.storePage.kitchen .subscriptionPlan h3{font-size:18px;color:var(--forest)}
+body.storePage.kitchen .subsSectionCta{border-radius:99px;min-height:48px;padding:0 24px;background:var(--forest);color:#fff;font-size:14px}
+body.storePage.kitchen .subsSectionCta:hover{background:var(--forest-2)}
+body.storePage.kitchen .preparationJourney{background:var(--soft);border:0;border-radius:24px;padding:26px 24px;margin-top:36px}
+body.storePage.kitchen .journeyTiles li{border:0;background:#fff;border-radius:16px}
+body.storePage.kitchen .floatingContact{border-radius:99px;background:var(--forest);box-shadow:0 10px 24px rgba(0,0,0,.18)}
+body.storePage.kitchen .mobileBar{border-radius:99px}
+
+@media(max-width:920px){
+  body.storePage.kitchen .cHeader{background:rgba(255,255,255,.96);min-height:64px;padding:8px 16px;gap:8px}
+  body.storePage.kitchen .cHeader .cBrand img{width:54px;height:36px}
+  body.storePage.kitchen .cHeader .brandWord{font-size:18px}
+  body.storePage.kitchen .cHeader .kitchenHeaderSearch{display:grid;width:44px;height:44px}
+  body.storePage.kitchen .cHeader .cCart{padding:0 2px}
+  body.storePage.kitchen .cHero{grid-template-columns:1fr;gap:22px;max-width:100%;padding:26px 18px 30px}
+  body.storePage.kitchen .cHero h1{font-size:clamp(38px,10.5vw,50px);max-width:13ch}
+  body.storePage.kitchen .cHero .landingSubtitle{font-size:15px;margin:12px 0 20px}
+  body.storePage.kitchen .storeQuickLinks{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:100%}
+  body.storePage.kitchen .catalogShortcut,body.storePage.kitchen .crateShortcut{width:100%;min-height:50px;padding:0 16px;font-size:14px}
+  body.storePage.kitchen .cHeroVisual{min-height:260px;border-radius:24px}
+  body.storePage.kitchen .cHeroVisual:before{width:72%}
+  body.storePage.kitchen .cHeroVisual #landingMedia{width:min(64%,220px)}
+  body.storePage.kitchen .cHeroNote{bottom:12px;inset-inline-end:12px}
+  body.storePage.kitchen .cSteps{padding:20px 18px}
+  body.storePage.kitchen .simpleTools,body.storePage.kitchen .simpleResults,body.storePage.kitchen .catalogRefinements,body.storePage.kitchen .catalogDelivery,body.storePage.kitchen #featuredSection,body.storePage.kitchen .preparationJourney,body.storePage.kitchen .storeFooter,body.storePage.kitchen .subscriptionOffers:not([hidden]){padding-inline:18px}
+  body.storePage.kitchen .productsGrid{padding-inline:18px;gap:16px}
+  body.storePage.kitchen .pImage{border-radius:18px;padding:9px}
+  body.storePage.kitchen .productName,body.storePage.kitchen .productBody h3{font-size:14px}
+  body.storePage.kitchen .weightLabel{font-size:12px}
+  body.storePage.kitchen .price{font-size:15px}
+  body.storePage.kitchen .addBtn{padding:0 11px;font-size:12px}
+  body.storePage.kitchen .subscriptionOffers:not([hidden]){margin:18px 16px;padding:20px 16px;border-radius:24px}
+}
+
+/* Boxes page Naqi surfaces */
+body.subsPage .crateMini{box-shadow:none;border:1px solid #DCE7DC;border-radius:24px;background:var(--soft)}
+body.subsPage .miniSlot.filled{background:#fff;border-color:var(--forest)}
+body.subsPage .crateMiniHead span{background:#fff;color:var(--forest);border:1px solid #DCE7DC}
+body.subsPage .builder{border:1px solid #DCE7DC;border-radius:24px;box-shadow:none;margin-top:12px}
+body.subsPage .builderHead{border-bottom:1px solid #DCE7DC;background:#fff;padding:22px}
+body.subsPage .builderPlans{border-inline-end:1px solid #DCE7DC;background:var(--soft)}
+body.subsPage .planBtn{border:1px solid #DCE7DC;border-radius:16px;box-shadow:none}
+body.subsPage .planBtn[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--forest);background:#fff}
+body.subsPage .planChip,body.subsPage .pickStatus{background:#EDF3ED;border:0;border-radius:12px}
+body.subsPage .choiceCard{background:#F6F8F5;border:1px solid #E0E8E0;border-radius:14px}
+body.subsPage .choiceCard.isSelected{background:#EDF3ED;border-color:var(--forest)}
+body.subsPage .contentsBox{border:1px solid #E0E8E0;border-radius:16px}
+body.subsPage .estimate{background:#F6F8F5;border:1px solid #E0E8E0;border-radius:14px}
+body.subsPage .btnPrimary,body.subsPage .btnGhost{border-radius:99px;min-height:50px}
+body.subsPage .subsIntroBadges span{background:#F6F8F5}
+body.subsPage .subsInfo{border:1px solid #E0E8E0;border-radius:18px}

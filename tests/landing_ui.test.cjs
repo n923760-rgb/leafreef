@@ -156,13 +156,13 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.equal(link.rel,'noopener noreferrer');
  assert.match(estimateNote.textContent,/يحتاجان إلى تأكيد/);
  assert.equal(breakdown.hidden,true);
- assert.match(note.textContent,/لا ينشئ اشتراكًا ولا يتطلب الدفع/);
+ assert.match(note.textContent,/لا ينشئ التزامًا ولا يتطلب الدفع/);
  assert.doesNotMatch(decodeURIComponent(link.href),/الإجمالي التقديري للفترة:/);
  for(const [plans,label] of [
-   [[plan],'اشتراكات أسبوعية'],
-   [[{...plan,cadence:'monthly'}],'اشتراكات شهرية'],
-   [[plan,{...plan,id:'monthly',cadence:'monthly'}],'اشتراكات أسبوعية أو شهرية'],
-   [[plan,{...plan,id:'monthly',cadence:'monthly',city_ids:['khamis']}],'اشتراكات أسبوعية'],
+   [[plan],'بوكسات أسبوعية'],
+   [[{...plan,cadence:'monthly'}],'بوكسات شهرية'],
+   [[plan,{...plan,id:'monthly',cadence:'monthly'}],'بوكسات أسبوعية أو شهرية'],
+   [[plan,{...plan,id:'monthly',cadence:'monthly',city_ids:['khamis']}],'بوكسات أسبوعية'],
  ]){
    render({...active,subscription_offers:{...offers,banner_enabled:true,plans}});
    assert.equal(banner.hidden,false);
