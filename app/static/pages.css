@@ -1,5 +1,6 @@
 /* Store pages — Naqi (Simply Fresh) */
 body.pagesPage .pageMain{max-width:1120px;margin:0 auto;padding:46px 22px 64px;min-height:60vh}
+body.pagesPage .cHeader{padding-inline:max(22px,calc((100vw - 1120px) / 2))}
 body.pagesPage .pageState{padding:56px 20px;text-align:center;color:var(--muted2);font-size:15px}
 body.pagesPage .pageSection,body.pagesPage .pageHero{text-align:start}
 body.pagesPage .pageArticle{display:grid;gap:28px;text-align:start}

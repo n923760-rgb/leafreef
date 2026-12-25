@@ -314,21 +314,20 @@ def category_page(category_id: str):
         raise HTTPException(404, 'القسم غير متاح')
     url = storefront_url()
     category = None
-    if url and ALLOW_CHECKOUT:
-        try:
-            with db() as conn:
-                row = conn.execute('SELECT id,name,description FROM categories WHERE id=?', (category_id,)).fetchone()
-                if row and category_id not in archived_category_ids(conn):
-                    category = dict(row)
-        except (sqlite3.Error, RuntimeError):
-            category = None
+    try:
+        with db() as conn:
+            row = conn.execute('SELECT id,name,description FROM categories WHERE id=?', (category_id,)).fetchone()
+            if row and category_id not in archived_category_ids(conn):
+                category = dict(row)
+    except (sqlite3.Error, RuntimeError):
+        category = None
     if category is None:
         raise HTTPException(404, 'القسم غير متاح')
-    canonical = f'{url}category/{category_id}'
+    canonical = f'{url}category/{category_id}' if url else None
     title = f"{category['name']} | ليف ريف"
     description = ' '.join((category['description'] or '').split()) or f"تسوّق {category['name']} من ليف ريف."
     tags = []
-    if url:
+    if canonical:
         image = f'{url}static/assets/storefront-share.jpg'
         tags = [f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
                 '<meta property="og:type" content="website">',
@@ -337,9 +336,13 @@ def category_page(category_id: str):
                 f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
                 f'<meta property="og:image" content="{escape(image, quote=True)}">',
                 '<meta name="twitter:card" content="summary_large_image">']
-    if not url or not ALLOW_CHECKOUT:
+    if not canonical or not ALLOW_CHECKOUT:
         tags.append('<meta name="robots" content="noindex">')
-    return _storefront_catalog_page(title, description, canonical, '\n'.join(tags))
+    html = (ROOT/'static/category.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<meta name="description" content="[^"]*">',
+                  f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1))
 
 
 @app.get('/boxes')

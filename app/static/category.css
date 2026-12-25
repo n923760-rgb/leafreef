@@ -1,0 +1,41 @@
+/* Standalone category page */
+body.categoryPage .categoryBreadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted2);margin-bottom:18px}
+body.categoryPage .categoryBreadcrumb[hidden]{display:none}
+body.categoryPage .categoryBreadcrumb a{color:var(--forest);text-decoration:none;font-weight:700}
+body.categoryPage .categoryBreadcrumb b{color:var(--ink);font-weight:700}
+body.categoryPage #categoryContent{display:grid;gap:22px}
+body.categoryPage #categoryContent[hidden]{display:none}
+body.categoryPage .categoryHero{max-width:none}
+body.categoryPage .categoryHeroMeta span{display:inline-block;font-size:13px;font-weight:700;color:var(--forest);background:#fff;border:1px solid var(--line2);border-radius:99px;padding:5px 12px}
+body.categoryPage .categoryChips{display:flex;flex-wrap:wrap;gap:8px}
+body.categoryPage .categoryChipLink{font-size:13px;font-weight:700;color:#4C5D52;background:#fff;border:1px solid var(--line2);border-radius:99px;padding:8px 14px;text-decoration:none;min-height:38px;display:inline-flex;align-items:center}
+body.categoryPage .categoryChipLink.active{background:var(--forest);border-color:var(--forest);color:#fff}
+body.categoryPage .categoryToolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:var(--soft);border-radius:18px;padding:14px 16px}
+body.categoryPage .categorySearchBox{display:grid;gap:5px;flex:1;min-width:220px;font-size:12px;font-weight:700;color:#35433A}
+body.categoryPage .categorySearchBox input{min-height:46px;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:0 14px;font:inherit;font-size:14px;color:var(--ink)}
+body.categoryPage .categorySortBox{display:grid;gap:5px;font-size:12px;font-weight:700;color:#35433A}
+body.categoryPage .categorySortBox select{min-height:46px;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:0 12px;font:inherit;font-size:14px;color:var(--ink)}
+body.categoryPage .categoryStatus{font-size:14px;color:var(--muted2);margin:0}
+body.categoryPage .categoryGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+body.categoryPage .categoryCard{background:#fff;border:1px solid var(--line2);border-radius:20px;padding:12px;display:grid;gap:10px;align-content:start}
+body.categoryPage .categoryCardMedia{display:grid;place-items:center;aspect-ratio:1/1;background:#F6F8F5;border-radius:14px;overflow:hidden;text-decoration:none}
+body.categoryPage .categoryCardMedia img{width:88%;height:88%;object-fit:contain;mix-blend-mode:multiply}
+body.categoryPage .categoryCardEmoji{font-size:64px;line-height:1}
+body.categoryPage .categoryCardBody{display:grid;gap:8px}
+body.categoryPage .categoryCard h3{font-size:16px;line-height:1.4;color:var(--ink);margin:0}
+body.categoryPage .categoryCardMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+body.categoryPage .categoryCardMeta b{font-size:15px;color:var(--forest)}
+body.categoryPage .categoryCardLink{font-size:12px;font-weight:700;color:var(--forest);text-decoration:none;border:1px solid var(--forest);border-radius:99px;padding:7px 12px}
+body.categoryPage .categoryCardLink:hover{background:var(--soft)}
+@media(max-width:1020px){
+  body.categoryPage .categoryGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  body.categoryPage .categoryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  body.categoryPage .categoryCard{padding:10px;border-radius:18px}
+  body.categoryPage .categoryCard h3{font-size:14px}
+  body.categoryPage .categoryCardMeta b{font-size:13px}
+  body.categoryPage .categoryCardLink{font-size:11px;padding:6px 10px}
+  body.categoryPage .categoryHero{padding:24px 20px}
+  body.categoryPage .categoryToolbar{padding:12px}
+}
