@@ -1,0 +1,39 @@
+import pytest
+
+from app import main
+from test_checkout import client
+
+PAGES = {
+    '/about': 'من نحن | ليف ريف',
+    '/how-we-prepare': 'كيف نجهّز طلبك | ليف ريف',
+    '/delivery': 'التوصيل والمدن | ليف ريف',
+    '/contact': 'التواصل والدعم | ليف ريف',
+    '/policies': 'سياسات المتجر | ليف ريف',
+}
+
+
+@pytest.mark.parametrize('path,title', PAGES.items())
+def test_store_pages_have_metadata_and_assets(client, monkeypatch, path, title):
+    origin = 'https://leafreef.shop'
+    monkeypatch.setattr(main, 'PUBLIC_URL', origin)
+    monkeypatch.setattr(main, 'ALLOW_CHECKOUT', True)
+    response = client.get(path, headers={'Host': 'untrusted.example'})
+    assert response.status_code == 200
+    assert f'<title>{title}</title>' in response.text
+    assert f'<link rel="canonical" href="{origin}{path}">' in response.text
+    assert '/static/pages.css' in response.text
+    assert '/static/pages.js' in response.text
+    assert 'noindex' not in response.text
+    assert 'untrusted.example' not in response.text
+
+
+def test_store_pages_are_noindex_in_preview(client, monkeypatch):
+    monkeypatch.setattr(main, 'PUBLIC_URL', '')
+    monkeypatch.setattr(main, 'ALLOW_CHECKOUT', False)
+    response = client.get('/about')
+    assert response.status_code == 200
+    assert '<meta name="robots" content="noindex">' in response.text
+
+
+def test_unknown_store_page_is_not_found(client):
+    assert client.get('/pages/unknown').status_code == 404

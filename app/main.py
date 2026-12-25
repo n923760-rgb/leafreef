@@ -1931,3 +1931,63 @@ def whatsapp_notification_status(_: bool=Depends(auth)):
         return {'enabled':notifications.enabled(),'configured':configured,'items':notifications.summary(conn)}
 
 
+
+
+STORE_PAGES = {
+    'about': ('من نحن | ليف ريف', 'تعرّف على ليف ريف: خضار تُختار وتُغسل وتُقطّع بعناية لتصل طازجة إلى مطبخك في أبها وخميس مشيط.'),
+    'how-we-prepare': ('كيف نجهّز طلبك | ليف ريف', 'اكتشف كيف نختار الخضار ونغسلها ونقطّعها ونجهّز الطلب بعناية قبل أن يصل إلى مطبخك.'),
+    'delivery': ('التوصيل والمدن | ليف ريف', 'مدن التوصيل ورسومه وسياسة التجهيز والتوصيل في ليف ريف.'),
+    'contact': ('التواصل والدعم | ليف ريف', 'تواصل مع ليف ريف عبر واتساب أو قنوات التواصل الاجتماعية للاستفسار عن الطلبات والبوكسات.'),
+    'policies': ('سياسات المتجر | ليف ريف', 'سياسات التجهيز والتوصيل والملاحظات على الطلب والاسترجاع والأسعار والدفع في ليف ريف.'),
+}
+
+
+def store_page_response(slug: str):
+    title, description = STORE_PAGES[slug]
+    url = storefront_url()
+    tags = []
+    if url:
+        canonical = f'{url}{slug}'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            f'<meta property="og:title" content="{escape(title, quote=True)}">',
+            f'<meta property="og:description" content="{escape(description, quote=True)}">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/page.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<meta name="description" content="[^"]*">',
+                  f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
+    return HTMLResponse(html)
+
+
+@app.get('/about')
+def store_about_page():
+    return store_page_response('about')
+
+
+@app.get('/how-we-prepare')
+def store_prepare_page():
+    return store_page_response('how-we-prepare')
+
+
+@app.get('/delivery')
+def store_delivery_page():
+    return store_page_response('delivery')
+
+
+@app.get('/contact')
+def store_contact_page():
+    return store_page_response('contact')
+
+
+@app.get('/policies')
+def store_policies_page():
+    return store_page_response('policies')
