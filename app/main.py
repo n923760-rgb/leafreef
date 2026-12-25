@@ -276,6 +276,69 @@ def home(product: str | None = None):
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
 
+def _storefront_catalog_page(title: str, description: str, canonical_path: str, metadata: str):
+    html = (ROOT/'static/index.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = html.replace('<!-- storefront-public-metadata -->', metadata, 1)
+    return HTMLResponse(html)
+
+
+@app.get('/product/{product_id}')
+def product_detail_page(product_id: str):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{3,40}', product_id):
+        raise HTTPException(404, 'المنتج غير متاح')
+    url = storefront_url()
+    product = None
+    if url and ALLOW_CHECKOUT:
+        try:
+            with db() as conn:
+                product = storefront_share.published_product(conn, product_id, archived_category_ids(conn))
+        except (sqlite3.Error, RuntimeError):
+            product = None
+    if product is None:
+        raise HTTPException(404, 'المنتج غير متاح')
+    canonical = f'{url}product/{product_id}'
+    metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=product, canonical_url=canonical)
+    name = ' '.join(product['name'].split())
+    title = f'{name} | ليف ريف'
+    description = ' '.join((product['description'] or '').split()) or storefront_share.DEFAULT_DESCRIPTION
+    return _storefront_catalog_page(title, description, canonical, metadata)
+
+
+@app.get('/category/{category_id}')
+def category_page(category_id: str):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', category_id):
+        raise HTTPException(404, 'القسم غير متاح')
+    url = storefront_url()
+    category = None
+    if url and ALLOW_CHECKOUT:
+        try:
+            with db() as conn:
+                row = conn.execute('SELECT id,name,description FROM categories WHERE id=?', (category_id,)).fetchone()
+                if row and category_id not in archived_category_ids(conn):
+                    category = dict(row)
+        except (sqlite3.Error, RuntimeError):
+            category = None
+    if category is None:
+        raise HTTPException(404, 'القسم غير متاح')
+    canonical = f'{url}category/{category_id}'
+    title = f"{category['name']} | ليف ريف"
+    description = ' '.join((category['description'] or '').split()) or f"تسوّق {category['name']} من ليف ريف."
+    tags = []
+    if url:
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+                '<meta property="og:type" content="website">',
+                f'<meta property="og:title" content="{escape(title, quote=True)}">',
+                f'<meta property="og:description" content="{escape(description, quote=True)}">',
+                f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+                f'<meta property="og:image" content="{escape(image, quote=True)}">',
+                '<meta name="twitter:card" content="summary_large_image">']
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    return _storefront_catalog_page(title, description, canonical, '\n'.join(tags))
+
+
 @app.get('/boxes')
 def boxes_page():
     url = storefront_url()
@@ -356,10 +419,37 @@ def sitemap():
     url = storefront_url()
     if not url or not ALLOW_CHECKOUT:
         raise HTTPException(404)
+    paths = ['', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    try:
+        with db() as conn:
+            archived = archived_category_ids(conn)
+            rows = conn.execute(
+                "SELECT DISTINCT c.id, c.sort FROM categories c JOIN products p ON p.cat=c.id "
+                "WHERE p.enabled=1 AND p.archived=0 ORDER BY c.sort").fetchall()
+            for row in rows:
+                if row['id'] not in archived:
+                    paths.append(f"category/{row['id']}")
+            rows = conn.execute(
+                "SELECT p.id FROM products p JOIN categories c ON c.id=p.cat "
+                "WHERE p.enabled=1 AND p.archived=0").fetchall()
+            for row in rows:
+                paths.append(f"product/{row['id']}")
+            try:
+                offers = subscriptions.read(conn)['offers']
+                if offers.get('enabled'):
+                    for plan in offers.get('plans', []):
+                        if plan.get('enabled'):
+                            paths.append(f"boxes/{plan['id']}")
+            except (ValueError, ValidationError, TypeError):
+                pass
+    except (sqlite3.Error, RuntimeError):
+        paths = ['', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    seen = list(dict.fromkeys(paths))
+    entries = ''.join(f'<url><loc>{escape(url + path, quote=True)}</loc></url>' for path in seen)
     return Response(
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f'<url><loc>{escape(url)}</loc></url></urlset>',
+        f'{entries}</urlset>',
         media_type='application/xml',
     )
 

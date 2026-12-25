@@ -36,7 +36,9 @@ function selectedCat(){return app.catalog.categories.find(c=>c.id===app.category
 function openSharedProduct(){
   if(typeof location==='undefined'||!location.href)return;
   try{
-    const id=new URL(location.href).searchParams.get('product');
+    let id=new URL(location.href).searchParams.get('product');
+    const match=String(location.pathname||'').match(/^\/product\/([A-Za-z0-9_-]{3,40})\/?$/);
+    if(match)id=match[1];
     if(id&&app.catalog.products.some(p=>p.id===id)){app.selection=null;showProduct(id);}
   }catch{}
 }
@@ -537,7 +539,9 @@ async function init(retrying = false) {
     app.catalog = catalog;
     if (typeof renderLanding === 'function') renderLanding(catalog);
     const currentPage = typeof location !== 'undefined' && location.href ? new URL(location.href) : null;
-    const bannerCategory = currentPage?.searchParams.get('category');
+    const pathName = typeof location !== 'undefined' && location.pathname ? String(location.pathname) : '';
+    const pathCategory = pathName.match(/^\/category\/([A-Za-z0-9_-]{1,40})\/?$/);
+    const bannerCategory = currentPage?.searchParams.get('category') || (pathCategory ? pathCategory[1] : null);
     if (bannerCategory) app.category = bannerCategory;
     if (typeof renderBanners === 'function') {
       const populated = new Set(catalog.products.map(product => product.cat));
