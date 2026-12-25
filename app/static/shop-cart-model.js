@@ -6,7 +6,17 @@ function toProduct(id){return app.catalog?.products.find(p=>p.id===decodeKey(id)
 function opts(p){return {stock:null,variants:[],modifiers:[],...(p.options||{})};}
 function hasOptions(p){const o=opts(p);return availablePackages(p).length>1||o.modifiers.some(m=>m.enabled);}
 function firstAvailablePackage(p){return availablePackages(p).find(v=>v.stock!==0)||null;}
+function boxPlan(key){
+  if(typeof key!=='string'||!key.startsWith('box-')||key.includes('|'))return null;
+  const plans=app.catalog?.subscription_offers?.plans;
+  if(!Array.isArray(plans))return null;
+  const plan=plans.find(item=>'box-'+item.id===key&&item.cart_enabled);
+  return plan||null;
+}
 function resolveChoice(key){
+  const box=boxPlan(key);
+  if(box)return {name:box.name,id:key,product_id:key,variant_id:'default',modifier_ids:[],weight:1,unit:'بوكس',stock:null,
+    price_halalas:box.price_halalas,choice_label:box.badge||'بوكس يومي',is_box:true};
   const {pid,vid,mid}=decodeKey(key),p=toProduct(pid);if(!p||!p.enabled)return null;
   const o=opts(p),v=availablePackages(p).find(v=>v.id===vid);
   const m=mid?o.modifiers.find(m=>m.id===mid&&m.enabled):null;

@@ -570,6 +570,12 @@ async function init(retrying = false) {
     setupForm();
     cartUI();
     renderCatalogDelivery();
+    let openCartFromQuery = false;
+    try { openCartFromQuery = new URL(location.href).searchParams.get('cart') === '1'; } catch {}
+    if (openCartFromQuery) {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
+      showCart();
+    }
 
     const restoreFocus = shouldRestoreFocus();
     setCatalogLoadState('ready');

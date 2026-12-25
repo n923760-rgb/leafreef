@@ -103,6 +103,29 @@ def read(conn):
     return {'revision': doc['revision'], 'offers': offers.model_dump()}
 
 
+def box_line_plan_id(line_id):
+    """Return the plan id encoded in a cart line id (box-<plan_id>), or None."""
+    if isinstance(line_id, str) and line_id.startswith('box-') and '|' not in line_id:
+        return line_id[4:]
+    return None
+
+
+def cart_box(conn, plan_id):
+    """Return a daily box plan that is explicitly eligible for normal cart checkout."""
+    try:
+        offers = read(conn)['offers']
+    except (ValueError, ValidationError, TypeError):
+        return None
+    if not offers['enabled']:
+        return None
+    plan = next((item for item in offers['plans'] if item['id'] == plan_id), None)
+    if not plan or not plan['enabled'] or plan['cadence'] != 'daily' or plan['deliveries'] != 1:
+        return None
+    if plan.get('purchase_type', 'one_time') != 'one_time' or plan.get('selection'):
+        return None
+    return plan
+
+
 def choices(products):
     result = []
     for product in products:
@@ -200,6 +223,9 @@ def public(conn, products, cities):
             visible.pop('badge', None)
         if not visible.get('image'):
             visible.pop('image', None)
+        if (plan['cadence'] == 'daily' and plan['deliveries'] == 1
+                and plan.get('purchase_type', 'one_time') == 'one_time' and not plan.get('selection')):
+            visible['cart_enabled'] = True
         if contents:
             visible['contents'] = contents
         if selection:

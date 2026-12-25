@@ -607,6 +607,34 @@ def reject_duplicate_cart_lines(items):
         raise HTTPException(400, 'يوجد منتج مكرر في السلة')
 
 
+def box_available_in_zone(conn, zone, plan):
+    city_ids = plan.get('city_ids') or []
+    if not city_ids:
+        return True
+    plan = {**plan, 'city_ids': city_ids}
+    city_id = zone['id']
+    if zone['district']:
+        row = conn.execute("SELECT id FROM zones WHERE city=? AND district='' AND enabled=1", (zone['city'],)).fetchone()
+        city_id = row['id'] if row else None
+    return bool(city_id and city_id in plan['city_ids'])
+
+
+def resolve_cart_box(conn, line, zone):
+    plan = subscriptions.cart_box(conn, subscriptions.box_line_plan_id(line.id))
+    if plan is None:
+        raise HTTPException(409, 'هذا البوكس غير متاح للطلب عبر السلة حالياً')
+    if line.variant_id != 'default' or line.modifier_ids:
+        raise HTTPException(400, 'خيارات البوكس غير صالحة')
+    if line.quantity > 5:
+        raise HTTPException(400, 'الحد الأقصى ٥ بوكسات من النوع نفسه')
+    if not box_available_in_zone(conn, zone, plan):
+        raise HTTPException(409, 'هذا البوكس غير متاح في مدينة التوصيل المختارة')
+    unit = plan['price_halalas']
+    if line.expected_unit_halalas is not None and line.expected_unit_halalas != unit:
+        raise HTTPException(409, {'code': 'price_changed', 'message': 'تغير سعر البوكس؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
+    return plan, unit
+
+
 @app.post('/api/checkout/quote')
 def checkout_quote(request: Request, payload: CartQuote):
     throttle(request)
@@ -615,9 +643,14 @@ def checkout_quote(request: Request, payload: CartQuote):
         cfg=config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
         zone=checkout_rules.delivery_zone(conn, payload.zone_id)
-        archived=archived_category_ids(conn);subtotal=0;demand={}
+        archived=archived_category_ids(conn);subtotal=0;demand={};free_delivery=False
         products={}
         for line in payload.items:
+            if subscriptions.box_line_plan_id(line.id):
+                plan,unit=resolve_cart_box(conn,line,zone)
+                subtotal+=unit*line.quantity
+                if plan.get('delivery_included'): free_delivery=True
+                continue
             # The quote is read-only; reuse a validated row across preparation choices.
             if line.id not in products:
                 products[line.id]=checkout_rules.purchasable_product(conn, line.id, archived)
@@ -627,7 +660,7 @@ def checkout_quote(request: Request, payload: CartQuote):
             if variant['stock'] is not None and demand[key] > variant['stock']:
                 raise product_options.availability_changed('الكمية المطلوبة غير متوفرة للعبوة المختارة')
             subtotal+=price*line.quantity
-        values=checkout_rules.priced_amounts(conn, payload.coupon_code, subtotal, zone, cfg)
+        values=checkout_rules.priced_amounts(conn, payload.coupon_code, subtotal, zone, cfg, shipping_halalas=0 if free_delivery else None)
         # Do not expose internal coupon IDs or the private coupon document.
         if values['coupon']:values['coupon'].pop('id')
         return values
@@ -699,11 +732,20 @@ async def checkout(request: Request, order: Checkout):
         destination=transfer_accounts.select(conn,cfg,order.transfer_account_id,accounts=accounts) if order.method=='bank' else {}
         lines=[]
         archived_categories=archived_category_ids(conn)
+        free_delivery=False
         for line in order.items:
+            if subscriptions.box_line_plan_id(line.id):
+                plan,unit=resolve_cart_box(conn,line,z)
+                lines.append({'id':line.id,'name':plan['name'],'weight':1,'unit':'بوكس',
+                              'variant_id':'default','variant_name':'بوكس يومي','base_halalas':unit,
+                              'modifiers':[],'quantity':line.quantity,'unit_halalas':unit,
+                              'line_halalas':unit*line.quantity,'stock_tracked':False,'is_box':True})
+                if plan.get('delivery_included'): free_delivery=True
+                continue
             p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
-        amounts = checkout_rules.priced_amounts(conn, order.coupon_code, subtotal, z, cfg)
+        amounts = checkout_rules.priced_amounts(conn, order.coupon_code, subtotal, z, cfg, shipping_halalas=0 if free_delivery else None)
         total = amounts['total']
         if order.expected_total_halalas is not None and order.expected_total_halalas != total:
             raise HTTPException(409, {'code':'quote_changed','message':'تغير إجمالي الطلب؛ أعد تطبيق الكود وراجع المبلغ قبل الإرسال'})

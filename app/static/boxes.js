@@ -5,6 +5,7 @@
   const money = halalas => arDigits((Number(halalas) / 100).toFixed(2)) + ' ر.س';
   const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
   const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
+  const cartEligible = plan => Boolean(plan && plan.cart_enabled && plan.cadence === 'daily' && !plan.selection);
   const cadenceAdverb = c => c === 'daily' ? 'يومياً' : c === 'weekly' ? 'أسبوعياً' : 'شهرياً';
   const cadenceUnit = c => c === 'daily' ? ' / يوم' : c === 'weekly' ? ' / أسبوع' : ' / شهر';
   const itemLabel = item => arDigits([item.name, item.variant_name, `${item.weight} ${item.unit} × ${item.quantity}`, ...(Array.isArray(item.modifiers) ? item.modifiers : [])].filter(Boolean).join(' · '));
@@ -160,6 +161,8 @@
     const plans = catalog.subscription_offers.plans;
     current = plans.find(plan => plan.id === id) || plans[0];
     document.querySelectorAll('.planBtn').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.plan === current.id)));
+    const cartBtn = $('addBoxToCart');
+    if (cartBtn) { cartBtn.hidden = !cartEligible(current); cartBtn.dataset.plan = current.id; cartBtn.textContent = 'أضف إلى السلة'; }
     renderContents(current); renderCities(current); renderChoices(current); refreshChoices(current); refresh(current);
   }
 
@@ -192,6 +195,21 @@
     [$('inquiryLink'), $('inquiryLinkSticky')].forEach(item => item.addEventListener('click', event => {
       if (item.getAttribute('aria-disabled') === 'true') event.preventDefault();
     }));
+    $('addBoxToCart')?.addEventListener('click', () => {
+      if (!cartEligible(current)) return;
+      let cart = {};
+      try {
+        const raw = JSON.parse(localStorage.getItem('leafreef_cart_v3') || '{}');
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) cart = raw;
+      } catch {}
+      const key = 'box-' + current.id;
+      const previous = cart[key];
+      const previousQty = typeof previous === 'object' && previous ? (Number(previous.qty) || 0) : (Number(previous) || 0);
+      const qty = Math.min(5, Math.max(0, previousQty) + 1);
+      cart[key] = {qty, unit_halalas: current.price_halalas};
+      try { localStorage.setItem('leafreef_cart_v3', JSON.stringify(cart)); } catch { return; }
+      location.href = '/?cart=1';
+    });
   }
 
   fetch('/api/catalog', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
