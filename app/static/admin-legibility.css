@@ -1,0 +1,109 @@
+/* Auto-generated legibility overrides for the admin UI: raises sub-12px functional text to 12px. Loaded last on /admin only. */
+.branding small{font-size:12px!important}
+.pDisabled{font-size:12px!important}
+.sku{font-size:12px!important}
+.price small{font-size:12px!important}
+.cartItem small{font-size:12px!important}
+.micro{font-size:12px!important}
+.miniLine{font-size:12px!important}
+.historyEvent small{font-size:12px!important}
+.serviceArea{font-size:12px!important}
+.simpleResults>span{font-size:12px!important}
+.storePage .price small{font-size:12px!important}
+.simpleFootnote{font-size:12px!important}
+.serviceArea small{font-size:12px!important}
+.categoryState{font-size:12px!important}
+.removeLine{font-size:12px!important}
+.transferState{font-size:12px!important}
+.orderCard .statusPill{font-size:12px!important}
+.optionNameRow span{font-size:12px!important}
+.storePage .landingEyebrow{font-size:12px!important}
+body.adminPage .adminHeader>.button{font-size:12px!important}
+body.adminPage .adminTabs button{font-size:12px!important}
+body.adminPage .micro{font-size:12px!important}
+body.adminPage .adminTaskLinks .button{font-size:12px!important}
+body.adminPage .button{font-size:12px!important}
+body.adminPage table{font-size:12px!important}
+body.adminPage summary{font-size:12px!important}
+body.adminPage label{font-size:12px!important}
+body.adminPage input{font-size:12px!important}
+body.adminPage select{font-size:12px!important}
+body.adminPage textarea{font-size:12px!important}
+body.adminPage .inlineOption{font-size:12px!important}
+body.adminPage .errorBox{font-size:12px!important}
+body.adminPage .successBox{font-size:12px!important}
+body.adminPage .adminPanel .tableScroll table td:last-child button{font-size:12px!important}
+body.adminPage .appearancePublicationStatus{font-size:12px!important}
+body.adminPage .auditTable{font-size:12px!important}
+body.adminPage .ordersListTable{font-size:12px!important}
+body.adminPage .quickActionsCard .button{font-size:12px!important}
+body.adminPage #adminAttention small{font-size:12px!important}
+body.adminPage #adminAttention .button{font-size:12px!important}
+body.adminPage.leafOps .adminHeader>.button{font-size:12px!important}
+body.adminPage.leafOps #adminAttention .attentionCopy small{font-size:12px!important}
+body.adminPage.leafOps #adminAttention .button{font-size:12px!important}
+body.adminPage.leafOps .metricCard span{font-size:12px!important}
+body.adminPage.leafOps .adminHint{font-size:12px!important}
+body.adminPage.leafOps .adminTabs button{font-size:12px!important}
+body.adminPage.leafOps .homeIntro .micro{font-size:12px!important}
+body.adminPage.leafOps .adminPanel>p.micro{font-size:12px!important}
+body.adminPage.leafOps .operationSummary small{font-size:12px!important}
+body.adminPage.leafOps .operationSummary span{font-size:12px!important}
+body.adminPage.leafOps .adminTaskLinks .button{font-size:12px!important}
+body.adminPage.leafOps .button{font-size:12px!important}
+body.adminPage.leafOps table{font-size:12px!important}
+body.adminPage.leafOps summary{font-size:12px!important}
+body.adminPage.leafOps label{font-size:12px!important}
+body.adminPage.leafOps .inlineOption{font-size:12px!important}
+body.adminPage.leafOps .errorBox{font-size:12px!important}
+body.adminPage.leafOps .successBox{font-size:12px!important}
+body.adminPage.leafOps .adminPanel .tableScroll table td:last-child button{font-size:12px!important}
+body.adminPage.leafOps .appearanceGroup summary{font-size:12px!important}
+body.adminPage.leafOps .settingsCard summary{font-size:12px!important}
+body.adminPage.leafOps .appearancePublicationStatus{font-size:12px!important}
+body.adminPage.leafOps .orderCard summary{font-size:12px!important}
+body.adminPage.leafOps .quickEditsBanner{font-size:12px!important}
+@media(max-width:780px){
+.sticker{font-size:12px!important}
+.heroBenefits{font-size:12px!important}
+.services>div{font-size:12px!important}
+.addBtn{font-size:12px!important}
+.mobileBar small{font-size:12px!important}
+.adminPage .adminHeader>a{font-size:12px!important}
+.serviceArea{font-size:12px!important}
+.adminPage #productsRows .catalogStatus{font-size:12px!important}
+.adminPage #productsRows .stockWarning{font-size:12px!important}
+.adminPage .adminTabs button{font-size:12px!important}
+}
+@media(max-width:370px){
+.services>div{font-size:12px!important}
+}
+@media(max-width:360px){
+.serviceArea strong{font-size:12px!important}
+.serviceArea small{font-size:12px!important}
+}
+@media (max-width: 640px){
+.storePage .landingProof span{font-size:12px!important}
+.storePage .landingEyebrow{font-size:12px!important}
+}
+@media(max-width:760px){
+body.adminPage .adminHeader>.button{font-size:12px!important}
+body.adminPage .adminTabs button{font-size:12px!important}
+body.adminPage .adminPanel .tableScroll table{font-size:12px!important}
+body.adminPage .adminTaskLinks .button{font-size:12px!important}
+}
+@media(max-width:700px){
+body.storePage.modern4 .landingEyebrow{font-size:12px!important}
+body.adminPage.leafOps .adminHeader>.button{font-size:12px!important}
+body.adminPage.leafOps .adminTabs button{font-size:12px!important}
+}
+@media(min-width:901px){
+body.adminPage.leafOps .adminTabs button{font-size:12px!important}
+}
+
+/* Admin palette + container inset fixes (Leaf Reef fresh palette, AA contrast). */
+body.adminPage.leafOps{--ops-cream:#F2F5EE;--ops-paper:#FFFFFF;--ops-muted:#4E5B51;--ops-line:#D6DFD4;--ops-soft:#E6EEE3;background:#F2F5EE}
+body.adminPage.leafOps th{background:#E6EEE3;color:#35433A}
+body.adminPage.leafOps .dialogHeading{padding-inline:12px;padding-bottom:10px}
+body.adminPage.leafOps .tableScroll{padding:8px 10px}
+body.adminPage.leafOps .adminTabs{background:rgba(242,245,238,.95)}

@@ -3,7 +3,7 @@
   --pale: #e8efe3;
   --paper: #fafaf7;
   --text: #252d27;
-  --muted: #647067;
+  --muted: #526056;
   --line: #e2e7dd;
   --tracking-radius: 16px;
   background: var(--paper);
@@ -64,7 +64,7 @@
 .trackingPage .resultCard #payLink.primary, .trackingPage .resultCard #waLink.primary { background: var(--green); color: #fff; }
 .resultCard #bankDetails, .resultCard #orderItems { white-space: pre-wrap; overflow-wrap: anywhere; }
 .resultCard details summary { cursor: pointer; min-height: 44px; align-content: center; }
-.resultCard details { padding-block: 0; }
+.resultCard details { padding-block: 10px; }
 .resultCard #statusError { margin: 0; color: #8b453b; background: var(--paper); }
 .resultCard #trackingCopyUrl { min-inline-size: 0; inline-size: 100%; }
 .resultCard #updatedAt:empty { display: none; }
