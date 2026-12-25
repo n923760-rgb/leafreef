@@ -275,6 +275,29 @@ def home(product: str | None = None):
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
+
+@app.get('/subscriptions')
+def subscriptions_page():
+    url = storefront_url()
+    tags = []
+    if url:
+        canonical = f'{url}subscriptions'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            '<meta property="og:title" content="قفّة الأسبوع | اشتراكات ليف ريف الأسبوعية">',
+            '<meta property="og:description" content="اشترك أسبوعياً، اختر مكونات قفّتك، واحسب التوصيل حسب مدينتك.">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/subscriptions.html').read_text(encoding='utf-8')
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1))
+
+
 @app.get('/robots.txt')
 def robots():
     url = storefront_url()

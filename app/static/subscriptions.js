@@ -1,0 +1,183 @@
+'use strict';
+(function () {
+  const $ = id => document.getElementById(id);
+  const arDigits = s => String(s).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  const money = halalas => arDigits((Number(halalas) / 100).toFixed(2)) + ' ر.س';
+  const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
+  const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
+  const itemLabel = item => arDigits([item.name, item.variant_name, `${item.weight} ${item.unit} × ${item.quantity}`, ...(Array.isArray(item.modifiers) ? item.modifiers : [])].filter(Boolean).join(' · '));
+  let catalog = null, current = null, selected = new Set(), cityFee = null, contact = '';
+
+  function showEmpty(message) {
+    $('builder').hidden = true;
+    $('subsLoading').hidden = true;
+    $('subsEmpty').hidden = false;
+    if (message) $('subsEmptyText').textContent = message;
+  }
+
+  function renderPlans(plans) {
+    const list = $('planList'); list.replaceChildren();
+    plans.forEach((plan, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'planBtn'; btn.dataset.plan = plan.id;
+      btn.setAttribute('aria-pressed', String(index === 0));
+      const head = document.createElement('span'); head.className = 'planBtnHead';
+      head.append(text('b', plan.name), text('strong', money(plan.price_halalas) + (plan.cadence === 'weekly' ? ' / أسبوع' : ' / شهر')));
+      const deliveryWord = plan.deliveries === 1 ? 'توصيلة' : plan.deliveries === 2 ? 'توصيلتان' : 'توصيلات';
+      const deliveryCount = `${arDigits(plan.deliveries)} ${deliveryWord}`;
+      const feeNote = plan.delivery_included ? 'شامل التوصيل · ' : '';
+      if (plan.description) btn.append(head, text('span', plan.description, 'planDesc'));
+      else btn.append(head, text('small', feeNote + deliveryCount));
+      btn.addEventListener('click', () => selectPlan(plan.id));
+      list.append(btn);
+    });
+  }
+
+  function renderContents(plan) {
+    const list = $('contentsList'); list.replaceChildren();
+    const items = [];
+    if (Array.isArray(plan.contents)) items.push(...plan.contents);
+    else if (Array.isArray(plan.delivery_menus)) items.push(...plan.delivery_menus.flat());
+    if (!items.length) { list.append(text('li', 'تُحدد المحتويات عند تأكيد الباقة.', 'mutedLine')); return; }
+    items.forEach(item => {
+      const row = document.createElement('li');
+      row.append(text('span', itemLabel(item)));
+      list.append(row);
+    });
+  }
+
+  function eligibleCities(plan) {
+    const cities = catalog.cities ?? (catalog.zones ?? []).filter(zone => !zone.district);
+    if (!Array.isArray(plan.city_ids) || !plan.city_ids.length) return cities;
+    return cities.filter(city => plan.city_ids.includes(city.id));
+  }
+
+  function renderCities(plan) {
+    const select = $('citySelect'); select.replaceChildren();
+    const placeholder = new Option('اختر المدينة', ''); placeholder.disabled = true; placeholder.selected = true;
+    select.add(placeholder);
+    eligibleCities(plan).forEach(city => {
+      const opt = new Option(city.city, city.id); opt.dataset.fee = city.fee_halalas ?? '';
+      select.add(opt);
+    });
+    cityFee = null; select.value = '';
+  }
+
+  function renderChoices(plan) {
+    const wrap = $('choiceList'); wrap.replaceChildren();
+    const choices = Array.isArray(plan.selection?.choices) ? plan.selection.choices : [];
+    selected = new Set();
+    if (!choices.length) { wrap.append(text('p', 'هذه الباقة لا تتطلب اختيار مكونات إضافية.', 'mutedLine')); return; }
+    choices.forEach((item, index) => {
+      const id = String(item.product_id || item.id || index);
+      const label = document.createElement('label'); label.className = 'choiceCard';
+      const input = document.createElement('input'); input.type = 'checkbox'; input.value = id;
+      const mark = document.createElement('span'); mark.className = 'choiceMark'; mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = String(item.name || '•').trim().charAt(0);
+      const body = document.createElement('span'); body.className = 'choiceBody';
+      body.append(text('b', item.name), text('small', itemLabel({ ...item, name: '', modifiers: [] }).replace(/^ · /, '')));
+      label.append(input, mark, body);
+      input.addEventListener('change', () => {
+        const pick = plan.selection.pick_count;
+        if (input.checked) {
+          if (selected.size >= pick) { input.checked = false; return; }
+          selected.add(id);
+        } else selected.delete(id);
+        refreshChoices(plan);
+        refresh(plan);
+      });
+      wrap.append(label);
+    });
+  }
+
+  function refreshChoices(plan) {
+    const pick = Number(plan.selection?.pick_count) || 0;
+    if (!pick) return;
+    const atMax = selected.size >= pick;
+    document.querySelectorAll('#choiceList input[type=checkbox]').forEach(input => {
+      input.disabled = atMax && !input.checked;
+      input.closest('.choiceCard')?.classList.toggle('isSelected', input.checked);
+      input.closest('.choiceCard')?.classList.toggle('isLimit', atMax && !input.checked);
+    });
+  }
+
+  function estimate(plan, city) {
+    if (!city) return null;
+    const fee = plan.delivery_included === true ? 0 : Number(city.fee_halalas);
+    const planPrice = Number(plan.price_halalas), deliveries = Number(plan.deliveries);
+    if (!Number.isSafeInteger(fee) || fee < 0 || !Number.isSafeInteger(planPrice) || planPrice < 0 || !Number.isSafeInteger(deliveries) || deliveries < 1) return null;
+    const shipping = fee * deliveries, total = planPrice + shipping;
+    return Number.isSafeInteger(shipping) && Number.isSafeInteger(total) ? { shipping, total } : null;
+  }
+
+  function refresh(plan) {
+    const pick = Number(plan.selection?.pick_count) || 0;
+    const status = $('pickStatus');
+    if (pick) status.textContent = selected.size === pick ? `اكتمل الاختيار · ${arDigits(selected.size)} من ${arDigits(pick)}` : `مطلوب ${arDigits(pick)} · اخترت ${arDigits(selected.size)}`;
+    else status.textContent = 'لا يتطلب اختيارات إضافية';
+    $('planChip').textContent = `${plan.name} · ${money(plan.price_halalas)} ${plan.cadence === 'weekly' ? 'أسبوعياً' : 'شهرياً'}`;
+    $('estPlan').textContent = money(plan.price_halalas);
+    const city = eligibleCities(plan).find(c => c.id === $('citySelect').value);
+    const amounts = estimate(plan, city);
+    $('estShip').textContent = amounts ? money(amounts.shipping) : 'يُحدد بالمدينة';
+    $('estTotal').textContent = amounts ? money(amounts.total) : '—';
+    const ready = Boolean(city) && selected.size === pick;
+    const link = $('inquiryLink'), stickyLink = $('inquiryLinkSticky');
+    $('readyNote').textContent = ready ? 'جاهز — نكمل التفاصيل عبر واتساب.' : (!city ? 'اختر المدينة لحساب التوصيل.' : `اختر ${arDigits(pick - selected.size)} مكوّناً إضافياً.`);
+    const cadenceLabel = plan.cadence === 'weekly' ? 'أسبوعياً' : 'شهرياً';
+    $('stickyPlan').textContent = `${plan.name} · ${cadenceLabel}${amounts ? ' · شامل التوصيل التقديري' : ' · اختر المدينة'}`;
+    $('stickyTotal').textContent = amounts ? money(amounts.total) : money(plan.price_halalas);
+    if (!ready) { [link, stickyLink].forEach(item => { item.removeAttribute('href'); item.setAttribute('aria-disabled', 'true'); }); return; }
+    const lines = [
+      `مرحبًا، أرغب بالاستفسار عن باقة ${plan.name} (${plan.id})`,
+      `مدينة التوصيل: ${city.city}`,
+      `سعر الباقة المعروض: ${money(plan.price_halalas)} ${plan.cadence === 'weekly' ? '/ أسبوع' : '/ شهر'}`,
+      `عدد التوصيلات: ${plan.deliveries} · ${plan.delivery_included ? 'شامل التوصيل' : 'التوصيل يُحسب حسب المدينة'}`,
+    ];
+    if (amounts) lines.push(`التوصيل: ${money(amounts.shipping)}`, `الإجمالي التقديري: ${money(amounts.total)}`);
+    else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');
+    const chosen = Array.from(document.querySelectorAll('#choiceList input:checked')).map(input => input.closest('.choiceCard')?.querySelector('.choiceBody b')?.textContent || '');
+    if (chosen.length) lines.push('اختيارات كل توصيل:', ...chosen);
+    lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل الاشتراك.');
+    const href = contact + '?text=' + encodeURIComponent(lines.join('\n'));
+    [link, stickyLink].forEach(item => { item.href = href; item.removeAttribute('aria-disabled'); });
+  }
+
+  function selectPlan(id) {
+    const plans = catalog.subscription_offers.plans;
+    current = plans.find(plan => plan.id === id) || plans[0];
+    document.querySelectorAll('.planBtn').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.plan === current.id)));
+    renderContents(current); renderCities(current); renderChoices(current); refreshChoices(current); refresh(current);
+  }
+
+  function init(data) {
+    catalog = data;
+    contact = safeContact(data.contact_url);
+    const offers = data.subscription_offers;
+    const cities = data.cities ?? (data.zones ?? []).filter(zone => !zone.district);
+    if (!data.shop_active || offers?.mode !== 'inquiry' || !Array.isArray(offers.plans) || !offers.plans.length || !Array.isArray(cities) || !cities.length || !contact) {
+      if (contact) { const c = $('subsContact'); c.href = contact; c.hidden = false; const f = $('footerContact'); f.href = contact; f.hidden = false; }
+      showEmpty(data.shop_active ? '' : 'المتجر غير مفعّل حالياً.');
+      return;
+    }
+    if (contact) { const f = $('footerContact'); f.href = contact; f.hidden = false; }
+    if (offers.description) $('subsIntro').textContent = offers.description;
+    if (offers.headline) $('builderTitle').textContent = offers.headline;
+    $('subsLoading').hidden = true;
+    $('subsEmpty').hidden = true;
+    $('builder').hidden = false;
+    document.body.classList.add('hasBuilder');
+    $('subsSticky').hidden = false;
+    renderPlans(offers.plans);
+    selectPlan(offers.plans[0].id);
+    $('citySelect').addEventListener('change', () => refresh(current));
+    [$('inquiryLink'), $('inquiryLinkSticky')].forEach(item => item.addEventListener('click', event => {
+      if (item.getAttribute('aria-disabled') === 'true') event.preventDefault();
+    }));
+  }
+
+  fetch('/api/catalog', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    .then(response => { if (!response.ok) throw new Error('catalog'); return response.json(); })
+    .then(init)
+    .catch(() => showEmpty('تعذّر تحميل الباقات حالياً. حدّث الصفحة أو تواصل معنا عبر واتساب.'));
+})();

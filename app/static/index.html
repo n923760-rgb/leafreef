@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/kitchen.css?v=3"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/static/fonts/Tajawal-Bold.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-1"><link rel="stylesheet" href="/static/kitchen.css?v=3"><link rel="stylesheet" href="/static/crate.css?v=crate-1"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/static/fonts/Tajawal-Bold.ttf" as="font" type="font/ttf" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف">
 <!-- storefront-public-metadata -->
   <link rel="preload" as="image" href="/static/assets/onion-400.webp" fetchpriority="high">
 </head>
@@ -19,8 +19,8 @@
   </div>
 </div>
 <header class="simpleHeader cHeader">
-  <a href="/" class="simpleBrand cBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف — خضرة مقطعة جاهزة للطبخ" width="180" height="108"></a>
-  <nav class="cNav" aria-label="التنقل الرئيسي"><a href="#catalogStart">المنتجات</a><a href="#subscriptionOffers">الاشتراكات</a><a href="#preparationJourney">كيف نجهّز</a><a href="#storeAboutHeading">عن ليف ريف</a></nav>
+  <a href="/" class="simpleBrand cBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف — خضرة مقطعة جاهزة للطبخ" width="180" height="108"><span class="brandWord">ليف ريف</span></a>
+  <nav class="cNav" aria-label="التنقل الرئيسي"><a href="#catalogStart">المنتجات</a><a href="/subscriptions">قفّة الأسبوع</a><a href="#preparationJourney">كيف نجهّز</a><a href="#storeAboutHeading">عن ليف ريف</a></nav>
   <button type="button" id="kitchenHeaderSearch" class="kitchenHeaderSearch" aria-label="بحث عن المنتجات"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg></button>
   <button type="button" id="openCart" class="headerCart cCart" aria-label="فتح سلة المشتريات"><i class="controlIcon basketIcon" aria-hidden="true"></i>السلة <span id="cartCount">0</span></button>
 </header>
@@ -34,7 +34,7 @@
       <div class="cMealChips cHeroChips" aria-label="أفكار سريعة" id="heroIdeaChips"><a href="#catalogStart">كل الأصناف</a><a href="#catalogStart">٥ دقائق</a><a href="#catalogStart">طبق خفيف</a><a href="#catalogStart">طبخ طويل</a></div>
       <p class="landingTagline" id="storeTagline">الطزاجة في كل تفصيلة</p>
       <p class="landingProof" id="storefrontProof" aria-label="مزايا المتجر" hidden><span id="storefrontProofFirst"></span><span id="storefrontProofSecond"></span></p>
-      <div class="storeQuickLinks"><div id="heroActions" hidden></div><a class="catalogShortcut cButton" href="#catalogStart">اختر تجهيزك! <span aria-hidden="true">←</span></a><a class="orderingShortcut" href="#storeOrderHeading">كيف أطلب؟</a></div>
+      <div class="storeQuickLinks"><div id="heroActions" hidden></div><a class="crateShortcut cButton" href="/subscriptions">قفّة الأسبوع</a><a class="catalogShortcut" href="#catalogStart">تسوّق المنتجات</a><a class="orderingShortcut" href="#storeOrderHeading">كيف أطلب؟</a></div>
     </div>
     <div class="cHeroVisual"><div id="landingMedia" class="landingMedia cPlate" hidden></div><div class="cSmallPlate"><img src="/static/assets/pepper-400.webp" alt="فلفل أخضر مقطّع" width="400" height="267" loading="lazy"></div><a class="cRecipeBanner" href="#preparationJourney"><span>طبق اليوم</span><strong>جاهز خلال<br>دقائق.</strong></a><div class="cHeroNote"><span>مقطّع اليوم</span><strong>جاهز للطبخ</strong></div></div>
   </section>
@@ -76,7 +76,7 @@
   <section id="subscriptionOffers" class="subscriptionOffers" aria-labelledby="subscriptionOffersTitle" hidden>
     <h2 id="subscriptionOffersTitle" tabindex="-1"></h2><p id="subscriptionOffersIntro"></p>
     <div id="subscriptionPlanCards" class="subscriptionPlanCards"></div>
-    <p class="micro">الاستفسار لا ينشئ طلبًا أو اشتراكًا ملزمًا. يتم تأكيد المواعيد والتوصيل مع المتجر.</p>
+    <p class="micro">الاستفسار لا ينشئ طلبًا أو اشتراكًا ملزمًا. يتم تأكيد المواعيد والتوصيل مع المتجر.</p><p class="micro"><a class="subsAllLink" href="/subscriptions">افتح صفحة قفّة الأسبوع لاختيار المكونات</a></p>
   </section>
 
   <section id="preparationJourney" class="preparationJourney" aria-labelledby="journeyTitle" hidden>

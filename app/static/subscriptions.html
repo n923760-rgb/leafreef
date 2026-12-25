@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#294936">
+<title>قفّة الأسبوع | اشتراكات ليف ريف الأسبوعية</title>
+<meta name="description" content="اشترك أسبوعياً في ليف ريف، اختر مكونات قفّتك من الخضار المقطّعة، واحسب التوصيل حسب مدينتك.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/crate.css?v=crate-1">
+<link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/static/fonts/Tajawal-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<!-- storefront-public-metadata -->
+</head>
+<body class="subsPage">
+<a class="skip" href="#builder">تخطَّ إلى باني القفّة</a>
+<header class="cHeader">
+  <a href="/" class="cBrand" aria-label="ليف ريف — الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="88" height="58"><span class="brandWord">ليف ريف</span></a>
+  <nav class="cNav" aria-label="التنقل الرئيسي">
+    <a href="/">الرئيسية</a>
+    <a href="/#catalogStart">المنتجات</a>
+    <a href="/subscriptions" aria-current="page">قفّة الأسبوع</a>
+    <a href="/#preparationJourney">كيف نجهّز</a>
+  </nav>
+  <a class="cCartHeader" href="/#catalogStart" aria-label="العودة إلى المتجر">المتجر</a>
+</header>
+
+<main class="subsMain">
+  <section class="subsIntro">
+    <div>
+      <h1 id="subsTitle">قفّة كل أسبوع، بمكونات تختارها.</h1>
+      <p id="subsIntro">اختر قفّتك الأسبوعية، حدّد المكونات اللي تناسب مطبخك، ونكمل التفاصيل والمواعيد معك عبر واتساب.</p>
+      <div class="subsIntroBadges"><span>أسبوعي</span><span>مقطّع يومياً</span><span>استفسار عبر واتساب — بدون دفع الآن</span></div>
+    </div>
+    <div class="crateMini" aria-hidden="true">
+      <div class="crateMiniHead"><b>قفّة الأسبوع</b><span>مقطّع اليوم</span></div>
+      <div class="crateMiniSlots">
+        <span class="miniSlot filled"><img src="/static/assets/tomato.webp" alt=""></span>
+        <span class="miniSlot"><img src="/static/assets/carrot.webp" alt=""></span>
+        <span class="miniSlot"><img src="/static/assets/garlic.webp" alt=""></span>
+        <span class="miniSlot"><img src="/static/assets/ginger.webp" alt=""></span>
+      </div>
+    </div>
+  </section>
+
+  <div id="builder" class="builder" hidden>
+    <div class="builderHead">
+      <h2 id="builderTitle">اختر باقتك ومكوناتك</h2>
+      <p>اختر الباقة ثم المكونات — نكمل التفاصيل والمواعيد معك عبر واتساب.</p>
+    </div>
+    <div class="builderGrid">
+      <div class="builderPlans">
+        <h3>١ · اختر الباقة</h3>
+        <div id="planList" class="planList" role="group" aria-label="اختيار الباقة"></div>
+        <p class="planNote">التوصيل يُحسب حسب المدينة بعد اختيار الباقة.</p>
+        <div class="contentsBox">
+          <h4>محتويات القفّة الأساسية</h4>
+          <ul id="contentsList"></ul>
+        </div>
+      </div>
+      <div class="builderChoices">
+        <div class="pickHead">
+          <h3>٢ · اختياراتك الإضافية</h3>
+          <span id="pickStatus" class="pickStatus" role="status" aria-live="polite"></span>
+        </div>
+        <p id="planChip" class="planChip"></p>
+        <div id="choiceList" class="choiceList" role="group" aria-label="اختيار المكونات"></div>
+        <div class="cityRow">
+          <div>
+            <label for="citySelect">مدينة التوصيل</label>
+            <select id="citySelect"><option value="">اختر المدينة</option></select>
+          </div>
+          <div class="estimate" id="estimate" role="status" aria-atomic="true">
+            <div><span>سعر الباقة</span><b id="estPlan">—</b></div>
+            <div><span>التوصيل</span><b id="estShip">يُحدد بالمدينة</b></div>
+            <div class="grand"><span>الإجمالي التقديري</span><b id="estTotal">—</b></div>
+          </div>
+        </div>
+        <p class="builderNote">اختياراتك تُضاف إلى محتويات القفّة الأساسية. هذا استفسار فقط، لا ينشئ اشتراكاً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.</p>
+        <div class="builderActions">
+          <a id="inquiryLink" class="btnPrimary" aria-disabled="true">أكمل الاستفسار عبر واتساب</a>
+          <span id="readyNote" class="builderNote">اختر المكونات والمدينة أولاً.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="subsLoading" class="subsState">
+    <p role="status">جارٍ تحميل الباقات…</p>
+  </div>
+  <div id="subsEmpty" class="subsState" hidden>
+    <h2>لا توجد باقات اشتراك متاحة حالياً</h2>
+    <p id="subsEmptyText">يمكنك تسوّق المنتجات الآن، أو التواصل معنا عبر واتساب لمعرفة الباقات القادمة.</p>
+    <div class="subsEmptyActions">
+      <a class="btnPrimary" href="/#catalogStart">تسوّق المنتجات</a>
+      <a id="subsContact" class="btnGhost" target="_blank" rel="noopener noreferrer" hidden>تواصل عبر واتساب</a>
+    </div>
+  </div>
+
+  <section class="subsInfo" aria-label="معلومات الاشتراك">
+    <div><b>أسبوعياً</b><span>توصيلة أو توصيلتان حسب الباقة</span></div>
+    <div><b>اختياراتك</b><span>تختار المكونات المطلوبة لكل باقة</span></div>
+    <div><b>التوصيل</b><span>يُحسب حسب مدينتك</span></div>
+    <div><b>التأكيد</b><span>نؤكد التفاصيل والمواعيد عبر واتساب</span></div>
+  </section>
+</main>
+<div id="subsSticky" class="subsSticky" hidden>
+  <div class="subsStickyInfo"><small id="stickyPlan"></small><b id="stickyTotal">—</b></div>
+  <a id="inquiryLinkSticky" class="btnPrimary" aria-disabled="true">أرسل عبر واتساب</a>
+</div>
+
+<footer class="siteFooter">
+  <div class="footerInner">
+    <div class="footerBrand"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="78" height="52"><p>ليف ريف · الطزاجة في كل تفصيلة. خضار تُختار وتُغسل وتُقطّع يومياً في مطبخنا.</p></div>
+    <nav class="footerLinks" aria-label="روابط سريعة"><a href="/">الرئيسية</a><a href="/#catalogStart">المنتجات</a><a href="/#preparationJourney">كيف نجهّز</a><a id="footerContact" target="_blank" rel="noopener noreferrer" hidden>واتساب</a></nav>
+  </div>
+  <div class="footerCopy">© ٢٠٢٦ ليف ريف · الصور توضيحية · الأسعار بالريال السعودي</div>
+</footer>
+<script src="/static/subscriptions.js?v=crate-1" defer></script>
+</body>
+</html>
