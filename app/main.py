@@ -1765,6 +1765,14 @@ def subscription_offers_cities(_: bool=Depends(auth)):
         return subscription_cities(conn)
 
 
+@app.post('/api/admin/subscription-offers/image')
+async def subscription_offer_image(image: UploadFile=File(...), _: bool=Depends(auth)):
+    # Uploads a box image; the plan save (PUT /api/admin/subscription-offers) attaches it.
+    async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1200) as (image_url, _dims):
+        pass
+    return {'image': image_url}
+
+
 @app.put('/api/admin/subscription-offers')
 def subscription_offers_update(edit: subscriptions.Offers, revision: str, _: bool=Depends(auth)):
     with db() as conn:

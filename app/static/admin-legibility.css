@@ -107,3 +107,10 @@ body.adminPage.leafOps th{background:#E6EEE3;color:#35433A}
 body.adminPage.leafOps .dialogHeading{padding-inline:12px;padding-bottom:10px}
 body.adminPage.leafOps .tableScroll{padding:8px 10px}
 body.adminPage.leafOps .adminTabs{background:rgba(242,245,238,.95)}
+
+/* Box image editor */
+.boxImageEditor{display:grid;gap:8px;margin-block:8px}
+.boxImageEditor label{font-size:13px;font-weight:700;color:#35433A}
+.boxImageEditor input[type=file]{display:block;margin-top:5px;min-height:44px;font-size:13px;color:#25231d}
+.boxImagePreview{max-width:220px;max-height:140px;object-fit:contain;border:1px solid #D6DFD4;border-radius:12px;background:#fff;padding:6px}
+.boxImagePreview[hidden]{display:none}

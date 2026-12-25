@@ -208,6 +208,9 @@
       '<label>نوع الشراء<select data-field="purchase_type"><option value="one_time">مرة واحدة</option><option value="recurring">متكرر (استفسار عبر واتساب)</option></select></label>'+
       '<label>وسم ترويجي (اختياري)<input data-field="badge" maxlength="30" placeholder="مثال: الأكثر طلباً"></label>'+
       '<label>صورة البوكس (اختياري)<input data-field="image" maxlength="500" placeholder="/static/assets/box.webp" pattern="/?(static/assets|media)/[A-Za-z0-9_.-]+\\.(webp|jpg|jpeg|png)" dir="ltr"></label>'+
+      '<div class="boxImageEditor"><label>رفع صورة البوكس<input type="file" accept="image/jpeg,image/png,image/webp" data-box-image-file></label>'+
+      '<span class="micro" data-box-image-state aria-live="polite"></span>'+
+      '<img class="boxImagePreview" data-box-image-preview alt="معاينة صورة البوكس" hidden></div>'+
       '<label>عدد التوصيلات في الفترة<input data-field="deliveries" type="number" min="1" max="31" step="1" required></label>'+
       '<p class="micro" data-delivery-limit aria-live="polite"></p>'+
       '<label>إجمالي السعر (ر.س)<input data-field="price_halalas" type="number" min="0.01" max="10000" step="0.01" required></label>'+
@@ -238,6 +241,30 @@
     }
     const editor=row.querySelector('[data-plan-editor]');
     const summary=row.querySelector('[data-plan-summary]');
+    const imageInput=row.querySelector('[data-field=image]');
+    const imageFile=row.querySelector('[data-box-image-file]');
+    const imagePreview=row.querySelector('[data-box-image-preview]');
+    const imageState=row.querySelector('[data-box-image-state]');
+    const syncImagePreview=()=>{
+      const src=imageInput?.value.trim();
+      if(src&&imagePreview){imagePreview.src=src;imagePreview.hidden=false;}
+      else if(imagePreview){imagePreview.hidden=true;imagePreview.removeAttribute('src');}
+    };
+    syncImagePreview();
+    imageInput?.addEventListener('change',syncImagePreview);
+    imageFile?.addEventListener('change',async()=>{
+      const file=imageFile.files&&imageFile.files[0];
+      if(!file)return;
+      imageState.textContent='جارٍ رفع الصورة…';imageFile.disabled=true;
+      try{
+        const form=new FormData();form.append('image',file);
+        const result=await call('/api/admin/subscription-offers/image','POST',form);
+        if(!result||typeof result.image!=='string')throw Error('تعذّر رفع الصورة.');
+        imageInput.value=result.image;syncImagePreview();imageFile.value='';dirty=true;
+        imageState.textContent='تم رفع الصورة — احفظ البوكس لتثبيتها.';
+      }catch(error){imageState.textContent=error.message||'تعذّر رفع الصورة.';}
+      finally{imageFile.disabled=false;}
+    });
     const cadenceControl=row.querySelector('[data-field=cadence]');
     const deliveryControl=row.querySelector('[data-field=deliveries]');
     const deliveryHint=row.querySelector('[data-delivery-limit]');

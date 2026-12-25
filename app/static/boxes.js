@@ -23,6 +23,10 @@
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'planBtn'; btn.dataset.plan = plan.id;
       btn.setAttribute('aria-pressed', String(index === 0));
+      if (typeof plan.image === 'string' && /^\/(?:static\/assets|media)\/[A-Za-z0-9_.-]+\.(?:webp|jpg|jpeg|png)$/.test(plan.image)) {
+        const thumb = document.createElement('img'); thumb.className = 'planThumb'; thumb.src = plan.image; thumb.alt = ''; thumb.loading = 'lazy';
+        btn.classList.add('hasImage'); btn.append(thumb);
+      }
       const head = document.createElement('span'); head.className = 'planBtnHead';
       head.append(text('b', plan.name), text('strong', money(plan.price_halalas) + cadenceUnit(plan.cadence)));
       const deliveryWord = plan.deliveries === 1 ? 'توصيلة' : plan.deliveries === 2 ? 'توصيلتان' : 'توصيلات';
