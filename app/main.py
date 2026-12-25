@@ -289,20 +289,23 @@ def product_detail_page(product_id: str):
         raise HTTPException(404, 'المنتج غير متاح')
     url = storefront_url()
     product = None
-    if url and ALLOW_CHECKOUT:
-        try:
-            with db() as conn:
-                product = storefront_share.published_product(conn, product_id, archived_category_ids(conn))
-        except (sqlite3.Error, RuntimeError):
-            product = None
+    try:
+        with db() as conn:
+            product = storefront_share.published_product(conn, product_id, archived_category_ids(conn))
+    except (sqlite3.Error, RuntimeError):
+        product = None
     if product is None:
         raise HTTPException(404, 'المنتج غير متاح')
-    canonical = f'{url}product/{product_id}'
+    canonical = f'{url}product/{product_id}' if url else None
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=product, canonical_url=canonical)
     name = ' '.join(product['name'].split())
     title = f'{name} | ليف ريف'
     description = ' '.join((product['description'] or '').split()) or storefront_share.DEFAULT_DESCRIPTION
-    return _storefront_catalog_page(title, description, canonical, metadata)
+    html = (ROOT/'static/product.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<meta name="description" content="[^"]*">',
+                  f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
 
 @app.get('/category/{category_id}')
