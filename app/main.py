@@ -298,6 +298,44 @@ def boxes_page():
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1))
 
 
+@app.get('/boxes/{plan_id}')
+def box_detail_page(plan_id: str):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', plan_id):
+        return RedirectResponse('/boxes', status_code=302)
+    plan = None
+    try:
+        with db() as conn:
+            doc = subscriptions.read(conn)
+            plan = next((item for item in doc['offers'].get('plans', [])
+                         if item.get('id') == plan_id and item.get('enabled')), None)
+    except Exception:
+        plan = None
+    if not plan:
+        return RedirectResponse('/boxes', status_code=302)
+    url = storefront_url()
+    title = f"{plan['name']} | بوكسات ليف ريف"
+    description = plan.get('description') or 'اكتشف بوكسات ليف ريف: اختر بوكسك ومكوناتك، واحسب التوصيل حسب مدينتك.'
+    tags = []
+    if url:
+        canonical = f'{url}boxes/{plan_id}'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            f'<meta property="og:title" content="{escape(title, quote=True)}">',
+            f'<meta property="og:description" content="{escape(description, quote=True)}">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/boxes.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
+    return HTMLResponse(html)
+
+
 @app.get('/subscriptions')
 def subscriptions_redirect():
     # Preserve old links; the official section name is «بوكسات ليف ريف».

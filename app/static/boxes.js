@@ -183,7 +183,11 @@
     document.body.classList.add('hasBuilder');
     $('subsSticky').hidden = false;
     renderPlans(offers.plans);
-    selectPlan(offers.plans[0].id);
+    const pathMatch = location.pathname.match(/^\/boxes\/([A-Za-z0-9_-]{1,40})\/?$/);
+    const requestedId = pathMatch ? pathMatch[1] : '';
+    const initialPlan = offers.plans.find(plan => plan.id === requestedId) || offers.plans[0];
+    selectPlan(initialPlan.id);
+    if (requestedId && initialPlan.id === requestedId) document.title = initialPlan.name + ' | بوكسات ليف ريف';
     $('citySelect').addEventListener('change', () => refresh(current));
     [$('inquiryLink'), $('inquiryLinkSticky')].forEach(item => item.addEventListener('click', event => {
       if (item.getAttribute('aria-disabled') === 'true') event.preventDefault();
