@@ -19,7 +19,7 @@ Keep `LEAFREEF_ALLOW_CHECKOUT=0`, `LEAFREEF_ALLOW_LIVE_PAYMENTS=0` and `MOYASAR_
 
 ## Verification
 
-The latest local Python checkpoint passed **162 tests with 9 skips**. The existing JavaScript checkpoint passed **61 tests**. [Standalone PostgreSQL 17 qualification](https://github.com/n923760-rgb/leafreef/actions/runs/41673821038/job/126049275835) passed **30 cases with zero skips**, including migration, concurrency, backup recovery, and TCP disconnect/retry checks before and after COMMIT. [Actual isolated container acceptance](https://github.com/n923760-rgb/leafreef/actions/runs/41773312130/job/126387790612?pr=3) passed one compound case without skips: image build, synthetic import, admin access, closed checkout, persistence, database outage and recovery. See [POSTGRES_CONTAINER_PREVIEW_AR.md](POSTGRES_CONTAINER_PREVIEW_AR.md). Eight locally skipped cases run in the separate native/container jobs; the legacy pgserver path remains unexecuted. Production recovery, TLS and broader fault qualification remain pending. See [POSTGRES_DISCONNECT_AR.md](POSTGRES_DISCONNECT_AR.md) and [POSTGRES_RECOVERY_AR.md](POSTGRES_RECOVERY_AR.md).
+The current test suite passes **687 Python tests with 112 skips** and **281 JavaScript tests**; CI runs both in `.github/workflows/qualification.yml` alongside native PostgreSQL, container-preview, browser-catalog and notification checks. [Standalone PostgreSQL 17 qualification](https://github.com/n923760-rgb/leafreef/actions/runs/41673821038/job/126049275835) passed **30 cases with zero skips**, including migration, concurrency, backup recovery, and TCP disconnect/retry checks before and after COMMIT. [Actual isolated container acceptance](https://github.com/n923760-rgb/leafreef/actions/runs/41773312130/job/126387790612?pr=3) passed one compound case without skips: image build, synthetic import, admin access, closed checkout, persistence, database outage and recovery. See [POSTGRES_CONTAINER_PREVIEW_AR.md](POSTGRES_CONTAINER_PREVIEW_AR.md). Eight locally skipped cases run in the separate native/container jobs; the legacy pgserver path remains unexecuted. Production recovery, TLS and broader fault qualification remain pending. See [POSTGRES_DISCONNECT_AR.md](POSTGRES_DISCONNECT_AR.md) and [POSTGRES_RECOVERY_AR.md](POSTGRES_RECOVERY_AR.md).
 
 ```bash
 python -m pytest -q -rs
@@ -38,5 +38,7 @@ Optional embedded PostgreSQL tests require the module paths documented in [POSTG
 - [PORTABILITY_AR.md](PORTABILITY_AR.md): SQLite backup and restoration.
 - [RELEASE_CHECKLIST_AR.md](RELEASE_CHECKLIST_AR.md): release requirements.
 - [ADMIN_LOGIN_SECURITY_AR.md](ADMIN_LOGIN_SECURITY_AR.md): failed-login throttling, exact trusted proxy configuration, validation and single-worker limits.
+- [SECURITY.md](SECURITY.md): vulnerability reporting and security scope.
+- [CONTRIBUTING.md](CONTRIBUTING.md): development, testing and pull-request rules.
 
 Do not commit environment secrets, databases, customer data, SQL exports or local backups. This repository does not authorize production deployment or changes to other VPS projects.
