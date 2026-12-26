@@ -68,5 +68,8 @@ data, payment configuration or customer data was touched.
 
 - Lighthouse performance measurement (tool not available here); only browser
   timing/transfer measurements are recorded.
-- Desktop visual screenshots were not reviewed by the vision model; desktop
-  checks were automated metrics only.
+- Desktop visual review of `/`, `/search`, `/category`, `/product`, `/offers`
+  and `/boxes` at 1280px was completed: no overflow, clipping, overlap or
+  missing-image defects. Minor cosmetic observations only (offer cards with
+  different description lengths align their price rows slightly differently;
+  boxes without an uploaded image use the letter placeholder).
