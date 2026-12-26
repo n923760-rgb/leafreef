@@ -45,6 +45,7 @@
     const image = safeImage(product.image);
     if (!image) return el('span', className + ' productEmoji', product.emoji || '🌿');
     const img = el('img', className);
+    img.width = 400; img.height = 400;
     img.src = image;
     img.alt = product.name;
     if (image.startsWith('/static/assets/') && image.endsWith('.webp')) {
@@ -177,7 +178,7 @@
     items.forEach(item => {
       const card = el('a', 'relatedCard'); card.href = '/product/' + encodeURIComponent(item.id);
       const image = safeImage(item.image);
-      if (image) { const img = el('img'); img.src = image; img.alt = item.name; img.loading = 'lazy'; card.append(img); }
+      if (image) { const img = el('img'); img.width = 400; img.height = 400; img.src = image; img.alt = item.name; img.loading = 'lazy'; card.append(img); }
       else card.append(el('span', 'relatedEmoji', item.emoji || '🌿'));
       card.append(el('h3', '', item.name));
       const info = availablePackages(item).filter(pack => pack.stock !== 0);

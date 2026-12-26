@@ -104,7 +104,10 @@ function categoryUI(){
     if (textOnly) return '';
     if (category.id === 'all') return '<span class="categoryAllIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span>';
     const photo = categoryPhotos.get(category.id);
-    if (photo) return `<img class="categoryThumb" src="${esc(photo)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
+    if (photo) {
+      const thumb = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(photo) ? photo.replace(/\.webp$/, '-96.webp') : photo;
+      return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
+    }
     return `<span aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
   };
   categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${categoryIcon(c)}${esc(c.name)}</button>`).join('');

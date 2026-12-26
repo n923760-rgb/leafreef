@@ -64,12 +64,31 @@ data, payment configuration or customer data was touched.
 - `.gitignore` now covers `.worktrees/` and `ENGINEERING/PROTOTYPES/`; working
   tree is clean at `dc29020`.
 
+## Lighthouse verification (13.9.1, local Chromium, simulated throttling)
+
+Tool installed at `~/.hermes/tools/lighthouse` with wrapper `~/.local/bin/lighthouse`.
+
+- Home (mobile): performance 99–100, accessibility 100, best-practices 100,
+  SEO 100; LCP 1.8 s, CLS 0, TBT 20–100 ms.
+- Home (desktop): performance 100, accessibility 100, best-practices 100,
+  SEO 100; LCP 0.5 s, CLS 0, TBT 0 ms.
+- Offers, category, product, boxes (mobile): all 100 / 100 / 100 / 100
+  after reserving the loading viewport and reordering the boxes info strip.
+- Search page: performance 88–99, accessibility 100, best-practices 100,
+  SEO 66; SEO is intentionally capped because `/search` is `noindex`.
+
+Lighthouse-driven fixes: long cache for non-HTML `/static/` assets (7 days),
+`-96.webp` category/box thumbnails, image width/height attributes, card
+headings changed from `h3` to `h2` under the page `h1`, `role="button"` on
+disabled WhatsApp inquiry anchors, accessible name aligned for the cart
+button, server-rendered announcement bar (removes the 44px desktop CLS), and
+reserved loading height on category/product/offers pages.
+
 ## Outstanding
 
-- Lighthouse performance measurement (tool not available here); only browser
-  timing/transfer measurements are recorded.
+- `/search` keeps `noindex` by design, so its Lighthouse SEO score stays at 66.
 - Desktop visual review of `/`, `/search`, `/category`, `/product`, `/offers`
   and `/boxes` at 1280px was completed: no overflow, clipping, overlap or
-  missing-image defects. Minor cosmetic observations only (offer cards with
-  different description lengths align their price rows slightly differently;
-  boxes without an uploaded image use the letter placeholder).
+  missing-image defects. Offer card price rows were aligned to the card
+  bottom with flex layout; boxes without an uploaded image use the letter
+  placeholder.

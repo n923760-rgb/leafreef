@@ -104,9 +104,12 @@ class ProductShareMetadataTests(unittest.TestCase):
         self.assertIn('id="retryCatalog"', html)
 
     def test_plain_homepage_and_closed_preview_avoid_product_reads(self):
-        self.tags('/')
-        with patch.object(main, 'ALLOW_CHECKOUT', False):
-            tags, _ = self.tags('/?product=ONION')
+        with patch.object(main.storefront_share, 'published_product') as published:
+            self.tags('/')
+            with patch.object(main, 'ALLOW_CHECKOUT', False):
+                tags, _ = self.tags('/?product=ONION')
+            published.assert_not_called()
         self.assertEqual(tags['robots'], ['noindex'])
         self.assertEqual(tags['og:url'], ['https://leafreef.example/'])
-        self.assertEqual(self.db_calls, 0)
+        # One config read renders the announcement bar server-side; no product read.
+        self.assertEqual(self.db_calls, 2)

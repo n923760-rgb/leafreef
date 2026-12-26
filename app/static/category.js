@@ -56,7 +56,7 @@
       const link = el('a', 'categoryCardMedia'); link.href = '/product/' + encodeURIComponent(product.id); link.setAttribute('aria-label', product.name);
       const image = safeImage(product.image);
       if (image) {
-        const img = el('img'); img.src = image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+        const img = el('img'); img.src = image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.width = 400; img.height = 400;
         if (image.startsWith('/static/assets/') && image.endsWith('.webp')) {
           img.srcset = image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + image + ' 800w';
           img.sizes = '(max-width:700px) 44vw, 300px';
@@ -65,7 +65,7 @@
       } else link.append(el('span', 'categoryCardEmoji', product.emoji || '🌿'));
       card.append(link);
       const body = el('div', 'categoryCardBody');
-      body.append(el('h3', '', product.name));
+      body.append(el('h2', '', product.name));
       const info = typeof catalogPriceInfo === 'function' ? catalogPriceInfo(product) : {price: Number(product.price_halalas) || null, variable: false};
       const meta = el('div', 'categoryCardMeta');
       const price = el('b', '', info.price == null ? 'غير متاح' : (info.variable ? 'يبدأ من ' : '') + formatCustomerMoney(info.price));

@@ -25,7 +25,7 @@
       btn.type = 'button'; btn.className = 'planBtn'; btn.dataset.plan = plan.id;
       btn.setAttribute('aria-pressed', String(index === 0));
       if (typeof plan.image === 'string' && /^\/(?:static\/assets|media)\/[A-Za-z0-9_.-]+\.(?:webp|jpg|jpeg|png)$/.test(plan.image)) {
-        const thumb = document.createElement('img'); thumb.className = 'planThumb'; thumb.src = plan.image; thumb.alt = ''; thumb.loading = 'lazy';
+        const thumb = document.createElement('img'); thumb.className = 'planThumb'; thumb.width = 64; thumb.height = 64; thumb.src = plan.image; thumb.alt = ''; thumb.loading = 'lazy';
         btn.classList.add('hasImage'); btn.append(thumb);
       }
       const head = document.createElement('span'); head.className = 'planBtnHead';
@@ -83,7 +83,11 @@
       const input = document.createElement('input'); input.type = 'checkbox'; input.value = id;
       const mark = document.createElement('span'); mark.className = 'choiceMark'; mark.setAttribute('aria-hidden', 'true');
       const imgSrc = productImages.get(item.name);
-      if (imgSrc) { const img = document.createElement('img'); img.src = imgSrc; img.alt = ''; img.loading = 'lazy'; mark.append(img); }
+      if (imgSrc) {
+        const img = document.createElement('img'); img.width = 40; img.height = 40;
+        img.src = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(imgSrc) ? imgSrc.replace(/\.webp$/, '-96.webp') : imgSrc;
+        img.alt = ''; img.loading = 'lazy'; mark.append(img);
+      }
       else mark.textContent = String(item.name || '•').trim().charAt(0);
       const body = document.createElement('span'); body.className = 'choiceBody';
       body.append(text('b', item.name), text('small', itemLabel({ ...item, name: '', modifiers: [] }).replace(/^ · /, '')));

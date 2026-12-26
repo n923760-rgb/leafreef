@@ -38,3 +38,6 @@ body.pagesPage .siteFooter{margin-top:0}
   body.pagesPage .pageActions a{width:100%}
   body.pagesPage .pagePromise{padding:20px}
 }
+/* Reserve the first viewport while async catalog content loads so the footer
+   and page content do not jump when the state turns into content. */
+body.pagesPage #categoryState:not([hidden]),body.pagesPage #productState:not([hidden]),body.pagesPage #offersState:not([hidden]){min-height:calc(100vh - 120px);display:grid;place-items:center}

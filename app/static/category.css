@@ -22,7 +22,7 @@ body.categoryPage .categoryCardMedia{display:grid;place-items:center;aspect-rati
 body.categoryPage .categoryCardMedia img{width:88%;height:88%;object-fit:contain;mix-blend-mode:multiply}
 body.categoryPage .categoryCardEmoji{font-size:64px;line-height:1}
 body.categoryPage .categoryCardBody{display:grid;gap:8px}
-body.categoryPage .categoryCard h3{font-size:16px;line-height:1.4;color:var(--ink);margin:0}
+body.categoryPage .categoryCard h2{font-size:16px;line-height:1.4;color:var(--ink);margin:0}
 body.categoryPage .categoryCardMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 body.categoryPage .categoryCardMeta b{font-size:15px;color:var(--forest)}
 body.categoryPage .categoryCardLink{font-size:12px;font-weight:700;color:var(--forest);text-decoration:none;border:1px solid var(--forest);border-radius:99px;padding:7px 12px}
@@ -33,7 +33,7 @@ body.categoryPage .categoryCardLink:hover{background:var(--soft)}
 @media(max-width:760px){
   body.categoryPage .categoryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   body.categoryPage .categoryCard{padding:10px;border-radius:18px}
-  body.categoryPage .categoryCard h3{font-size:14px}
+  body.categoryPage .categoryCard h2{font-size:14px}
   body.categoryPage .categoryCardMeta b{font-size:13px}
   body.categoryPage .categoryCardLink{font-size:11px;padding:6px 10px}
   body.categoryPage .categoryHero{padding:24px 20px}

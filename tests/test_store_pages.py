@@ -58,9 +58,28 @@ def test_text_assets_are_gzipped_and_images_are_not(client):
     assert css.status_code == 200
     assert css.headers.get('content-encoding') == 'gzip'
     assert css.headers['x-frame-options'] == 'DENY'
+    assert css.headers['cache-control'] == 'public, max-age=604800'
     image = client.get('/static/assets/tomato.webp', headers={'Accept-Encoding': 'gzip'})
     assert image.status_code == 200
     assert image.headers.get('content-encoding') is None
     font = client.get('/static/fonts/Tajawal-Regular.woff2')
     assert font.status_code == 200
     assert font.content[:4] == b'wOF2'
+
+
+def test_home_renders_enabled_announcement_server_side(client):
+    from test_checkout import AUTH, enable
+    enable(client)
+    payload = {'shop_active': False, 'whatsapp_active': True, 'bank_active': False,
+               'moyasar_active': False, 'minimum_halalas': 0,
+               'announcement_text': 'كود خصم: LEAF10 — إعلان', 'announcement_enabled': True}
+    assert client.put('/api/admin/config', auth=AUTH, json=payload).status_code == 200
+    html = client.get('/').text
+    assert 'class="storeAnnouncement" hidden' not in html
+    assert '<bdi class="announcementCode" dir="ltr">LEAF10</bdi>' in html
+    assert 'announcement-duration' in html
+    payload['announcement_text'] = '<script>alert(1)</script>'
+    assert client.put('/api/admin/config', auth=AUTH, json=payload).status_code == 200
+    html = client.get('/').text
+    assert '<script>alert(1)</script>' not in html
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html

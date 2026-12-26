@@ -222,7 +222,9 @@ def apply_security_headers(req: Request, resp):
     resp.headers['X-Frame-Options'] = 'DENY'
     if private or path == '/static/index.html':
         resp.headers['X-Robots-Tag'] = 'noindex'
-    resp.headers['Cache-Control'] = 'no-store' if private else 'public, max-age=300'
+    resp.headers['Cache-Control'] = 'no-store' if private else (
+        'public, max-age=604800' if path.startswith('/static/') and not path.endswith('.html')
+        else 'public, max-age=300')
     return resp
 
 
@@ -252,6 +254,10 @@ async def security_headers(req: Request, call_next):
     return apply_security_headers(req, await call_next(req))
 
 
+ANNOUNCEMENT_CODE = re.compile(
+    r'(?:^|\s)(?:كود(?:\s+(?:الخصم|خصم))?|رمز(?:\s+الخصم)?)(?:\s*[:：]\s*|\s+)([A-Z0-9_-]{3,32})(?![A-Z0-9_-])', re.I)
+
+
 def storefront_url():
     """Use the configured storefront origin rather than a request header."""
     try:
@@ -268,15 +274,44 @@ def storefront_url():
 def home(product: str | None = None):
     url = storefront_url()
     share_product = None
-    if url and ALLOW_CHECKOUT and product and len(product) <= 40:
-        try:
-            with db() as conn:
-                share_product = storefront_share.published_product(conn, product, archived_category_ids(conn))
-        except (sqlite3.Error, RuntimeError):
-            # Keep the storefront and its catalog retry available during data outages.
-            share_product = None
+    announcement = ''
+    try:
+        with db() as conn:
+            if url and ALLOW_CHECKOUT and product and len(product) <= 40:
+                try:
+                    share_product = storefront_share.published_product(conn, product, archived_category_ids(conn))
+                except (sqlite3.Error, RuntimeError):
+                    share_product = None
+            # One config read renders the announcement bar server-side so it
+            # reserves its space before the catalog fetch finishes (CLS).
+            try:
+                cfg = config(conn)
+                announcement = cfg.get('announcement_text', '').strip() if cfg.get('announcement_enabled') == '1' else ''
+            except (sqlite3.Error, RuntimeError):
+                announcement = ''
+    except (sqlite3.Error, RuntimeError):
+        # Keep the storefront and its catalog retry available during data outages.
+        share_product = None
+        announcement = ''
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=share_product)
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
+    if announcement:
+        markup = escape(announcement)
+        match = ANNOUNCEMENT_CODE.search(announcement)
+        if match:
+            code = match.group(1)
+            start = match.start(1)
+            markup = (escape(announcement[:start]) + f'<bdi class="announcementCode" dir="ltr">{escape(code)}</bdi>'
+                      + escape(announcement[start + len(code):]))
+        duration = round(16 + len(announcement) / 5)
+        html = html.replace('<div id="storeAnnouncement" class="storeAnnouncement" hidden>',
+                            '<div id="storeAnnouncement" class="storeAnnouncement">', 1)
+        html = html.replace('<div id="announcementTrack">',
+                            f'<div id="announcementTrack" style="--announcement-duration:{duration}s">', 1)
+        html = html.replace('<span id="announcementText" class="announcementMessage" dir="rtl"></span>',
+                            f'<span id="announcementText" class="announcementMessage" dir="rtl">{markup}</span>', 1)
+        html = html.replace('<span id="announcementCopy" class="announcementMessage" dir="rtl" aria-hidden="true"></span>',
+                            f'<span id="announcementCopy" class="announcementMessage" dir="rtl" aria-hidden="true">{markup}</span>', 1)
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
 

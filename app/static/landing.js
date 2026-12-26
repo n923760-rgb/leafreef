@@ -173,9 +173,11 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
     const ready=Boolean(destination)&&selected.length===(plan.selection?.pick_count??0);
     link.setAttribute('aria-disabled',String(!ready));
     if(!ready){
+      link.setAttribute('role','button');
       link.removeAttribute('href');
       return;
     }
+    link.removeAttribute('role');
     const lines=[
       'مرحبًا، أرغب بالاستفسار عن باقة '+plan.name+' ('+plan.id+')',
       'مدينة التوصيل: '+destination.city,
