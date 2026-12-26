@@ -1075,7 +1075,7 @@ def check_subscription_offers(page, api, base):
         for width in (320, 1280):
             page.set_viewport_size({'width': width, 'height': 900})
             grid = page.locator('#subscriptionPlanCards')
-            assert grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == (1 if width == 320 else 2), (width, grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns"))
+            assert grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').filter(v=>parseFloat(v)>0).length") == (1 if width == 320 else 2), (width, grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns"))
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     finally:
         api.put(url,params={'revision':saved['revision']},json=original['offers']).raise_for_status()
