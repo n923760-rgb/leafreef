@@ -912,7 +912,7 @@ def check_subscription_offers(page, api, base):
     assert [menu[0]['quantity'] for menu in saved['offers']['plans'][0]['delivery_menus']]==[3,4]
     try:
         row.locator('[data-share-plan]').click()
-        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم نسخ رابط الباقة')
+        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم نسخ رابط البوكس')
         admin_shared=page.evaluate('navigator.clipboard.readText()')
         assert urlsplit(admin_shared).path=='/'
         assert parse_qs(urlsplit(admin_shared).query)=={'plan':[saved['offers']['plans'][0]['id']]}
@@ -921,7 +921,7 @@ def check_subscription_offers(page, api, base):
             page.goto(base,wait_until='load')
             expect(page.locator('#subscriptionOffers')).to_be_visible()
             banner=page.locator('#subscriptionBanner')
-            expect(banner).to_have_text('اشتراكات أسبوعية←')
+            expect(banner).to_have_text('بوكسات أسبوعية←')
             assert banner.bounding_box()['height']>=44
             banner.click()
             expect(page.locator('#subscriptionOffersTitle')).to_be_focused()
@@ -965,7 +965,7 @@ def check_subscription_offers(page, api, base):
                 row = page.locator('.subscriptionEstimate dl > div', has=page.get_by_text(label, exact=True))
                 expect(row.locator('dt')).to_have_text(label)
                 expect(row.locator('dd')).to_have_text(format_money(amount))
-            expect(page.locator('.subscriptionInquiryNote')).to_contain_text('لا ينشئ اشتراكًا ولا يتطلب الدفع')
+            expect(page.locator('.subscriptionInquiryNote')).to_contain_text('لا ينشئ التزامًا ولا يتطلب الدفع')
             assert choices.first.locator('..').inner_text() in message
             assert choices.last.locator('..').inner_text() not in message
             choices.first.uncheck()
@@ -978,7 +978,7 @@ def check_subscription_offers(page, api, base):
         city.select_option(label='مدينة اختبار')
         page.locator('.subscriptionSelection input').first.check()
         page.get_by_role('button',name='نسخ رابط باقة اختبار أسبوعية').click()
-        expect(page.locator('#toast')).to_contain_text('تم نسخ رابط الباقة')
+        expect(page.locator('#toast')).to_contain_text('تم نسخ رابط البوكس')
         shared=page.evaluate('navigator.clipboard.readText()')
         assert shared==admin_shared
         assert urlsplit(shared).path=='/'
