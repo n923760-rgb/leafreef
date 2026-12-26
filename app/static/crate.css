@@ -181,7 +181,7 @@ body.storePage.kitchen .searchBox input::placeholder{color:var(--muted2)}
 body.storePage.kitchen .searchGlyph{border-color:var(--muted2)}
 body.storePage.kitchen .searchGlyph:after{background:var(--muted2)}
 body.storePage.kitchen .catalogHeading{font-size:14px;font-weight:700;color:var(--muted2);margin:16px 0 6px}
-body.storePage.kitchen .topCategories{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px;overflow-x:auto}
+body.storePage.kitchen .topCategories{display:flex;flex-wrap:nowrap;gap:8px;padding:4px 0 8px;overflow-x:auto}
 body.storePage.kitchen .categoryChip{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 8px;border:1.5px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink2);font-size:14px;font-weight:700}
 body.storePage.kitchen .categoryChip.active,body.storePage.kitchen .categoryChip[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
 body.storePage.kitchen .categoryChip img,body.storePage.kitchen .categoryChip .categoryThumb{width:28px;height:28px;border-radius:50%;background:var(--soft);object-fit:contain;padding:2px}
@@ -491,7 +491,7 @@ body.storePage.kitchen .mobileBar{border-radius:99px}
 
 @media(max-width:920px){
   body.storePage.kitchen .cHeader{background:rgba(255,255,255,.96);min-height:64px;padding:8px 16px;gap:8px}
-  body.storePage.kitchen .cHeader .cBrand img{width:54px;height:36px}
+  body.storePage.kitchen .cHeader .cBrand img{width:60px;height:40px}
   body.storePage.kitchen .cHeader .brandWord{font-size:18px}
   body.storePage.kitchen .cHeader .kitchenHeaderSearch{display:grid;width:44px;height:44px}
   body.storePage.kitchen .cHeader .cCart{padding:0 2px}

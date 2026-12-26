@@ -145,7 +145,7 @@ def check_subscription_inquiry(page, base, api, zones):
     page.goto(base)
     root=page.locator('#subscriptionOffers')
     expect(root).to_be_visible()
-    expect(page.locator('#subscriptionBannerLabel')).to_have_text('اشتراكات أسبوعية أو شهرية')
+    expect(page.locator('#subscriptionBannerLabel')).to_have_text('بوكسات أسبوعية أو شهرية')
     expect(root.locator('.subscriptionPlan')).to_have_count(2)
     for index, city, total in [(0,zones[0],7000),(1,zones[1],15000)]:
         card=root.locator('.subscriptionPlan').nth(index)
