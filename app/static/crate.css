@@ -233,7 +233,7 @@ body.storePage.kitchen .subscriptionPlan .subscriptionPlanSummary p{margin:0}
 body.storePage.kitchen .subscriptionOffers h2{font-size:clamp(26px,3.4vw,38px);line-height:1.15;color:var(--ink2);margin:0 0 4px}
 body.storePage.kitchen .subscriptionOffers>p{font-size:14px;color:var(--muted2);margin:0 0 14px}
 body.storePage.kitchen .subsAllLink{color:var(--forest);font-weight:700;text-decoration:underline;text-underline-offset:5px}
-body.storePage.kitchen .subscriptionPlanCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+body.storePage.kitchen .subscriptionPlanCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 body.storePage.kitchen .subscriptionPlan{background:#fff;border:2px solid var(--line2);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;color:var(--ink2)}
 body.storePage.kitchen .subscriptionPlan h3{font-size:19px;margin:0;color:var(--forest)}
 body.storePage.kitchen .subscriptionPlanPrice{font-size:19px;font-weight:700;color:var(--forest)}
