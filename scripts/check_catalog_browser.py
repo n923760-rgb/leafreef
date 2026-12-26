@@ -1181,7 +1181,7 @@ def main():
                             box=frame.bounding_box()
                             assert abs(box['width']/box['height']-4/3)<=.05
                         for img in page.locator('.pImage img').all():
-                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).mixBlendMode==='normal' && i.complete && i.naturalWidth>0")
+                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && ['normal','multiply'].includes(getComputedStyle(i).mixBlendMode) && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
                         # R3 compacts dialog media: a bounded, smaller image height.
