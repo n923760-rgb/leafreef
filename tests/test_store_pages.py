@@ -42,3 +42,12 @@ def test_store_pages_are_noindex_in_preview(client, monkeypatch):
 
 def test_unknown_store_page_is_not_found(client):
     assert client.get('/pages/unknown').status_code == 404
+
+
+def test_search_page_has_assets_and_is_noindex(client):
+    response = client.get('/search')
+    assert response.status_code == 200
+    assert '<title>البحث | ليف ريف</title>' in response.text
+    assert '/static/search.js' in response.text
+    assert '/static/search.css' in response.text
+    assert '<meta name="robots" content="noindex">' in response.text

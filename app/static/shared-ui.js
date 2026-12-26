@@ -5,6 +5,12 @@ const esc = v=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':
 const formatCustomerMoney = n=>new Intl.NumberFormat('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n/100)+' ر.س';
 
 function storefrontLink(parameter,id){
+  if (parameter==='product'||parameter==='category'){
+    const url=new URL(location.href);
+    url.search=''; 
+    url.pathname='/' + parameter + '/' + encodeURIComponent(id);
+    return url.toString();
+  }
   const url=new URL('/',location.origin);
   url.searchParams.set(parameter,id);
   return url.toString();

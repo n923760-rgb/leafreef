@@ -2154,3 +2154,9 @@ def store_offers_page():
     html = (ROOT/'static/offers.html').read_text(encoding='utf-8')
     html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
     return HTMLResponse(html)
+
+
+@app.get('/search')
+def store_search_page():
+    html = (ROOT/'static/search.html').read_text(encoding='utf-8')
+    return HTMLResponse(html)

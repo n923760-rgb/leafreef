@@ -283,7 +283,7 @@ test('copy product link encodes the identifier and does not expose customer data
   const location={origin:'https://leafreef.shop',href:'https://leafreef.shop/'};
   const {node,run}=await fixture({location,navigator:{clipboard:{writeText:async value=>copied.push(value)}}});
   await run("copyProductLink('onion')");
-  assert.deepEqual(copied,['https://leafreef.shop/?product=onion']);
+  assert.deepEqual(copied,['https://leafreef.shop/product/onion']);
   assert.match(node('toast').textContent,/تم نسخ رابط المنتج/);
   await run("copyProductLink('missing')");
   assert.equal(copied.length,1);

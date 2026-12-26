@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#294936">
+<title>البحث | ليف ريف</title>
+<meta name="description" content="ابحث عن منتجات ليف ريف بالاسم أو الوزن أو القسم.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/crate.css?v=naqi-1">
+<link rel="stylesheet" href="/static/pages.css?v=page-1">
+<link rel="stylesheet" href="/static/category.css?v=category-1">
+<link rel="stylesheet" href="/static/search.css?v=search-1">
+<link rel="preload" href="/static/fonts/Tajawal-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/static/fonts/Tajawal-Bold.ttf" as="font" type="font/ttf" crossorigin>
+</head>
+<body class="subsPage pagesPage categoryPage searchPage">
+<a class="skip" href="#searchMain">تخطَّ إلى البحث</a>
+<header class="cHeader">
+  <a href="/" class="cBrand" aria-label="ليف ريف — الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="88" height="58"><span class="brandWord">ليف ريف</span></a>
+  <nav class="cNav" aria-label="التنقل الرئيسي">
+    <a href="/">الرئيسية</a>
+    <a href="/#catalogStart">المنتجات</a>
+    <a href="/offers">العروض</a>
+    <a href="/boxes">بوكسات ليف ريف</a>
+  </nav>
+  <a class="cCartHeader" href="/?cart=1" aria-label="فتح سلة المشتريات">السلة</a>
+</header>
+
+<main class="pageMain" id="searchMain">
+  <header class="pageHero categoryHero searchHero">
+    <span class="pageKicker">ليف ريف</span>
+    <h1>ابحث عمّا يناسب مطبخك.</h1>
+    <p class="pageLead">اكتب اسم المنتج أو الوزن أو القسم، وستظهر لك النتائج من منتجات ليف ريف المتاحة.</p>
+  </header>
+  <form class="searchForm" id="searchForm" role="search" action="/search" method="get">
+    <label for="searchInput" class="searchLabel">ابحث في منتجات ليف ريف</label>
+    <div class="searchInputRow">
+      <input id="searchInput" name="q" type="search" maxlength="80" autocomplete="off" placeholder="مثال: طماطم، ثوم، فلفل…">
+      <button type="submit" class="btnPrimary searchSubmit">ابحث</button>
+    </div>
+  </form>
+  <p class="categoryStatus" id="searchStatus" role="status" hidden></p>
+  <div class="categoryGrid" id="searchGrid"></div>
+  <div class="pageState" id="searchEmpty" hidden>
+    <h2 id="searchEmptyTitle">ابدأ البحث</h2>
+    <p id="searchEmptyText">أدخل كلمة للبحث في منتجات المتجر.</p>
+    <div class="pageActions"><a class="btnPrimary" href="/#catalogStart">تصفّح كل المنتجات</a><a class="btnGhost" href="/boxes">بوكسات ليف ريف</a></div>
+  </div>
+</main>
+
+<footer class="siteFooter">
+  <div class="footerInner">
+    <div class="footerBrand"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="78" height="52"><p>ليف ريف · الطزاجة في كل تفصيلة. خضار تُختار وتُغسل وتُقطّع يومياً في مطبخنا.</p></div>
+    <nav class="footerLinks" aria-label="روابط سريعة">
+      <a href="/">الرئيسية</a>
+      <a href="/offers">العروض</a>
+      <a href="/boxes">بوكسات ليف ريف</a>
+      <a href="/about">من نحن</a>
+      <a href="/how-we-prepare">كيف نجهّز</a>
+      <a href="/delivery">التوصيل</a>
+      <a href="/policies">السياسات</a>
+      <a href="/contact">التواصل</a>
+      <a id="footerContact" target="_blank" rel="noopener noreferrer" hidden>واتساب</a>
+    </nav>
+  </div>
+  <div class="footerCopy">© ٢٠٢٦ ليف ريف · الصور توضيحية · الأسعار بالريال السعودي</div>
+</footer>
+<script src="/static/shared-ui.js?v=3" defer></script>
+<script src="/static/shop-catalog.js?v=product-cards-3" defer></script>
+<script src="/static/search.js?v=search-1" defer></script>
+</body>
+</html>
