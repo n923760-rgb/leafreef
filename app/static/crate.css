@@ -295,7 +295,7 @@ body.storePage.kitchen .customerProduct .choiceCard.choose{background:var(--lemo
 body.storePage.kitchen .customerProduct .addBtn{background:var(--forest);color:#fff;border-radius:10px}
 body.storePage.kitchen .customerProduct .price{color:var(--forest)}
 body.storePage.kitchen .toast{background:var(--forest);color:#fff;border-radius:10px;top:auto;bottom:calc(88px + env(safe-area-inset-bottom))}
-body.storePage.kitchen .cartPanel .removeLine{background:transparent;border:0;color:var(--tomato2);font-size:12px;font-weight:700;min-height:36px;padding:0 4px;border-radius:6px;text-decoration:underline;text-underline-offset:4px}
+body.storePage.kitchen .cartPanel .removeLine{background:transparent;border:0;color:var(--tomato2);font-size:12px;font-weight:700;min-height:44px;min-width:44px;padding:0 4px;border-radius:6px;text-decoration:underline;text-underline-offset:4px}
 body.storePage.kitchen .cartPanel .button.primary:disabled,body.storePage.kitchen .cartPanel .button:disabled{background:#D6DFD4;color:#2c3f33;opacity:1}
 
 .subsSticky{display:flex;position:fixed;bottom:0;inset-inline:0;z-index:55;background:#fff;border-top:2px solid var(--forest);padding:10px max(16px,calc((100vw - 1180px) / 2));align-items:center;gap:16px;box-shadow:0 -10px 24px rgba(0,0,0,.12)}
