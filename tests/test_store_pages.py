@@ -51,3 +51,16 @@ def test_search_page_has_assets_and_is_noindex(client):
     assert '/static/search.js' in response.text
     assert '/static/search.css' in response.text
     assert '<meta name="robots" content="noindex">' in response.text
+
+
+def test_text_assets_are_gzipped_and_images_are_not(client):
+    css = client.get('/static/crate.css', headers={'Accept-Encoding': 'gzip'})
+    assert css.status_code == 200
+    assert css.headers.get('content-encoding') == 'gzip'
+    assert css.headers['x-frame-options'] == 'DENY'
+    image = client.get('/static/assets/tomato.webp', headers={'Accept-Encoding': 'gzip'})
+    assert image.status_code == 200
+    assert image.headers.get('content-encoding') is None
+    font = client.get('/static/fonts/Tajawal-Regular.woff2')
+    assert font.status_code == 200
+    assert font.content[:4] == b'wOF2'

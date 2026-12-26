@@ -39,6 +39,7 @@ from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forward
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 ROOT = Path(__file__).resolve().parent
@@ -74,6 +75,9 @@ async def lifespan(application):
 
 
 app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+# Compress text responses (CSS/JS/HTML) when the client supports it; already
+# compressed media and WebP are excluded by the middleware defaults.
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 basic = HTTPBasic(auto_error=False)
 admin_login_limiter = AdminLoginLimiter()
 

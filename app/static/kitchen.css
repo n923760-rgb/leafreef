@@ -1,5 +1,5 @@
-@font-face{font-family:'SansAr';src:url('fonts/Tajawal-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
-@font-face{font-family:'SansAr';src:url('fonts/Tajawal-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:'SansAr';src:url('fonts/Tajawal-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'SansAr';src:url('fonts/Tajawal-Bold.woff2') format('woff2');font-weight:700;font-display:swap}
 :root{--cSand:#eee6d7;--cPaper:#f8f3e9;--cInk:#25221c;--cOlive:#5e6b45;--cTerra:#b05a3d;--cLine:#d9d0bf;--cMuted:#6f6a5e}
 .cPage{background:var(--cPaper);color:var(--cInk);font-family:'SansAr',sans-serif}
 .cHeader{display:flex;align-items:center;gap:12px;padding:12px max(18px,4vw);background:var(--cPaper);border-bottom:1px solid var(--cLine);position:sticky;top:0;z-index:30}

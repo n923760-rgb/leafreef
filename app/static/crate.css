@@ -1,5 +1,8 @@
 /* Leaf Reef — «قفّة الأسبوع» brand storefront theme + subscriptions page. Loaded after kitchen.css on the storefront. */
 :root{--forest:#294936;--forest-2:#1F382A;--lemon:#F1D45A;--lemon-soft:#FBF2CC;--soft:#F2F5EE;--ink2:#15251B;--muted2:#526359;--line2:#D6DFD4;--tomato2:#C64732}
+/* Use the preloaded Tajawal files for the brand font on every storefront page. */
+@font-face{font-family:'Tajawal';src:url('/static/fonts/Tajawal-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Tajawal';src:url('/static/fonts/Tajawal-Bold.woff2') format('woff2');font-weight:700;font-display:swap}
 /* Components set display:flex/inline-flex; the hidden attribute must still win. */
 [hidden]{display:none!important}
 
