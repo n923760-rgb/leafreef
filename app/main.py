@@ -278,7 +278,7 @@ def home(product: str | None = None):
 
 def _storefront_catalog_page(title: str, description: str, canonical_path: str, metadata: str):
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
-    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = html.replace('<!-- storefront-public-metadata -->', metadata, 1)
     return HTMLResponse(html)
 
@@ -302,9 +302,9 @@ def product_detail_page(product_id: str):
     title = f'{name} | ليف ريف'
     description = ' '.join((product['description'] or '').split()) or storefront_share.DEFAULT_DESCRIPTION
     html = (ROOT/'static/product.html').read_text(encoding='utf-8')
-    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description" content="[^"]*">',
-                  f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+                  lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
 
@@ -316,7 +316,7 @@ def category_page(category_id: str):
     category = None
     try:
         with db() as conn:
-            row = conn.execute('SELECT id,name,description FROM categories WHERE id=?', (category_id,)).fetchone()
+            row = conn.execute('SELECT id,name,description FROM categories WHERE id=? AND enabled=1', (category_id,)).fetchone()
             if row and category_id not in archived_category_ids(conn):
                 category = dict(row)
     except (sqlite3.Error, RuntimeError):
@@ -339,9 +339,9 @@ def category_page(category_id: str):
     if not canonical or not ALLOW_CHECKOUT:
         tags.append('<meta name="robots" content="noindex">')
     html = (ROOT/'static/category.html').read_text(encoding='utf-8')
-    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description" content="[^"]*">',
-                  f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+                  lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1))
 
 
@@ -400,7 +400,7 @@ def box_detail_page(plan_id: str):
     if not url or not ALLOW_CHECKOUT:
         tags.append('<meta name="robots" content="noindex">')
     html = (ROOT/'static/boxes.html').read_text(encoding='utf-8')
-    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
     return HTMLResponse(html)
 
@@ -430,16 +430,28 @@ def sitemap():
         with db() as conn:
             archived = archived_category_ids(conn)
             rows = conn.execute(
-                "SELECT DISTINCT c.id, c.sort FROM categories c JOIN products p ON p.cat=c.id "
-                "WHERE p.enabled=1 AND p.archived=0 ORDER BY c.sort").fetchall()
+                "SELECT p.* FROM products p JOIN categories c ON c.id=p.cat "
+                "WHERE p.enabled=1 AND p.archived=0 AND c.enabled=1 ORDER BY p.sort").fetchall()
+            product_paths = []
+            visible_categories = []
             for row in rows:
-                if row['id'] not in archived:
-                    paths.append(f"category/{row['id']}")
-            rows = conn.execute(
-                "SELECT p.id FROM products p JOIN categories c ON c.id=p.cat "
-                "WHERE p.enabled=1 AND p.archived=0").fetchall()
-            for row in rows:
-                paths.append(f"product/{row['id']}")
+                # Match /product/<id>: archived categories and products without
+                # a saleable package are not published pages and must stay out
+                # of the sitemap.
+                if row['cat'] in archived or not product_options.package_options(row):
+                    continue
+                product_paths.append(f"product/{row['id']}")
+                if row['cat'] not in visible_categories:
+                    visible_categories.append(row['cat'])
+            if visible_categories:
+                places = ','.join('?' for _ in visible_categories)
+                rows = conn.execute(
+                    f"SELECT id FROM categories WHERE enabled=1 AND id IN ({places}) "
+                    "ORDER BY sort, id", visible_categories).fetchall()
+                for row in rows:
+                    if row['id'] not in archived:
+                        paths.append(f"category/{row['id']}")
+            paths.extend(product_paths)
             try:
                 offers = subscriptions.read(conn)['offers']
                 if offers.get('enabled'):
@@ -2099,9 +2111,9 @@ def store_page_response(slug: str):
     if not url or not ALLOW_CHECKOUT:
         tags.append('<meta name="robots" content="noindex">')
     html = (ROOT/'static/page.html').read_text(encoding='utf-8')
-    html = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description" content="[^"]*">',
-                  f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+                  lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
     html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
     return HTMLResponse(html)
 

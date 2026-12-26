@@ -7,7 +7,8 @@ const formatCustomerMoney = n=>new Intl.NumberFormat('ar-SA',{minimumFractionDig
 function storefrontLink(parameter,id){
   if (parameter==='product'||parameter==='category'){
     const url=new URL(location.href);
-    url.search=''; 
+    url.search='';
+    url.hash='';
     url.pathname='/' + parameter + '/' + encodeURIComponent(id);
     return url.toString();
   }

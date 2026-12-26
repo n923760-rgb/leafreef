@@ -1,5 +1,7 @@
 /* Leaf Reef — «قفّة الأسبوع» brand storefront theme + subscriptions page. Loaded after kitchen.css on the storefront. */
 :root{--forest:#294936;--forest-2:#1F382A;--lemon:#F1D45A;--lemon-soft:#FBF2CC;--soft:#F2F5EE;--ink2:#15251B;--muted2:#526359;--line2:#D6DFD4;--tomato2:#C64732}
+/* Components set display:flex/inline-flex; the hidden attribute must still win. */
+[hidden]{display:none!important}
 
 /* ================= Subscriptions page ================= */
 body.subsPage{margin:0;font-family:'Tajawal',system-ui,sans-serif;background:#fff;color:var(--ink2);line-height:1.65;overflow-x:clip;-webkit-font-smoothing:antialiased}

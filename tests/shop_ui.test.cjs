@@ -288,6 +288,12 @@ test('copy product link encodes the identifier and does not expose customer data
   await run("copyProductLink('missing')");
   assert.equal(copied.length,1);
 });
+test('shared product and category links drop stale query and hash fragments',async()=>{
+  const location={origin:'https://leafreef.shop',href:'https://leafreef.shop/category/basics?cart=1#top',search:'?cart=1',hash:'#top'};
+  const {run}=await fixture({location});
+  assert.equal(run("storefrontLink('product','onion')"),'https://leafreef.shop/product/onion');
+  assert.equal(run("storefrontLink('category','basics')"),'https://leafreef.shop/category/basics');
+});
 
 test('catalog card displays lowest purchasable authored preparation price',async()=>{
   const {node,run}=await fixture();
