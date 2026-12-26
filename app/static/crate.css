@@ -243,7 +243,6 @@ body.storePage.kitchen .subscriptionSelection label{display:flex;align-items:cen
 body.storePage.kitchen .subscriptionSelection input{accent-color:var(--forest);width:18px;height:18px}
 body.storePage.kitchen .subscriptionCity select{width:100%;min-height:44px;margin-top:4px;border:1.5px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink2);padding:8px 10px;font-size:13px}
 body.storePage.kitchen .subscriptionEstimate{background:var(--soft);border-radius:10px;padding:10px 12px}
-body.storePage.kitchen .subscriptionPlan a.button,body.storePage.kitchen .subscriptionPlan button{display:none}
 body.storePage.kitchen .preparationJourney{max-width:1180px;margin:34px auto 0;padding:18px 22px;background:var(--soft);border:1.5px solid var(--line2);border-radius:14px}
 body.storePage.kitchen .preparationJourney h2{font-size:clamp(26px,3.4vw,38px);color:var(--ink2);margin:0 0 12px}
 body.storePage.kitchen .journeyTiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
