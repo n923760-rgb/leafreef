@@ -912,7 +912,7 @@ def check_subscription_offers(page, api, base):
     assert [menu[0]['quantity'] for menu in saved['offers']['plans'][0]['delivery_menus']]==[3,4]
     try:
         row.locator('[data-share-plan]').click()
-        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم نسخ رابط البوكس')
+        expect(page.locator('#subscriptionOffersStatus')).to_contain_text('تم نسخ رابط الباقة')
         admin_shared=page.evaluate('navigator.clipboard.readText()')
         assert urlsplit(admin_shared).path=='/'
         assert parse_qs(urlsplit(admin_shared).query)=={'plan':[saved['offers']['plans'][0]['id']]}
