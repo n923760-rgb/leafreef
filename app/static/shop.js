@@ -36,7 +36,9 @@ function selectedCat(){return app.catalog.categories.find(c=>c.id===app.category
 function openSharedProduct(){
   if(typeof location==='undefined'||!location.href)return;
   try{
-    const id=new URL(location.href).searchParams.get('product');
+    let id=new URL(location.href).searchParams.get('product');
+    const match=String(location.pathname||'').match(/^\/product\/([A-Za-z0-9_-]{3,40})\/?$/);
+    if(match)id=match[1];
     if(id&&app.catalog.products.some(p=>p.id===id)){app.selection=null;showProduct(id);}
   }catch{}
 }
@@ -102,7 +104,10 @@ function categoryUI(){
     if (textOnly) return '';
     if (category.id === 'all') return '<span class="categoryAllIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span>';
     const photo = categoryPhotos.get(category.id);
-    if (photo) return `<img class="categoryThumb" src="${esc(photo)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
+    if (photo) {
+      const thumb = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(photo) ? photo.replace(/\.webp$/, '-96.webp') : photo;
+      return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
+    }
     return `<span aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
   };
   categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${categoryIcon(c)}${esc(c.name)}</button>`).join('');
@@ -537,7 +542,9 @@ async function init(retrying = false) {
     app.catalog = catalog;
     if (typeof renderLanding === 'function') renderLanding(catalog);
     const currentPage = typeof location !== 'undefined' && location.href ? new URL(location.href) : null;
-    const bannerCategory = currentPage?.searchParams.get('category');
+    const pathName = typeof location !== 'undefined' && location.pathname ? String(location.pathname) : '';
+    const pathCategory = pathName.match(/^\/category\/([A-Za-z0-9_-]{1,40})\/?$/);
+    const bannerCategory = currentPage?.searchParams.get('category') || (pathCategory ? pathCategory[1] : null);
     if (bannerCategory) app.category = bannerCategory;
     if (typeof renderBanners === 'function') {
       const populated = new Set(catalog.products.map(product => product.cat));
@@ -548,11 +555,11 @@ async function init(retrying = false) {
     const eyebrow = String(managedCopy.eyebrow || '').trim();
     $('storeEyebrow').textContent = eyebrow;
     $('storeEyebrow').hidden = !eyebrow;
-    let headlineText = (copy.headline ? (managedCopy.headline || copy.headline) : (copy.copy ? (managedCopy.headline || '') : '')) || 'العشاء يبدأ من هنا.';
-    if (headlineText === 'خضار مقطّعة، جاهزة للطبخ') headlineText = 'العشاء يبدأ من هنا.';
+    let headlineText = (copy.headline ? (managedCopy.headline || copy.headline) : (copy.copy ? (managedCopy.headline || '') : '')) || 'خضار مقطّعة، بطزاجة يومية.';
+    if (headlineText === 'خضار مقطّعة، جاهزة للطبخ') headlineText = 'خضار مقطّعة، بطزاجة يومية.';
     if (headlineText === 'العشاء يبدأ من هنا.') $('storeHeadline').innerHTML = '<span>العشاء يبدأ </span><em>من هنا.</em>';
     else $('storeHeadline').textContent = headlineText;
-    $('storeSubtitle').textContent = managedCopy.subtitle || copy.subtitle || 'خضار مغسولة ومقطّعة، جاهزة للطبق الذي تفكر فيه الآن.';
+    $('storeSubtitle').textContent = managedCopy.subtitle || copy.subtitle || 'نغسل ونجهّز خضارك بعناية، ونقطّعه طازجًا ليكون جاهزًا لمطبخك.';
     const proof = Array.isArray(copy.proof) ? copy.proof.filter(label => typeof label === 'string' && label.trim()).slice(0, 2) : [];
     $('storefrontProof').hidden = !proof.length;
     $('storefrontProofFirst').textContent = proof[0] || '';
@@ -570,6 +577,12 @@ async function init(retrying = false) {
     setupForm();
     cartUI();
     renderCatalogDelivery();
+    let openCartFromQuery = false;
+    try { openCartFromQuery = new URL(location.href).searchParams.get('cart') === '1'; } catch {}
+    if (openCartFromQuery) {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
+      showCart();
+    }
 
     const restoreFocus = shouldRestoreFocus();
     setCatalogLoadState('ready');

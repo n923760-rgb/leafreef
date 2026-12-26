@@ -32,3 +32,7 @@ release/evidence/
 *.zip
 Admin_V6_preview.html
 Customer_V6_preview.html
+# Local working trees and exploratory design prototypes (not part of the app)
+.worktrees/
+ENGINEERING/PROTOTYPES/
+browser-evidence/

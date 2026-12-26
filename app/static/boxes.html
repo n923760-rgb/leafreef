@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#294936">
+<title>بوكسات ليف ريف | خضار مقطّعة وجاهزة للطبخ</title>
+<meta name="description" content="اكتشف بوكسات ليف ريف الأسبوعية، اختر مكونات بوكسك من الخضار المقطّعة، واحسب التوصيل حسب مدينتك.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/crate.css?v=naqi-3">
+<link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<!-- storefront-public-metadata -->
+</head>
+<body class="subsPage">
+<a class="skip" href="#builder">تخطَّ إلى باني البوكس</a>
+<header class="cHeader">
+  <a href="/" class="cBrand" aria-label="ليف ريف — الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="88" height="58"><span class="brandWord">ليف ريف</span></a>
+  <nav class="cNav" aria-label="التنقل الرئيسي">
+    <a href="/">الرئيسية</a>
+    <a href="/#catalogStart">المنتجات</a>
+    <a href="/boxes" aria-current="page">بوكسات ليف ريف</a>
+    <a href="/#preparationJourney">كيف نجهّز</a>
+  </nav>
+  <a class="cCartHeader" href="/#catalogStart" aria-label="العودة إلى المتجر">المتجر</a>
+</header>
+
+<main class="subsMain">
+  <section class="subsIntro">
+    <div>
+      <h1 id="subsTitle">بوكسك، بمكونات تختارها.</h1>
+      <p id="subsIntro">اكتشف بوكسات ليف ريف، حدّد المكونات اللي تناسب مطبخك، ونكمل التفاصيل والمواعيد معك عبر واتساب.</p>
+      <div class="subsIntroBadges"><span>أسبوعي</span><span>طازج ومقطّع</span><span>استفسار عبر واتساب — بدون دفع الآن</span></div>
+    </div>
+    <div class="crateMini" aria-hidden="true">
+      <div class="crateMiniHead"><b>بوكسات ليف ريف</b><span>مقطّع اليوم</span></div>
+      <div class="crateMiniSlots">
+        <span class="miniSlot filled"><img src="/static/assets/tomato-96.webp" width="96" height="96" alt=""></span>
+        <span class="miniSlot"><img src="/static/assets/carrot-96.webp" width="96" height="96" alt=""></span>
+        <span class="miniSlot"><img src="/static/assets/garlic-96.webp" width="96" height="96" alt=""></span>
+        <span class="miniSlot"><img src="/static/assets/ginger-96.webp" width="96" height="96" alt=""></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="subsInfo" aria-label="معلومات البوكسات">
+    <div><b>مرن</b><span>بوكس يومي أو أسبوعي أو شهري حسب ما يناسبك</span></div>
+    <div><b>اختياراتك</b><span>تختار المكونات المطلوبة لكل بوكس</span></div>
+    <div><b>التوصيل</b><span>يُحسب حسب مدينتك</span></div>
+    <div><b>التأكيد</b><span>نؤكد التفاصيل والمواعيد عبر واتساب</span></div>
+  </section>
+
+  <div id="builder" class="builder" hidden>
+    <div class="builderHead">
+      <h2 id="builderTitle">اختر بوكسك ومكوناتك</h2>
+      <p>اختر البوكس ثم المكونات — نكمل التفاصيل والمواعيد معك عبر واتساب.</p>
+    </div>
+    <div class="builderGrid">
+      <div class="builderPlans">
+        <h3>١ · اختر البوكس</h3>
+        <div id="planList" class="planList" role="group" aria-label="اختيار البوكس"></div>
+        <p class="planNote">التوصيل يُحسب حسب المدينة بعد اختيار البوكس.</p>
+        <div class="contentsBox">
+          <h4>محتويات البوكس الأساسية</h4>
+          <ul id="contentsList"></ul>
+        </div>
+      </div>
+      <div class="builderChoices">
+        <div class="pickHead">
+          <h3>٢ · اختر مكوناتك</h3>
+          <span id="pickStatus" class="pickStatus" role="status" aria-live="polite"></span>
+        </div>
+        <p id="planChip" class="planChip"></p>
+        <div id="choiceList" class="choiceList" role="group" aria-label="اختيار المكونات"></div>
+        <div class="cityRow">
+          <div>
+            <label for="citySelect">مدينة التوصيل</label>
+            <select id="citySelect"><option value="">اختر المدينة</option></select>
+          </div>
+          <div class="estimate" id="estimate" role="status" aria-atomic="true">
+            <div><span>سعر البوكس</span><b id="estPlan">—</b></div>
+            <div><span>التوصيل</span><b id="estShip">يُحدد بالمدينة</b></div>
+            <div class="grand"><span>الإجمالي التقديري</span><b id="estTotal">بانتظار المدينة</b></div>
+          </div>
+        </div>
+        <p class="builderNote">اختياراتك ضمن سعر البوكس وتُضاف إلى محتويات البوكس الأساسية. هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.</p>
+        <div class="builderActions">
+          <a id="inquiryLink" class="btnPrimary" aria-disabled="true">أكمل الاستفسار عبر واتساب</a>
+          <span id="readyNote" class="builderNote">اختر المكونات والمدينة أولاً.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="subsLoading" class="subsState">
+    <p role="status">جارٍ تحميل البوكسات…</p>
+  </div>
+  <div id="subsEmpty" class="subsState" hidden>
+    <h2>لا توجد بوكسات متاحة حالياً</h2>
+    <p id="subsEmptyText">يمكنك تسوّق المنتجات الآن، أو التواصل معنا عبر واتساب لمعرفة البوكسات القادمة.</p>
+    <div class="subsEmptyActions">
+      <a class="btnPrimary" href="/#catalogStart">تسوّق المنتجات</a>
+      <a id="subsContact" class="btnGhost" target="_blank" rel="noopener noreferrer" hidden>تواصل عبر واتساب</a>
+    </div>
+  </div>
+</main>
+<div id="subsSticky" class="subsSticky" hidden>
+  <div class="subsStickyInfo"><small id="stickyPlan"></small><b id="stickyTotal">—</b></div>
+  <button id="addBoxToCart" class="btnPrimary boxCartBtn" type="button" hidden>أضف إلى السلة</button>
+  <a id="inquiryLinkSticky" class="btnPrimary" aria-disabled="true">أرسل عبر واتساب</a>
+</div>
+
+<footer class="siteFooter">
+  <div class="footerInner">
+    <div class="footerBrand"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="78" height="52"><p>ليف ريف · الطزاجة في كل تفصيلة. خضار تُختار وتُغسل وتُقطّع يومياً في مطبخنا.</p></div>
+    <nav class="footerLinks" aria-label="روابط سريعة"><a href="/">الرئيسية</a><a href="/#catalogStart">المنتجات</a><a href="/boxes" aria-current="page">بوكسات ليف ريف</a><a href="/offers">العروض</a><a href="/search">البحث</a><a href="/how-we-prepare">كيف نجهّز</a><a href="/about">من نحن</a><a href="/delivery">التوصيل</a><a href="/policies">السياسات</a><a href="/contact">التواصل</a><a id="footerContact" target="_blank" rel="noopener noreferrer" hidden>واتساب</a></nav>
+  </div>
+  <div class="footerCopy">© ٢٠٢٦ ليف ريف · الصور توضيحية · الأسعار بالريال السعودي</div>
+</footer>
+<script src="/static/boxes.js?v=boxes-2" defer></script>
+</body>
+</html>

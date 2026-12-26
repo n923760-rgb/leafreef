@@ -5,7 +5,7 @@ body.storePage.modern4 .landingHero{
   background-image:
     radial-gradient(120% 140% at 100% 0%, #f7faf2 0%, transparent 46%),
     linear-gradient(135deg, var(--pale,#edf2e8) 0%, #e5eddd 100%);
-  border-color:#dce7d4;box-shadow:0 16px 40px #1b3b2a0d;
+  border-color:#dce7d4;box-shadow:0 16px 40px rgba(0,0,0,.05);
 }
 body.storePage.modern4 .landingHero::before{
   content:"";position:absolute;z-index:-1;width:230px;height:230px;border-radius:50%;
@@ -23,7 +23,7 @@ body.storePage.modern4 .landingHero h1{letter-spacing:-.06em;font-weight:800}
 body.storePage.modern4 .landingTagline{display:inline-flex;align-items:center;gap:5px}
 body.storePage.modern4 .landingTagline::before{content:"";width:14px;height:1px;background:currentColor;opacity:.65}
 body.storePage.modern4 .landingMedia{
-  box-shadow:0 14px 30px #193b281f;border:1px solid #ffffffb8;background:#f8faf5;
+  box-shadow:0 14px 30px rgba(0,0,0,.12);border:1px solid #ffffffb8;background:#f8faf5;
 }
 body.storePage.modern4 .landingMedia img,body.storePage.modern4 .landingPhoto{
   object-fit:contain;object-position:center;padding:4px;
@@ -34,13 +34,13 @@ body.storePage.modern4 .productsGrid .product{
   border-color:#e3ebde;
 }
 @media(hover:hover){
-  body.storePage.modern4 .productsGrid .product:hover{transform:translateY(-2px);box-shadow:0 14px 28px #173b2d10;border-color:#cfdfc7}
+  body.storePage.modern4 .productsGrid .product:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(0,0,0,.06);border-color:#cfdfc7}
 }
 body.storePage.modern4 .productsGrid .pImage{background:linear-gradient(145deg,#f7f9f3,#eef4e9)}
 body.storePage.modern4 .productsGrid .productName{color:var(--modern-ink)}
 body.storePage.modern4 .productsGrid .price{color:var(--modern-green)}
 body.storePage.modern4 .categoryChip{
-  border-color:#dde8d7;background:#fff;box-shadow:0 1px 0 #173b2d08;
+  border-color:#dde8d7;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.03);
 }
 body.storePage.modern4 .categoryChip .categoryThumb,body.storePage.modern4 .categoryChip .categoryAllIcon{
   width:26px;height:26px;border-radius:8px;object-fit:contain;background:#f2f6ed;
@@ -53,7 +53,7 @@ body.storePage.modern4 .landingSectionHeading{
   border-color:#e0e9da;
 }
 body.storePage.modern4 .storeFooter{background-color:var(--pale,#edf2e8);background-image:linear-gradient(180deg,var(--pale,#edf2e8),#f4f7ef)}
-body.storePage.modern4 .modernBottomNav{box-shadow:0 -10px 30px #173b2d12}
+body.storePage.modern4 .modernBottomNav{box-shadow:0 -10px 30px rgba(0,0,0,.07)}
 body.storePage.modern4 .modernBottomNav .is-active{background:var(--pale,#edf2e8);box-shadow:inset 0 0 0 1px #dbe7d3}
 /* Admin attention queue: the owner sees the next action before the counters. */
 body.adminPage #adminAttention{
@@ -70,7 +70,7 @@ body.adminPage #adminAttention .button:first-child{background:#20543b;color:#fff
   body.storePage.modern4 .landingHero::after{display:none}
   body.storePage.modern4 .landingHero::before{width:160px;height:160px;bottom:-95px}
   body.storePage.modern4 .landingEyebrow{font-size:8px;padding:3px 6px;margin-bottom:4px}
-  body.storePage.modern4 .landingMedia{box-shadow:0 8px 18px #193b281a;height:88px;min-height:88px;width:112px}
+  body.storePage.modern4 .landingMedia{box-shadow:0 8px 18px rgba(0,0,0,.1);height:88px;min-height:88px;width:112px}
   body.storePage.modern4 .productsGrid .product{border-color:#e5ece0}
   body.storePage.modern4 .productsGrid .pImage{background:linear-gradient(145deg,#f7f9f3,#eef4e9)}
 }

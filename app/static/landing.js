@@ -19,6 +19,9 @@ function renderLanding(catalog){
       const heroSet = /^\/static\/assets\/[^/]+\.webp$/.test(product.image)
         ? ` srcset="${esc(product.image.replace(/\.webp$/, '-400.webp'))} 400w, ${esc(product.image)} 800w" sizes="(max-width:700px) 112px, 240px"` : '';
       heroMarkup = `<img class="landingPhoto" src="${esc(product.image)}"${heroSet} width="400" height="267" alt="${esc(product.name)}" fetchpriority="high" decoding="async">`;
+    } else {
+      // Decorative fallback so a fresh storefront with no approved photos is not blank.
+      heroMarkup = '<img class="landingPhoto" src="/static/assets/pepper-400.webp" width="400" height="400" alt="" aria-hidden="true" fetchpriority="high" decoding="async">';
     }
   }
   // Choose the source before insertion so the browser never sees a discarded hero image.
@@ -152,17 +155,17 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
   });
   estimate.append(estimateNote,breakdown);
   const explanation=document.createElement('p');explanation.className='subscriptionInquiryNote';
-  explanation.textContent='هذا استفسار فقط، لا ينشئ اشتراكًا ولا يتطلب الدفع. نؤكد التفاصيل والأسعار والمواعيد معك.';
+  explanation.textContent='هذا استفسار فقط، لا ينشئ التزامًا ولا يتطلب الدفع. نؤكد التفاصيل والأسعار والمواعيد معك.';
   const link=document.createElement('a');link.className='button outline';
   link.target='_blank';link.rel='noopener noreferrer';
-  link.textContent='استفسر عن الباقة';
+  link.textContent='استفسر عن البوكس';
   function refreshInquiry(){
     const destination=cities.find(entry=>entry.id===city.value);
     const selected=inputs.filter(({input})=>input.checked);
     const amounts=destination?subscriptionInquiryEstimate(plan,destination):null;
     estimateNote.hidden=Boolean(amounts);
     breakdown.hidden=!amounts;
-    const message=!destination?'اختر المدينة لمعرفة تكلفة الباقة مع التوصيل.':
+    const message=!destination?'اختر المدينة لمعرفة تكلفة البوكس مع التوصيل.':
       'رسوم التوصيل والإجمالي يحتاجان إلى تأكيد عند التواصل.';
     if(!amounts&&estimateNote.textContent!==message)estimateNote.textContent=message;
     const costLines=amounts?costFields.map(({label,key,amount})=>{
@@ -173,9 +176,11 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
     const ready=Boolean(destination)&&selected.length===(plan.selection?.pick_count??0);
     link.setAttribute('aria-disabled',String(!ready));
     if(!ready){
+      link.setAttribute('role','button');
       link.removeAttribute('href');
       return;
     }
+    link.removeAttribute('role');
     const lines=[
       'مرحبًا، أرغب بالاستفسار عن باقة '+plan.name+' ('+plan.id+')',
       'مدينة التوصيل: '+destination.city,
@@ -185,7 +190,7 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
     if(amounts)lines.push(...costLines);
     else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');
     if(selected.length)lines.push('اختيارات كل توصيل:',...selected.map(item=>item.text));
-    lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل الاشتراك.');
+    lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل تأكيد البوكس.');
     link.href=contact+'?text='+encodeURIComponent(lines.join('\n'));
   }
   card.append(label,estimate,explanation,link);
@@ -218,7 +223,7 @@ function renderSubscriptionOffers(catalog){
     title.tabIndex=-1;
     const desc=document.createElement('p');desc.textContent=plan.description;
     const price=document.createElement('strong');price.className='subscriptionPlanPrice';
-    price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='weekly'?' / أسبوع':' / شهر');
+    price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='daily'?' / يوم':plan.cadence==='weekly'?' / أسبوع':' / شهر');
     const summary=document.createElement('div');summary.className='subscriptionPlanSummary';
     const deliveries=document.createElement('p');
     deliveries.textContent='عدد التوصيلات: '+plan.deliveries;
@@ -234,9 +239,9 @@ function renderSubscriptionOffers(catalog){
     renderSubscriptionInquiry(card,plan,availableCities,contact,price.textContent,deliveryTerms);
     const share=document.createElement('button');
     share.type='button';share.className='textButton subscriptionShare';
-    share.textContent='نسخ رابط الباقة';
+    share.textContent='نسخ رابط البوكس';
     share.setAttribute('aria-label','نسخ رابط '+plan.name);
-    share.addEventListener('click',()=>copyStorefrontLink('plan',plan.id,'تم نسخ رابط الباقة'));
+    share.addEventListener('click',()=>copyStorefrontLink('plan',plan.id,'تم نسخ رابط البوكس'));
     card.append(share);cards.append(card);
     cadences.add(plan.cadence);
   }
@@ -244,7 +249,7 @@ function renderSubscriptionOffers(catalog){
   if(banner&&!root.hidden&&offers.banner_enabled===true){
     const weekly=cadences.has('weekly'),monthly=cadences.has('monthly');
     document.getElementById('subscriptionBannerLabel').textContent=weekly&&monthly?
-      'اشتراكات أسبوعية أو شهرية':weekly?'اشتراكات أسبوعية':'اشتراكات شهرية';
+      'بوكسات أسبوعية أو شهرية':weekly?'بوكسات أسبوعية':'بوكسات شهرية';
     banner.hidden=false;
   }
 }

@@ -26,7 +26,7 @@ def test_public_storefront_metadata_and_sitemap(client, monkeypatch):
     sitemap = client.get('/sitemap.xml')
     assert sitemap.headers['content-type'].startswith('application/xml')
     urls = ElementTree.fromstring(sitemap.content).findall('.//{*}loc')
-    assert [url.text for url in urls] == [f'{origin}/']
+    assert {url.text for url in urls} >= {f'{origin}/', f'{origin}/offers', f'{origin}/boxes', f'{origin}/about', f'{origin}/how-we-prepare', f'{origin}/delivery', f'{origin}/contact', f'{origin}/policies'}
     for path in ('/admin', '/status?token=test-token', '/static/index.html'):
         assert client.get(path).headers['X-Robots-Tag'] == 'noindex'
 
@@ -45,3 +45,66 @@ def test_unset_origin_does_not_use_the_request_hostname(client, monkeypatch):
     assert '<meta name="robots" content="noindex">' in response.text
     assert 'rel="canonical"' not in response.text
     assert 'property="og:image"' not in response.text
+
+
+def test_product_and_category_deep_routes(client, monkeypatch):
+    from test_checkout import AUTH, enable
+    origin = 'https://leafreef.shop'
+    monkeypatch.setattr(main, 'PUBLIC_URL', origin)
+    monkeypatch.setattr(main, 'ALLOW_CHECKOUT', True)
+    enable(client, 'whatsapp')
+    data = client.get('/api/admin/data', auth=AUTH).json()
+    product = next(p for p in data['products'] if p['id'] == 'BAS-ONI-150')
+    product_page = client.get('/product/BAS-ONI-150')
+    assert product_page.status_code == 200
+    assert f'<title>{product["name"]} | ليف ريف</title>' in product_page.text
+    assert f'<link rel="canonical" href="{origin}/product/BAS-ONI-150">' in product_page.text
+    assert f'property="og:url" content="{origin}/product/BAS-ONI-150"' in product_page.text
+    category_page = client.get('/category/' + product['cat'])
+    assert category_page.status_code == 200
+    assert f'<link rel="canonical" href="{origin}/category/{product["cat"]}">' in category_page.text
+    sitemap = client.get('/sitemap.xml').text
+    assert f'{origin}/product/BAS-ONI-150' in sitemap
+    assert f'{origin}/category/{product["cat"]}' in sitemap
+    assert client.get('/product/MISSING').status_code == 404
+    assert client.get('/category/missing').status_code == 404
+
+
+def test_hidden_category_removes_its_pages_and_products_from_sitemap(client, monkeypatch):
+    from test_checkout import AUTH, enable
+    origin = 'https://leafreef.shop'
+    monkeypatch.setattr(main, 'PUBLIC_URL', origin)
+    monkeypatch.setattr(main, 'ALLOW_CHECKOUT', True)
+    enable(client, 'whatsapp')
+    data = client.get('/api/admin/data', auth=AUTH).json()
+    product = next(p for p in data['products'] if p['id'] == 'BAS-ONI-150')
+    category = product['cat']
+    assert client.put(f'/api/admin/categories/{category}/visibility',
+                      auth=AUTH, json={'enabled': False}).status_code == 200
+    assert client.get(f'/category/{category}').status_code == 404
+    assert client.get('/product/BAS-ONI-150').status_code == 404
+    sitemap = client.get('/sitemap.xml').text
+    assert f'{origin}/category/{category}<' not in sitemap
+    assert f'{origin}/product/BAS-ONI-150<' not in sitemap
+    assert client.put(f'/api/admin/categories/{category}/visibility',
+                      auth=AUTH, json={'enabled': True}).status_code == 200
+    assert client.get(f'/category/{category}').status_code == 200
+    assert client.get('/product/BAS-ONI-150').status_code == 200
+    sitemap = client.get('/sitemap.xml').text
+    assert f'{origin}/category/{category}<' in sitemap
+    assert f'{origin}/product/BAS-ONI-150<' in sitemap
+
+
+def test_category_title_with_backslash_is_literal(client, monkeypatch):
+    from test_checkout import AUTH, enable
+    monkeypatch.setattr(main, 'PUBLIC_URL', 'https://leafreef.shop')
+    monkeypatch.setattr(main, 'ALLOW_CHECKOUT', True)
+    enable(client, 'whatsapp')
+    name = r'قسم \1 تجريبي'
+    created = client.post('/api/admin/categories', auth=AUTH, json={
+        'name': name, 'sort': 99, 'enabled': True, 'description': 'وصف \\g<0> تجريبي'})
+    assert created.status_code == 200, created.text
+    page = client.get('/category/' + created.json()['id'])
+    assert page.status_code == 200
+    assert f'<title>{name} | ليف ريف</title>' in page.text
+    assert 'content="وصف \\g&lt;0&gt; تجريبي"' in page.text

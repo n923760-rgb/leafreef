@@ -17,7 +17,8 @@ function fixture(){
 }
 test('floating contact follows the configured WhatsApp link and hides blank owner policies',()=>{
  const {node,render}=fixture();render({contact_url:'https://wa.me/966500000000',products:[],storefront:{}});
- assert.equal(node('landingMedia').hidden,true);
+ assert.equal(node('landingMedia').hidden,false);
+ assert.match(node('landingMedia').innerHTML,/src="\/static\/assets\/pepper-400\.webp"/);
  assert.equal(node('storeContact').hidden,false);
  assert.equal(node('storeContact').href,'https://wa.me/966500000000');
  render({products:[],storefront:{}});
@@ -75,8 +76,8 @@ test('landing prefers an owner-selected featured photo and falls back safely',()
   render({products,storefront:{featured_ids:['missing','plain']}});
   assert.match(node('landingMedia').innerHTML,/src="\/static\/first\.webp"/);
   render({products:[products[1]],storefront:{featured_ids:['plain']}});
-  assert.equal(node('landingMedia').hidden,true);
-  assert.equal(node('landingMedia').innerHTML,'');
+  assert.equal(node('landingMedia').hidden,false);
+  assert.match(node('landingMedia').innerHTML,/src="\/static\/assets\/pepper-400\.webp"/);
 });
 
 
@@ -156,13 +157,13 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.equal(link.rel,'noopener noreferrer');
  assert.match(estimateNote.textContent,/يحتاجان إلى تأكيد/);
  assert.equal(breakdown.hidden,true);
- assert.match(note.textContent,/لا ينشئ اشتراكًا ولا يتطلب الدفع/);
+ assert.match(note.textContent,/لا ينشئ التزامًا ولا يتطلب الدفع/);
  assert.doesNotMatch(decodeURIComponent(link.href),/الإجمالي التقديري للفترة:/);
  for(const [plans,label] of [
-   [[plan],'اشتراكات أسبوعية'],
-   [[{...plan,cadence:'monthly'}],'اشتراكات شهرية'],
-   [[plan,{...plan,id:'monthly',cadence:'monthly'}],'اشتراكات أسبوعية أو شهرية'],
-   [[plan,{...plan,id:'monthly',cadence:'monthly',city_ids:['khamis']}],'اشتراكات أسبوعية'],
+   [[plan],'بوكسات أسبوعية'],
+   [[{...plan,cadence:'monthly'}],'بوكسات شهرية'],
+   [[plan,{...plan,id:'monthly',cadence:'monthly'}],'بوكسات أسبوعية أو شهرية'],
+   [[plan,{...plan,id:'monthly',cadence:'monthly',city_ids:['khamis']}],'بوكسات أسبوعية'],
  ]){
    render({...active,subscription_offers:{...offers,banner_enabled:true,plans}});
    assert.equal(banner.hidden,false);

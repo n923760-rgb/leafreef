@@ -642,7 +642,7 @@ def check_published_appearance(page, api, base):
             expect(button).to_be_visible()
             expect(page.locator('.catalogShortcut')).to_be_hidden()
             assert button.bounding_box()['height'] >= 44
-            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(61, 73, 43)'
+            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(41, 73, 54)'
             # Contrast of actual computed CTA foreground/background, not a token-only assertion.
             assert button.evaluate("""e=>{
                 const s=getComputedStyle(e);
@@ -921,7 +921,7 @@ def check_subscription_offers(page, api, base):
             page.goto(base,wait_until='load')
             expect(page.locator('#subscriptionOffers')).to_be_visible()
             banner=page.locator('#subscriptionBanner')
-            expect(banner).to_have_text('اشتراكات أسبوعية←')
+            expect(banner).to_have_text('بوكسات أسبوعية←')
             assert banner.bounding_box()['height']>=44
             banner.click()
             expect(page.locator('#subscriptionOffersTitle')).to_be_focused()
@@ -965,7 +965,7 @@ def check_subscription_offers(page, api, base):
                 row = page.locator('.subscriptionEstimate dl > div', has=page.get_by_text(label, exact=True))
                 expect(row.locator('dt')).to_have_text(label)
                 expect(row.locator('dd')).to_have_text(format_money(amount))
-            expect(page.locator('.subscriptionInquiryNote')).to_contain_text('لا ينشئ اشتراكًا ولا يتطلب الدفع')
+            expect(page.locator('.subscriptionInquiryNote')).to_contain_text('لا ينشئ التزامًا ولا يتطلب الدفع')
             assert choices.first.locator('..').inner_text() in message
             assert choices.last.locator('..').inner_text() not in message
             choices.first.uncheck()
@@ -978,7 +978,7 @@ def check_subscription_offers(page, api, base):
         city.select_option(label='مدينة اختبار')
         page.locator('.subscriptionSelection input').first.check()
         page.get_by_role('button',name='نسخ رابط باقة اختبار أسبوعية').click()
-        expect(page.locator('#toast')).to_contain_text('تم نسخ رابط الباقة')
+        expect(page.locator('#toast')).to_contain_text('تم نسخ رابط البوكس')
         shared=page.evaluate('navigator.clipboard.readText()')
         assert shared==admin_shared
         assert urlsplit(shared).path=='/'
@@ -1075,7 +1075,7 @@ def check_subscription_offers(page, api, base):
         for width in (320, 1280):
             page.set_viewport_size({'width': width, 'height': 900})
             grid = page.locator('#subscriptionPlanCards')
-            assert grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == (1 if width == 320 else 2), (width, grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns"))
+            assert grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').filter(v=>parseFloat(v)>0).length") == (1 if width == 320 else 2), (width, grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns"))
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     finally:
         api.put(url,params={'revision':saved['revision']},json=original['offers']).raise_for_status()
@@ -1158,13 +1158,12 @@ def main():
                         expect(page.locator('#search')).to_be_visible()
                         expect(page.locator('.storeQuickLinks a[href="#catalogStart"]')).to_be_visible()
                         assert page.locator('.storeQuickLinks a').first.bounding_box()['height'] >= 44
-                        page.locator('.orderingShortcut').press('Enter')
-                        expect(page.locator('#storeOrderHeading')).to_be_focused()
+                        expect(page.locator('.crateShortcut')).to_have_attribute('href','/boxes')
                         page.locator('.catalogShortcut').press('Enter')
                         expect(page.locator('#catalogStart')).to_be_focused()
                         assert page.locator('#productsGrid').evaluate(
                             "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
-                        ) == (3 if width >= 860 else 2)
+                        ) == (4 if width >= 860 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
                         expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
@@ -1182,7 +1181,7 @@ def main():
                             box=frame.bounding_box()
                             assert abs(box['width']/box['height']-4/3)<=.05
                         for img in page.locator('.pImage img').all():
-                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && getComputedStyle(i).mixBlendMode==='normal' && i.complete && i.naturalWidth>0")
+                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && ['normal','multiply'].includes(getComputedStyle(i).mixBlendMode) && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
                         # R3 compacts dialog media: a bounded, smaller image height.
@@ -1200,7 +1199,7 @@ def main():
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
                         assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
-                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '12px'
+                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
                         print(f'PASS: store_and_photo_layout_{width}')
                     page.set_viewport_size({'width':320,'height':900})
                     page.locator('#search').fill('١ الصور ١٥٠جم')

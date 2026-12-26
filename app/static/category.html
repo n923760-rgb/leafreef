@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#294936">
+<title>القسم | ليف ريف</title>
+<meta name="description" content="">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/crate.css?v=naqi-3">
+<link rel="stylesheet" href="/static/pages.css?v=page-2">
+<link rel="stylesheet" href="/static/category.css?v=category-2">
+<link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<!-- storefront-public-metadata -->
+</head>
+<body class="subsPage pagesPage categoryPage">
+<a class="skip" href="#categoryMain">تخطَّ إلى المنتجات</a>
+<header class="cHeader">
+  <a href="/" class="cBrand" aria-label="ليف ريف — الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="88" height="58"><span class="brandWord">ليف ريف</span></a>
+  <nav class="cNav" aria-label="التنقل الرئيسي">
+    <a href="/">الرئيسية</a>
+    <a href="/#catalogStart">المنتجات</a>
+    <a href="/offers">العروض</a>
+    <a href="/boxes">بوكسات ليف ريف</a>
+  </nav>
+  <a class="cCartHeader" href="/?cart=1" aria-label="فتح سلة المشتريات">السلة</a>
+</header>
+
+<main class="pageMain" id="categoryMain">
+  <nav class="categoryBreadcrumb" id="categoryBreadcrumb" aria-label="مسار التنقل" hidden></nav>
+  <div class="pageState" id="categoryState" role="status">جارٍ تحميل القسم…</div>
+  <div class="pageState" id="categoryEmpty" hidden>
+    <h1>القسم غير متاح</h1>
+    <p>قد يكون القسم غير متوفر حالياً أو تم تغيير رابطه.</p>
+    <div class="pageActions"><a class="btnPrimary" href="/#catalogStart">تسوّق المنتجات</a><a class="btnGhost" href="/boxes">بوكسات ليف ريف</a></div>
+  </div>
+  <div id="categoryContent" hidden>
+    <header class="pageHero categoryHero">
+      <span class="pageKicker">قسم من ليف ريف</span>
+      <h1 id="categoryTitle"></h1>
+      <p class="pageLead" id="categoryDescription"></p>
+      <div class="categoryHeroMeta"><span id="categoryCount"></span></div>
+    </header>
+    <nav class="categoryChips" id="categoryChips" aria-label="أقسام ليف ريف"></nav>
+    <div class="categoryToolbar">
+      <label class="categorySearchBox" for="categorySearch">
+        <span>ابحث في هذا القسم</span>
+        <input id="categorySearch" type="search" autocomplete="off" placeholder="اسم المنتج أو الوزن…">
+      </label>
+      <label class="categorySortBox" for="categorySort">
+        <span>ترتيب</span>
+        <select id="categorySort">
+          <option value="default">الترتيب الافتراضي</option>
+          <option value="price-asc">السعر: الأقل أولاً</option>
+          <option value="price-desc">السعر: الأعلى أولاً</option>
+        </select>
+      </label>
+    </div>
+    <p class="categoryStatus" id="categoryStatus" role="status" hidden></p>
+    <div class="categoryGrid" id="categoryGrid"></div>
+  </div>
+</main>
+
+<footer class="siteFooter">
+  <div class="footerInner">
+    <div class="footerBrand"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="78" height="52"><p>ليف ريف · الطزاجة في كل تفصيلة. خضار تُختار وتُغسل وتُقطّع يومياً في مطبخنا.</p></div>
+    <nav class="footerLinks" aria-label="روابط سريعة">
+      <a href="/">الرئيسية</a>
+      <a href="/offers">العروض</a>
+      <a href="/search">البحث</a>
+      <a href="/boxes">بوكسات ليف ريف</a>
+      <a href="/about">من نحن</a>
+      <a href="/how-we-prepare">كيف نجهّز</a>
+      <a href="/delivery">التوصيل</a>
+      <a href="/policies">السياسات</a>
+      <a href="/contact">التواصل</a>
+      <a id="footerContact" target="_blank" rel="noopener noreferrer" hidden>واتساب</a>
+    </nav>
+  </div>
+  <div class="footerCopy">© ٢٠٢٦ ليف ريف · الصور توضيحية · الأسعار بالريال السعودي</div>
+</footer>
+<script src="/static/shared-ui.js?v=3" defer></script>
+<script src="/static/shop-catalog.js?v=product-cards-3" defer></script>
+<script src="/static/category.js?v=category-2" defer></script>
+</body>
+</html>

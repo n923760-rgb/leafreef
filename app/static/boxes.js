@@ -1,0 +1,223 @@
+'use strict';
+(function () {
+  const $ = id => document.getElementById(id);
+  const arDigits = s => String(s).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  const money = halalas => arDigits((Number(halalas) / 100).toFixed(2)) + ' ر.س';
+  const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
+  const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
+  const cartEligible = plan => Boolean(plan && plan.cart_enabled && plan.cadence === 'daily' && !plan.selection);
+  const cadenceAdverb = c => c === 'daily' ? 'يومياً' : c === 'weekly' ? 'أسبوعياً' : 'شهرياً';
+  const cadenceUnit = c => c === 'daily' ? ' / يوم' : c === 'weekly' ? ' / أسبوع' : ' / شهر';
+  const itemLabel = item => arDigits([item.name, item.variant_name, `${item.weight} ${item.unit} × ${item.quantity}`, ...(Array.isArray(item.modifiers) ? item.modifiers : [])].filter(Boolean).join(' · '));
+  let catalog = null, current = null, selected = new Set(), cityFee = null, contact = '', productImages = new Map();
+
+  function showEmpty(message) {
+    $('builder').hidden = true;
+    $('subsLoading').hidden = true;
+    $('subsEmpty').hidden = false;
+    if (message) $('subsEmptyText').textContent = message;
+  }
+
+  function renderPlans(plans) {
+    const list = $('planList'); list.replaceChildren();
+    plans.forEach((plan, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'planBtn'; btn.dataset.plan = plan.id;
+      btn.setAttribute('aria-pressed', String(index === 0));
+      if (typeof plan.image === 'string' && /^\/(?:static\/assets|media)\/[A-Za-z0-9_.-]+\.(?:webp|jpg|jpeg|png)$/.test(plan.image)) {
+        const thumb = document.createElement('img'); thumb.className = 'planThumb'; thumb.width = 64; thumb.height = 64; thumb.src = plan.image; thumb.alt = ''; thumb.loading = 'lazy';
+        btn.classList.add('hasImage'); btn.append(thumb);
+      }
+      const head = document.createElement('span'); head.className = 'planBtnHead';
+      head.append(text('b', plan.name), text('strong', money(plan.price_halalas) + cadenceUnit(plan.cadence)));
+      const deliveryWord = plan.deliveries === 1 ? 'توصيلة' : plan.deliveries === 2 ? 'توصيلتان' : 'توصيلات';
+      const deliveryCount = `${arDigits(plan.deliveries)} ${deliveryWord}`;
+      const purchase = plan.purchase_type === 'recurring' ? 'متكرر — استفسار عبر واتساب' : 'مرة واحدة';
+      const details = [cadenceAdverb(plan.cadence), deliveryCount, purchase, plan.delivery_included ? 'شامل التوصيل' : null].filter(Boolean).join(' · ');
+      if (plan.badge) btn.append(text('span', plan.badge, 'planBadge'));
+      if (plan.description) btn.append(head, text('span', plan.description, 'planDesc'), text('small', details));
+      else btn.append(head, text('small', details));
+      btn.addEventListener('click', () => selectPlan(plan.id));
+      list.append(btn);
+    });
+  }
+
+  function renderContents(plan) {
+    const list = $('contentsList'); list.replaceChildren();
+    const items = [];
+    if (Array.isArray(plan.contents)) items.push(...plan.contents);
+    else if (Array.isArray(plan.delivery_menus)) items.push(...plan.delivery_menus.flat());
+    if (!items.length) { list.append(text('li', 'تُحدد المحتويات عند تأكيد البوكس.', 'mutedLine')); return; }
+    items.forEach(item => {
+      const row = document.createElement('li');
+      row.append(text('span', itemLabel(item)));
+      list.append(row);
+    });
+  }
+
+  function eligibleCities(plan) {
+    const cities = catalog.cities ?? (catalog.zones ?? []).filter(zone => !zone.district);
+    if (!Array.isArray(plan.city_ids) || !plan.city_ids.length) return cities;
+    return cities.filter(city => plan.city_ids.includes(city.id));
+  }
+
+  function renderCities(plan) {
+    const select = $('citySelect'); select.replaceChildren();
+    const placeholder = new Option('اختر المدينة', ''); placeholder.disabled = true; placeholder.selected = true;
+    select.add(placeholder);
+    eligibleCities(plan).forEach(city => {
+      const opt = new Option(city.city, city.id); opt.dataset.fee = city.fee_halalas ?? '';
+      select.add(opt);
+    });
+    cityFee = null; select.value = '';
+  }
+
+  function renderChoices(plan) {
+    const wrap = $('choiceList'); wrap.replaceChildren();
+    const choices = Array.isArray(plan.selection?.choices) ? plan.selection.choices : [];
+    selected = new Set();
+    if (!choices.length) { wrap.append(text('p', 'هذا البوكس لا يتطلب اختيار مكونات إضافية.', 'mutedLine')); return; }
+    choices.forEach((item, index) => {
+      const id = String(item.product_id || item.id || index);
+      const label = document.createElement('label'); label.className = 'choiceCard';
+      const input = document.createElement('input'); input.type = 'checkbox'; input.value = id;
+      const mark = document.createElement('span'); mark.className = 'choiceMark'; mark.setAttribute('aria-hidden', 'true');
+      const imgSrc = productImages.get(item.name);
+      if (imgSrc) {
+        const img = document.createElement('img'); img.width = 40; img.height = 40;
+        img.src = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(imgSrc) ? imgSrc.replace(/\.webp$/, '-96.webp') : imgSrc;
+        img.alt = ''; img.loading = 'lazy'; mark.append(img);
+      }
+      else mark.textContent = String(item.name || '•').trim().charAt(0);
+      const body = document.createElement('span'); body.className = 'choiceBody';
+      body.append(text('b', item.name), text('small', itemLabel({ ...item, name: '', modifiers: [] }).replace(/^ · /, '')));
+      label.append(input, mark, body);
+      input.addEventListener('change', () => {
+        const pick = plan.selection.pick_count;
+        if (input.checked) {
+          if (selected.size >= pick) { input.checked = false; return; }
+          selected.add(id);
+        } else selected.delete(id);
+        refreshChoices(plan);
+        refresh(plan);
+      });
+      wrap.append(label);
+    });
+  }
+
+  function refreshChoices(plan) {
+    const pick = Number(plan.selection?.pick_count) || 0;
+    if (!pick) return;
+    const atMax = selected.size >= pick;
+    document.querySelectorAll('#choiceList input[type=checkbox]').forEach(input => {
+      input.disabled = atMax && !input.checked;
+      input.closest('.choiceCard')?.classList.toggle('isSelected', input.checked);
+      input.closest('.choiceCard')?.classList.toggle('isLimit', atMax && !input.checked);
+    });
+  }
+
+  function estimate(plan, city) {
+    if (!city) return null;
+    const fee = plan.delivery_included === true ? 0 : Number(city.fee_halalas);
+    const planPrice = Number(plan.price_halalas), deliveries = Number(plan.deliveries);
+    if (!Number.isSafeInteger(fee) || fee < 0 || !Number.isSafeInteger(planPrice) || planPrice < 0 || !Number.isSafeInteger(deliveries) || deliveries < 1) return null;
+    const shipping = fee * deliveries, total = planPrice + shipping;
+    return Number.isSafeInteger(shipping) && Number.isSafeInteger(total) ? { shipping, total } : null;
+  }
+
+  function refresh(plan) {
+    const pick = Number(plan.selection?.pick_count) || 0;
+    const status = $('pickStatus');
+    if (pick) status.textContent = selected.size === pick ? `اكتمل الاختيار · ${arDigits(selected.size)} من ${arDigits(pick)}` : `مطلوب ${arDigits(pick)} · اخترت ${arDigits(selected.size)}`;
+    else status.textContent = 'لا يتطلب اختيارات إضافية';
+    $('planChip').textContent = `${plan.name} · ${money(plan.price_halalas)} ${cadenceAdverb(plan.cadence)}`;
+    $('estPlan').textContent = money(plan.price_halalas);
+    const city = eligibleCities(plan).find(c => c.id === $('citySelect').value);
+    const amounts = estimate(plan, city);
+    $('estShip').textContent = amounts ? money(amounts.shipping) : 'يُحدد بالمدينة';
+    $('estTotal').textContent = amounts ? money(amounts.total) : 'بانتظار المدينة';
+    const ready = Boolean(city) && selected.size === pick;
+    const needMore = Math.max(0, pick - selected.size);
+    const link = $('inquiryLink'), stickyLink = $('inquiryLinkSticky');
+    $('readyNote').textContent = ready ? 'جاهز — نكمل التفاصيل عبر واتساب.' : (!city ? 'اختر المدينة لحساب التوصيل.' : `اختر ${arDigits(pick - selected.size)} مكوّناً إضافياً.`);
+    const cadenceLabel = cadenceAdverb(plan.cadence);
+    const missing = needMore ? `باقي ${arDigits(needMore)} ${needMore === 1 ? 'مكون' : 'مكونات'}${city ? '' : ' + المدينة'}` : (!city ? 'اختر المدينة للتوصيل' : 'شامل التوصيل التقديري');
+    $('stickyPlan').textContent = `${plan.name} · ${cadenceLabel} · ${missing}`;
+    $('stickyTotal').textContent = amounts ? money(amounts.total) : `${money(plan.price_halalas)} + التوصيل`;
+    if (!ready) { [link, stickyLink].forEach(item => { item.removeAttribute('href'); item.setAttribute('aria-disabled', 'true'); }); return; }
+    const lines = [
+      `مرحبًا، أرغب بالاستفسار عن ${plan.name} (${plan.id})`,
+      `مدينة التوصيل: ${city.city}`,
+      `سعر البوكس المعروض: ${money(plan.price_halalas)}${cadenceUnit(plan.cadence)}`,
+      `نوع الشراء: ${plan.purchase_type === 'recurring' ? 'متكرر (استفسار عبر واتساب)' : 'مرة واحدة'}`,
+      `عدد التوصيلات: ${arDigits(plan.deliveries)} · ${plan.delivery_included ? 'شامل التوصيل' : 'التوصيل يُحسب حسب المدينة'}`,
+    ];
+    if (amounts) lines.push(`التوصيل: ${money(amounts.shipping)}`, `الإجمالي التقديري: ${money(amounts.total)}`);
+    else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');
+    const chosen = Array.from(document.querySelectorAll('#choiceList input:checked')).map(input => input.closest('.choiceCard')?.querySelector('.choiceBody b')?.textContent || '');
+    if (chosen.length) lines.push('اختيارات كل توصيل:', ...chosen);
+    lines.push('أرغب بتأكيد التفاصيل والأسعار والمواعيد قبل تأكيد البوكس.');
+    const href = contact + '?text=' + encodeURIComponent(lines.join('\n'));
+    [link, stickyLink].forEach(item => { item.href = href; item.removeAttribute('aria-disabled'); });
+  }
+
+  function selectPlan(id) {
+    const plans = catalog.subscription_offers.plans;
+    current = plans.find(plan => plan.id === id) || plans[0];
+    document.querySelectorAll('.planBtn').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.plan === current.id)));
+    const cartBtn = $('addBoxToCart');
+    if (cartBtn) { cartBtn.hidden = !cartEligible(current); cartBtn.dataset.plan = current.id; cartBtn.textContent = 'أضف إلى السلة'; }
+    renderContents(current); renderCities(current); renderChoices(current); refreshChoices(current); refresh(current);
+  }
+
+  function init(data) {
+    catalog = data;
+    contact = safeContact(data.contact_url);
+    productImages = new Map((Array.isArray(data.products) ? data.products : []).filter(product => product && product.name && typeof product.image === 'string' && /^\/static\/assets\/[a-zA-Z0-9_.-]+\.(?:webp|jpg|jpeg|png)$/.test(product.image)).map(product => [product.name, product.image]));
+    const offers = data.subscription_offers;
+    const cities = data.cities ?? (data.zones ?? []).filter(zone => !zone.district);
+    if (!data.shop_active || offers?.mode !== 'inquiry' || !Array.isArray(offers.plans) || !offers.plans.length || !Array.isArray(cities) || !cities.length || !contact) {
+      if (contact) { const c = $('subsContact'); c.href = contact; c.hidden = false; const f = $('footerContact'); f.href = contact; f.hidden = false; }
+      showEmpty(data.shop_active ? '' : 'المتجر غير مفعّل حالياً.');
+      return;
+    }
+    if (contact) { const f = $('footerContact'); f.href = contact; f.hidden = false; }
+    if (offers.description) $('subsIntro').textContent = offers.description;
+    if (offers.headline) $('builderTitle').textContent = offers.headline;
+    $('subsLoading').hidden = true;
+    $('subsEmpty').hidden = true;
+    $('builder').hidden = false;
+    document.body.classList.add('hasBuilder');
+    $('subsSticky').hidden = false;
+    renderPlans(offers.plans);
+    const pathMatch = location.pathname.match(/^\/boxes\/([A-Za-z0-9_-]{1,40})\/?$/);
+    const requestedId = pathMatch ? pathMatch[1] : '';
+    const initialPlan = offers.plans.find(plan => plan.id === requestedId) || offers.plans[0];
+    selectPlan(initialPlan.id);
+    if (requestedId && initialPlan.id === requestedId) document.title = initialPlan.name + ' | بوكسات ليف ريف';
+    $('citySelect').addEventListener('change', () => refresh(current));
+    [$('inquiryLink'), $('inquiryLinkSticky')].forEach(item => item.addEventListener('click', event => {
+      if (item.getAttribute('aria-disabled') === 'true') event.preventDefault();
+    }));
+    $('addBoxToCart')?.addEventListener('click', () => {
+      if (!cartEligible(current)) return;
+      let cart = {};
+      try {
+        const raw = JSON.parse(localStorage.getItem('leafreef_cart_v3') || '{}');
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) cart = raw;
+      } catch {}
+      const key = 'box-' + current.id;
+      const previous = cart[key];
+      const previousQty = typeof previous === 'object' && previous ? (Number(previous.qty) || 0) : (Number(previous) || 0);
+      const qty = Math.min(5, Math.max(0, previousQty) + 1);
+      cart[key] = {qty, unit_halalas: current.price_halalas};
+      try { localStorage.setItem('leafreef_cart_v3', JSON.stringify(cart)); } catch { return; }
+      location.href = '/?cart=1';
+    });
+  }
+
+  fetch('/api/catalog', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    .then(response => { if (!response.ok) throw new Error('catalog'); return response.json(); })
+    .then(init)
+    .catch(() => showEmpty('تعذّر تحميل البوكسات حالياً. حدّث الصفحة أو تواصل معنا عبر واتساب.'));
+})();

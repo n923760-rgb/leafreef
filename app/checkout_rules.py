@@ -30,8 +30,9 @@ def require_minimum(subtotal, cfg):
         raise HTTPException(409, 'الطلب أقل من الحد الأدنى')
 
 
-def priced_amounts(conn, coupon_code, subtotal, zone, cfg):
+def priced_amounts(conn, coupon_code, subtotal, zone, cfg, shipping_halalas=None):
     """Shared server-side minimum, delivery fee and coupon calculation."""
     from . import coupons
     require_minimum(subtotal, cfg)
-    return coupons.quote(conn, coupon_code, subtotal, zone['fee_halalas'])
+    fee = zone['fee_halalas'] if shipping_halalas is None else shipping_halalas
+    return coupons.quote(conn, coupon_code, subtotal, fee)

@@ -37,8 +37,9 @@ from . import csrf
 from . import database
 from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 ROOT = Path(__file__).resolve().parent
@@ -74,6 +75,9 @@ async def lifespan(application):
 
 
 app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+# Compress text responses (CSS/JS/HTML) when the client supports it; already
+# compressed media and WebP are excluded by the middleware defaults.
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 basic = HTTPBasic(auto_error=False)
 admin_login_limiter = AdminLoginLimiter()
 
@@ -218,7 +222,9 @@ def apply_security_headers(req: Request, resp):
     resp.headers['X-Frame-Options'] = 'DENY'
     if private or path == '/static/index.html':
         resp.headers['X-Robots-Tag'] = 'noindex'
-    resp.headers['Cache-Control'] = 'no-store' if private else 'public, max-age=300'
+    resp.headers['Cache-Control'] = 'no-store' if private else (
+        'public, max-age=604800' if path.startswith('/static/') and not path.endswith('.html')
+        else 'public, max-age=300')
     return resp
 
 
@@ -248,6 +254,10 @@ async def security_headers(req: Request, call_next):
     return apply_security_headers(req, await call_next(req))
 
 
+ANNOUNCEMENT_CODE = re.compile(
+    r'(?:^|\s)(?:كود(?:\s+(?:الخصم|خصم))?|رمز(?:\s+الخصم)?)(?:\s*[:：]\s*|\s+)([A-Z0-9_-]{3,32})(?![A-Z0-9_-])', re.I)
+
+
 def storefront_url():
     """Use the configured storefront origin rather than a request header."""
     try:
@@ -264,16 +274,181 @@ def storefront_url():
 def home(product: str | None = None):
     url = storefront_url()
     share_product = None
-    if url and ALLOW_CHECKOUT and product and len(product) <= 40:
-        try:
-            with db() as conn:
-                share_product = storefront_share.published_product(conn, product, archived_category_ids(conn))
-        except (sqlite3.Error, RuntimeError):
-            # Keep the storefront and its catalog retry available during data outages.
-            share_product = None
+    announcement = ''
+    try:
+        with db() as conn:
+            if url and ALLOW_CHECKOUT and product and len(product) <= 40:
+                try:
+                    share_product = storefront_share.published_product(conn, product, archived_category_ids(conn))
+                except (sqlite3.Error, RuntimeError):
+                    share_product = None
+            # One config read renders the announcement bar server-side so it
+            # reserves its space before the catalog fetch finishes (CLS).
+            try:
+                cfg = config(conn)
+                announcement = cfg.get('announcement_text', '').strip() if cfg.get('announcement_enabled') == '1' else ''
+            except (sqlite3.Error, RuntimeError):
+                announcement = ''
+    except (sqlite3.Error, RuntimeError):
+        # Keep the storefront and its catalog retry available during data outages.
+        share_product = None
+        announcement = ''
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=share_product)
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
+    if announcement:
+        markup = escape(announcement)
+        match = ANNOUNCEMENT_CODE.search(announcement)
+        if match:
+            code = match.group(1)
+            start = match.start(1)
+            markup = (escape(announcement[:start]) + f'<bdi class="announcementCode" dir="ltr">{escape(code)}</bdi>'
+                      + escape(announcement[start + len(code):]))
+        duration = round(16 + len(announcement) / 5)
+        html = html.replace('<div id="storeAnnouncement" class="storeAnnouncement" hidden>',
+                            '<div id="storeAnnouncement" class="storeAnnouncement">', 1)
+        html = html.replace('<div id="announcementTrack">',
+                            f'<div id="announcementTrack" style="--announcement-duration:{duration}s">', 1)
+        html = html.replace('<span id="announcementText" class="announcementMessage" dir="rtl"></span>',
+                            f'<span id="announcementText" class="announcementMessage" dir="rtl">{markup}</span>', 1)
+        html = html.replace('<span id="announcementCopy" class="announcementMessage" dir="rtl" aria-hidden="true"></span>',
+                            f'<span id="announcementCopy" class="announcementMessage" dir="rtl" aria-hidden="true">{markup}</span>', 1)
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
+
+
+def _storefront_catalog_page(title: str, description: str, canonical_path: str, metadata: str):
+    html = (ROOT/'static/index.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = html.replace('<!-- storefront-public-metadata -->', metadata, 1)
+    return HTMLResponse(html)
+
+
+@app.get('/product/{product_id}')
+def product_detail_page(product_id: str):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{3,40}', product_id):
+        raise HTTPException(404, 'المنتج غير متاح')
+    url = storefront_url()
+    product = None
+    try:
+        with db() as conn:
+            product = storefront_share.published_product(conn, product_id, archived_category_ids(conn))
+    except (sqlite3.Error, RuntimeError):
+        product = None
+    if product is None:
+        raise HTTPException(404, 'المنتج غير متاح')
+    canonical = f'{url}product/{product_id}' if url else None
+    metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=product, canonical_url=canonical)
+    name = ' '.join(product['name'].split())
+    title = f'{name} | ليف ريف'
+    description = ' '.join((product['description'] or '').split()) or storefront_share.DEFAULT_DESCRIPTION
+    html = (ROOT/'static/product.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<meta name="description" content="[^"]*">',
+                  lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
+
+
+@app.get('/category/{category_id}')
+def category_page(category_id: str):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', category_id):
+        raise HTTPException(404, 'القسم غير متاح')
+    url = storefront_url()
+    category = None
+    try:
+        with db() as conn:
+            row = conn.execute('SELECT id,name,description FROM categories WHERE id=? AND enabled=1', (category_id,)).fetchone()
+            if row and category_id not in archived_category_ids(conn):
+                category = dict(row)
+    except (sqlite3.Error, RuntimeError):
+        category = None
+    if category is None:
+        raise HTTPException(404, 'القسم غير متاح')
+    canonical = f'{url}category/{category_id}' if url else None
+    title = f"{category['name']} | ليف ريف"
+    description = ' '.join((category['description'] or '').split()) or f"تسوّق {category['name']} من ليف ريف."
+    tags = []
+    if canonical:
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+                '<meta property="og:type" content="website">',
+                f'<meta property="og:title" content="{escape(title, quote=True)}">',
+                f'<meta property="og:description" content="{escape(description, quote=True)}">',
+                f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+                f'<meta property="og:image" content="{escape(image, quote=True)}">',
+                '<meta name="twitter:card" content="summary_large_image">']
+    if not canonical or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/category.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<meta name="description" content="[^"]*">',
+                  lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1))
+
+
+@app.get('/boxes')
+def boxes_page():
+    url = storefront_url()
+    tags = []
+    if url:
+        canonical = f'{url}boxes'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            '<meta property="og:title" content="بوكسات ليف ريف | خضار مقطّعة وجاهزة للطبخ">',
+            '<meta property="og:description" content="اكتشف بوكسات ليف ريف: اختر بوكسك ومكوناتك، واحسب التوصيل حسب مدينتك.">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/boxes.html').read_text(encoding='utf-8')
+    return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1))
+
+
+@app.get('/boxes/{plan_id}')
+def box_detail_page(plan_id: str):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', plan_id):
+        return RedirectResponse('/boxes', status_code=302)
+    plan = None
+    try:
+        with db() as conn:
+            doc = subscriptions.read(conn)
+            plan = next((item for item in doc['offers'].get('plans', [])
+                         if item.get('id') == plan_id and item.get('enabled')), None)
+    except Exception:
+        plan = None
+    if not plan:
+        return RedirectResponse('/boxes', status_code=302)
+    url = storefront_url()
+    title = f"{plan['name']} | بوكسات ليف ريف"
+    description = plan.get('description') or 'اكتشف بوكسات ليف ريف: اختر بوكسك ومكوناتك، واحسب التوصيل حسب مدينتك.'
+    tags = []
+    if url:
+        canonical = f'{url}boxes/{plan_id}'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            f'<meta property="og:title" content="{escape(title, quote=True)}">',
+            f'<meta property="og:description" content="{escape(description, quote=True)}">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/boxes.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
+    return HTMLResponse(html)
+
+
+@app.get('/subscriptions')
+def subscriptions_redirect():
+    # Preserve old links; the official section name is «بوكسات ليف ريف».
+    return RedirectResponse('/boxes', status_code=308)
+
 
 @app.get('/robots.txt')
 def robots():
@@ -289,10 +464,49 @@ def sitemap():
     url = storefront_url()
     if not url or not ALLOW_CHECKOUT:
         raise HTTPException(404)
+    paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    try:
+        with db() as conn:
+            archived = archived_category_ids(conn)
+            rows = conn.execute(
+                "SELECT p.* FROM products p JOIN categories c ON c.id=p.cat "
+                "WHERE p.enabled=1 AND p.archived=0 AND c.enabled=1 ORDER BY p.sort").fetchall()
+            product_paths = []
+            visible_categories = []
+            for row in rows:
+                # Match /product/<id>: archived categories and products without
+                # a saleable package are not published pages and must stay out
+                # of the sitemap.
+                if row['cat'] in archived or not product_options.package_options(row):
+                    continue
+                product_paths.append(f"product/{row['id']}")
+                if row['cat'] not in visible_categories:
+                    visible_categories.append(row['cat'])
+            if visible_categories:
+                places = ','.join('?' for _ in visible_categories)
+                rows = conn.execute(
+                    f"SELECT id FROM categories WHERE enabled=1 AND id IN ({places}) "
+                    "ORDER BY sort, id", visible_categories).fetchall()
+                for row in rows:
+                    if row['id'] not in archived:
+                        paths.append(f"category/{row['id']}")
+            paths.extend(product_paths)
+            try:
+                offers = subscriptions.read(conn)['offers']
+                if offers.get('enabled'):
+                    for plan in offers.get('plans', []):
+                        if plan.get('enabled'):
+                            paths.append(f"boxes/{plan['id']}")
+            except (ValueError, ValidationError, TypeError):
+                pass
+    except (sqlite3.Error, RuntimeError):
+        paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    seen = list(dict.fromkeys(paths))
+    entries = ''.join(f'<url><loc>{escape(url + path, quote=True)}</loc></url>' for path in seen)
     return Response(
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f'<url><loc>{escape(url)}</loc></url></urlset>',
+        f'{entries}</urlset>',
         media_type='application/xml',
     )
 
@@ -374,8 +588,8 @@ def catalog():
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     # Public storefront copy is owner-editable; defaults retain the prior display.
     storefront = {
-        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، جاهزة للطبخ',
-        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'وفّر وقت التقطيع.',
+        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، بطزاجة يومية.',
+        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'نغسل ونجهّز خضارك بعناية، ونقطّعه طازجًا ليكون جاهزًا لمطبخك.',
         'footnote':cfg.get('storefront_footnote', '').strip() or 'الصور توضيحية · تعليمات الحفظ على العبوة',
         'promo_title':cfg.get('storefront_promo_title', '').strip(),
         'promo_text':cfg.get('storefront_promo_text', '').strip(),
@@ -540,6 +754,34 @@ def reject_duplicate_cart_lines(items):
         raise HTTPException(400, 'يوجد منتج مكرر في السلة')
 
 
+def box_available_in_zone(conn, zone, plan):
+    city_ids = plan.get('city_ids') or []
+    if not city_ids:
+        return True
+    plan = {**plan, 'city_ids': city_ids}
+    city_id = zone['id']
+    if zone['district']:
+        row = conn.execute("SELECT id FROM zones WHERE city=? AND district='' AND enabled=1", (zone['city'],)).fetchone()
+        city_id = row['id'] if row else None
+    return bool(city_id and city_id in plan['city_ids'])
+
+
+def resolve_cart_box(conn, line, zone):
+    plan = subscriptions.cart_box(conn, subscriptions.box_line_plan_id(line.id))
+    if plan is None:
+        raise HTTPException(409, 'هذا البوكس غير متاح للطلب عبر السلة حالياً')
+    if line.variant_id != 'default' or line.modifier_ids:
+        raise HTTPException(400, 'خيارات البوكس غير صالحة')
+    if line.quantity > 5:
+        raise HTTPException(400, 'الحد الأقصى ٥ بوكسات من النوع نفسه')
+    if not box_available_in_zone(conn, zone, plan):
+        raise HTTPException(409, 'هذا البوكس غير متاح في مدينة التوصيل المختارة')
+    unit = plan['price_halalas']
+    if line.expected_unit_halalas is not None and line.expected_unit_halalas != unit:
+        raise HTTPException(409, {'code': 'price_changed', 'message': 'تغير سعر البوكس؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
+    return plan, unit
+
+
 @app.post('/api/checkout/quote')
 def checkout_quote(request: Request, payload: CartQuote):
     throttle(request)
@@ -548,9 +790,14 @@ def checkout_quote(request: Request, payload: CartQuote):
         cfg=config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
         zone=checkout_rules.delivery_zone(conn, payload.zone_id)
-        archived=archived_category_ids(conn);subtotal=0;demand={}
+        archived=archived_category_ids(conn);subtotal=0;demand={};free_delivery=False
         products={}
         for line in payload.items:
+            if subscriptions.box_line_plan_id(line.id):
+                plan,unit=resolve_cart_box(conn,line,zone)
+                subtotal+=unit*line.quantity
+                if plan.get('delivery_included'): free_delivery=True
+                continue
             # The quote is read-only; reuse a validated row across preparation choices.
             if line.id not in products:
                 products[line.id]=checkout_rules.purchasable_product(conn, line.id, archived)
@@ -560,7 +807,7 @@ def checkout_quote(request: Request, payload: CartQuote):
             if variant['stock'] is not None and demand[key] > variant['stock']:
                 raise product_options.availability_changed('الكمية المطلوبة غير متوفرة للعبوة المختارة')
             subtotal+=price*line.quantity
-        values=checkout_rules.priced_amounts(conn, payload.coupon_code, subtotal, zone, cfg)
+        values=checkout_rules.priced_amounts(conn, payload.coupon_code, subtotal, zone, cfg, shipping_halalas=0 if free_delivery else None)
         # Do not expose internal coupon IDs or the private coupon document.
         if values['coupon']:values['coupon'].pop('id')
         return values
@@ -632,11 +879,20 @@ async def checkout(request: Request, order: Checkout):
         destination=transfer_accounts.select(conn,cfg,order.transfer_account_id,accounts=accounts) if order.method=='bank' else {}
         lines=[]
         archived_categories=archived_category_ids(conn)
+        free_delivery=False
         for line in order.items:
+            if subscriptions.box_line_plan_id(line.id):
+                plan,unit=resolve_cart_box(conn,line,z)
+                lines.append({'id':line.id,'name':plan['name'],'weight':1,'unit':'بوكس',
+                              'variant_id':'default','variant_name':'بوكس يومي','base_halalas':unit,
+                              'modifiers':[],'quantity':line.quantity,'unit_halalas':unit,
+                              'line_halalas':unit*line.quantity,'stock_tracked':False,'is_box':True})
+                if plan.get('delivery_included'): free_delivery=True
+                continue
             p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
-        amounts = checkout_rules.priced_amounts(conn, order.coupon_code, subtotal, z, cfg)
+        amounts = checkout_rules.priced_amounts(conn, order.coupon_code, subtotal, z, cfg, shipping_halalas=0 if free_delivery else None)
         total = amounts['total']
         if order.expected_total_halalas is not None and order.expected_total_halalas != total:
             raise HTTPException(409, {'code':'quote_changed','message':'تغير إجمالي الطلب؛ أعد تطبيق الكود وراجع المبلغ قبل الإرسال'})
@@ -1736,6 +1992,14 @@ def subscription_offers_cities(_: bool=Depends(auth)):
         return subscription_cities(conn)
 
 
+@app.post('/api/admin/subscription-offers/image')
+async def subscription_offer_image(image: UploadFile=File(...), _: bool=Depends(auth)):
+    # Uploads a box image; the plan save (PUT /api/admin/subscription-offers) attaches it.
+    async with media_upload.staged_webp(image, MEDIA_PATH, MAX_UPLOAD_BYTES, max_side=1200) as (image_url, _dims):
+        pass
+    return {'image': image_url}
+
+
 @app.put('/api/admin/subscription-offers')
 def subscription_offers_update(edit: subscriptions.Offers, revision: str, _: bool=Depends(auth)):
     with db() as conn:
@@ -1856,3 +2120,94 @@ def whatsapp_notification_status(_: bool=Depends(auth)):
         return {'enabled':notifications.enabled(),'configured':configured,'items':notifications.summary(conn)}
 
 
+
+
+STORE_PAGES = {
+    'about': ('من نحن | ليف ريف', 'تعرّف على ليف ريف: خضار تُختار وتُغسل وتُقطّع بعناية لتصل طازجة إلى مطبخك في أبها وخميس مشيط.'),
+    'how-we-prepare': ('كيف نجهّز طلبك | ليف ريف', 'اكتشف كيف نختار الخضار ونغسلها ونقطّعها ونجهّز الطلب بعناية قبل أن يصل إلى مطبخك.'),
+    'delivery': ('التوصيل والمدن | ليف ريف', 'مدن التوصيل ورسومه وسياسة التجهيز والتوصيل في ليف ريف.'),
+    'contact': ('التواصل والدعم | ليف ريف', 'تواصل مع ليف ريف عبر واتساب أو قنوات التواصل الاجتماعية للاستفسار عن الطلبات والبوكسات.'),
+    'policies': ('سياسات المتجر | ليف ريف', 'سياسات التجهيز والتوصيل والملاحظات على الطلب والاسترجاع والأسعار والدفع في ليف ريف.'),
+}
+
+
+def store_page_response(slug: str):
+    title, description = STORE_PAGES[slug]
+    url = storefront_url()
+    tags = []
+    if url:
+        canonical = f'{url}{slug}'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            f'<meta property="og:title" content="{escape(title, quote=True)}">',
+            f'<meta property="og:description" content="{escape(description, quote=True)}">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/page.html').read_text(encoding='utf-8')
+    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
+    html = re.sub(r'<meta name="description" content="[^"]*">',
+                  lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
+    return HTMLResponse(html)
+
+
+@app.get('/about')
+def store_about_page():
+    return store_page_response('about')
+
+
+@app.get('/how-we-prepare')
+def store_prepare_page():
+    return store_page_response('how-we-prepare')
+
+
+@app.get('/delivery')
+def store_delivery_page():
+    return store_page_response('delivery')
+
+
+@app.get('/contact')
+def store_contact_page():
+    return store_page_response('contact')
+
+
+@app.get('/policies')
+def store_policies_page():
+    return store_page_response('policies')
+
+
+@app.get('/offers')
+def store_offers_page():
+    title = 'العروض والبوكسات | ليف ريف'
+    description = 'عروض ليف ريف والبوكسات الموسمية والعرض الترويجي الحالي في مكان واحد.'
+    url = storefront_url()
+    tags = []
+    if url:
+        canonical = f'{url}offers'
+        image = f'{url}static/assets/storefront-share.jpg'
+        tags = [
+            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
+            '<meta property="og:type" content="website">',
+            f'<meta property="og:title" content="{escape(title, quote=True)}">',
+            f'<meta property="og:description" content="{escape(description, quote=True)}">',
+            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
+            f'<meta property="og:image" content="{escape(image, quote=True)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
+    if not url or not ALLOW_CHECKOUT:
+        tags.append('<meta name="robots" content="noindex">')
+    html = (ROOT/'static/offers.html').read_text(encoding='utf-8')
+    html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
+    return HTMLResponse(html)
+
+
+@app.get('/search')
+def store_search_page():
+    html = (ROOT/'static/search.html').read_text(encoding='utf-8')
+    return HTMLResponse(html)

@@ -1,0 +1,43 @@
+/* Store pages — Naqi (Simply Fresh) */
+body.pagesPage .pageMain{max-width:1120px;margin:0 auto;padding:46px 22px 64px;min-height:60vh}
+body.pagesPage .cHeader{padding-inline:max(22px,calc((100vw - 1120px) / 2))}
+body.pagesPage .pageState{padding:56px 20px;text-align:center;color:var(--muted2);font-size:15px}
+body.pagesPage .pageSection,body.pagesPage .pageHero{text-align:start}
+body.pagesPage .pageArticle{display:grid;gap:28px;text-align:start}
+body.pagesPage .pageHero{background:var(--soft);border-radius:28px;padding:44px 42px;display:grid;gap:12px;max-width:900px}
+body.pagesPage .pageKicker{font-size:13px;font-weight:700;color:var(--forest);letter-spacing:0}
+body.pagesPage .pageHero h1{font-size:clamp(34px,4.4vw,54px);line-height:1.16;color:var(--forest);letter-spacing:-.3px;margin:0}
+body.pagesPage .pageLead{font-size:17px;line-height:1.85;color:var(--muted2);margin:0;max-width:60ch}
+body.pagesPage .pageSection{display:grid;gap:14px;max-width:820px}
+body.pagesPage .pageSection h2{font-size:clamp(22px,2.6vw,30px);color:var(--forest);line-height:1.3;margin:0}
+body.pagesPage .pageSection p{font-size:16px;line-height:1.95;color:#2C3A31;margin:0}
+body.pagesPage .pagePromise{background:#fff;border:1px solid var(--line2);border-radius:22px;padding:26px 28px}
+body.pagesPage .pageStepsList{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:page-step}
+body.pagesPage .pageStepsList li{counter-increment:page-step;display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;background:#fff;border:1px solid var(--line2);border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.75;color:#26352B}
+body.pagesPage .pageStepsList li:before{content:counter(page-step, arabic-indic);width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--forest);font-weight:700;display:grid;place-items:center;font-size:14px}
+body.pagesPage .pageCityList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.pagesPage .pageCityList li{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line2);border-radius:14px;padding:13px 16px}
+body.pagesPage .cityName{font-size:15px;font-weight:700;color:var(--forest)}
+body.pagesPage .cityFee{font-size:14px;color:var(--muted2);white-space:nowrap}
+body.pagesPage .pageNote{font-size:14px !important;color:var(--muted2) !important}
+body.pagesPage .pageActions{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+body.pagesPage .pageActions .btnPrimary,body.pagesPage .pageActions .btnGhost{min-height:50px;padding:0 24px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;text-decoration:none}
+body.pagesPage .pageActions .btnPrimary{background:var(--forest);color:#fff;border:0}
+body.pagesPage .pageActions .btnGhost{background:#fff;color:var(--forest);border:1px solid #B9CBBE}
+body.pagesPage .pageActions .btnGhost:hover{background:var(--soft)}
+body.pagesPage .siteFooter{margin-top:0}
+
+@media(max-width:760px){
+  body.pagesPage .pageMain{padding:24px 16px 44px}
+  body.pagesPage .pageHero{padding:26px 20px;border-radius:22px}
+  body.pagesPage .pageHero h1{font-size:clamp(30px,9vw,40px)}
+  body.pagesPage .pageLead{font-size:15px}
+  body.pagesPage .pageSection p{font-size:15px}
+  body.pagesPage .pageCityList{grid-template-columns:1fr}
+  body.pagesPage .pageActions{flex-direction:column;align-items:stretch}
+  body.pagesPage .pageActions a{width:100%}
+  body.pagesPage .pagePromise{padding:20px}
+}
+/* Reserve the first viewport while async catalog content loads so the footer
+   and page content do not jump when the state turns into content. */
+body.pagesPage #categoryState:not([hidden]),body.pagesPage #productState:not([hidden]),body.pagesPage #offersState:not([hidden]){min-height:calc(100vh - 120px);display:grid;place-items:center}

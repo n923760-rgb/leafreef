@@ -173,7 +173,7 @@ test('catalog renders all supplied products and distinguishes filtered results',
 test('approved prices remain visible while checkout is closed and product count is hidden',async()=>{const {node,run}=await fixture();run('app.catalog.shop_active=false;productUI();showProduct("onion")');assert.ok(node('productsGrid').innerHTML.includes(run('money(550)')));assert.ok(node('customerProductContent').innerHTML.includes(run('money(550)')));assert.doesNotMatch(node('productsGrid').innerHTML,/data-delta/);assert.equal(node('resultCount').textContent,'');});
 test('city selection controls delivery and submit total without district text',async()=>{const {node,run}=await fixture();run("app.catalog.cities=[{id:'abha',city:'أبها',fee_halalas:1000}];setupForm();updateQty('onion',1)");node('basketCity').value='abha';run('calcUI()');assert.equal(node('shipping').textContent,run('money(1000)'));assert.equal(node('grandTotal').textContent,run('money(1550)'));assert.ok(node('submitOrder').textContent.includes(run('money(1550)')));assert.doesNotMatch(node('basketCity').innerHTML,/undefined|الحي/);});
 
-test('announcement exposes a single accessible copy and brand copy describes prepared produce',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="announcementText"/g)||[]).length,1);assert.match(html,/id="announcementCopy"[^>]+aria-hidden="true"/);assert.match(html,/العشاء يبدأ/);assert.match(html,/من هنا\./);assert.match(html,/خضار مغسولة ومقطّعة/);});
+test('announcement exposes a single accessible copy and brand copy describes prepared produce',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="announcementText"/g)||[]).length,1);assert.match(html,/id="announcementCopy"[^>]+aria-hidden="true"/);assert.match(html,/خضار مقطّعة، بطزاجة يومية\./);assert.match(html,/نغسل ونجهّز خضارك بعناية/);});
 
 
 test('checkout labels required contact and collapses optional delivery details',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.match(html,/<input required[^>]*id="customer"/);assert.match(html,/<input required[^>]*id="phone"/);assert.match(html,/<select id="basketCity" required/);assert.doesNotMatch(html,/id="zone"/);assert.doesNotMatch(html,/<input required[^>]*id="address"/);assert.match(html,/<details[^>]*id="optionalDelivery"/);assert.doesNotMatch(html,/<details[^>]*id="optionalDelivery"[^>]* open/);});
@@ -283,10 +283,16 @@ test('copy product link encodes the identifier and does not expose customer data
   const location={origin:'https://leafreef.shop',href:'https://leafreef.shop/'};
   const {node,run}=await fixture({location,navigator:{clipboard:{writeText:async value=>copied.push(value)}}});
   await run("copyProductLink('onion')");
-  assert.deepEqual(copied,['https://leafreef.shop/?product=onion']);
+  assert.deepEqual(copied,['https://leafreef.shop/product/onion']);
   assert.match(node('toast').textContent,/تم نسخ رابط المنتج/);
   await run("copyProductLink('missing')");
   assert.equal(copied.length,1);
+});
+test('shared product and category links drop stale query and hash fragments',async()=>{
+  const location={origin:'https://leafreef.shop',href:'https://leafreef.shop/category/basics?cart=1#top',search:'?cart=1',hash:'#top'};
+  const {run}=await fixture({location});
+  assert.equal(run("storefrontLink('product','onion')"),'https://leafreef.shop/product/onion');
+  assert.equal(run("storefrontLink('category','basics')"),'https://leafreef.shop/category/basics');
 });
 
 test('catalog card displays lowest purchasable authored preparation price',async()=>{
