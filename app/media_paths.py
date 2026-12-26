@@ -22,6 +22,11 @@ FILENAME_RE = re.compile(r"[a-f0-9]{32}\.webp\Z")
 _O_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _DIR_FLAGS = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW
+# The root anchor is only used as a dir_fd for the O_NOFOLLOW component walk, so
+# an O_PATH descriptor (search permission only) is enough. This keeps the walk
+# working when a confinement profile denies reading directory "/" itself.
+_O_PATH = getattr(os, "O_PATH", 0)
+_ROOT_FLAGS = (_O_PATH or os.O_RDONLY) | _O_DIRECTORY
 # O_NONBLOCK keeps a FIFO/device planted at the media name from blocking the
 # open; the entry is rejected right after because it is not a regular file.
 _O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
@@ -77,7 +82,7 @@ def open_media_dir(directory, *, create: bool = False) -> int:
         raise MediaPathError("descriptor-relative media access is unsupported")
     path = _absolute(directory)
     parts = path.parts[1:]
-    fd = os.open(os.sep, os.O_RDONLY | _O_DIRECTORY)
+    fd = os.open(os.sep, _ROOT_FLAGS)
     try:
         for part in parts:
             fd = _descend(fd, part, create)
