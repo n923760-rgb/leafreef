@@ -302,7 +302,7 @@ def check_product_cards(browser, base, catalog):
                 action = card.locator('.productAction button').bounding_box()
                 price = card.locator('.price').bounding_box()
                 assert min(title['height'], photo['height'], action['height']) >= 44, width
-                assert abs(photo['width']/photo['height']-1) <= .05, width
+                assert abs(photo['width']/photo['height']-4/3) <= .05, width
                 if width <= 420:
                     assert action['y'] >= price['y']+price['height'], width
                 assert card.evaluate("e=>e.scrollWidth<=e.clientWidth"), width

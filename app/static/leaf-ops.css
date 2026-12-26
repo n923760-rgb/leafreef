@@ -112,3 +112,5 @@ body.adminPage.leafOps .quickEditsBanner{background:#fbf0dc;border-color:#e8d3ae
   body.adminPage.leafOps .adminPanel{max-width:none}
   body.adminPage.leafOps #panel-home{max-width:980px;margin:0}
 }
+
+@media(max-width:780px){body.adminPage.leafOps #panel-orders .tableScroll{overflow:visible}}

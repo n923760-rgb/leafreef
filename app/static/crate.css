@@ -501,7 +501,7 @@ body.storePage.kitchen .mobileBar{border-radius:99px}
   body.storePage.kitchen .cHeroNote{bottom:12px;inset-inline-end:12px}
   body.storePage.kitchen .cSteps{padding:20px 18px}
   body.storePage.kitchen .simpleTools,body.storePage.kitchen .simpleResults,body.storePage.kitchen .catalogRefinements,body.storePage.kitchen .catalogDelivery,body.storePage.kitchen #featuredSection,body.storePage.kitchen .preparationJourney,body.storePage.kitchen .storeFooter,body.storePage.kitchen .subscriptionOffers:not([hidden]){padding-inline:18px}
-  body.storePage.kitchen .productsGrid{padding-inline:18px;gap:16px}
+  body.storePage.kitchen .productsGrid{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:18px;gap:16px}
   body.storePage.kitchen .pImage{border-radius:18px;padding:9px}
   body.storePage.kitchen .productName,body.storePage.kitchen .productBody h3{font-size:14px}
   body.storePage.kitchen .weightLabel{font-size:12px}
