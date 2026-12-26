@@ -1158,8 +1158,7 @@ def main():
                         expect(page.locator('#search')).to_be_visible()
                         expect(page.locator('.storeQuickLinks a[href="#catalogStart"]')).to_be_visible()
                         assert page.locator('.storeQuickLinks a').first.bounding_box()['height'] >= 44
-                        page.locator('.orderingShortcut').press('Enter')
-                        expect(page.locator('#storeOrderHeading')).to_be_focused()
+                        expect(page.locator('.crateShortcut')).to_have_attribute('href','/boxes')
                         page.locator('.catalogShortcut').press('Enter')
                         expect(page.locator('#catalogStart')).to_be_focused()
                         assert page.locator('#productsGrid').evaluate(
