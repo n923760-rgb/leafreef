@@ -227,7 +227,6 @@ body.storePage.kitchen .subscriptionOffers:not([hidden]) p{color:var(--muted2)}
 body.storePage.kitchen .subscriptionPlan p,body.storePage.kitchen .subscriptionPlan li,body.storePage.kitchen .subscriptionPlan small{font-size:13px;color:var(--muted2)}
 body.storePage.kitchen .subsSectionCta{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;margin:4px 0 14px;border-radius:10px;background:var(--forest);color:#fff;font-weight:700;font-size:14px}
 body.storePage.kitchen .subsSectionCta:hover{background:var(--forest-2)}
-body.storePage.kitchen .subscriptionPlan .subscriptionShare{display:none}
 body.storePage.kitchen .subscriptionPlan{gap:6px}
 body.storePage.kitchen .subscriptionPlan .subscriptionPlanSummary p{margin:0}
 body.storePage.kitchen .subscriptionOffers h2{font-size:clamp(26px,3.4vw,38px);line-height:1.15;color:var(--ink2);margin:0 0 4px}
