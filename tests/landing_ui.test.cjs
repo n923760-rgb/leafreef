@@ -17,7 +17,8 @@ function fixture(){
 }
 test('floating contact follows the configured WhatsApp link and hides blank owner policies',()=>{
  const {node,render}=fixture();render({contact_url:'https://wa.me/966500000000',products:[],storefront:{}});
- assert.equal(node('landingMedia').hidden,true);
+ assert.equal(node('landingMedia').hidden,false);
+ assert.match(node('landingMedia').innerHTML,/src="\/static\/assets\/pepper-400\.webp"/);
  assert.equal(node('storeContact').hidden,false);
  assert.equal(node('storeContact').href,'https://wa.me/966500000000');
  render({products:[],storefront:{}});
@@ -75,8 +76,8 @@ test('landing prefers an owner-selected featured photo and falls back safely',()
   render({products,storefront:{featured_ids:['missing','plain']}});
   assert.match(node('landingMedia').innerHTML,/src="\/static\/first\.webp"/);
   render({products:[products[1]],storefront:{featured_ids:['plain']}});
-  assert.equal(node('landingMedia').hidden,true);
-  assert.equal(node('landingMedia').innerHTML,'');
+  assert.equal(node('landingMedia').hidden,false);
+  assert.match(node('landingMedia').innerHTML,/src="\/static\/assets\/pepper-400\.webp"/);
 });
 
 
