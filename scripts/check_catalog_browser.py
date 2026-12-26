@@ -642,7 +642,7 @@ def check_published_appearance(page, api, base):
             expect(button).to_be_visible()
             expect(page.locator('.catalogShortcut')).to_be_hidden()
             assert button.bounding_box()['height'] >= 44
-            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(61, 73, 43)'
+            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(41, 73, 54)'
             # Contrast of actual computed CTA foreground/background, not a token-only assertion.
             assert button.evaluate("""e=>{
                 const s=getComputedStyle(e);
@@ -1198,7 +1198,7 @@ def main():
                         expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
-                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '14px'
+                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
                         assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
                         print(f'PASS: store_and_photo_layout_{width}')
                     page.set_viewport_size({'width':320,'height':900})
