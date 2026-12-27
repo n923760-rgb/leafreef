@@ -98,7 +98,7 @@ body.subsPage a.btnPrimary{color:#fff}
 body.subsPage a.btnGhost{color:var(--forest)}
 .btnGhost:hover{background:var(--lemon-soft)}
 .builderActions .btnPrimary{flex:1;min-width:190px}
-.subsState{text-align:center;border:2px dashed var(--line2);border-radius:16px;padding:38px 22px;margin-top:10px;color:var(--muted2)}
+.subsState{text-align:center;border:1px solid #DCE7DC;background:#fff;border-radius:16px;padding:38px 22px;margin-top:10px;color:var(--muted2)}
 .subsState h2{color:var(--forest);font-size:26px;margin:0 0 6px}
 .subsState p{font-size:14px;margin:0 0 14px}
 .subsEmptyActions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
