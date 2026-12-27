@@ -513,8 +513,8 @@ body.storePage.kitchen .mobileBar{border-radius:99px}
 }
 
 /* Boxes page Naqi surfaces */
-body.subsPage .crateMini{box-shadow:none;border:1px solid #DCE7DC;border-radius:24px;background:var(--soft)}
-body.subsPage .miniSlot.filled{background:#fff;border-color:var(--forest)}
+body.subsPage .crateMini{box-shadow:none;border:1px solid #DCE7DC;border-radius:24px;background:var(--soft);pointer-events:none}
+body.subsPage .miniSlot.filled{background:#fff;border-color:#DCE7DC}
 body.subsPage .crateMiniHead span{background:#fff;color:var(--forest);border:1px solid #DCE7DC}
 body.subsPage .builder{border:1px solid #DCE7DC;border-radius:24px;box-shadow:none;margin-top:12px}
 body.subsPage .builderHead{border-bottom:1px solid #DCE7DC;background:#fff;padding:22px}

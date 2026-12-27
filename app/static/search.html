@@ -8,10 +8,10 @@
 <meta name="description" content="ابحث عن منتجات ليف ريف بالاسم أو الوزن أو القسم.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/crate.css?v=naqi-7">
+<link rel="stylesheet" href="/static/crate.css?v=naqi-8">
 <link rel="stylesheet" href="/static/pages.css?v=page-2">
-<link rel="stylesheet" href="/static/category.css?v=category-2">
-<link rel="stylesheet" href="/static/search.css?v=search-1">
+<link rel="stylesheet" href="/static/category.css?v=category-3">
+<link rel="stylesheet" href="/static/search.css?v=search-3">
 <link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin>
 </head>
@@ -41,12 +41,13 @@
       <button type="submit" class="btnPrimary searchSubmit">ابحث</button>
     </div>
   </form>
+  <div class="searchSuggestions" id="searchSuggestions" role="group" aria-label="اقتراحات بحث" hidden></div>
   <p class="categoryStatus" id="searchStatus" role="status" hidden></p>
   <div class="categoryGrid" id="searchGrid"></div>
   <div class="pageState" id="searchEmpty" hidden>
     <h2 id="searchEmptyTitle">ابدأ البحث</h2>
     <p id="searchEmptyText">أدخل كلمة للبحث في منتجات المتجر.</p>
-    <div class="pageActions"><a class="btnPrimary" href="/#catalogStart">تصفّح كل المنتجات</a><a class="btnGhost" href="/boxes">بوكسات ليف ريف</a></div>
+    <div class="pageActions"><a class="btnPrimary" href="/#catalogStart">تصفّح كل المنتجات</a><a id="searchContact" class="btnGhost" target="_blank" rel="noopener noreferrer" hidden>تواصل عبر واتساب</a></div>
   </div>
 </main>
 
@@ -69,6 +70,6 @@
 </footer>
 <script src="/static/shared-ui.js?v=3" defer></script>
 <script src="/static/shop-catalog.js?v=product-cards-3" defer></script>
-<script src="/static/search.js?v=search-2" defer></script>
+<script src="/static/search.js?v=search-4" defer></script>
 </body>
 </html>

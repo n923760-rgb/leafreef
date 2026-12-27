@@ -27,6 +27,10 @@
     card.append(link);
     const body = el('div', 'categoryCardBody');
     body.append(el('h2', '', product.name));
+    const category = (catalog.categories || []).find(item => item && item.id === product.cat);
+    const packageLabel = typeof catalogPackageLabel === 'function' ? catalogPackageLabel(product) : '';
+    const note = [category && category.name, packageLabel].filter(Boolean).join(' · ');
+    if (note) body.append(el('p', 'categoryCardNote', note));
     const info = typeof catalogPriceInfo === 'function' ? catalogPriceInfo(product) : {price: Number(product.price_halalas) || null, variable: false};
     const meta = el('div', 'categoryCardMeta');
     meta.append(el('b', '', info.price == null ? 'غير متاح' : (info.variable ? 'يبدأ من ' : '') + formatCustomerMoney(info.price)));
@@ -43,15 +47,40 @@
     $('searchEmpty').hidden = false;
   }
 
+  function renderSuggestions() {
+    const holder = $('searchSuggestions');
+    if (!holder) return;
+    holder.replaceChildren();
+    const products = (catalog.products || []).filter(product => product && product.enabled);
+    const populated = new Set(products.map(product => product.cat));
+    const seen = new Set();
+    (catalog.categories || []).forEach(category => {
+      if (!category || !populated.has(category.id) || seen.has(category.name)) return;
+      seen.add(category.name);
+      const chip = el('button', 'searchSuggestionChip', category.name);
+      chip.type = 'button';
+      chip.addEventListener('click', () => {
+        $('searchInput').value = category.name;
+        updateQueryInput(category.name);
+        render(category.name);
+        $('searchInput').focus();
+      });
+      holder.append(chip);
+    });
+    holder.hidden = holder.children.length === 0;
+  }
+
   function render(query) {
     const grid = $('searchGrid');
     const status = $('searchStatus');
     const value = String(query || '').trim();
     grid.replaceChildren();
+    grid.className = 'categoryGrid';
     status.hidden = true;
     $('searchEmpty').hidden = true;
     if (!value) {
-      setEmpty('ابدأ البحث', 'أدخل كلمة للبحث في منتجات المتجر.');
+      setEmpty('ابدأ البحث', 'أدخل كلمة للبحث في منتجات المتجر، أو اختر قسمًا من الاقتراحات.');
+      if (typeof renderSuggestions === 'function') renderSuggestions();
       return;
     }
     const products = (catalog.products || []).filter(product => product && product.enabled);
@@ -59,10 +88,14 @@
     const results = typeof searchCatalogProducts === 'function'
       ? searchCatalogProducts(products, catalog.categories || [], normalized)
       : products.filter(product => String(product.name).toLowerCase().includes(normalized));
+    const suggestions = $('searchSuggestions');
+    if (suggestions) suggestions.hidden = true;
     if (!results.length) {
-      setEmpty('لا توجد نتائج', 'لم نعثر على منتجات تطابق «' + value + '». جرّب كلمة أخرى أو تصفّح كل المنتجات.');
+      setEmpty('لا توجد نتائج', 'لم نعثر على منتجات تطابق «' + value + '». جرّب كلمة أخرى أو اختر قسمًا من الاقتراحات.');
+      if (suggestions) suggestions.hidden = suggestions.children.length === 0;
       return;
     }
+    grid.className = 'categoryGrid' + (results.length === 1 ? ' is-single' : results.length === 2 ? ' is-few' : '');
     results.forEach(product => grid.append(productCard(product)));
     status.textContent = 'عدد النتائج: ' + arDigits(results.length);
     status.hidden = false;
@@ -81,6 +114,9 @@
     const contact = safeContact(catalog.contact_url);
     const footerContact = $('footerContact');
     if (contact && footerContact) { footerContact.href = contact; footerContact.hidden = false; }
+    const searchContact = $('searchContact');
+    if (contact && searchContact) { searchContact.href = contact; searchContact.hidden = false; }
+    renderSuggestions();
     const initial = new URL(location.href).searchParams.get('q') || '';
     updateQueryInput(initial);
     render(initial);
