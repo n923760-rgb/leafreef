@@ -264,6 +264,10 @@ body.storePage.kitchen .storeFooterMeta{display:flex;justify-content:space-betwe
 body.storePage.kitchen #backToProducts{color:var(--forest);font-weight:700;min-height:44px;display:inline-flex;align-items:center}
 body.storePage.kitchen .floatingContact{position:fixed;z-index:34;inset-inline-end:16px;bottom:86px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 15px;border-radius:10px;background:var(--forest);color:#fff;font-weight:700;font-size:13px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
 body.storePage.kitchen .floatingContact:hover{background:var(--forest-2)}
+body.storePage.kitchen .floatingContact .controlIcon{position:relative;display:inline-block;flex:0 0 18px;width:18px;height:18px;color:currentColor}
+body.storePage.kitchen .floatingContact .controlIcon::before,body.storePage.kitchen .floatingContact .controlIcon::after{content:"";position:absolute}
+body.storePage.kitchen .floatingContact .chatIcon::before{inset:1px 0 3px;border:1.5px solid currentColor;border-radius:6px}
+body.storePage.kitchen .floatingContact .chatIcon::after{bottom:1px;left:4px;width:4px;height:4px;border-left:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:skewY(-40deg)}
 body.storePage.kitchen .modernBottomNav{background:rgba(255,255,255,.96);border-top:1.5px solid var(--line2)}
 body.storePage.kitchen .modernBottomNav a,body.storePage.kitchen .modernBottomNav button{color:var(--muted2);font-family:'Tajawal',sans-serif;font-size:12px;font-weight:700}
 body.storePage.kitchen .modernBottomNav a.is-active{color:var(--forest)}
@@ -295,6 +299,7 @@ body.storePage.kitchen .customerProduct h2,body.storePage.kitchen .customerProdu
 body.storePage.kitchen .customerProduct .choiceCard{background:var(--soft);border:1.5px solid var(--line2);border-radius:10px;color:var(--ink2)}
 body.storePage.kitchen .customerProduct .choiceCard.choose{background:var(--lemon-soft);border-color:var(--forest)}
 body.storePage.kitchen .customerProduct .addBtn{background:var(--forest);color:#fff;border-radius:10px}
+body.storePage.kitchen .customerProduct button.button.primary,body.storePage.kitchen .customerProduct .addBtn{background:var(--forest);border-color:var(--forest)}
 body.storePage.kitchen .customerProduct .price{color:var(--forest)}
 body.storePage.kitchen .toast{background:var(--forest);color:#fff;border-radius:10px;top:auto;bottom:calc(88px + env(safe-area-inset-bottom))}
 body.storePage.kitchen .cartPanel .removeLine{background:transparent;border:0;color:var(--tomato2);font-size:12px;font-weight:700;min-height:44px;min-width:44px;padding:0 4px;border-radius:6px;text-decoration:underline;text-underline-offset:4px}
@@ -475,8 +480,8 @@ body.storePage.kitchen .productBody{gap:5px;padding:0}
 body.storePage.kitchen .productName,body.storePage.kitchen .productBody h3{font-size:16px;line-height:1.35}
 body.storePage.kitchen .weightLabel{font-size:13px;color:var(--muted2)}
 body.storePage.kitchen .price{font-size:17px;color:var(--forest);font-weight:700}
-body.storePage.kitchen .addBtn,body.storePage.kitchen .customerProduct .addBtn{min-height:44px;padding:0 15px;border-radius:99px;background:var(--forest);color:#fff;font-size:13px;font-weight:700;border:0}
-body.storePage.kitchen .addBtn:hover{background:var(--forest-2)}
+body.storePage.kitchen .addBtn,body.storePage.kitchen .productsGrid .addBtn,body.storePage.kitchen .customerProduct .addBtn{min-height:44px;padding:0 15px;border-radius:99px;background:var(--forest);color:#fff;font-size:13px;font-weight:700;border:0}
+body.storePage.kitchen .addBtn:hover,body.storePage.kitchen .productsGrid .addBtn:hover,body.storePage.kitchen .customerProduct .addBtn:hover{background:var(--forest-2)}
 body.storePage.kitchen .subscriptionOffers:not([hidden]){background:var(--soft);border:0;border-radius:28px;padding:30px;max-width:1200px}
 body.storePage.kitchen .subscriptionPlanCards{gap:18px}
 body.storePage.kitchen .subscriptionPlan{background:#fff;border:1px solid #DCE7DC;border-radius:22px;padding:20px;gap:7px}
@@ -609,6 +614,7 @@ body.storePage.kitchen .pImage .pEmoji{font-size:clamp(34px,9vw,52px);line-heigh
 }
 
 @media(max-width:700px){
+  body.storePage.kitchen .cHeader{justify-content:center}
   body.storePage.kitchen .cHeader .kitchenHeaderSearch,body.storePage.kitchen .cHeader .cCart{display:none!important}
 }
 
