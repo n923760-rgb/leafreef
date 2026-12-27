@@ -294,6 +294,8 @@ def home(product: str | None = None):
         share_product = None
         announcement = ''
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=share_product)
+    if url and ALLOW_CHECKOUT:
+        metadata += '\n' + storefront_share.site_jsonld(url)
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
     if announcement:
         markup = escape(announcement)
@@ -337,6 +339,10 @@ def product_detail_page(product_id: str):
         raise HTTPException(404, 'المنتج غير متاح')
     canonical = f'{url}product/{product_id}' if url else None
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=product, canonical_url=canonical)
+    if url and ALLOW_CHECKOUT:
+        product_schema = storefront_share.product_jsonld(url, product)
+        if product_schema:
+            metadata += '\n' + product_schema
     name = ' '.join(product['name'].split())
     title = f'{name} | ليف ريف'
     description = ' '.join((product['description'] or '').split()) or storefront_share.DEFAULT_DESCRIPTION
@@ -377,6 +383,9 @@ def category_page(category_id: str):
                 '<meta name="twitter:card" content="summary_large_image">']
     if not canonical or not ALLOW_CHECKOUT:
         tags.append('<meta name="robots" content="noindex">')
+    elif url:
+        tags.append(storefront_share.breadcrumbs_jsonld(url, [
+            ('الرئيسية', ''), ('المنتجات', ''), (category['name'], f'category/{category_id}')]))
     html = (ROOT/'static/category.html').read_text(encoding='utf-8')
     html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description" content="[^"]*">',

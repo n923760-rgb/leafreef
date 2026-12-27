@@ -8,10 +8,10 @@
 <meta name="description" content="ابحث عن منتجات ليف ريف بالاسم أو الوزن أو القسم.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/crate.css?v=naqi-14">
+<link rel="stylesheet" href="/static/crate.css?v=naqi-15">
 <link rel="stylesheet" href="/static/pages.css?v=page-3">
 <link rel="stylesheet" href="/static/category.css?v=category-3">
-<link rel="stylesheet" href="/static/search.css?v=search-3">
+<link rel="stylesheet" href="/static/search.css?v=search-5">
 <link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin>
 </head>
@@ -37,7 +37,10 @@
   <form class="searchForm" id="searchForm" role="search" action="/search" method="get">
     <label for="searchInput" class="searchLabel">ابحث في منتجات ليف ريف</label>
     <div class="searchInputRow">
-      <input id="searchInput" name="q" type="search" maxlength="80" autocomplete="off" placeholder="مثال: طماطم، ثوم، فلفل…">
+      <div class="searchFieldWrap">
+        <input id="searchInput" name="q" type="search" maxlength="80" autocomplete="off" placeholder="مثال: طماطم، ثوم، فلفل…">
+        <button type="button" id="searchClear" class="searchClear" aria-label="مسح البحث" hidden>×</button>
+      </div>
       <button type="submit" class="btnPrimary searchSubmit">ابحث</button>
     </div>
   </form>
@@ -70,6 +73,6 @@
 </footer>
 <script src="/static/shared-ui.js?v=3" defer></script>
 <script src="/static/shop-catalog.js?v=product-cards-3" defer></script>
-<script src="/static/search.js?v=search-4" defer></script>
+<script src="/static/search.js?v=search-5" defer></script>
 </body>
 </html>

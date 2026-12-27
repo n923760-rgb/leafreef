@@ -66,3 +66,5 @@ body.productPage .relatedCard b{font-size:14px;color:var(--forest)}
   body.productPage .productStickyBar .btnPrimary{min-height:46px;padding:0 20px;border-radius:99px;flex:1;max-width:220px;background:var(--forest);color:#fff;border:2px solid var(--forest);font-weight:700;font-size:14px}
   body.productPage .productStickyBar .btnPrimary:disabled{opacity:.55}
 }
+
+.productStickyMeta{display:block;font-size:11px;line-height:1.4;color:#4C5D52;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
