@@ -13,7 +13,7 @@ body.categoryPage .categoryHeroVisual{display:none}
 }
 body.categoryPage .categoryHeroMeta span{display:inline-block;font-size:13px;font-weight:700;color:var(--forest);background:#fff;border:1px solid var(--line2);border-radius:99px;padding:5px 12px}
 body.categoryPage .categoryChips{display:flex;flex-wrap:wrap;gap:8px}
-body.categoryPage .categoryChipLink{font-size:13px;font-weight:700;color:#4C5D52;background:#fff;border:1px solid var(--line2);border-radius:99px;padding:8px 14px;text-decoration:none;min-height:38px;display:inline-flex;align-items:center}
+body.categoryPage .categoryChipLink{font-size:13px;font-weight:700;color:#4C5D52;background:#fff;border:1px solid var(--line2);border-radius:99px;padding:8px 14px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 body.categoryPage .categoryChipLink.active{background:var(--forest);border-color:var(--forest);color:#fff}
 body.categoryPage .categoryToolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:var(--soft);border-radius:18px;padding:14px 16px}
 body.categoryPage .categorySearchBox{display:grid;gap:5px;flex:1;min-width:220px;font-size:12px;font-weight:700;color:#35433A}
@@ -31,7 +31,7 @@ body.categoryPage .categoryCardNote{font-size:12.5px;color:#4C5D52;margin:0;line
 body.categoryPage .categoryCard h2{font-size:16px;line-height:1.4;color:var(--ink);margin:0}
 body.categoryPage .categoryCardMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 body.categoryPage .categoryCardMeta b{font-size:15px;color:var(--forest)}
-body.categoryPage .categoryCardLink{font-size:12px;font-weight:700;color:var(--forest);text-decoration:none;border:1px solid var(--forest);border-radius:99px;padding:7px 12px}
+body.categoryPage .categoryCardLink{font-size:12px;font-weight:700;color:var(--forest);text-decoration:none;border:1px solid var(--forest);border-radius:99px;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 body.categoryPage .categoryCardLink:hover{background:var(--soft)}
 @media(max-width:1020px){
   body.categoryPage .categoryGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -41,7 +41,7 @@ body.categoryPage .categoryCardLink:hover{background:var(--soft)}
   body.categoryPage .categoryCard{padding:10px;border-radius:18px}
   body.categoryPage .categoryCard h2{font-size:14px}
   body.categoryPage .categoryCardMeta b{font-size:13px}
-  body.categoryPage .categoryCardLink{font-size:11px;padding:6px 10px}
+  body.categoryPage .categoryCardLink{font-size:11px;padding:0 10px}
   body.categoryPage .categoryHero{padding:24px 20px}
   body.categoryPage .categoryToolbar{padding:12px}
 }

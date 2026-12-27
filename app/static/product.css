@@ -26,7 +26,7 @@ body.productPage .productOptionBtn[aria-pressed="true"]{border-color:var(--fores
 body.productPage .productOptionBtn:disabled{opacity:.55;cursor:not-allowed}
 body.productPage .productBuyRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
 body.productPage .productQtyBox{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line2);border-radius:99px;padding:4px;background:#fff}
-body.productPage .qtyStep{width:40px;height:40px;border:0;border-radius:50%;background:var(--soft);color:var(--forest);font-size:18px;font-weight:700;cursor:pointer;display:grid;place-items:center}
+body.productPage .qtyStep{width:44px;height:44px;border:0;border-radius:50%;background:var(--soft);color:var(--forest);font-size:18px;font-weight:700;cursor:pointer;display:grid;place-items:center}
 body.productPage .qtyStep:disabled{opacity:.45;cursor:not-allowed}
 body.productPage .productQtyBox b{min-width:34px;text-align:center;font-size:15px;color:var(--ink)}
 body.productPage .productAdd{min-height:52px;padding:0 28px;border-radius:99px;background:var(--forest);color:#fff;border:0;font-size:15px;font-weight:700;cursor:pointer}
@@ -59,7 +59,7 @@ body.productPage .relatedCard b{font-size:14px;color:var(--forest)}
 /* Mobile sticky purchase bar */
 .productStickyBar{display:none}
 @media(max-width:700px){
-  body.productPage .pageMain{padding-bottom:96px}
+  body.productPage .siteFooter{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
   body.productPage .productStickyBar.is-visible{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(255,255,255,.97);border-top:1px solid var(--line2);padding:10px 16px calc(10px + env(safe-area-inset-bottom));align-items:center;gap:12px;justify-content:space-between;backdrop-filter:blur(10px);box-shadow:0 -8px 24px rgba(41,73,54,.10)}
   body.productPage .productStickyInfo{display:flex;flex-direction:column;gap:1px}
   body.productPage .productStickyInfo small{font-size:11px;color:var(--muted2)}

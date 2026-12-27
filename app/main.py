@@ -39,8 +39,13 @@ from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forward
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator, model_validator
+import mimetypes
+
+mimetypes.add_type('font/woff2', '.woff2')
+mimetypes.add_type('image/webp', '.webp')
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv('LEAFREEF_DB', str(ROOT.parent / 'data' / 'leafreef.db')))
@@ -228,6 +233,17 @@ def apply_security_headers(req: Request, resp):
     return resp
 
 
+@app.exception_handler(StarletteHTTPException)
+async def storefront_http_error(request: Request, exc: StarletteHTTPException):
+    path = request.url.path
+    if (exc.status_code == 404 and request.method in {'GET', 'HEAD'}
+            and not path.startswith(('/api/', '/static/', '/media/'))
+            and not path.endswith(('.xml', '.txt', '.json'))):
+        html = (ROOT / 'static/not-found.html').read_text(encoding='utf-8')
+        return HTMLResponse(html, status_code=404)
+    return JSONResponse({'detail': exc.detail}, status_code=exc.status_code, headers=exc.headers)
+
+
 @app.middleware('http')
 async def security_headers(req: Request, call_next):
     if req.url.path.startswith('/api/admin/') and req.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
@@ -306,8 +322,8 @@ def home(product: str | None = None):
             markup = (escape(announcement[:start]) + f'<bdi class="announcementCode" dir="ltr">{escape(code)}</bdi>'
                       + escape(announcement[start + len(code):]))
         duration = round(16 + len(announcement) / 5)
-        html = html.replace('<div id="storeAnnouncement" class="storeAnnouncement" hidden>',
-                            '<div id="storeAnnouncement" class="storeAnnouncement">', 1)
+        html = html.replace('<aside id="storeAnnouncement" class="storeAnnouncement" hidden aria-label="إعلان">',
+                            '<aside id="storeAnnouncement" class="storeAnnouncement" aria-label="إعلان">', 1)
         html = html.replace('<div id="announcementTrack">',
                             f'<div id="announcementTrack" style="--announcement-duration:{duration}s">', 1)
         html = html.replace('<span id="announcementText" class="announcementMessage" dir="rtl"></span>',
@@ -359,11 +375,18 @@ def category_page(category_id: str):
         raise HTTPException(404, 'القسم غير متاح')
     url = storefront_url()
     category = None
+    has_products = False
     try:
         with db() as conn:
             row = conn.execute('SELECT id,name,description FROM categories WHERE id=? AND enabled=1', (category_id,)).fetchone()
             if row and category_id not in archived_category_ids(conn):
                 category = dict(row)
+                has_products = any(
+                    product_options.package_options(product)
+                    for product in conn.execute(
+                        'SELECT * FROM products WHERE cat=? AND enabled=1 AND archived=0', (category_id,)
+                    ).fetchall()
+                )
     except (sqlite3.Error, RuntimeError):
         category = None
     if category is None:
@@ -381,7 +404,7 @@ def category_page(category_id: str):
                 f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
                 f'<meta property="og:image" content="{escape(image, quote=True)}">',
                 '<meta name="twitter:card" content="summary_large_image">']
-    if not canonical or not ALLOW_CHECKOUT:
+    if not canonical or not ALLOW_CHECKOUT or not has_products:
         tags.append('<meta name="robots" content="noindex">')
     elif url:
         tags.append(storefront_share.breadcrumbs_jsonld(url, [
