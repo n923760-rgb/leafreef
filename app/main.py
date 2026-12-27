@@ -473,7 +473,8 @@ def sitemap():
     url = storefront_url()
     if not url or not ALLOW_CHECKOUT:
         raise HTTPException(404)
-    paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    base_paths = ['', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    paths = list(base_paths)
     try:
         with db() as conn:
             archived = archived_category_ids(conn)
@@ -481,6 +482,7 @@ def sitemap():
                 "SELECT p.* FROM products p JOIN categories c ON c.id=p.cat "
                 "WHERE p.enabled=1 AND p.archived=0 AND c.enabled=1 ORDER BY p.sort").fetchall()
             product_paths = []
+            visible_products = set()
             visible_categories = []
             for row in rows:
                 # Match /product/<id>: archived categories and products without
@@ -489,6 +491,7 @@ def sitemap():
                 if row['cat'] in archived or not product_options.package_options(row):
                     continue
                 product_paths.append(f"product/{row['id']}")
+                visible_products.add(row['id'])
                 if row['cat'] not in visible_categories:
                     visible_categories.append(row['cat'])
             if visible_categories:
@@ -500,16 +503,30 @@ def sitemap():
                     if row['id'] not in archived:
                         paths.append(f"category/{row['id']}")
             paths.extend(product_paths)
+            cfg = config(conn)
+            plans = []
             try:
-                offers = subscriptions.read(conn)['offers']
-                if offers.get('enabled'):
-                    for plan in offers.get('plans', []):
-                        if plan.get('enabled'):
-                            paths.append(f"boxes/{plan['id']}")
+                offers_doc = subscriptions.read(conn)
+                doc_offers = offers_doc.get('offers') or {}
+                if doc_offers.get('enabled'):
+                    plans = [plan for plan in doc_offers.get('plans', []) if plan.get('enabled')]
             except (ValueError, ValidationError, TypeError):
-                pass
+                plans = []
+            try:
+                featured = json.loads(cfg.get('storefront_featured_ids', '[]') or '[]')
+            except (TypeError, ValueError):
+                featured = []
+            has_banners = bool(banners.public(conn))
+            has_promo = cfg.get('storefront_promo_enabled') == '1' and bool(cfg.get('storefront_promo_title', '').strip())
+            has_featured = any(pid in visible_products for pid in featured if isinstance(pid, str))
+            if plans:
+                paths.append('boxes')
+                for plan in plans:
+                    paths.append(f"boxes/{plan['id']}")
+            if plans or has_banners or has_promo or has_featured:
+                paths.append('offers')
     except (sqlite3.Error, RuntimeError):
-        paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+        paths = list(base_paths)
     seen = list(dict.fromkeys(paths))
     entries = ''.join(f'<url><loc>{escape(url + path, quote=True)}</loc></url>' for path in seen)
     return Response(
