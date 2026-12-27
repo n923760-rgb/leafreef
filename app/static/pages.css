@@ -20,7 +20,7 @@ body.pagesPage .pageCityList li{display:flex;align-items:center;justify-content:
 body.pagesPage .cityName{font-size:15px;font-weight:700;color:var(--forest)}
 body.pagesPage .cityFee{font-size:14px;color:var(--muted2);white-space:nowrap}
 body.pagesPage .pageNote{font-size:14px !important;color:var(--muted2) !important}
-body.pagesPage .pageActions{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+body.pagesPage .pageActions{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;justify-content:center}
 body.pagesPage .pageActions .btnPrimary,body.pagesPage .pageActions .btnGhost{min-height:50px;padding:0 24px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;text-decoration:none}
 body.pagesPage .pageActions .btnPrimary{background:var(--forest);color:#fff;border:0}
 body.pagesPage .pageActions .btnGhost{background:#fff;color:var(--forest);border:1px solid #B9CBBE}

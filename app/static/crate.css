@@ -1,8 +1,8 @@
 /* Leaf Reef — «قفّة الأسبوع» brand storefront theme + subscriptions page. Loaded after kitchen.css on the storefront. */
 :root{--forest:#294936;--forest-2:#1F382A;--lemon:#F1D45A;--lemon-soft:#FBF2CC;--soft:#F2F5EE;--ink2:#15251B;--muted2:#526359;--line2:#D6DFD4;--tomato2:#C64732}
 /* Use the preloaded Tajawal files for the brand font on every storefront page. */
-@font-face{font-family:'Tajawal';src:url('/static/fonts/Tajawal-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:'Tajawal';src:url('/static/fonts/Tajawal-Bold.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Tajawal';src:url('/static/fonts/Tajawal-Regular.woff2') format('woff2');font-weight:400;font-display:optional}
+@font-face{font-family:'Tajawal';src:url('/static/fonts/Tajawal-Bold.woff2') format('woff2');font-weight:700;font-display:optional}
 /* Components set display:flex/inline-flex; the hidden attribute must still win. */
 [hidden]{display:none!important}
 
@@ -137,7 +137,7 @@ body.storePage.kitchen .cCart{display:inline-flex;align-items:center;gap:8px;min
 body.storePage.kitchen .cCart .controlIcon{display:none}
 body.storePage.kitchen .cCart span{background:var(--forest);color:#fff;border-radius:999px;min-width:22px;height:22px;display:inline-grid;place-items:center;font-size:12px;font-weight:700}
 body.storePage.kitchen .simpleMain{background:#fff}
-body.storePage.kitchen .cHero{display:grid;grid-template-columns:1.04fr .96fr;gap:44px;align-items:center;max-width:1180px;margin:0 auto;padding:34px 22px 22px;background:#fff}
+body.storePage.kitchen .cHero{display:grid;grid-template-columns:1.04fr .96fr;gap:44px;align-items:center;max-width:1200px;margin:0 auto;padding:18px 22px 14px;background:#fff}
 body.storePage.kitchen .cHero h1{font-family:'Tajawal',sans-serif;font-size:clamp(42px,5.7vw,76px);line-height:1.07;letter-spacing:-1px;font-weight:700;color:var(--forest);margin:0}
 body.storePage.kitchen .cHero h1 em{font-style:normal;color:var(--forest)}
 body.storePage.kitchen .landingSubtitle{font-size:18px;color:var(--muted2);max-width:40ch;margin:16px 0 20px;line-height:1.8}
@@ -181,10 +181,12 @@ body.storePage.kitchen .searchBox input::placeholder{color:var(--muted2)}
 body.storePage.kitchen .searchGlyph{border-color:var(--muted2)}
 body.storePage.kitchen .searchGlyph:after{background:var(--muted2)}
 body.storePage.kitchen .catalogHeading{font-size:14px;font-weight:700;color:var(--muted2);margin:16px 0 6px}
-body.storePage.kitchen .topCategories{display:flex;flex-wrap:nowrap;gap:8px;padding:4px 0 8px;overflow-x:auto}
+body.storePage.kitchen .topCategories{display:flex;flex-wrap:nowrap;gap:8px;padding:4px 0 8px;overflow-x:auto;min-height:56px}
 body.storePage.kitchen .categoryChip{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 8px;border:1.5px solid var(--line2);border-radius:10px;background:#fff;color:var(--ink2);font-size:14px;font-weight:700}
 body.storePage.kitchen .categoryChip.active,body.storePage.kitchen .categoryChip[aria-pressed="true"]{background:var(--forest);border-color:var(--forest);color:#fff}
-body.storePage.kitchen .categoryChip img,body.storePage.kitchen .categoryChip .categoryThumb{width:28px;height:28px;border-radius:50%;background:var(--soft);object-fit:contain;padding:2px}
+body.storePage.kitchen .categoryChip img,body.storePage.kitchen .categoryChip .categoryThumb,body.storePage.kitchen .categoryChip .categoryFallbackIcon{width:28px;height:28px;border-radius:50%;background:var(--soft);object-fit:contain;padding:2px;display:inline-grid;place-items:center;color:var(--forest)}
+body.storePage.kitchen .categoryChip .categoryFallbackIcon svg{width:17px;height:17px}
+body.storePage.kitchen .categoryChip.active .categoryFallbackIcon,body.storePage.kitchen .categoryChip[aria-pressed="true"] .categoryFallbackIcon{background:rgba(255,255,255,.18);color:#fff}
 body.storePage.kitchen .catalogDelivery{max-width:1180px;margin:10px auto 0;padding:0 22px}
 body.storePage.kitchen .catalogDelivery summary{background:var(--soft);border:1.5px solid var(--line2);border-radius:10px;padding:11px 14px;font-weight:700;font-size:13px;color:var(--ink2);display:flex;justify-content:space-between;align-items:center;min-height:46px;cursor:pointer}
 body.storePage.kitchen .catalogDelivery dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0 0}
@@ -216,9 +218,11 @@ body.storePage.kitchen .addBtn{min-height:44px;min-width:44px;padding:0 14px;bor
 body.storePage.kitchen .addBtn:hover{background:var(--forest-2)}
 body.storePage.kitchen .qtyRow button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line2);background:var(--soft);color:var(--ink2);font-size:20px}
 body.storePage.kitchen .emptyState,#catalogLoad{border:1.5px dashed var(--line2);border-radius:14px;background:#fff;color:var(--muted2);padding:30px 20px;text-align:center}
-body.storePage.kitchen .productSkeleton{background:#fff;border:2px solid var(--line2);border-radius:14px;padding:10px}
-body.storePage.kitchen .productSkeleton span{background:var(--soft);border-radius:9px}
-body.storePage.kitchen .productSkeleton i,body.storePage.kitchen .productSkeleton b{background:var(--soft)}
+body.storePage.kitchen .productSkeleton{background:#fff;border:2px solid var(--line2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:7px;min-height:352px}
+body.storePage.kitchen .productSkeleton span{display:block;width:100%;aspect-ratio:4/3;border-radius:9px;background:var(--soft)}
+body.storePage.kitchen .productSkeleton i,body.storePage.kitchen .productSkeleton b{display:block;border-radius:6px;background:var(--soft);min-height:44px}
+body.storePage.kitchen .productSkeleton i{width:78%}
+body.storePage.kitchen .productSkeleton b{width:62%}
 body.storePage.kitchen .storePromo,body.storePage.kitchen .storeBanners{max-width:1180px;margin:24px auto 0;padding:0 22px}
 body.storePage.kitchen #subscriptionBanner{display:flex;justify-content:center;gap:8px;align-items:center;min-height:48px;max-width:1180px;margin:12px auto 0;padding:0 18px;border-radius:10px;background:var(--lemon);color:var(--forest);font-weight:700;font-size:14px}
 body.storePage.kitchen .subscriptionOffers:not([hidden]){max-width:1180px;margin:34px auto 0;padding:22px;background:var(--soft);color:var(--ink2);border:2px solid var(--forest);border-radius:18px}
@@ -455,6 +459,8 @@ body.storePage.kitchen .cSteps{max-width:1200px;border-top:1px solid var(--line2
 body.storePage.kitchen .cSteps li{border-top:2px solid var(--forest)}
 body.storePage.kitchen .cSteps li span{background:var(--soft);color:var(--forest)}
 body.storePage.kitchen .simpleTools{position:static;max-width:1200px;padding:0 22px;margin:22px auto 0}
+body.storePage.kitchen #catalogRefinements[hidden]{display:flex!important;visibility:hidden;pointer-events:none}
+body.storePage.kitchen #catalogLoad:not([data-state="error"]){position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0;white-space:nowrap}
 body.storePage.kitchen .searchBox{background:#F6F8F5;border:1px solid var(--line2);border-radius:16px;height:52px}
 body.storePage.kitchen .topCategories .categoryChip,body.storePage.kitchen .categoryChip{border-radius:99px;border:1px solid var(--line2);background:#fff;min-height:44px;padding:6px 14px 6px 8px;font-size:13px}
 body.storePage.kitchen .topCategories .categoryChip.active,body.storePage.kitchen .categoryChip.active{background:var(--forest);border-color:var(--forest);color:#fff;background-image:none}
@@ -501,6 +507,7 @@ body.storePage.kitchen .mobileBar{border-radius:99px}
   body.storePage.kitchen .simpleTools,body.storePage.kitchen .simpleResults,body.storePage.kitchen .catalogRefinements,body.storePage.kitchen .catalogDelivery,body.storePage.kitchen #featuredSection,body.storePage.kitchen .preparationJourney,body.storePage.kitchen .storeFooter,body.storePage.kitchen .subscriptionOffers:not([hidden]){padding-inline:18px}
   body.storePage.kitchen .productsGrid{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:18px;gap:16px}
   body.storePage.kitchen .productsGrid .productBody{padding:8px 0 0}
+  body.storePage.kitchen .productSkeleton{min-height:287px;padding:9px}
   body.storePage.kitchen .productsGrid .pBottom{padding:0}
   body.storePage.kitchen .productsGrid .qtyRow{gap:2px;justify-content:space-between}
   body.storePage.kitchen .productsGrid .qtyRow b{min-width:14px}
@@ -550,7 +557,7 @@ body.subsPage .planThumb{grid-row:1 / span 4;align-self:center;width:52px;height
 
 /* ================= Editorial polish (phase 1) ================= */
 /* Hero becomes a photo-led editorial panel instead of concentric decorative circles. */
-body.storePage.kitchen .cHeroVisual{min-height:380px;background:#F6F8F5;border-radius:28px;border:1px solid #E0E8E0}
+body.storePage.kitchen .cHeroVisual{min-height:280px;background:#F6F8F5;border-radius:28px;border:1px solid #E0E8E0}
 body.storePage.kitchen .cHeroVisual:before{display:none}
 body.storePage.kitchen .cHeroVisual #landingMedia{width:100%;height:100%;aspect-ratio:auto;border-radius:22px;background:transparent;border:0;box-shadow:none;padding:10px}
 body.storePage.kitchen .cHeroVisual #landingMedia img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;border-radius:0}
@@ -594,7 +601,7 @@ body.storePage.kitchen .pImage .pEmoji{font-size:clamp(34px,9vw,52px);line-heigh
   body.storePage.kitchen .simpleTools{margin-top:12px}
   body.storePage.kitchen .simpleTools .catalogHeading{display:none}
   body.storePage.kitchen .simpleResults{margin-top:4px}
-  body.storePage.kitchen .simpleResults #categoryTitle{display:none}
+  body.storePage.kitchen .simpleResults #categoryTitle{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   body.storePage.kitchen .catalogRefinements{margin-top:6px;margin-bottom:10px;padding:8px 10px}
   body.storePage.kitchen .storeFooter.siteFooter{padding:22px 16px 26px}
   body.storePage.kitchen .storeFooter .storeFooterInfo{grid-template-columns:1fr;gap:14px;padding:8px 8px 14px}

@@ -1,4 +1,4 @@
-@font-face{font-family:'KitchenDisplay';src:url('fonts/NotoNaskhArabic-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:'KitchenDisplay';src:url('fonts/NotoNaskhArabic-Bold.ttf') format('truetype');font-weight:700;font-display:optional}
 /* Leaf Ops — task-first visual layer for the existing administration. */
 body.adminPage.leafOps{
   --ops-cream:#f3eee3;--ops-paper:#fbf7ee;--ops-ink:#25231d;--ops-muted:#6b6a5c;--ops-line:#ded4c3;--ops-olive:#53633f;--ops-deep:#35432c;--ops-terra:#b45a3c;--ops-soft:#e7ebdc;
