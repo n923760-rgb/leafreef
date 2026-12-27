@@ -230,7 +230,7 @@
     info.append(priceRow);
 
     const packagesSection = el('section', 'productChoices');
-    packagesSection.append(el('h2', '', 'اختر العبوة'));
+    packagesSection.append(el('h2', '', availablePackages(product).length > 1 ? 'اختر العبوة' : 'العبوة'));
     const packagesHolder = el('div', 'productOptionGrid'); packagesHolder.id = 'productPackages';
     packagesSection.append(packagesHolder);
     info.append(packagesSection);

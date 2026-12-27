@@ -49,6 +49,10 @@
     if (kicker) header.append(el('span', 'pageKicker', kicker));
     header.append(el('h1', '', title));
     if (intro) header.append(el('p', 'pageLead', intro));
+    const visual = el('img', 'pageHeroVisual');
+    visual.src = '/static/assets/storefront-share.jpg'; visual.alt = ''; visual.width = 1200; visual.height = 675;
+    visual.loading = 'eager'; visual.decoding = 'async';
+    header.append(visual);
     return header;
   }
 

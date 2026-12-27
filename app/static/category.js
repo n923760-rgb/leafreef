@@ -118,6 +118,14 @@
     if (document.title && category.name) document.title = category.name + ' | ليف ريف';
     $('categoryTitle').textContent = category.name;
     $('categoryDescription').textContent = String(category.description || '').trim() || 'خضار طازجة تُغسل وتُقطّع بعناية، جاهزة لمطبخك.';
+    const hero = typeof document.querySelector === 'function' ? document.querySelector('.categoryHero') : null;
+    const visualProduct = products.find(item => safeImage(item.image));
+    if (hero && visualProduct && !hero.querySelector('.categoryHeroVisual')) {
+      const visual = el('img', 'categoryHeroVisual');
+      visual.src = safeImage(visualProduct.image); visual.alt = ''; visual.width = 400; visual.height = 400;
+      visual.loading = 'eager'; visual.decoding = 'async';
+      hero.append(visual);
+    }
     $('categoryCount').textContent = products.length ? products.length + ' منتجات متاحة' : 'لا توجد منتجات متاحة حالياً';
     $('categoryCount').textContent = $('categoryCount').textContent.replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
     renderBreadcrumb();
