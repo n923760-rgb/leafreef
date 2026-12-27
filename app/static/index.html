@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-2"><link rel="stylesheet" href="/static/kitchen.css?v=4"><link rel="stylesheet" href="/static/crate.css?v=naqi-3"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف"><!-- storefront-public-metadata -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/styles.css?v=cards-2"><link rel="stylesheet" href="/static/kitchen.css?v=4"><link rel="stylesheet" href="/static/crate.css?v=naqi-12"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف"><!-- storefront-public-metadata -->
   <link rel="preload" as="image" href="/static/assets/onion-400.webp" fetchpriority="high">
 </head>
 <body class="storePage modern4 kitchen cPage">
@@ -19,7 +19,7 @@
 </div>
 <header class="simpleHeader cHeader">
   <a href="/" class="simpleBrand cBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف — خضرة مقطعة جاهزة للطبخ" width="180" height="108"><span class="brandWord">ليف ريف</span></a>
-  <nav class="cNav" aria-label="التنقل الرئيسي"><a href="#catalogStart">المنتجات</a><a href="/boxes">بوكسات ليف ريف</a><a href="#preparationJourney">كيف نجهّز</a><a href="#storeAboutHeading">عن ليف ريف</a></nav>
+  <nav class="cNav" aria-label="التنقل الرئيسي"><a href="/#catalogStart">المنتجات</a><a href="/offers">العروض</a><a href="/boxes">بوكسات ليف ريف</a><a href="/how-we-prepare">كيف نجهّز</a><a href="/about">عن ليف ريف</a></nav>
   <button type="button" id="kitchenHeaderSearch" class="kitchenHeaderSearch" aria-label="بحث عن المنتجات"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg></button>
   <button type="button" id="openCart" class="headerCart cCart"><i class="controlIcon basketIcon" aria-hidden="true"></i>السلة <span id="cartCount">0</span></button>
 </header>
@@ -32,7 +32,7 @@
       <div class="cMealChips cHeroChips" aria-label="أفكار سريعة" id="heroIdeaChips"><a href="#catalogStart">كل الأصناف</a><a href="#catalogStart">٥ دقائق</a><a href="#catalogStart">طبق خفيف</a><a href="#catalogStart">طبخ طويل</a></div>
       <p class="landingTagline" id="storeTagline">الطزاجة في كل تفصيلة</p>
       <p class="landingProof" id="storefrontProof" aria-label="مزايا المتجر" hidden><span id="storefrontProofFirst"></span><span id="storefrontProofSecond"></span></p>
-      <div class="storeQuickLinks"><div id="heroActions" hidden></div><a class="catalogShortcut cButton" href="#catalogStart">تسوق الآن</a><a class="crateShortcut" href="/boxes">اكتشف بوكسات ليف ريف</a></div>
+      <div class="storeQuickLinks"><div id="heroActions" hidden></div><a class="catalogShortcut cButton" href="#catalogStart">تسوق الآن</a><a class="crateShortcut" id="crateShortcut" href="/boxes">اكتشف بوكسات ليف ريف</a></div>
     </div>
     <div class="cHeroVisual"><div id="landingMedia" class="landingMedia cPlate" hidden></div><div class="cSmallPlate"><img src="/static/assets/pepper-400.webp" alt="فلفل أخضر مقطّع" width="400" height="267" loading="lazy"></div><a class="cRecipeBanner" href="#preparationJourney"><span>طبق اليوم</span><strong>جاهز خلال<br>دقائق.</strong></a><div class="cHeroNote"><span>مقطّع اليوم</span><strong>جاهز للطبخ</strong></div></div>
   </section>
@@ -41,22 +41,8 @@
   </a>
   <section id="storeBanners" aria-label="عروض المتجر" hidden></section>
   <section id="storePromo" class="storePromo" aria-labelledby="storePromoTitle" hidden><h2 id="storePromoTitle"></h2><p id="storePromoText"></p></section>
-  <section class="cSteps" aria-labelledby="kitchenStepsTitle"><div><p class="cKicker">من الطلب إلى الطبق</p><h2 id="kitchenStepsTitle">ثلاث خطوات،<br>بلا طوابير.</h2></div><ol><li><span>٠١</span><strong>اختر</strong><p>حدّد المنتج والعبوة والتجهيز.</p></li><li><span>٠٢</span><strong>نجهّز</strong><p>نقطّع ونحفظ في اليوم نفسه.</p></li><li><span>٠٣</span><strong>اطبخ</strong><p>افتح العبوة وابدأ مباشرة.</p></li></ol></section>
   <div class="catalogAnchor" id="catalogStart" tabindex="-1"></div>
   <div class="simpleTools"><div class="searchBox"><i class="controlIcon searchGlyph" aria-hidden="true"></i><input id="search" type="search" disabled autocomplete="off" placeholder="ابحث عن منتج" aria-label="بحث عن المنتجات"><button id="clearCatalogSearch" class="clearCatalogSearch" type="button" aria-label="مسح البحث" hidden>مسح</button></div><h2 class="catalogHeading">تصفّح الأقسام</h2><nav id="categories" class="topCategories" aria-label="أقسام المنتجات"></nav></div>
-  <section id="kitchenMeals" class="kitchenMeals" aria-labelledby="kitchenMealsTitle" hidden>
-    <div class="kitchenMealsHead"><p class="kitchenEyebrow">ماذا تطبخ اليوم؟</p><h2 id="kitchenMealsTitle">اختر فكرة، ثم تصفّح الأقسام.</h2></div>
-    <div class="kitchenMealChips" role="group" aria-label="أفكار طبخ سريعة">
-      <button type="button" data-kitchen-meal="طماطم">سلطة سريعة</button>
-      <button type="button" data-kitchen-meal="جزر">شوربة أو صينية</button>
-      <button type="button" data-kitchen-meal="بصل">أساس طبخ</button>
-      <button type="button" data-kitchen-meal="مكعبات">خلطة جاهزة</button>
-    </div>
-  </section>
-  <details class="catalogDelivery" id="catalogDelivery" hidden>
-    <summary>رسوم التوصيل حسب المدينة<span id="catalogDeliveryMinimum"></span></summary>
-    <dl id="catalogDeliveryCities"></dl>
-  </details>
   <div class="simpleResults"><h2 id="categoryTitle">جميع المنتجات</h2><span id="resultCount" role="status" aria-atomic="true" hidden></span><p id="categoryNote" hidden></p></div>
   <div id="catalogRefinements" class="catalogRefinements" hidden>
     <div class="catalogSortField"><label for="catalogSort">ترتيب حسب</label>
@@ -71,6 +57,19 @@
   </div>
   <div class="productsGrid" id="productsGrid" aria-live="polite" aria-busy="true"><div class="productSkeleton" aria-hidden="true"><span></span><i></i><b></b></div><div class="productSkeleton" aria-hidden="true"><span></span><i></i><b></b></div><div class="productSkeleton" aria-hidden="true"><span></span><i></i><b></b></div><div class="productSkeleton" aria-hidden="true"><span></span><i></i><b></b></div><div class="productSkeleton" aria-hidden="true"><span></span><i></i><b></b></div><div class="productSkeleton" aria-hidden="true"><span></span><i></i><b></b></div></div>
   <section id="featuredSection" class="featuredSection" aria-labelledby="featuredTitle" hidden><div class="landingSectionHeading"><h2 id="featuredTitle">مختارات المتجر</h2><a id="featuredCatalogLink" href="#catalogStart">جميع المنتجات <span aria-hidden="true">←</span></a></div><div id="featuredProducts" class="productsGrid"></div></section>
+  <section id="kitchenMeals" class="kitchenMeals" aria-labelledby="kitchenMealsTitle" hidden>
+    <div class="kitchenMealsHead"><p class="kitchenEyebrow">ماذا تطبخ اليوم؟</p><h2 id="kitchenMealsTitle">اختر فكرة، ثم تصفّح الأقسام.</h2></div>
+    <div class="kitchenMealChips" role="group" aria-label="أفكار طبخ سريعة">
+      <button type="button" data-kitchen-meal="طماطم">سلطة سريعة</button>
+      <button type="button" data-kitchen-meal="جزر">شوربة أو صينية</button>
+      <button type="button" data-kitchen-meal="بصل">أساس طبخ</button>
+      <button type="button" data-kitchen-meal="مكعبات">خلطة جاهزة</button>
+    </div>
+  </section>
+  <details class="catalogDelivery" id="catalogDelivery" hidden>
+    <summary>رسوم التوصيل حسب المدينة<span id="catalogDeliveryMinimum"></span></summary>
+    <dl id="catalogDeliveryCities"></dl>
+  </details>
   <section id="subscriptionOffers" class="subscriptionOffers" aria-labelledby="subscriptionOffersTitle" hidden>
     <h2 id="subscriptionOffersTitle" tabindex="-1"></h2><p id="subscriptionOffersIntro"></p><a class="subsSectionCta" href="/boxes">ابنِ بوكسك</a>
     <div id="subscriptionPlanCards" class="subscriptionPlanCards"></div>
@@ -89,7 +88,8 @@
     </ol>
     <p class="micro">تعليمات الحفظ على العبوة</p>
   </section>
-  <footer class="storeFooter" aria-label="معلومات عن ليف ريف">
+  <section class="cSteps" aria-labelledby="kitchenStepsTitle"><div><p class="cKicker">من الطلب إلى الطبق</p><h2 id="kitchenStepsTitle">ثلاث خطوات،<br>بلا طوابير.</h2></div><ol><li><span>٠١</span><strong>اختر</strong><p>حدّد المنتج والعبوة والتجهيز.</p></li><li><span>٠٢</span><strong>نجهّز</strong><p>نقطّع ونحفظ في اليوم نفسه.</p></li><li><span>٠٣</span><strong>اطبخ</strong><p>افتح العبوة وابدأ مباشرة.</p></li></ol></section>
+  <footer class="siteFooter storeFooter" aria-label="معلومات عن ليف ريف">
     <div class="storeFooterInfo">
       <section aria-labelledby="storeAboutHeading">
         <h2 id="storeAboutHeading">عن ليف ريف</h2>
@@ -105,7 +105,7 @@
         <ol id="customOrderSteps" hidden></ol>
       </section>
     </div>
-    <nav class="storeFooterPages" aria-label="صفحات ليف ريف"><a href="/offers">العروض</a><a href="/about">من نحن</a><a href="/how-we-prepare">كيف نجهّز</a><a href="/delivery">التوصيل</a><a href="/policies">السياسات</a><a href="/contact">التواصل</a></nav>
+    <nav class="storeFooterPages" aria-label="صفحات ليف ريف"><a href="/search">البحث</a><a href="/offers">العروض</a><a href="/about">من نحن</a><a href="/how-we-prepare">كيف نجهّز</a><a href="/delivery">التوصيل</a><a href="/policies">السياسات</a><a href="/contact">التواصل</a></nav>
     <section id="storePolicies" class="storePolicies" aria-label="سياسات المتجر" hidden>
       <details id="deliveryPolicy" hidden><summary>سياسة التجهيز والتوصيل</summary><p id="deliveryPolicyText"></p></details>
       <details id="returnsPolicy" hidden><summary>سياسة الملاحظات على الطلب والاسترجاع</summary><p id="returnsPolicyText"></p></details>
@@ -116,7 +116,7 @@
       <a id="storeSocial-snapchat" hidden>سناب شات</a>
     </nav>
     <div class="storeFooterMeta">
-      <p class="simpleFootnote" id="storeFootnote">الصور توضيحية · تعليمات الحفظ على العبوة</p>
+      <p class="simpleFootnote"><span class="footerCopyright">© ٢٠٢٦ ليف ريف · الأسعار بالريال السعودي · </span><span id="storeFootnote">الصور توضيحية · تعليمات الحفظ على العبوة</span></p>
       <a id="backToProducts" href="#catalogStart">العودة للمنتجات<i class="controlIcon upIcon" aria-hidden="true"></i></a>
     </div>
   </footer>
@@ -137,5 +137,5 @@
   <div class="dialogActions"><button type="button" class="button primary" id="confirmRepeatOrder">إضافة إلى السلة</button><button type="button" class="button outline" id="cancelRepeatOrder">إلغاء</button></div>
 </dialog>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="/static/shared-ui.js?v=3" defer></script><script src="/static/shop-catalog.js?v=product-cards-3" defer></script><script src="/static/shop-cart-model.js?v=stock-recovery-1" defer></script><script src="/static/banner-shop.js?v=image-priority-1" defer></script><script src="/static/landing.js?v=terms-5" defer></script>
+<script src="/static/shared-ui.js?v=3" defer></script><script src="/static/shop-catalog.js?v=product-cards-3" defer></script><script src="/static/shop-cart-model.js?v=stock-recovery-1" defer></script><script src="/static/banner-shop.js?v=image-priority-1" defer></script><script src="/static/landing.js?v=terms-8" defer></script>
 <script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=3" defer></script><script src="/static/shop-checkout.js?v=3" defer></script><script src="/static/modern4.js?v=1" defer></script><script src="/static/shop.js?v=storefront-copy-2" defer></script><script src="/static/kitchen.js?v=1" defer></script></body></html>

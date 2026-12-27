@@ -16,7 +16,7 @@ body.categoryPage .categorySearchBox input{min-height:46px;border:1px solid var(
 body.categoryPage .categorySortBox{display:grid;gap:5px;font-size:12px;font-weight:700;color:#35433A}
 body.categoryPage .categorySortBox select{min-height:46px;border:1px solid var(--line2);border-radius:12px;background:#fff;padding:0 12px;font:inherit;font-size:14px;color:var(--ink)}
 body.categoryPage .categoryStatus{font-size:14px;color:var(--muted2);margin:0}
-body.categoryPage .categoryGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+body.categoryPage .categoryGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
 body.categoryPage .categoryCard{background:#fff;border:1px solid var(--line2);border-radius:20px;padding:12px;display:grid;gap:10px;align-content:start}
 body.categoryPage .categoryCardMedia{display:grid;place-items:center;aspect-ratio:1/1;background:#F6F8F5;border-radius:14px;overflow:hidden;text-decoration:none}
 body.categoryPage .categoryCardMedia img{width:88%;height:88%;object-fit:contain;mix-blend-mode:multiply}
