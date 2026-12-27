@@ -294,6 +294,8 @@ def home(product: str | None = None):
         share_product = None
         announcement = ''
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=share_product)
+    if url and ALLOW_CHECKOUT:
+        metadata += '\n' + storefront_share.site_jsonld(url)
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
     if announcement:
         markup = escape(announcement)
@@ -337,6 +339,10 @@ def product_detail_page(product_id: str):
         raise HTTPException(404, 'المنتج غير متاح')
     canonical = f'{url}product/{product_id}' if url else None
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=product, canonical_url=canonical)
+    if url and ALLOW_CHECKOUT:
+        product_schema = storefront_share.product_jsonld(url, product)
+        if product_schema:
+            metadata += '\n' + product_schema
     name = ' '.join(product['name'].split())
     title = f'{name} | ليف ريف'
     description = ' '.join((product['description'] or '').split()) or storefront_share.DEFAULT_DESCRIPTION
@@ -377,6 +383,9 @@ def category_page(category_id: str):
                 '<meta name="twitter:card" content="summary_large_image">']
     if not canonical or not ALLOW_CHECKOUT:
         tags.append('<meta name="robots" content="noindex">')
+    elif url:
+        tags.append(storefront_share.breadcrumbs_jsonld(url, [
+            ('الرئيسية', ''), ('المنتجات', ''), (category['name'], f'category/{category_id}')]))
     html = (ROOT/'static/category.html').read_text(encoding='utf-8')
     html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description" content="[^"]*">',
@@ -464,7 +473,8 @@ def sitemap():
     url = storefront_url()
     if not url or not ALLOW_CHECKOUT:
         raise HTTPException(404)
-    paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    base_paths = ['', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    paths = list(base_paths)
     try:
         with db() as conn:
             archived = archived_category_ids(conn)
@@ -472,6 +482,7 @@ def sitemap():
                 "SELECT p.* FROM products p JOIN categories c ON c.id=p.cat "
                 "WHERE p.enabled=1 AND p.archived=0 AND c.enabled=1 ORDER BY p.sort").fetchall()
             product_paths = []
+            visible_products = set()
             visible_categories = []
             for row in rows:
                 # Match /product/<id>: archived categories and products without
@@ -480,6 +491,7 @@ def sitemap():
                 if row['cat'] in archived or not product_options.package_options(row):
                     continue
                 product_paths.append(f"product/{row['id']}")
+                visible_products.add(row['id'])
                 if row['cat'] not in visible_categories:
                     visible_categories.append(row['cat'])
             if visible_categories:
@@ -491,16 +503,30 @@ def sitemap():
                     if row['id'] not in archived:
                         paths.append(f"category/{row['id']}")
             paths.extend(product_paths)
+            cfg = config(conn)
+            plans = []
             try:
-                offers = subscriptions.read(conn)['offers']
-                if offers.get('enabled'):
-                    for plan in offers.get('plans', []):
-                        if plan.get('enabled'):
-                            paths.append(f"boxes/{plan['id']}")
+                offers_doc = subscriptions.read(conn)
+                doc_offers = offers_doc.get('offers') or {}
+                if doc_offers.get('enabled'):
+                    plans = [plan for plan in doc_offers.get('plans', []) if plan.get('enabled')]
             except (ValueError, ValidationError, TypeError):
-                pass
+                plans = []
+            try:
+                featured = json.loads(cfg.get('storefront_featured_ids', '[]') or '[]')
+            except (TypeError, ValueError):
+                featured = []
+            has_banners = bool(banners.public(conn))
+            has_promo = cfg.get('storefront_promo_enabled') == '1' and bool(cfg.get('storefront_promo_title', '').strip())
+            has_featured = any(pid in visible_products for pid in featured if isinstance(pid, str))
+            if plans:
+                paths.append('boxes')
+                for plan in plans:
+                    paths.append(f"boxes/{plan['id']}")
+            if plans or has_banners or has_promo or has_featured:
+                paths.append('offers')
     except (sqlite3.Error, RuntimeError):
-        paths = ['', 'offers', 'boxes', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+        paths = list(base_paths)
     seen = list(dict.fromkeys(paths))
     entries = ''.join(f'<url><loc>{escape(url + path, quote=True)}</loc></url>' for path in seen)
     return Response(

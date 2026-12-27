@@ -116,7 +116,7 @@
     preps.forEach(prep => {
       const button = el('button', 'productOptionBtn');
       button.type = 'button'; button.setAttribute('aria-pressed', String(selectedPreparation === prep.id));
-      button.append(el('b', '', prep.name), el('span', '', prep.extra_halalas > 0 ? '+' + formatCustomerMoney(prep.extra_halalas) : 'بدون زيادة'));
+      button.append(el('b', '', prep.name), el('span', '', prep.extra_halalas > 0 ? '+' + formatCustomerMoney(prep.extra_halalas) : 'بدون رسوم إضافية'));
       button.addEventListener('click', () => { selectedPreparation = prep.id; renderPreparations(); updateSummary(); });
       holder.append(button);
     });
@@ -137,8 +137,14 @@
       add.disabled = !shopActive || !selectedPackage || stock === 0;
       add.textContent = shopActive ? (stock === 0 ? 'نفدت الكمية' : 'أضف إلى السلة') : 'المتجر غير مفعّل حالياً';
     }
-    const stickyPrice = $('productStickyPrice');
-    if (stickyPrice) stickyPrice.textContent = selectedPackage ? formatCustomerMoney(unitPrice() * quantity) : 'غير متاح';
+    const stickyPrice = $('productStickyPrice'); if (stickyPrice) stickyPrice.textContent = selectedPackage ? formatCustomerMoney(unitPrice() * quantity) : 'غير متاح';
+    const stickyMeta = $('productStickyMeta');
+    if (stickyMeta) {
+      const prep = selectedPackage ? packagePreparations(product, selectedPackage.id).find(item => item.id === selectedPreparation) : null;
+      stickyMeta.textContent = selectedPackage
+        ? [selectedPackage.name, weightLabel(selectedPackage.weight, product.unit), prep && prep.name].filter(Boolean).join(' · ')
+        : '';
+    }
     const stickyAdd = $('productStickyAdd');
     if (stickyAdd) {
       stickyAdd.disabled = !shopActive || !selectedPackage || stock === 0;
@@ -259,6 +265,8 @@
     stickyInfo.append(el('small', '', 'الإجمالي'));
     const stickyPrice = el('strong', '', '—'); stickyPrice.id = 'productStickyPrice';
     stickyInfo.append(stickyPrice);
+    const stickyMeta = el('small', 'productStickyMeta', ''); stickyMeta.id = 'productStickyMeta';
+    stickyInfo.append(stickyMeta);
     const stickyAdd = el('button', 'btnPrimary', 'أضف إلى السلة'); stickyAdd.type = 'button'; stickyAdd.id = 'productStickyAdd';
     stickyAdd.addEventListener('click', addToCart);
     sticky.append(stickyInfo, stickyAdd);

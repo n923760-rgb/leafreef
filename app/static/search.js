@@ -104,6 +104,8 @@
   function updateQueryInput(query) {
     const input = $('searchInput');
     if (input.value !== query) input.value = query;
+    const clear = $('searchClear');
+    if (clear) clear.hidden = !input.value;
     const url = new URL(location.href);
     if (query) url.searchParams.set('q', query); else url.searchParams.delete('q');
     try { history.replaceState(null, '', url.pathname + url.search); } catch {}
@@ -124,6 +126,14 @@
       const value = event.target.value;
       updateQueryInput(value);
       render(value);
+    });
+    const clear = $('searchClear');
+    if (clear) clear.addEventListener('click', () => {
+      const input = $('searchInput');
+      input.value = '';
+      updateQueryInput('');
+      render('');
+      input.focus();
     });
     $('searchForm').addEventListener('submit', event => {
       event.preventDefault();

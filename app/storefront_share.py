@@ -1,5 +1,6 @@
 """Server-rendered share previews for published storefront products."""
 from html import escape
+import json
 import re
 from urllib.parse import urlencode
 
@@ -20,7 +21,9 @@ def published_product(conn, product_id, archived_categories):
     ).fetchone()
     if row is None or row['cat'] in archived_categories or not options.package_options(row):
         return None
-    return {key: row[key] for key in ('id', 'name', 'description', 'image')}
+    available = set(row.keys())
+    keys = ('id', 'name', 'description', 'image', 'price_halalas', 'price_approved', 'weight', 'enabled', 'options_json')
+    return {key: row[key] for key in keys if key in available}
 
 
 def metadata(url, *, indexable, product=None, canonical_url=None):
@@ -52,3 +55,67 @@ def metadata(url, *, indexable, product=None, canonical_url=None):
     if not url or not indexable:
         tags.append('<meta name="robots" content="noindex">')
     return '\n'.join(tags)
+
+
+def _jsonld(data):
+    payload = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    return f'<script type="application/ld+json">{payload}</script>'
+
+
+def site_jsonld(url):
+    if not url:
+        return ''
+    return _jsonld({
+        '@context': 'https://schema.org',
+        '@graph': [
+            {'@type': 'Organization', '@id': url + '#organization', 'name': 'ليف ريف', 'url': url,
+             'logo': url + 'static/assets/leafreef-logo.jpg'},
+            {'@type': 'WebSite', '@id': url + '#website', 'name': 'ليف ريف', 'url': url,
+             'inLanguage': 'ar-SA', 'publisher': {'@id': url + '#organization'}},
+        ],
+    })
+
+
+def product_jsonld(url, product):
+    if not url or not product:
+        return ''
+    name = ' '.join(str(product.get('name') or '').split())
+    if not name:
+        return ''
+    candidate = dict(product)
+    candidate.setdefault('enabled', 1)
+    try:
+        packages = options.package_options(candidate)
+    except (KeyError, TypeError, ValueError):
+        packages = []
+    prices = sorted({int(pack['price_halalas']) for pack in packages
+                     if isinstance(pack.get('price_halalas'), (int, float)) and pack['price_halalas'] > 0})
+    if not prices:
+        return ''
+    low, high = prices[0] / 100, prices[-1] / 100
+    canonical = url + 'product/' + str(product.get('id', ''))
+    offer = {'priceCurrency': 'SAR', 'availability': 'https://schema.org/InStock', 'url': canonical}
+    if low == high:
+        offer.update({'@type': 'Offer', 'price': f'{low:.2f}'})
+    else:
+        offer.update({'@type': 'AggregateOffer', 'lowPrice': f'{low:.2f}', 'highPrice': f'{high:.2f}', 'offerCount': len(prices)})
+    data = {
+        '@context': 'https://schema.org', '@type': 'Product', 'name': name, 'sku': str(product.get('id', '')),
+        'brand': {'@type': 'Brand', 'name': 'ليف ريف'}, 'offers': offer,
+    }
+    description = ' '.join(str(product.get('description') or '').split())
+    if description:
+        data['description'] = description
+    image = product.get('image')
+    if isinstance(image, str) and LOCAL_IMAGE.fullmatch(image):
+        data['image'] = url + image.lstrip('/')
+    return _jsonld(data)
+
+
+def breadcrumbs_jsonld(url, crumbs):
+    if not url or not crumbs:
+        return ''
+    items = [{'@type': 'ListItem', 'position': index, 'name': name,
+              'item': url + path.lstrip('/')}
+             for index, (name, path) in enumerate(crumbs, 1)]
+    return _jsonld({'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': items})
