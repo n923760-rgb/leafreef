@@ -559,6 +559,7 @@ body.storePage.kitchen .cHeroNote{background:#fff;border-color:#DCE7DC;box-shado
 
 /* Unified dark footer on the home page (same visual language as inner pages). */
 body.storePage.kitchen .storeFooter.siteFooter{background:var(--forest);color:#fff;max-width:none;margin:38px 0 0;padding:26px 22px 30px}
+body.storePage.kitchen[data-palette="olive"] .storeFooter.siteFooter{background:#3d492b}
 body.storePage.kitchen .storeFooter .storeFooterInfo{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;max-width:1200px;margin:0 auto;padding:10px 12px 18px;border-top:0;border-bottom:1px solid rgba(255,255,255,.18)}
 body.storePage.kitchen .storeFooter #storeAboutHeading,body.storePage.kitchen .storeFooter #storeOrderHeading,body.storePage.kitchen .storeFooter h2{color:#fff!important;margin:0 0 6px}
 body.storePage.kitchen .storeFooter p,body.storePage.kitchen .storeFooter li{color:#DCE7DC;font-size:13px;line-height:1.8}
