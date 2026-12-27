@@ -29,9 +29,9 @@ Rules:
 - When a product has no photo, render an art-directed fallback tile (soft
   green-to-cream gradient) instead of a raw white tile; prefer uploading a
   photo for every product.
-- Empty commercial pages must not be promoted by hero CTAs: hide the boxes CTA
-  when there are no active plans, and give empty offers/boxes states a working
-  WhatsApp follow-up link.
+- Empty commercial pages must stay honest: keep the boxes CTA as the entry to
+  the boxes page, but give empty offers/boxes states a working WhatsApp
+  follow-up link so the page never ends in a dead end.
 - Cart/search/hero controls must remain functional; motion respects
   `prefers-reduced-motion`.
 

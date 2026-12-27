@@ -209,8 +209,6 @@ function renderSubscriptionOffers(catalog){
   const cities=catalog.cities??(catalog.zones??[]).filter(zone=>!zone.district);
   cards.replaceChildren();
   root.hidden=true;
-  const crateShortcut=document.getElementById('crateShortcut');
-  if(crateShortcut)crateShortcut.hidden=true;
   if(!catalog.shop_active||offers?.mode!=='inquiry'||!Array.isArray(offers.plans)||!offers.plans.length||
      !cities.length||typeof contact!=='string'||!/^https:\/\/wa\.me\/9665[0-9]{8}$/.test(contact))return;
   document.getElementById('subscriptionOffersTitle').textContent=offers.headline;
@@ -248,7 +246,6 @@ function renderSubscriptionOffers(catalog){
     cadences.add(plan.cadence);
   }
   root.hidden=!cards.children.length;
-  if(crateShortcut)crateShortcut.hidden=root.hidden;
   if(banner&&!root.hidden&&offers.banner_enabled===true){
     const weekly=cadences.has('weekly'),monthly=cadences.has('monthly');
     document.getElementById('subscriptionBannerLabel').textContent=weekly&&monthly?

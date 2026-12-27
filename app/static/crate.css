@@ -604,3 +604,11 @@ body.storePage.kitchen .pImage .pEmoji{font-size:clamp(34px,9vw,52px);line-heigh
 @media(max-width:700px){
   body.storePage.kitchen .cHeader .kitchenHeaderSearch,body.storePage.kitchen .cHeader .cCart{display:none!important}
 }
+
+@media(max-width:360px){
+  body.storePage.kitchen .cHero{grid-template-columns:minmax(0,1fr) 84px;gap:8px 10px;padding:14px 12px 12px}
+  body.storePage.kitchen .cHero h1{font-size:24px;line-height:1.08}
+  body.storePage.kitchen .cHeroVisual{width:84px;height:84px;min-height:84px;border-radius:16px}
+  body.storePage.kitchen .cHeroVisual #landingMedia{border-radius:14px;padding:3px}
+  body.storePage.kitchen .simpleTools{margin-top:10px}
+}
