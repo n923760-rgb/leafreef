@@ -66,6 +66,8 @@
       card.append(link);
       const body = el('div', 'categoryCardBody');
       body.append(el('h2', '', product.name));
+      const packageLabel = typeof catalogPackageLabel === 'function' ? catalogPackageLabel(product) : '';
+      if (packageLabel) body.append(el('p', 'categoryCardNote', packageLabel));
       const info = typeof catalogPriceInfo === 'function' ? catalogPriceInfo(product) : {price: Number(product.price_halalas) || null, variable: false};
       const meta = el('div', 'categoryCardMeta');
       const price = el('b', '', info.price == null ? 'غير متاح' : (info.variable ? 'يبدأ من ' : '') + formatCustomerMoney(info.price));

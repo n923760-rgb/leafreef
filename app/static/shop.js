@@ -108,7 +108,7 @@ function categoryUI(){
       const thumb = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(photo) ? photo.replace(/\.webp$/, '-96.webp') : photo;
       return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
     }
-    return `<span aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
+    return `<span class="categoryFallbackIcon" aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
   };
   categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${categoryIcon(c)}${esc(c.name)}</button>`).join('');
   if(focusedId){
@@ -465,7 +465,11 @@ function setCatalogLoadState(state) {
   const loading = state === 'loading';
   const ready = state === 'ready';
   $('productsGrid').setAttribute('aria-busy', String(loading));
-  $('catalogLoad').hidden = ready;
+  const load = $('catalogLoad');
+  if (load) {
+    if (load.dataset) load.dataset.state = state;
+    load.hidden = ready;
+  }
   $('catalogLoadStatus').textContent = ready ? '' :
     loading ? 'جارٍ تحميل المنتجات…' : 'تعذّر تحميل المنتجات.';
   $('retryCatalog').hidden = state !== 'error';

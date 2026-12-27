@@ -271,6 +271,10 @@
       window.addEventListener('scroll', syncSticky, {passive: true});
       window.addEventListener('resize', syncSticky);
       syncSticky();
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(syncSticky);
+        setTimeout(syncSticky, 300);
+      }
     } else {
       sticky.classList.add('is-visible');
     }
