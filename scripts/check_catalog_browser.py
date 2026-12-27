@@ -458,14 +458,17 @@ def check_storefront_design_system(browser, base, catalog):
                         return Math.abs(h.left+parseFloat(hs.paddingLeft)-m.left-parseFloat(ms.paddingLeft))<=1 &&
                                Math.abs(h.right-parseFloat(hs.paddingRight)-m.right+parseFloat(ms.paddingRight))<=1;
                     }"""), (palette, width)
-                headings = page.locator('#storePromoTitle, #featuredTitle, #storeAboutHeading, #journeyTitle, #storeBanners h2')
-                assert headings.evaluate_all('nodes=>nodes.map(n=>getComputedStyle(n).color)') == [green] * 5
+                headings = page.locator('#storePromoTitle, #featuredTitle, #journeyTitle, #storeBanners h2')
+                assert headings.evaluate_all('nodes=>nodes.map(n=>getComputedStyle(n).color)') == [green] * 4
                 sizes = headings.evaluate_all('nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize))')
                 assert max(sizes) - min(sizes) <= 0.5, (palette, width, headings.evaluate_all('nodes=>nodes.map(n=>n.id+":"+getComputedStyle(n).fontSize)'))
+                footer_heading = page.locator('#storeAboutHeading')
+                assert footer_heading.evaluate('n=>getComputedStyle(n).color') == 'rgb(255, 255, 255)', (palette, width)
                 for selector in ('#storePromo', '.storeFooter', '.catalogRefinements', '#storeBanners .imageBanner'):
                     assert page.locator(selector).evaluate('n=>getComputedStyle(n).borderTopColor') == line, selector
-                for selector in ('#storePromo', '.storeFooter'):
+                for selector in ('#storePromo',):
                     assert page.locator(selector).evaluate('n=>getComputedStyle(n).backgroundColor') == pale
+                assert page.locator('.storeFooter').evaluate('n=>getComputedStyle(n).backgroundColor') == green, (palette, width)
                 for selector in ('#catalogSort', '#deliveryPolicy summary', '#backToProducts'):
                     assert page.locator(selector).bounding_box()['height'] >= 44, (selector, width)
                 cart_selector = '#modernCartButton' if width <= 700 else '#openCart'
