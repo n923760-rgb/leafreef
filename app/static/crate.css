@@ -613,6 +613,15 @@ body.storePage.kitchen .pImage .pEmoji{font-size:clamp(34px,9vw,52px);line-heigh
   body.storePage.kitchen .floatingContact{width:44px;height:44px;min-height:44px;padding:0;font-size:0;gap:0;justify-content:center;bottom:calc(76px + env(safe-area-inset-bottom));inset-inline-end:12px}
 }
 
+@media(max-width:520px){
+  body.storePage.kitchen .catalogRefinements{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
+  body.storePage.kitchen .catalogSortField{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+  body.storePage.kitchen .catalogSortField label{font-size:12px;white-space:nowrap}
+  body.storePage.kitchen .catalogSortField select{width:100%;min-height:44px;font-size:13px}
+  body.storePage.kitchen .catalogAvailability{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px}
+  body.storePage.kitchen #resetCatalogRefinements{width:100%}
+}
+
 @media(max-width:700px){
   body.storePage.kitchen .cHeader{justify-content:center}
   body.storePage.kitchen .cHeader .kitchenHeaderSearch,body.storePage.kitchen .cHeader .cCart{display:none!important}
