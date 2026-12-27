@@ -121,6 +121,8 @@
     const contact = safeContact(catalog.contact_url);
     const footerContact = $('footerContact');
     if (contact && footerContact) { footerContact.href = contact; footerContact.hidden = false; }
+    const offersContact = $('offersContact');
+    if (contact && offersContact) { offersContact.href = contact; offersContact.hidden = false; }
     const content = $('offersContent');
     const promo = buildPromo(catalog, Boolean(catalog.subscription_offers?.plans?.length));
     const boxes = buildBoxes(catalog);

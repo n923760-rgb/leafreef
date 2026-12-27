@@ -114,3 +114,7 @@ body.adminPage.leafOps .quickEditsBanner{background:#fbf0dc;border-color:#e8d3ae
 }
 
 @media(max-width:780px){body.adminPage.leafOps #panel-orders .tableScroll{overflow:visible}body.adminPage.leafOps #panel-orders table{min-width:0}}
+
+/* Accessibility: keep the attention banner heading readable on the dark gradient. */
+body.adminPage.leafOps #adminAttention strong,
+body.adminPage.leafOps #adminAttention span{color:#fff}

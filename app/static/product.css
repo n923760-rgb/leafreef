@@ -54,3 +54,15 @@ body.productPage .relatedCard b{font-size:14px;color:var(--forest)}
   body.productPage .productInfo h1{font-size:clamp(30px,8vw,40px)}
   body.productPage .productRelatedGrid{grid-template-columns:1fr}
 }
+
+/* Mobile sticky purchase bar */
+.productStickyBar{display:none}
+@media(max-width:700px){
+  body.productPage .pageMain{padding-bottom:96px}
+  body.productPage .productStickyBar.is-visible{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(255,255,255,.97);border-top:1px solid var(--line2);padding:10px 16px calc(10px + env(safe-area-inset-bottom));align-items:center;gap:12px;justify-content:space-between;backdrop-filter:blur(10px);box-shadow:0 -8px 24px rgba(41,73,54,.10)}
+  body.productPage .productStickyInfo{display:flex;flex-direction:column;gap:1px}
+  body.productPage .productStickyInfo small{font-size:11px;color:var(--muted2)}
+  body.productPage .productStickyInfo strong{font-size:18px;color:var(--forest)}
+  body.productPage .productStickyBar .btnPrimary{min-height:46px;padding:0 20px;border-radius:99px;flex:1;max-width:220px;background:var(--forest);color:#fff;border:2px solid var(--forest);font-weight:700;font-size:14px}
+  body.productPage .productStickyBar .btnPrimary:disabled{opacity:.55}
+}

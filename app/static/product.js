@@ -86,8 +86,13 @@
       button.type = 'button';
       button.disabled = soldOut;
       button.setAttribute('aria-pressed', String(selectedPackage && selectedPackage.id === pack.id));
-      const name = packageDisplayName(pack) || weightLabel(pack.weight, product.unit);
-      button.append(el('b', '', name), el('span', '', soldOut ? 'نفدت الكمية' : formatCustomerMoney(pack.price_halalas)));
+      const displayName = packageDisplayName(pack);
+      const weightText = weightLabel(pack.weight, product.unit);
+      const name = displayName || weightText;
+      const metaText = soldOut
+        ? 'نفدت الكمية'
+        : ((displayName && weightText && displayName !== weightText) ? weightText + ' · ' : '') + formatCustomerMoney(pack.price_halalas);
+      button.append(el('b', '', name), el('span', '', metaText));
       button.addEventListener('click', () => {
         selectedPackage = pack; selectedPreparation = ''; quantity = 1;
         renderPackages(); renderPreparations(); updateSummary();
@@ -104,7 +109,7 @@
     const preps = packagePreparations(product, selectedPackage.id);
     section.hidden = !preps.length;
     if (!preps.length) return;
-    const none = el('button', 'productOptionBtn', 'بدون تجهيز');
+    const none = el('button', 'productOptionBtn', 'بدون تقطيع إضافي');
     none.type = 'button'; none.setAttribute('aria-pressed', String(!selectedPreparation));
     none.addEventListener('click', () => { selectedPreparation = ''; renderPreparations(); updateSummary(); });
     holder.append(none);
@@ -131,6 +136,13 @@
     if (add) {
       add.disabled = !shopActive || !selectedPackage || stock === 0;
       add.textContent = shopActive ? (stock === 0 ? 'نفدت الكمية' : 'أضف إلى السلة') : 'المتجر غير مفعّل حالياً';
+    }
+    const stickyPrice = $('productStickyPrice');
+    if (stickyPrice) stickyPrice.textContent = selectedPackage ? formatCustomerMoney(unitPrice() * quantity) : 'غير متاح';
+    const stickyAdd = $('productStickyAdd');
+    if (stickyAdd) {
+      stickyAdd.disabled = !shopActive || !selectedPackage || stock === 0;
+      stickyAdd.textContent = add ? add.textContent : 'أضف إلى السلة';
     }
   }
 
@@ -236,13 +248,38 @@
     const status = el('div', 'productCartStatus'); status.id = 'productCartStatus'; status.hidden = true; status.setAttribute('role', 'status');
     info.append(status);
 
-    const guarantee = el('ul', 'productGuarantees');
-    guarantee.append(el('li', '', 'خضار تُغسل وتُقطّع بعناية في مطبخنا'), el('li', '', 'التوصيل متاح داخل مدننا حسب رسوم المدينة'), el('li', '', 'الدفع عبر واتساب أو تحويل بنكي أو عند الاستلام'));
-    info.append(guarantee);
+    const guarantees = el('ul', 'productGuarantees');
+    guarantees.append(el('li', '', 'خضار تُغسل وتُقطّع بعناية في مطبخنا'), el('li', '', 'التوصيل متاح داخل مدننا حسب رسوم المدينة'), el('li', '', 'الدفع عبر واتساب أو تحويل بنكي أو عند الاستلام'));
+    info.append(guarantees);
     article.append(info);
 
+    const sticky = el('div', 'productStickyBar');
+    sticky.id = 'productStickyBar';
+    const stickyInfo = el('div', 'productStickyInfo');
+    stickyInfo.append(el('small', '', 'الإجمالي'));
+    const stickyPrice = el('strong', '', '—'); stickyPrice.id = 'productStickyPrice';
+    stickyInfo.append(stickyPrice);
+    const stickyAdd = el('button', 'btnPrimary', 'أضف إلى السلة'); stickyAdd.type = 'button'; stickyAdd.id = 'productStickyAdd';
+    stickyAdd.addEventListener('click', addToCart);
+    sticky.append(stickyInfo, stickyAdd);
+    article.append(sticky);
+    if (typeof window !== 'undefined' && add) {
+      const syncSticky = () => {
+        const rect = add.getBoundingClientRect();
+        sticky.classList.toggle('is-visible', rect.bottom < 0 || rect.top > window.innerHeight);
+      };
+      window.addEventListener('scroll', syncSticky, {passive: true});
+      window.addEventListener('resize', syncSticky);
+      syncSticky();
+    } else {
+      sticky.classList.add('is-visible');
+    }
+
     const packages = availablePackages(product);
-    selectedPackage = packages.find(pack => pack.stock !== 0) || packages[0] || null;
+    const inStock = packages.filter(pack => pack.stock !== 0);
+    selectedPackage = (inStock.length ? inStock : packages)
+      .slice()
+      .sort((a, b) => Number(a.price_halalas) - Number(b.price_halalas))[0] || null;
     selectedPreparation = '';
     quantity = 1;
     minus.addEventListener('click', () => { if (quantity > 1) { quantity--; updateSummary(); } });
