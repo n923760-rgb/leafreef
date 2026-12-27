@@ -113,7 +113,7 @@ body.subsPage a.btnGhost{color:var(--forest)}
 .footerBrand img{width:78px;height:52px;object-fit:contain;background:#fff;border-radius:8px;padding:2px}
 .footerBrand p{font-size:13px;color:#DCE7DC;line-height:1.8;margin:0}
 .footerLinks{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;font-weight:700}
-.footerLinks a{min-height:44px;display:inline-flex;align-items:center;color:#fff}
+.footerLinks a{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding-inline:4px;color:#fff}
 .footerLinks a:hover{color:var(--lemon)}
 .footerCopy{max-width:1180px;margin:16px auto 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);font-size:12px;color:#C9D9CA}
 
@@ -263,6 +263,8 @@ body.storePage.kitchen .storePolicies summary{min-height:44px;display:flex;align
 body.storePage.kitchen .storeFooterMeta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;border-top:1.5px solid var(--line2);padding:12px 0 26px;font-size:12px;color:var(--muted2)}
 body.storePage.kitchen #backToProducts{color:var(--forest);font-weight:700;min-height:44px;display:inline-flex;align-items:center}
 body.storePage.kitchen .floatingContact{position:fixed;z-index:34;inset-inline-end:16px;bottom:86px;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 15px;border-radius:10px;background:var(--forest);color:#fff;font-weight:700;font-size:13px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+body.storePage.kitchen .floatingContactWrap{margin:0;padding:0}
+body.storePage.kitchen .floatingContactWrap:has(#storeContact[hidden]){display:none}
 body.storePage.kitchen .floatingContact:hover{background:var(--forest-2)}
 body.storePage.kitchen .floatingContact .controlIcon{position:relative;display:inline-block;flex:0 0 18px;width:18px;height:18px;color:currentColor}
 body.storePage.kitchen .floatingContact .controlIcon::before,body.storePage.kitchen .floatingContact .controlIcon::after{content:"";position:absolute}
@@ -634,3 +636,6 @@ body.storePage.kitchen .pImage .pEmoji{font-size:clamp(34px,9vw,52px);line-heigh
   body.storePage.kitchen .cHeroVisual #landingMedia{border-radius:14px;padding:3px}
   body.storePage.kitchen .simpleTools{margin-top:10px}
 }
+
+body.storePage.kitchen .catalogAvailability input{width:20px;height:20px;accent-color:var(--forest);flex-shrink:0}
+body.storePage.kitchen .cHeader .cBrand,body.storePage.kitchen .simpleBrand{min-height:44px}

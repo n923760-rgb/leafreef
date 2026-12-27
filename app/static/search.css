@@ -4,9 +4,9 @@ body.searchPage .searchForm{display:grid;gap:8px;max-width:760px}
 body.searchPage .searchLabel{font-size:13px;font-weight:700;color:#35433A}
 body.searchPage .searchInputRow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
 body.searchPage .searchFieldWrap{position:relative;flex:1;min-width:200px;display:flex}
-body.searchPage .searchInputRow input{flex:1;min-width:200px;min-height:52px;border:1px solid var(--line2);border-radius:16px;background:#fff;padding:0 16px;padding-inline-end:50px;font:inherit;font-size:15px;color:var(--ink)}
+body.searchPage .searchInputRow input{flex:1;min-width:200px;min-height:52px;border:1px solid var(--line2);border-radius:16px;background:#fff;padding:0 16px;padding-inline-end:58px;font:inherit;font-size:15px;color:var(--ink)}
 body.searchPage .searchInputRow input::placeholder{color:#5A6A5F;opacity:1}
-body.searchPage .searchClear{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:36px;min-height:36px;padding:0;border:1px solid #B7C8BA;border-radius:10px;background:#fff;color:var(--forest);font:inherit;font-size:20px;font-weight:700;line-height:1;cursor:pointer}
+body.searchPage .searchClear{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);width:44px;min-height:44px;padding:0;border:1px solid #B7C8BA;border-radius:12px;background:#fff;color:var(--forest);font:inherit;font-size:20px;font-weight:700;line-height:1;cursor:pointer}
 body.searchPage .searchClear:hover{background:#F4F7F4}
 body.searchPage .searchSubmit{min-height:52px;padding:0 26px;border:0;border-radius:99px;background:#294936;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 body.searchPage .searchSubmit:hover{background:#1F382A}
@@ -19,7 +19,7 @@ body.searchPage .categoryStatus{color:#4C5D52}
 body.searchPage .searchInputRow input{border-color:#B7C8BA}
 body.searchPage .searchSuggestions{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 16px}
 body.searchPage .searchSuggestions[hidden]{display:none}
-body.searchPage .searchSuggestionChip{font:inherit;font-size:13px;font-weight:700;color:#2F4A37;background:#fff;border:1px solid #B7C8BA;border-radius:99px;padding:8px 14px;min-height:40px;cursor:pointer}
+body.searchPage .searchSuggestionChip{font:inherit;font-size:13px;font-weight:700;color:#2F4A37;background:#fff;border:1px solid #B7C8BA;border-radius:99px;padding:8px 14px;min-height:44px;cursor:pointer}
 body.searchPage .searchSuggestionChip:hover{background:var(--soft);border-color:var(--forest)}
 body.searchPage #searchStatus{margin:0}
 @media(max-width:760px){
