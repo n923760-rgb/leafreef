@@ -126,7 +126,13 @@
       visual.loading = 'eager'; visual.decoding = 'async';
       hero.append(visual);
     }
-    $('categoryCount').textContent = products.length ? products.length + ' منتجات متاحة' : 'لا توجد منتجات متاحة حالياً';
+    const count = products.length;
+    const countLabel = count === 0 ? 'لا توجد منتجات متاحة حالياً'
+      : count === 1 ? 'منتج واحد متاح'
+      : count === 2 ? 'منتجان متاحان'
+      : count <= 10 ? count + ' منتجات متاحة'
+      : count + ' منتجاً متاحاً';
+    $('categoryCount').textContent = countLabel;
     $('categoryCount').textContent = $('categoryCount').textContent.replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
     renderBreadcrumb();
     renderChips();

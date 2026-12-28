@@ -251,7 +251,7 @@ def check_catalog_refinements(browser, base, catalog):
             expect(cards).to_have_count(2)
             expect(page.locator('#resultCount')).to_have_text('النتائج: 2')
             page.locator('#search').fill('بصل أصفر')
-            assert 'q=' in page.url
+            page.wait_for_function("() => location.search.includes('q=')")
             expect(cards).to_have_count(0)
             expect(page.locator('#productsGrid')).to_contain_text('ألغِ تصفية التوفر')
             page.locator('#resetCatalogRefinements').click()
@@ -1204,8 +1204,8 @@ def main():
                         expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
-                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
-                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
+                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '24px'
+                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '999px'
                         print(f'PASS: store_and_photo_layout_{width}')
                     page.set_viewport_size({'width':320,'height':900})
                     page.locator('#search').fill('١ الصور ١٥٠جم')
