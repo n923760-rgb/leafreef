@@ -1,7 +1,9 @@
 /* Store pages — Naqi (Simply Fresh) */
 body.pagesPage .pageMain{max-width:1120px;margin:0 auto;padding:46px 22px 64px;min-height:60vh}
 body.pagesPage .cHeader{padding-inline:max(22px,calc((100vw - 1120px) / 2))}
-body.pagesPage .pageState{padding:56px 20px;text-align:center;color:var(--muted2);font-size:15px}
+body.pagesPage .pageState{padding:32px 16px;text-align:start;color:var(--muted2);font-size:15px;max-width:720px;margin-inline:auto}
+body.pagesPage .pageMain:has(.pageState:not([hidden])){min-height:0;padding-bottom:28px}
+body.pagesPage .pageMain:has(.pageState:not([hidden])) .pageActions{justify-content:flex-start}
 body.pagesPage .pageSection,body.pagesPage .pageHero{text-align:start}
 body.pagesPage .pageArticle{display:grid;gap:28px;text-align:start}
 body.pagesPage .pageHero{background:var(--soft);border-radius:28px;padding:44px 42px;display:grid;gap:12px;max-width:900px}
@@ -34,6 +36,8 @@ body.pagesPage .siteFooter{margin-top:0}
 
 @media(max-width:760px){
   body.pagesPage .pageMain{padding:24px 16px 44px}
+  body.pagesPage .pageMain:has(.pageState:not([hidden])){padding-bottom:24px}
+  body.pagesPage .pageState{padding:24px 12px}
   body.pagesPage .pageHero{padding:26px 20px;border-radius:22px}
   body.pagesPage .pageHero h1{font-size:clamp(30px,9vw,40px)}
   body.pagesPage .pageLead{font-size:15px}

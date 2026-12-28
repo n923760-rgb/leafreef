@@ -112,12 +112,16 @@
   }
 
   function init(data) {
+    document.body?.classList?.remove('search-pending');
     catalog = data || {};
     const contact = safeContact(catalog.contact_url);
     const footerContact = $('footerContact');
     if (contact && footerContact) { footerContact.href = contact; footerContact.hidden = false; }
     const searchContact = $('searchContact');
-    if (contact && searchContact) { searchContact.href = contact; searchContact.hidden = false; }
+    if (searchContact) {
+      if (contact) { searchContact.href = contact; searchContact.target = '_blank'; searchContact.rel = 'noopener noreferrer'; searchContact.hidden = false; }
+      else { searchContact.hidden = true; }
+    }
     renderSuggestions();
     const initial = new URL(location.href).searchParams.get('q') || '';
     updateQueryInput(initial);
@@ -142,8 +146,9 @@
     });
   }
 
+  document.body?.classList?.add('search-pending');
   fetch('/api/catalog', {headers: {Accept: 'application/json'}, credentials: 'same-origin'})
     .then(response => { if (!response.ok) throw new Error('catalog'); return response.json(); })
     .then(init)
-    .catch(() => { setEmpty('البحث غير متاح حالياً', 'تعذّر تحميل المنتجات. حاول مرة أخرى أو تصفّح المتجر.'); });
+    .catch(() => { document.body?.classList?.remove('search-pending'); setEmpty('البحث غير متاح حالياً', 'تعذّر تحميل المنتجات. حاول مرة أخرى أو تصفّح المتجر.'); });
 })();
