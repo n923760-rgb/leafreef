@@ -7615,3 +7615,52 @@ body.subsPage .pageHero .pageKicker { font-size: 13px !important; }
 @media (min-width: 1024px) {
   body.storePage.kitchen .floatingContact { bottom: 24px !important; }
 }
+
+/* Fix product option selection indicator: reserved radio slot, no text overlap */
+body.productPage .productOptionBtn {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  text-align: start !important;
+  gap: 2px !important;
+  padding-inline-start: 14px !important;
+  padding-inline-end: 40px !important;
+  min-height: 52px !important;
+}
+body.productPage .productOptionBtn::before {
+  content: '';
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--asir-line);
+  background: #fff;
+  box-sizing: border-box;
+}
+body.productPage .productOptionBtn[aria-pressed="true"]::before {
+  border-color: var(--asir-primary);
+  background: var(--asir-primary);
+}
+body.productPage .productOptionBtn[aria-pressed="true"]::after {
+  content: '✓' !important;
+  position: absolute !important;
+  inset-inline-end: 12px !important;
+  inset-inline-start: auto !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 18px !important;
+  height: 18px !important;
+  display: grid !important;
+  place-items: center;
+  background: transparent !important;
+  color: #fff !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+  border-radius: 0 !important;
+}
