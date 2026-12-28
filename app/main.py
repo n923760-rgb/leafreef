@@ -225,6 +225,7 @@ def apply_security_headers(req: Request, resp):
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/static/status.html'} else 'strict-origin-when-cross-origin'
     resp.headers['X-Frame-Options'] = 'DENY'
+    resp.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     if private or path == '/static/index.html':
         resp.headers['X-Robots-Tag'] = 'noindex'
     resp.headers['Cache-Control'] = 'no-store' if private else (

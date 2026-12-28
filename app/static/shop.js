@@ -2,8 +2,10 @@
 const $ = id=>document.getElementById(id);
 const money = formatCustomerMoney;
 const app={catalog:null,category:'all',query:'',catalogOrder:'default',availableOnly:false,cart:{}};
+try {const initialQuery=new URL(location.href).searchParams.get('q');if(initialQuery){app.query=initialQuery;if($('search'))$('search').value=initialQuery;}}catch{}
 try {const c=JSON.parse(localStorage.getItem('leafreef_cart_v3')||'{}');if(c&&typeof c==='object'&&!Array.isArray(c))app.cart=c;}catch{}
 function saveCart(){try{localStorage.setItem('leafreef_cart_v3',JSON.stringify(app.cart));}catch{}}
+function syncCatalogQuery(){try{const url=new URL(location.href);const q=String(app.query||'').trim();if(q)url.searchParams.set('q',q);else url.searchParams.delete('q');history.replaceState(null,'',url.pathname+(url.search||'')+url.hash);}catch{}}
 function deliveryCities(){return app.catalog.cities??app.catalog.zones??[];}
 function selectedDeliveryCity(){return deliveryCities().find(city=>city.id===$('basketCity').value);}
 function deliveryFee(){return selectedDeliveryCity()?.fee_halalas??null;}
@@ -132,6 +134,7 @@ function productUI(){
   $('resultCount').textContent=query?'نتائج البحث: '+matches.length:app.availableOnly?'النتائج: '+matches.length:'';
   $('resultCount').hidden=!query&&!app.availableOnly;
   $('clearCatalogSearch').hidden=!app.query;
+  syncCatalogQuery();
   if(matches.length){
     $('productsGrid').innerHTML=matches.map(product=>renderProductCard(product,
       catalogAction(product)

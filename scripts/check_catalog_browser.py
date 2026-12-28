@@ -251,6 +251,7 @@ def check_catalog_refinements(browser, base, catalog):
             expect(cards).to_have_count(2)
             expect(page.locator('#resultCount')).to_have_text('النتائج: 2')
             page.locator('#search').fill('بصل أصفر')
+            assert 'q=' in page.url
             expect(cards).to_have_count(0)
             expect(page.locator('#productsGrid')).to_contain_text('ألغِ تصفية التوفر')
             page.locator('#resetCatalogRefinements').click()
@@ -1166,7 +1167,7 @@ def main():
                         expect(page.locator('#catalogStart')).to_be_focused()
                         assert page.locator('#productsGrid').evaluate(
                             "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
-                        ) == (4 if width >= 860 else 2)
+                        ) == (3 if width >= 860 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
                         expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
