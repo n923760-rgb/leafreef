@@ -135,7 +135,7 @@
     if (minus) minus.disabled = quantity <= 1;
     if (add) {
       add.disabled = !shopActive || !selectedPackage || stock === 0;
-      add.textContent = shopActive ? (stock === 0 ? 'نفدت الكمية' : 'أضف إلى السلة') : 'المتجر غير مفعّل حالياً';
+      add.textContent = shopActive ? (stock === 0 ? 'نفدت الكمية' : 'أضف للسلة') : 'المتجر غير مفعّل حالياً';
     }
     const stickyPrice = $('productStickyPrice'); if (stickyPrice) stickyPrice.textContent = selectedPackage ? formatCustomerMoney(unitPrice() * quantity) : 'غير متاح';
     const stickyMeta = $('productStickyMeta');
@@ -148,7 +148,7 @@
     const stickyAdd = $('productStickyAdd');
     if (stickyAdd) {
       stickyAdd.disabled = !shopActive || !selectedPackage || stock === 0;
-      stickyAdd.textContent = add ? add.textContent : 'أضف إلى السلة';
+      stickyAdd.textContent = add ? add.textContent : 'أضف للسلة';
     }
   }
 
@@ -248,7 +248,7 @@
     const count = el('b', '', '1'); count.id = 'productQty';
     const plus = el('button', 'qtyStep', '+'); plus.type = 'button'; plus.id = 'productQtyPlus'; plus.setAttribute('aria-label', 'زيادة الكمية');
     qty.append(minus, count, plus);
-    const add = el('button', 'btnPrimary productAdd', 'أضف إلى السلة'); add.type = 'button'; add.id = 'productAdd';
+    const add = el('button', 'btnPrimary productAdd', 'أضف للسلة'); add.type = 'button'; add.id = 'productAdd';
     buy.append(qty, add);
     info.append(buy);
     const status = el('div', 'productCartStatus'); status.id = 'productCartStatus'; status.hidden = true; status.setAttribute('role', 'status');
@@ -267,7 +267,7 @@
     stickyInfo.append(stickyPrice);
     const stickyMeta = el('small', 'productStickyMeta', ''); stickyMeta.id = 'productStickyMeta';
     stickyInfo.append(stickyMeta);
-    const stickyAdd = el('button', 'btnPrimary', 'أضف إلى السلة'); stickyAdd.type = 'button'; stickyAdd.id = 'productStickyAdd';
+    const stickyAdd = el('button', 'btnPrimary', 'أضف للسلة'); stickyAdd.type = 'button'; stickyAdd.id = 'productStickyAdd';
     stickyAdd.addEventListener('click', addToCart);
     sticky.append(stickyInfo, stickyAdd);
     article.append(sticky);
