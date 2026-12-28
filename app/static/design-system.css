@@ -7615,3 +7615,140 @@ body.subsPage .pageHero .pageKicker { font-size: 13px !important; }
 @media (min-width: 1024px) {
   body.storePage.kitchen .floatingContact { bottom: 24px !important; }
 }
+
+/* Fix product option selection indicator: reserved radio slot, no text overlap */
+body.productPage .productOptionBtn {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  text-align: start !important;
+  gap: 2px !important;
+  padding-inline-start: 14px !important;
+  padding-inline-end: 40px !important;
+  min-height: 52px !important;
+}
+body.productPage .productOptionBtn::before {
+  content: '';
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--asir-line);
+  background: #fff;
+  box-sizing: border-box;
+}
+body.productPage .productOptionBtn[aria-pressed="true"]::before {
+  border-color: var(--asir-primary);
+  background: var(--asir-primary);
+}
+body.productPage .productOptionBtn[aria-pressed="true"]::after {
+  content: '✓' !important;
+  position: absolute !important;
+  inset-inline-end: 12px !important;
+  inset-inline-start: auto !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 18px !important;
+  height: 18px !important;
+  display: grid !important;
+  place-items: center;
+  background: transparent !important;
+  color: #fff !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  font-weight: 700 !important;
+  border-radius: 0 !important;
+}
+
+/* Live audit polish: header cart contrast, category banner, fallback cards, navigation spacing */
+body.storePage.kitchen .simpleHeader.cHeader #openCart::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7h14l-1 13H6L5 7Z'/%3E%3Cpath d='M9 7a3 3 0 0 1 6 0'/%3E%3C/svg%3E") center/contain no-repeat !important;
+}
+body.storePage.kitchen #announcementPause {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23123B2A' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 5v14M15 5v14'/%3E%3C/svg%3E") center/16px no-repeat !important;
+}
+body.storePage.kitchen #announcementPause::before { content: none !important; }
+body.storePage.kitchen #announcementPause[aria-pressed="true"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='%23123B2A'%3E%3Cpath d='M7 5l12 7-12 7z'/%3E%3C/svg%3E") !important;
+}
+
+/* Category page banner: visible product plate and readable title */
+body.categoryPage .categoryHero .categoryHeroVisual { display: block !important; }
+body.categoryPage .categoryHero h1,
+body.subsPage.categoryPage .pageHero h1 { color: #fff !important; text-shadow: 0 2px 12px rgba(0, 0, 0, .24); }
+body.categoryPage .categoryHero .categoryHeroMeta span { color: #fff !important; }
+
+/* Home category rail: consistent circular icons and 2-line labels */
+body.storePage.kitchen .topCategories .categoryFallbackIcon {
+  width: 58px !important; height: 58px !important; min-height: 58px !important; flex: 0 0 58px !important;
+  border-radius: 50% !important; display: grid !important; place-items: center !important;
+  background: var(--asir-soft) !important; color: var(--asir-deep) !important;
+  border: 1px solid var(--asir-line); font-size: 24px !important; line-height: 1 !important;
+}
+body.storePage.kitchen .topCategories .categoryChip.active .categoryFallbackIcon {
+  background: rgba(255, 255, 255, .16) !important; color: #fff !important; border-color: rgba(255, 255, 255, .22);
+}
+body.storePage.kitchen #categories .categoryChip,
+body.storePage.kitchen .topCategories .categoryChip {
+  width: 84px !important; flex-basis: 84px !important; height: 116px !important;
+  padding: 7px 4px 6px !important; gap: 5px !important; justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+body.storePage.kitchen #categories .categoryChip .categoryThumb,
+body.storePage.kitchen #categories .categoryChip .categoryAllIcon,
+body.storePage.kitchen #categories .categoryChip .categoryFallbackIcon { width: 58px !important; height: 58px !important; min-height: 58px !important; flex-basis: 58px !important; }
+.categoryChipLabel {
+  display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 13px !important; line-height: 1.35 !important; font-weight: 700; text-align: center; max-width: 100%;
+}
+
+/* Category/search card fallback: branded initial + leaf on soft green */
+body.subsPage .categoryCardEmoji {
+  display: flex !important; flex-direction: column !important; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: 100%;
+  background: linear-gradient(145deg, #EAF3E6 0%, #F3E9D2 100%) !important;
+  color: var(--asir-deep) !important; font-size: 34px !important; font-weight: 700; line-height: 1 !important;
+  border-radius: 0 !important;
+}
+body.subsPage .categoryCardEmoji::after {
+  content: ''; width: 22px; height: 22px; display: block;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%231E6B45' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 4C10 4 4 9 4 17c0 1 .2 2 .6 3C7 12 12 9 18 8c-5 2-9 5-11 12 9 1 15-5 15-14 0-1 0-2-2-2Z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+/* Bottom nav: keep 68px + safe-area, avoid overlap with contact button and search field */
+body.storePage.kitchen .modernBottomNav {
+  height: calc(68px + env(safe-area-inset-bottom)) !important;
+  min-height: calc(68px + env(safe-area-inset-bottom)) !important;
+  max-height: calc(68px + env(safe-area-inset-bottom)) !important;
+  padding: 5px 8px calc(5px + env(safe-area-inset-bottom)) !important;
+  box-sizing: border-box !important; overflow: visible !important;
+}
+body.storePage.kitchen .modernBottomNav button,
+body.storePage.kitchen .modernBottomNav a {
+  height: 57px !important; min-height: 0 !important; padding: 2px 0 !important; gap: 0 !important; line-height: 1.25 !important;
+}
+.modernNavTotal { font-size: 12px; line-height: 1.05; }
+@media (max-width: 1023px) {
+  body.storePage.kitchen .floatingContact { bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+}
+body.storePage.kitchen .roundClose:focus-visible,
+body.storePage.kitchen .cartHeader .roundClose:focus-visible { outline: 2px solid var(--asir-primary) !important; outline-offset: 2px; }
+body.storePage.kitchen #continueCheckout:disabled,
+body.storePage.kitchen #submitOrder:disabled {
+  background-color: #EDE3CF !important; color: #4A5A50 !important; border-color: #D8CBB0 !important; opacity: 1 !important;
+  box-shadow: none !important;
+}
+/* Category rail without markup change: uniform height and up to 3 readable lines */
+body.storePage.kitchen #categories .categoryChip,
+body.storePage.kitchen .topCategories .categoryChip {
+  width: 84px !important; flex-basis: 84px !important; height: 132px !important;
+  padding: 7px 5px 7px !important; gap: 6px !important; justify-content: flex-start !important;
+  overflow: hidden !important; font-size: 13px !important; line-height: 1.35 !important;
+  text-align: center !important; white-space: normal !important;
+}
+body.storePage.kitchen .categoryChipLabel { display: none !important; }

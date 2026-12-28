@@ -178,7 +178,7 @@ function calcUI(){
   $('basketGrandTotal').textContent=$('grandTotal').textContent=totalLabel;
   const minimum=app.catalog.minimum_halalas||0;
   const remaining=minimum-base;
-  $('basketMinimumTarget').textContent=minimum>0?'الحد الأدنى للمنتجات: '+money(minimum):'';
+  $('basketMinimumTarget').textContent=minimum>0?'الحد الأدنى للطلب (قيمة المنتجات): '+money(minimum):'';
   $('basketMinimumTarget').hidden=minimum<=0;
   const minimumNote=$('minimumNote');
   minimumNote.classList.toggle('minimumGap',remaining>0);
