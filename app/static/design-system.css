@@ -7609,3 +7609,9 @@ body.storePage.kitchen .productsGrid .product .weightLabel,
 body.storePage.kitchen #featuredProducts .product .weightLabel { font-size: 13px !important; line-height: 1.6 !important; }
 body.subsPage .pageKicker,
 body.subsPage .pageHero .pageKicker { font-size: 13px !important; }
+@media (max-width: 1023px) {
+  body.storePage.kitchen .floatingContact { bottom: 112px !important; }
+}
+@media (min-width: 1024px) {
+  body.storePage.kitchen .floatingContact { bottom: 24px !important; }
+}
