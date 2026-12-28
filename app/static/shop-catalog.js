@@ -71,7 +71,7 @@ function catalogPackageLabel(product){
 function renderProductCard(product, action){
   const id=esc(product.id),name=esc(product.name);
   const responsive = typeof product.image === 'string' && /^\/static\/assets\/[^/]+\.webp$/.test(product.image)
-    ? ` srcset="${esc(product.image.replace(/\.webp$/, '-400.webp'))} 400w, ${esc(product.image)} 800w" sizes="(max-width:700px) 44vw, 300px"`
+    ? ` srcset="${esc(product.image.replace(/\.webp$/, '-400.webp'))} 400w, ${esc(product.image)} 720w" sizes="(max-width:700px) 44vw, 300px"`
     : '';
   const photo=product.image
     ? `<img src="${esc(product.image)}"${responsive} loading="lazy" decoding="async" width="400" height="267" alt="">`

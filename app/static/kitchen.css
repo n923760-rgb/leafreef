@@ -162,14 +162,14 @@ body.storePage.kitchen .catalogRefinements select,body.storePage.kitchen #catalo
 body.storePage.kitchen .catalogDelivery{max-width:1084px;margin:8px auto;font-size:10px}
 /* Product cards: Concept C card anatomy mapped to the dynamic catalog classes */
 body.storePage.kitchen .productsGrid{max-width:1120px;margin:auto;padding:0 max(18px,4vw);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media(min-width:860px){body.storePage.kitchen .productsGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+@media(min-width:768px){body.storePage.kitchen .productsGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
 body.storePage.kitchen .productsGrid .product{background:#fff;border:1px solid #e7dfd1;border-radius:16px;overflow:hidden;min-width:0;display:flex;flex-direction:column;padding:0 0 8px;box-shadow:none;transition:transform .18s,box-shadow .18s}
 @media(hover:hover){body.storePage.kitchen .productsGrid .product:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(0,0,0,.094)}}
 body.storePage.kitchen .productsGrid .pImage{width:100%;height:auto;aspect-ratio:4/3;padding:0;border:0;border-radius:0;overflow:hidden;background:#f0eadf;flex:none}
 body.storePage.kitchen .productsGrid .pImage img{width:100%;height:100%;object-fit:contain;padding:4px}
 body.storePage.kitchen .productsGrid .productBody{padding:8px 9px 0;gap:2px;border:0;min-width:0}
 body.storePage.kitchen .productsGrid .productName{font-family:'SansAr',sans-serif;font-size:13px;line-height:1.35;font-weight:700;min-height:44px;padding:0;color:var(--cInk);text-align:start;background:none;border:0}
-body.storePage.kitchen .productsGrid .weightLabel{font-size:9.5px;line-height:1.5;color:#655f50;margin:2px 0 5px}
+body.storePage.kitchen .productsGrid .weightLabel{font-size:11px;line-height:1.5;color:#655f50;margin:2px 0 5px}
 body.storePage.kitchen .productsGrid .pBottom{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:5px 0 0;padding:0}
 body.storePage.kitchen .productsGrid .price{font-size:16px;line-height:1.2;font-weight:700;color:var(--cInk);display:flex;gap:3px;align-items:baseline}
 body.storePage.kitchen .productsGrid .price small{font-size:8px;color:#777367;font-weight:400}
@@ -234,7 +234,7 @@ body.storePage.kitchen .orderingShortcut{font-size:10px;color:#646356;text-decor
  body.storePage.kitchen .categoryChip{min-height:44px;font-size:9px;padding:4px 9px}
  body.storePage.kitchen .productsGrid{padding:0 14px;gap:9px}
  body.storePage.kitchen .productsGrid .productName{font-size:12px;min-height:44px}
- body.storePage.kitchen .productsGrid .weightLabel{font-size:9px}
+ body.storePage.kitchen .productsGrid .weightLabel{font-size:11px}
  body.storePage.kitchen .productsGrid .price{font-size:15px}
  body.storePage.kitchen .subscriptionOffers,body.storePage.kitchen .preparationJourney,body.storePage.kitchen .storeFooter{margin:16px 14px}
  body.storePage.kitchen .subscriptionOffers h2{font-size:23px}

@@ -19,7 +19,7 @@
     if (image) {
       const img = el('img'); img.src = image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.width = 400; img.height = 400;
       if (image.startsWith('/static/assets/') && image.endsWith('.webp')) {
-        img.srcset = image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + image + ' 800w';
+        img.srcset = image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + image + ' 720w';
         img.sizes = '(max-width:700px) 44vw, 300px';
       }
       link.append(img);
