@@ -2502,12 +2502,15 @@ body.storePage.kitchen .floatingContact {
   min-width: 44px;
   min-height: 44px;
   padding: 0 !important;
-  display: inline-grid !important;
-  place-items: center;
   bottom: calc(82px + env(safe-area-inset-bottom)) !important;
   font-size: 0 !important;
 }
 body.storePage.kitchen .floatingContact svg { width: 20px; height: 20px; }
+body.storePage.kitchen.cart-open .floatingContact,
+body.storePage.kitchen:has(#cartOverlay:not([hidden])) .floatingContact,
+body.storePage.kitchen:has(#customerProduct[open]) .floatingContact {
+  display: none !important;
+}
 
 body.categoryPage .categoryHero .categoryHeroVisual {
   opacity: .96 !important;
