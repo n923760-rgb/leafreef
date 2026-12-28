@@ -62,7 +62,7 @@
           img.sizes = '(max-width:700px) 44vw, 300px';
         }
         link.append(img);
-      } else link.append(el('span', 'categoryCardEmoji', product.emoji || '🌿'));
+      } else link.append(el('span', 'categoryCardEmoji', Array.from(String(product.name || '').trim())[0] || 'ل'));
       card.append(link);
       const body = el('div', 'categoryCardBody');
       body.append(el('h2', '', product.name));
