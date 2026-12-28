@@ -578,7 +578,7 @@ body.storePage.kitchen .storeFooter .storeFooterInfo{display:grid;grid-template-
 body.storePage.kitchen .storeFooter #storeAboutHeading,body.storePage.kitchen .storeFooter #storeOrderHeading,body.storePage.kitchen .storeFooter h2{color:#fff!important;margin:0 0 6px}
 body.storePage.kitchen .storeFooter p,body.storePage.kitchen .storeFooter li{color:#DCE7DC;font-size:13px;line-height:1.8}
 body.storePage.kitchen .storeFooter .storeFooterPages{max-width:1200px;margin:14px auto 0;gap:6px 18px;display:flex;flex-wrap:wrap;padding-inline:12px}
-body.storePage.kitchen .storeFooter .storeFooterPages a{color:#fff;min-height:44px;display:inline-flex;align-items:center;border-bottom-color:transparent}
+body.storePage.kitchen .storeFooter .storeFooterPages a{color:#fff;min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;border-bottom-color:transparent}
 body.storePage.kitchen .storeFooter .storeFooterPages a:hover{color:var(--lemon);border-bottom-color:var(--lemon)}
 body.storePage.kitchen .storeFooter .storeSocial,
 body.storePage.kitchen .storeFooter .storePolicies{max-width:1200px;margin:8px auto 0;color:#DCE7DC}
@@ -639,3 +639,44 @@ body.storePage.kitchen .pImage .pEmoji{font-size:clamp(34px,9vw,52px);line-heigh
 
 body.storePage.kitchen .catalogAvailability input{width:20px;height:20px;accent-color:var(--forest);flex-shrink:0}
 body.storePage.kitchen .cHeader .cBrand,body.storePage.kitchen .simpleBrand{min-height:44px}
+
+
+/* Phase 0 design-review fixes: cart/checkout overlay, collision-safe contact, layout reservation */
+body.storePage.kitchen #cartOverlay{z-index:60}
+body.storePage.kitchen.cart-open .modernBottomNav{display:none!important}
+body.storePage.kitchen .cartPanel .cartContent{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+body.storePage.kitchen .cartPanel .textButton{min-height:44px;display:inline-flex;align-items:center;padding-block:10px}
+#storeContact.contact-collision{visibility:hidden;pointer-events:none}
+body.storePage.kitchen .topCategories{min-height:60px}
+body.storePage.kitchen .simpleTools{min-height:112px}
+@media(min-width:921px){body.storePage.kitchen .simpleTools{min-height:156px}}
+
+
+/* Design System v1 tokens (gradual adoption; preserves brand #294936) */
+:root{--lr-forest:#294936;--lr-forest-hover:#20543b;--lr-ink:#15251B;--lr-muted:#4F5A50;--lr-cream:#F8F3E9;--lr-soft:#F6F8F5;--lr-line:#DCE7DC;--lr-line-strong:#B7C8BA;--lr-radius-control:12px;--lr-radius-card:22px;--lr-radius-pill:999px;--lr-space-1:4px;--lr-space-2:8px;--lr-space-3:12px;--lr-space-4:16px;--lr-space-5:24px;--lr-space-6:32px;--lr-shadow-card:0 10px 30px rgba(21,37,27,.06);--lr-shadow-overlay:0 24px 60px rgba(21,37,27,.18)}
+
+/* Typography legibility floor for operational text */
+.micro{font-size:12px;line-height:1.65}
+body.storePage.kitchen .storeFooter .footerCopy{font-size:12px;color:#D8E6D8}
+
+
+/* Unified card CTA rhythm */
+body.storePage.kitchen .productsGrid .pBottom{align-items:stretch}
+body.storePage.kitchen .productsGrid .addBtn{width:100%}
+
+
+/* Cart/checkout UX polish */
+body.storePage.kitchen .cartPanel .cartItem{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px 12px;align-items:start}
+body.storePage.kitchen .cartPanel .cartItemThumb{width:64px;height:64px;border-radius:16px;background:var(--soft);display:grid;place-items:center;overflow:hidden;font-size:32px;line-height:1}
+body.storePage.kitchen .cartPanel .cartItemThumb img{width:86%;height:86%;object-fit:contain;mix-blend-mode:multiply}
+body.storePage.kitchen .cartPanel .cartItemDetails{min-width:0}
+body.storePage.kitchen .cartPanel .cartItemControls{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+body.storePage.kitchen .cartPanel .cartItem h3{font-size:15px;margin:0 0 3px;line-height:1.4}
+body.storePage.kitchen .cartPanel .cartItemMeta{font-size:12px;color:var(--lr-muted);margin:2px 0}
+body.storePage.kitchen .cartPanel #basketActions>.basketTotal{padding:10px 0 4px;font-size:14px;color:var(--lr-muted)}
+body.storePage.kitchen .cartPanel #basketActions>.basketTotal strong{font-size:15px;color:var(--lr-ink)}
+body.storePage.kitchen .cartPanel #basketActions>.basketTotal:has(#basketGrandTotal){margin-top:8px;padding-top:14px;border-top:1px solid var(--lr-line);font-weight:700;color:var(--lr-ink)}
+body.storePage.kitchen .cartPanel #basketGrandTotal{font-size:20px;color:var(--lr-forest)}
+body.storePage.kitchen .cartPanel #minimumNote.minimumGap{background:#FFF7E6;border:1px solid #EADFC0;color:#5C4A1C;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:600;line-height:1.6}
+body.storePage.kitchen .cartPanel #continueCheckout{margin-top:6px}
+body.storePage.kitchen .cartPanel #continueShopping{min-height:46px;border-color:var(--lr-line-strong);color:var(--lr-forest);font-weight:700;margin-top:10px}

@@ -226,6 +226,7 @@ def apply_security_headers(req: Request, resp):
     resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/static/status.html'} else 'strict-origin-when-cross-origin'
     resp.headers['X-Frame-Options'] = 'DENY'
     resp.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    resp.headers['Content-Security-Policy-Report-Only'] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     if private or path == '/static/index.html':
         resp.headers['X-Robots-Tag'] = 'noindex'
     resp.headers['Cache-Control'] = 'no-store' if private else (
@@ -268,6 +269,11 @@ async def security_headers(req: Request, call_next):
                     {'detail': 'مطلوب رمز CSRF'}, status_code=403,
                     headers={'X-Leafreef-CSRF-Error': 'token-required'},
                 ))
+    if req.method == 'HEAD':
+        req.scope['method'] = 'GET'
+        resp = await call_next(req)
+        headers = {k: v for k, v in resp.headers.items() if k.lower() not in {'content-length', 'content-encoding'}}
+        return apply_security_headers(req, Response(status_code=resp.status_code, headers=headers))
     return apply_security_headers(req, await call_next(req))
 
 
