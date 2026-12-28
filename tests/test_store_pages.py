@@ -23,10 +23,10 @@ def test_store_pages_have_metadata_and_assets(client, monkeypatch, path, title):
     assert f'<title>{title}</title>' in response.text
     assert f'<link rel="canonical" href="{origin}{path}">' in response.text
     if path == '/offers':
-        assert '/static/offers.css' in response.text
+        assert '/static/design-system.css' in response.text
         assert '/static/offers.js' in response.text
     else:
-        assert '/static/pages.css' in response.text
+        assert '/static/design-system.css' in response.text
         assert '/static/pages.js' in response.text
     assert 'noindex' not in response.text
     assert 'untrusted.example' not in response.text
@@ -49,12 +49,12 @@ def test_search_page_has_assets_and_is_noindex(client):
     assert response.status_code == 200
     assert '<title>البحث | ليف ريف</title>' in response.text
     assert '/static/search.js' in response.text
-    assert '/static/search.css' in response.text
+    assert '/static/design-system.css' in response.text
     assert '<meta name="robots" content="noindex">' in response.text
 
 
 def test_text_assets_are_gzipped_and_images_are_not(client):
-    css = client.get('/static/crate.css', headers={'Accept-Encoding': 'gzip'})
+    css = client.get('/static/design-system.css', headers={'Accept-Encoding': 'gzip'})
     assert css.status_code == 200
     assert css.headers.get('content-encoding') == 'gzip'
     assert css.headers['x-frame-options'] == 'DENY'

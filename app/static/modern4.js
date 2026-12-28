@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const catalogSearch = $('search');
   const navCount = $('modernNavCount');
+  const navTotal = $('modernNavTotal');
 
   $('modernSearchButton')?.addEventListener('click', () => {
     const target = catalogSearch;
@@ -24,6 +25,15 @@
   };
   const countNode = $('cartCount');
   if (countNode) new MutationObserver(syncCount).observe(countNode, { childList: true, characterData: true, subtree: true });
+  const syncTotal = () => {
+    if (!navTotal) return;
+    const value = ($('mobileTotal')?.textContent || '').trim();
+    navTotal.textContent = value;
+    navTotal.hidden = !value;
+  };
+  const totalNode = $('mobileTotal');
+  if (totalNode) new MutationObserver(syncTotal).observe(totalNode, { childList: true, characterData: true, subtree: true });
+  syncTotal();
   syncCount();
 
   document.body.classList.add('modern4');

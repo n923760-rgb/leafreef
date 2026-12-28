@@ -73,10 +73,12 @@ function renderProductCard(product, action){
   const responsive = typeof product.image === 'string' && /^\/static\/assets\/[^/]+\.webp$/.test(product.image)
     ? ` srcset="${esc(product.image.replace(/\.webp$/, '-400.webp'))} 400w, ${esc(product.image)} 720w" sizes="(max-width:700px) 44vw, 300px"`
     : '';
-  const photo=product.image
-    ? `<img src="${esc(product.image)}"${responsive} loading="lazy" decoding="async" width="400" height="267" alt="">`
-    : `<span class="pEmoji" aria-hidden="true">${esc(product.emoji||'🌿')}</span>`;
   const packageLabel = catalogPackageLabel(product);
+  const initial = Array.from(String(product.name||'').trim())[0] || 'ل';
+  const altText = product.name ? `${product.name}${packageLabel ? ' — ' + packageLabel : ''}` : 'منتج من ليف ريف';
+  const photo=product.image
+    ? `<img src="${esc(product.image)}"${responsive} loading="lazy" decoding="async" width="400" height="267" alt="${esc(altText)}">`
+    : `<span class="pEmoji" aria-hidden="true"><b>${esc(initial)}</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 4C10 4 4 9 4 17c0 1 .2 2 .6 3C7 12 12 9 18 8c-5 2-9 5-11 12 9 1 15-5 15-14 0-1 0-2-2-2Z"/></svg></span>`;
   return `<article class="product">
     <button type="button" class="pImage" data-product="${id}" aria-label="تفاصيل ${name}">${photo}</button>
     <div class="productBody">
