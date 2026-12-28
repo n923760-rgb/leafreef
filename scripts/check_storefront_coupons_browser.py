@@ -333,7 +333,7 @@ def main(webkit=False):
                     context=browser.new_context(http_credentials={'username':'qa','password':password,'origin':base})
                     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                     page.set_viewport_size({'width':390,'height':850});page.goto(base+'/admin')
-                    page.locator('[data-panel="settings"]').first.click();page.locator('#couponSettings summary').click()
+                    page.locator('[data-panel="settings"]').first.click();page.locator('[data-settings-target=campaignSettingsHeading]').click();page.locator('#couponSettings summary').click()
                     expect(page.locator('#couponFields')).to_be_enabled()
                     page.locator('#couponCode').fill('LEAF10');page.locator('#couponPercent').fill('10');page.locator('#couponEnabled').check()
                     page.locator('#couponForm button[type=submit]').click();expect(page.locator('#couponStatus')).to_contain_text('حُفظ')
@@ -455,6 +455,7 @@ def main(webkit=False):
                     orders=api.get('/api/admin/data').json()['orders'];assert len(orders)==1
                     assert orders[0]['total']==2490 and orders[0]['discount']['discount_halalas']==110
                     assert orders[0]['payment_status']=='awaiting_confirmation'
+                    page.locator('[data-settings-target=designSettingsHeading]').click()
                     page.locator('#storefrontContentSettings > summary').click()
                     page.locator('#cfg-storefront_headline').fill('خضار جاهزة لطبختك')
                     page.locator('#cfg-storefront_subtitle').fill('اختيارك من المكسات')

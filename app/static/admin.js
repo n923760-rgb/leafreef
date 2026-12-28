@@ -354,15 +354,31 @@ if(subscriptionShortcuts){
 }
 
 const settingsShortcuts=document.querySelector('.settingsShortcuts');
-if(settingsShortcuts)settingsShortcuts.addEventListener('click',event=>{
-  const button=event.target.closest('[data-settings-target]');
-  if(!button)return;
-  const heading=$(button.dataset.settingsTarget);
-  if(!heading||!$('panel-settings').contains(heading))return;
-  heading.tabIndex=-1;
-  heading.focus({preventScroll:true});
-  heading.scrollIntoView({block:'start'});
-});
+if(settingsShortcuts){
+  const settingsPanel=$('panel-settings');
+  const settingsGroups=settingsPanel?[...settingsPanel.children].filter(el=>el.classList.contains('settingsGroup')):[];
+  const activateSettingsGroup=(targetId,focus=true)=>{
+    const heading=$(targetId),group=heading?.closest('.settingsGroup');
+    if(!heading||!group||!settingsPanel?.contains(group))return;
+    settingsGroups.forEach(item=>{item.hidden=item!==group;});
+    settingsShortcuts.querySelectorAll('[data-settings-target]').forEach(button=>{
+      const active=button.dataset.settingsTarget===targetId;
+      button.classList.toggle('selected',active);
+      button.setAttribute('aria-pressed',String(active));
+    });
+    if(focus){
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'start'});
+    }
+  };
+  settingsShortcuts.addEventListener('click',event=>{
+    const button=event.target.closest('[data-settings-target]');
+    if(!button)return;
+    activateSettingsGroup(button.dataset.settingsTarget,true);
+  });
+  if(settingsGroups.length)activateSettingsGroup('operationsSettingsHeading',false);
+}
 
 function bindTaskDisclosures(panelId,attribute){
   const panel=$(panelId),nav=panel?.querySelector('.adminTaskLinks');
