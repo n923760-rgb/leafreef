@@ -623,6 +623,7 @@ def check_published_appearance(page, api, base):
     def open_appearance():
         page.goto(base+'/admin#admin/settings',wait_until='load')
         page.locator('#tabs [data-panel=settings]').click()
+        page.locator('[data-settings-target=designSettingsHeading]').click()
         page.locator('#appearanceSettings > summary').click()
         expect(page.locator('#appearanceFields')).to_be_enabled()
         expect(page.locator('#appearanceProofFirst')).to_have_value('توصيل أبها وخميس مشيط')
@@ -773,6 +774,7 @@ def check_subscription_offers(page, api, base):
     expect(page.locator('#orderPaymentFilter')).to_have_value('all')
     expect(reset_orders).to_be_disabled()
     page.locator('#tabs [data-panel=settings]').click()
+    settings.locator('[data-settings-target=designSettingsHeading]').click()
     expect(settings.locator('#storefrontJourneySettings')).to_have_count(0)
     expect(settings.locator('#appearance-journey-1-file')).to_have_count(0)
     settings.locator('#appearanceSettings > summary').click()
@@ -1836,6 +1838,7 @@ def main():
                                 if review_width <= 780:
                                     assert page.evaluate("parseFloat(getComputedStyle(document.body).paddingBottom)>=118"), f'Home bottom navigation clearance at {review_width}'
                             if panel=='settings':
+                                page.locator('[data-settings-target=campaignSettingsHeading]').click()
                                 announcement_settings = page.locator('#announcementSettings > summary')
                                 announcement = page.locator('#cfg-announcement_text')
                                 expect(announcement).to_be_hidden()

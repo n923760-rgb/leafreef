@@ -680,3 +680,18 @@ body.storePage.kitchen .cartPanel #basketGrandTotal{font-size:20px;color:var(--l
 body.storePage.kitchen .cartPanel #minimumNote.minimumGap{background:#FFF7E6;border:1px solid #EADFC0;color:#5C4A1C;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:600;line-height:1.6}
 body.storePage.kitchen .cartPanel #continueCheckout{margin-top:6px}
 body.storePage.kitchen .cartPanel #continueShopping{min-height:46px;border-color:var(--lr-line-strong);color:var(--lr-forest);font-weight:700;margin-top:10px}
+
+
+/* Hero rotator + larger editorial visual */
+body.storePage.kitchen .cHeroVisual #landingMedia.hero-rotator{position:relative;overflow:hidden}
+body.storePage.kitchen .cHeroVisual #landingMedia.hero-rotator .heroSlide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92%;height:92%;object-fit:contain;opacity:0;transition:opacity .65s ease;mix-blend-mode:multiply;border-radius:0}
+body.storePage.kitchen .cHeroVisual #landingMedia.hero-rotator .heroSlide.is-active{opacity:1}
+@media(min-width:921px){
+  body.storePage.kitchen .cHeroVisual{min-height:440px}
+  body.storePage.kitchen .cHeroVisual #landingMedia{width:min(88%,400px)}
+}
+@media(min-width:361px) and (max-width:920px){
+  body.storePage.kitchen .cHeroVisual{padding:8px}
+  body.storePage.kitchen .cHeroVisual #landingMedia{transform:scale(1.1)}
+}
+@media(max-width:920px){body.storePage.kitchen .simpleTools{margin-top:8px}}

@@ -9,16 +9,27 @@ function renderLanding(catalog){
   const desktop = safeHeroImage(copy.hero_images?.desktop) ? copy.hero_images.desktop : '';
   const mobile = safeHeroImage(copy.hero_images?.mobile) ? copy.hero_images.mobile : '';
   let heroMarkup = '';
+  let slides = [];
   if (desktop || mobile) {
+    // Owner-selected hero variants stay exact (no catalog photo mix-in).
     const mobileSource = desktop && mobile
       ? `<source media="(max-width: 640px)" srcset="${esc(mobile)}">` : '';
     heroMarkup = `<picture>${mobileSource}<img class="landingPhoto" src="${esc(desktop || mobile)}" alt="" fetchpriority="high"></picture>`;
   } else if (copy.hero_photo_mode !== 'none') {
-    const product = selected.find(item => item.image) || catalog.products.find(item => item.image);
-    if (product) {
+    const pool = [...selected, ...(catalog.products || [])].filter(item => item && typeof item.image === 'string' && item.image);
+    const seenSrc = new Set();
+    slides = [];
+    for (const product of pool) {
+      if (seenSrc.has(product.image)) continue;
+      seenSrc.add(product.image);
       const heroSet = /^\/static\/assets\/[^/]+\.webp$/.test(product.image)
-        ? ` srcset="${esc(product.image.replace(/\.webp$/, '-400.webp'))} 400w, ${esc(product.image)} 800w" sizes="(max-width:700px) 112px, 240px"` : '';
-      heroMarkup = `<img class="landingPhoto" src="${esc(product.image)}"${heroSet} width="400" height="267" alt="${esc(product.name)}" fetchpriority="high" decoding="async">`;
+        ? { srcset: product.image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + product.image + ' 800w', sizes: '(max-width:700px) 112px, 400px' } : {};
+      slides.push({ src: product.image, alt: product.name || '', ...heroSet });
+    }
+    if (slides.length) {
+      const first = slides[0];
+      const setAttrs = first.srcset ? ` srcset="${esc(first.srcset)}" sizes="${esc(first.sizes)}"` : '';
+      heroMarkup = `<img class="landingPhoto heroSlide is-active" src="${esc(first.src)}"${setAttrs} width="400" height="267" alt="${esc(first.alt)}" fetchpriority="high" decoding="async">`;
     } else {
       // Decorative fallback so a fresh storefront with no approved photos is not blank.
       heroMarkup = '<img class="landingPhoto" src="/static/assets/pepper-400.webp" width="400" height="400" alt="" aria-hidden="true" fetchpriority="high" decoding="async">';
@@ -27,6 +38,37 @@ function renderLanding(catalog){
   // Choose the source before insertion so the browser never sees a discarded hero image.
   media.innerHTML = heroMarkup;
   media.hidden = !heroMarkup;
+  if (media && media.classList && slides.length > 1) media.classList.add('hero-rotator');
+  if (media && slides.length > 1 && typeof Image !== 'undefined'
+      && !(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    let active = 0, loading = false;
+    const rotate = () => {
+      if (loading || (typeof document !== 'undefined' && document.hidden)) return;
+      const next = slides[(active + 1) % slides.length];
+      if (!next) return;
+      loading = true;
+      const img = new Image();
+      img.className = 'landingPhoto heroSlide';
+      img.alt = next.alt || '';
+      img.decoding = 'async';
+      if (next.srcset) { img.srcset = next.srcset; img.sizes = next.sizes || ''; }
+      const reveal = () => {
+        const previous = media.querySelector('.heroSlide.is-active');
+        media.appendChild(img);
+        requestAnimationFrame(() => {
+          img.classList.add('is-active');
+          if (previous) previous.classList.remove('is-active');
+          setTimeout(() => previous?.remove(), 700);
+        });
+        active = (active + 1) % slides.length;
+        loading = false;
+      };
+      img.onload = reveal;
+      img.onerror = () => { loading = false; };
+      img.src = next.src;
+    };
+    setInterval(rotate, 6000);
+  }
   const heroActions=node('heroActions');
   const buttonLabel=copy.hero_button?.enabled && typeof copy.hero_button.label==='string' ? copy.hero_button.label.trim() : '';
   heroActions.hidden=!buttonLabel;
