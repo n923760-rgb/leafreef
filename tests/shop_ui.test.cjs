@@ -129,7 +129,8 @@ test('owner storefront text and promotion are rendered as text only',async()=>{
 test('storefront layout keeps product search and category navigation unchanged',()=>{
  const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');
  for(const id of ['storeHeadline','storeSubtitle','storeFootnote','storePromo','storePromoTitle','storePromoText'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
- assert.ok(html.indexOf('id="storePromo"')<html.indexOf('id="search"'));
+ assert.ok(html.indexOf('id="search"')<html.indexOf('id="storePromo"'));
+ assert.ok(html.indexOf('id="categories"')<html.indexOf('id="storePromo"'));
  assert.match(html,/id="categories"/);
 });
 test('announcement escapes owner text, highlights the coupon, and hides when empty',async()=>{
@@ -645,5 +646,5 @@ test('catalog refinement markup has explicit controls and keeps the preview clos
   assert.match(html,/<label for="catalogSort">ترتيب حسب<\/label>/);
   assert.match(html,/<p class="landingProof" id="storefrontProof" aria-label="مزايا المتجر" hidden><span id="storefrontProofFirst"><\/span><span id="storefrontProofSecond"><\/span><\/p>/);
   assert.match(html,/<label class="catalogAvailability"><input type="checkbox" id="catalogAvailableOnly">/);
-  assert.match(html,/shop-catalog\.js\?v=product-cards-4/);
+  assert.match(html,/shop-catalog\.js\?v=asir-1/);
 });
