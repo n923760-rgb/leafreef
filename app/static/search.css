@@ -13,7 +13,7 @@ body.searchPage .searchSubmit:hover{background:#1F382A}
 body.searchPage .categoryGrid{margin-top:4px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 body.searchPage .categoryGrid.is-few{grid-template-columns:repeat(2,minmax(0,300px));justify-content:start}
 body.searchPage .categoryGrid.is-single{grid-template-columns:1fr}
-body.searchPage .categoryGrid.is-single .categoryCard{grid-template-columns:220px minmax(0,1fr);align-items:center}
+body.searchPage .categoryGrid.is-single .categoryCard{width:100%;justify-self:stretch;grid-template-columns:220px minmax(0,1fr);align-items:center}
 body.searchPage .categoryCardNote{font-size:12.5px;color:#4C5D52;margin:0;line-height:1.5}
 body.searchPage .categoryStatus{color:#4C5D52}
 body.searchPage .searchInputRow input{border-color:#B7C8BA}
@@ -28,4 +28,9 @@ body.searchPage #searchStatus{margin:0}
 @media(max-width:760px){
   body.searchPage .categoryGrid.is-single .categoryCard{grid-template-columns:120px minmax(0,1fr)}
   body.searchPage .categoryGrid.is-few{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media(max-width:340px){
+  body.searchPage .searchFieldWrap,body.searchPage .searchInputRow input{min-width:0}
+  body.searchPage .searchSubmit{padding-inline:18px}
 }

@@ -38,11 +38,15 @@ body.categoryPage .categoryCardLink:hover{background:var(--forest-2);border-colo
 }
 @media(max-width:760px){
   body.categoryPage .categoryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  body.categoryPage .categoryCard:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}
+  body.categoryPage:not(.searchPage) .categoryCard:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}
   body.categoryPage .categoryCard{padding:10px;border-radius:18px}
   body.categoryPage .categoryCard h2{font-size:14px}
   body.categoryPage .categoryCardMeta b{font-size:13px}
   body.categoryPage .categoryCardLink{font-size:12px;padding:0 10px}
   body.categoryPage .categoryHero{padding:24px 20px}
   body.categoryPage .categoryToolbar{padding:12px}
+}
+
+@media(min-width:768px) and (max-width:1020px){
+  body.categoryPage .categoryGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 }

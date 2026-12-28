@@ -49,7 +49,7 @@
     img.src = image;
     img.alt = product.name;
     if (image.startsWith('/static/assets/') && image.endsWith('.webp')) {
-      img.srcset = image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + image + ' 800w';
+      img.srcset = image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + image + ' 720w';
       img.sizes = '(max-width:700px) 90vw, 460px';
     }
     return img;
@@ -274,7 +274,9 @@
     if (typeof window !== 'undefined' && add) {
       const syncSticky = () => {
         const rect = add.getBoundingClientRect();
-        sticky.classList.toggle('is-visible', rect.bottom < 0 || rect.top > window.innerHeight);
+        // Appear only after the primary add button has scrolled past the viewport,
+        // so the fixed bar never covers package/preparation options on first screen.
+        sticky.classList.toggle('is-visible', rect.bottom <= 0);
       };
       window.addEventListener('scroll', syncSticky, {passive: true});
       window.addEventListener('resize', syncSticky);

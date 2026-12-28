@@ -23,7 +23,7 @@ function renderLanding(catalog){
       if (seenSrc.has(product.image)) continue;
       seenSrc.add(product.image);
       const heroSet = /^\/static\/assets\/[^/]+\.webp$/.test(product.image)
-        ? { srcset: product.image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + product.image + ' 800w', sizes: '(max-width:700px) 112px, 400px' } : {};
+        ? { srcset: product.image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + product.image + ' 720w', sizes: '(max-width:700px) 112px, 400px' } : {};
       slides.push({ src: product.image, alt: product.name || '', ...heroSet });
     }
     if (slides.length) {

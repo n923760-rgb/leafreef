@@ -1169,7 +1169,7 @@ def main():
                         expect(page.locator('#catalogStart')).to_be_focused()
                         assert page.locator('#productsGrid').evaluate(
                             "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
-                        ) == (3 if width >= 860 else 2)
+                        ) == (3 if width >= 768 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
                         expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')

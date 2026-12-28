@@ -695,3 +695,40 @@ body.storePage.kitchen .cHeroVisual #landingMedia.hero-rotator .heroSlide.is-act
   body.storePage.kitchen .cHeroVisual #landingMedia{transform:scale(1.1)}
 }
 @media(max-width:920px){body.storePage.kitchen .simpleTools{margin-top:8px}}
+
+
+/* Geometry audit fixes (2026-12-28) */
+/* F4: keep a readable hero photo at <=360 and provide a tablet-scale visual */
+@media(max-width:360px){
+  body.storePage.kitchen .cHeroVisual{padding:4px}
+}
+@media(min-width:701px) and (max-width:920px){
+  body.storePage.kitchen .cHero{grid-template-columns:minmax(0,1fr) 200px;align-items:center;padding:18px 20px;gap:16px 18px}
+  body.storePage.kitchen .cHeroVisual{width:200px;height:200px;min-height:200px;padding:10px}
+  body.storePage.kitchen .cHeroVisual #landingMedia{transform:none;padding:4px}
+}
+/* F5: real touch targets >= 44px in the stylesheets actually loaded by storefront pages */
+body.storePage .subscriptionShare{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;line-height:1.2}
+body.storePage .subsAllLink{display:inline-flex;align-items:center;min-height:44px;padding-inline:2px}
+body.storePage .customerProduct .shareProduct{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 12px;line-height:1.2}
+body.storePage .cartPanel :where(.couponBox,.deliveryExtras) summary{display:flex;align-items:center;min-height:44px;padding-block:6px;cursor:pointer}
+/* F6: product pack/weight info legibility */
+body.storePage.kitchen .productsGrid .weightLabel{font-size:11px;line-height:1.45}
+/* F7: 768px home grid uses 3 columns; center an odd last card on 2-column phones */
+@media(min-width:768px){
+  body.storePage.kitchen .productsGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+}
+@media(max-width:767px){
+  body.storePage.kitchen .productsGrid > article.product:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 8px)}
+}
+/* F9: never truncate required city instruction on small screens */
+@media(max-width:360px){
+  .subsStickyInfo small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+}
+/* F10: square, unified logo box (original asset is 192x192) */
+body.storePage.kitchen .cHeader .cBrand img,
+body.storePage.kitchen .simpleBrand img{width:48px;height:48px;object-fit:contain;padding:0;border-radius:10px}
+@media(min-width:921px){
+  body.storePage.kitchen .cHeader .cBrand img,
+  body.storePage.kitchen .simpleBrand img{width:52px;height:52px;border-radius:11px}
+}
