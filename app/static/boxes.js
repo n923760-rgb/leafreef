@@ -134,16 +134,19 @@
     $('estPlan').textContent = money(plan.price_halalas);
     const city = eligibleCities(plan).find(c => c.id === $('citySelect').value);
     const amounts = estimate(plan, city);
-    $('estShip').textContent = amounts ? money(amounts.shipping) : 'يُحدد بالمدينة';
+    $('estShip').textContent = amounts ? money(amounts.shipping) : (plan.delivery_included ? 'مشمول' : 'يُحدد بالمدينة');
     $('estTotal').textContent = amounts ? money(amounts.total) : 'بانتظار المدينة';
     const ready = Boolean(city) && selected.size === pick;
     const needMore = Math.max(0, pick - selected.size);
     const link = $('inquiryLink'), stickyLink = $('inquiryLinkSticky');
-    $('readyNote').textContent = ready ? 'جاهز — نكمل التفاصيل عبر واتساب.' : (!city ? 'اختر المدينة لحساب التوصيل.' : `اختر ${arDigits(pick - selected.size)} مكوّناً إضافياً.`);
+    const cityNote = plan.delivery_included ? 'اختر المدينة للتأكد من التغطية.' : 'اختر المدينة لحساب التوصيل.';
+    $('readyNote').textContent = ready ? 'جاهز — نكمل التفاصيل عبر واتساب.' : (!city ? cityNote : `اختر ${arDigits(pick - selected.size)} مكوّناً إضافياً.`);
     const cadenceLabel = cadenceAdverb(plan.cadence);
-    const missing = needMore ? `باقي ${arDigits(needMore)} ${needMore === 1 ? 'مكون' : 'مكونات'}${city ? '' : ' + المدينة'}` : (!city ? 'اختر المدينة للتوصيل' : 'شامل التوصيل التقديري');
+    const missingCity = plan.delivery_included ? 'اختر المدينة للتأكد من التغطية' : 'اختر المدينة للتوصيل';
+    const missing = needMore ? `باقي ${arDigits(needMore)} ${needMore === 1 ? 'مكون' : 'مكونات'}${city ? '' : ' + المدينة'}` : (!city ? missingCity : 'شامل التوصيل التقديري');
     $('stickyPlan').textContent = `${plan.name} · ${cadenceLabel} · ${missing}`;
-    $('stickyTotal').textContent = amounts ? money(amounts.total) : `${money(plan.price_halalas)} + التوصيل`;
+    $('stickyTotal').textContent = amounts ? money(amounts.total)
+      : (plan.delivery_included ? `${money(plan.price_halalas)} · شامل التوصيل` : `${money(plan.price_halalas)} + التوصيل`);
     if (!ready) { [link, stickyLink].forEach(item => { item.removeAttribute('href'); item.setAttribute('aria-disabled', 'true'); }); return; }
     const lines = [
       `مرحبًا، أرغب بالاستفسار عن ${plan.name} (${plan.id})`,
@@ -165,6 +168,10 @@
     const plans = catalog.subscription_offers.plans;
     current = plans.find(plan => plan.id === id) || plans[0];
     document.querySelectorAll('.planBtn').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.plan === current.id)));
+    const planNote = $('planNote');
+    if (planNote) planNote.textContent = current.delivery_included
+      ? 'سعر هذا البوكس شامل التوصيل ضمن المدن المتاحة.'
+      : 'التوصيل يُحسب حسب المدينة بعد اختيار البوكس.';
     const cartBtn = $('addBoxToCart');
     if (cartBtn) { cartBtn.hidden = !cartEligible(current); cartBtn.dataset.plan = current.id; cartBtn.textContent = 'أضف إلى السلة'; }
     renderContents(current); renderCities(current); renderChoices(current); refreshChoices(current); refresh(current);
