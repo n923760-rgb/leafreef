@@ -1,8 +1,9 @@
 {
-  "status": "PASS",
+  "status": "REGISTRY_METADATA_CANDIDATE",
   "python": "3.12.16",
   "platform": "linux/amd64",
   "count": 8,
+  "lockSha256": "b63d78894499d1c95c25341de2b3e3083d75ffe25f651296594cf3ee0d42acd1",
   "packages": [
     {
       "name": "fasteners",
@@ -12,9 +13,9 @@
     },
     {
       "name": "pglast",
-      "version": "7.25",
-      "filename": "pglast-7.25-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "5f238eb3e9808d1b919ad3673ad66ef25299a84f908e19a8b33d0d861163e83d"
+      "version": "8.9",
+      "filename": "pglast-8.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "8e77490a0d9f589c35c7bd25318ed95ccb3c93aef5d362a5b82890f63284d440"
     },
     {
       "name": "pgserver",
@@ -24,9 +25,9 @@
     },
     {
       "name": "platformdirs",
-      "version": "4.14.9",
-      "filename": "platformdirs-4.14.9-py3-none-any.whl",
-      "sha256": "d0d3a23e7ff282cfa94b77f5a22b81030dcb68ba0430f90c74f4bd8d090782ea"
+      "version": "4.16.0",
+      "filename": "platformdirs-4.16.0-py3-none-any.whl",
+      "sha256": "b1e850499b77dd0c1d949a34c72f54efa964c59e66eb94bcc9ea05ceeb33dc18"
     },
     {
       "name": "psutil",
@@ -36,15 +37,15 @@
     },
     {
       "name": "psycopg",
-      "version": "3.3.9",
-      "filename": "psycopg-3.3.9-py3-none-any.whl",
-      "sha256": "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
+      "version": "3.3.11",
+      "filename": "psycopg-3.3.11-py3-none-any.whl",
+      "sha256": "df7bcaeacddfe33dd05bf8d83b1ea575af3a1f79346f6a675f5f78d32eccc94e"
     },
     {
       "name": "psycopg-binary",
-      "version": "3.3.9",
-      "filename": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d"
+      "version": "3.3.11",
+      "filename": "psycopg_binary-3.3.11-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "c90031a8381eab3f9229cf1a2e1926a009c646b8af234789542e994e8473b6e4"
     },
     {
       "name": "typing-extensions",
@@ -52,6 +53,5 @@
       "filename": "typing_extensions-4.16.0-py3-none-any.whl",
       "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
     }
-  ],
-  "lockSha256": "19fe5acf6bb9fbd137b76969c283630cb49e0ee7f0605db3279cbc889a20cd6c"
+  ]
 }
