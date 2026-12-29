@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-DIRECT = {'@electric-sql/pglite': '0.5.14', '@electric-sql/pglite-socket': '0.2.17'}
+DIRECT = {'@electric-sql/pglite': '0.6.4', '@electric-sql/pglite-socket': '0.3.5'}
 PIN = re.compile(r'([a-z0-9-]+)==([A-Za-z0-9_.+!-]+) --hash=sha256:([0-9a-f]{64})')
 
 
