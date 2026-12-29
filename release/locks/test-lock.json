@@ -81,16 +81,16 @@
     "packageLock": "release/locks/npm/package-lock.json",
     "status": "REQUIRED_IN_FROZEN_CANDIDATE"
   },
-  "blockedReason": "Updated Pillow wheel metadata verified; clean hash-enforced installation and full CI required.",
+  "blockedReason": "Dependency refresh candidate regenerated from PyPI metadata; clean hash-enforced installation and full CI required.",
   "blockedEvidence": [
-    "Updated candidate test installation and execution not yet evidenced; hosted runner/browser reproducibility remains incomplete."
+    "Registry metadata verified for the selected linux/amd64 wheels; refreshed candidate has not yet been independently qualified in CI."
   ],
   "pythonClosure": {
     "status": "REGISTRY_METADATA_CANDIDATE",
     "path": "release/locks/test-linux-amd64.txt",
-    "sha256": "81e5c8f117d2e8c136e60dcd73d5dedb7139e04853f3e7055da7b16964f22322",
+    "sha256": "c21992f0a10c0ab3a310889203a164bddbbe77864d78871846f4588d7796d0e1",
     "evidencePath": "release/locks/test-wheel-evidence.json",
-    "evidenceSha256": "96b25d7ec39814c58fe19fb9735c62c668416f9d018909dfc17ef44fa0c60ac4",
+    "evidenceSha256": "3ba2c131d9e0f298f327f2ec362fc28dbd8a45ded152d0e78a23529a7ef4851b",
     "platform": "linux/amd64",
     "python": "3.12.16",
     "packageCount": 35
@@ -107,12 +107,12 @@
     },
     {
       "name": "annotated-types",
-      "declared": "==0.8.0",
-      "resolved": "0.8.0",
+      "declared": "==0.9.0",
+      "resolved": "0.9.0",
       "hashes": [
-        "sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+        "sha256:aaec44242fa1ca64010f6ee8b9f5c19108ad9d0ffed1bdf51a6676c639261ed0"
       ],
-      "wheel": "annotated_types-0.8.0-py3-none-any.whl"
+      "wheel": "annotated_types-0.9.0-py3-none-any.whl"
     },
     {
       "name": "anyio",
@@ -152,12 +152,12 @@
     },
     {
       "name": "fastapi",
-      "declared": "==0.165.0",
-      "resolved": "0.165.0",
+      "declared": "==0.170.2",
+      "resolved": "0.170.2",
       "hashes": [
-        "sha256:896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b"
+        "sha256:2ca4cbef1a1bcc0a948802a65b713d07edd2bc47c47fcca001cc8b7926738b15"
       ],
-      "wheel": "fastapi-0.165.0-py3-none-any.whl"
+      "wheel": "fastapi-0.170.2-py3-none-any.whl"
     },
     {
       "name": "greenlet",
@@ -197,12 +197,12 @@
     },
     {
       "name": "idna",
-      "declared": "==3.20",
-      "resolved": "3.20",
+      "declared": "==3.22",
+      "resolved": "3.22",
       "hashes": [
-        "sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
+        "sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
       ],
-      "wheel": "idna-3.20-py3-none-any.whl"
+      "wheel": "idna-3.22-py3-none-any.whl"
     },
     {
       "name": "iniconfig",
@@ -233,12 +233,12 @@
     },
     {
       "name": "opentelemetry-api",
-      "declared": "==1.45.2",
-      "resolved": "1.45.2",
+      "declared": "==1.46.2",
+      "resolved": "1.46.2",
       "hashes": [
-        "sha256:2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34"
+        "sha256:fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e"
       ],
-      "wheel": "opentelemetry_api-1.45.2-py3-none-any.whl"
+      "wheel": "opentelemetry_api-1.46.2-py3-none-any.whl"
     },
     {
       "name": "packaging",
@@ -251,12 +251,12 @@
     },
     {
       "name": "pglast",
-      "declared": "==7.25",
-      "resolved": "7.25",
+      "declared": "==8.9",
+      "resolved": "8.9",
       "hashes": [
-        "sha256:5f238eb3e9808d1b919ad3673ad66ef25299a84f908e19a8b33d0d861163e83d"
+        "sha256:8e77490a0d9f589c35c7bd25318ed95ccb3c93aef5d362a5b82890f63284d440"
       ],
-      "wheel": "pglast-7.25-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+      "wheel": "pglast-8.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
     },
     {
       "name": "pillow",
@@ -287,21 +287,21 @@
     },
     {
       "name": "psycopg",
-      "declared": "==3.3.9",
-      "resolved": "3.3.9",
+      "declared": "==3.3.11",
+      "resolved": "3.3.11",
       "hashes": [
-        "sha256:d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
+        "sha256:df7bcaeacddfe33dd05bf8d83b1ea575af3a1f79346f6a675f5f78d32eccc94e"
       ],
-      "wheel": "psycopg-3.3.9-py3-none-any.whl"
+      "wheel": "psycopg-3.3.11-py3-none-any.whl"
     },
     {
       "name": "psycopg-binary",
-      "declared": "==3.3.9",
-      "resolved": "3.3.9",
+      "declared": "==3.3.11",
+      "resolved": "3.3.11",
       "hashes": [
-        "sha256:a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d"
+        "sha256:c90031a8381eab3f9229cf1a2e1926a009c646b8af234789542e994e8473b6e4"
       ],
-      "wheel": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+      "wheel": "psycopg_binary-3.3.11-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
     },
     {
       "name": "pydantic",
@@ -332,12 +332,12 @@
     },
     {
       "name": "pygments",
-      "declared": "==2.21.0",
-      "resolved": "2.21.0",
+      "declared": "==2.21.1",
+      "resolved": "2.21.1",
       "hashes": [
-        "sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+        "sha256:25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6"
       ],
-      "wheel": "pygments-2.21.0-py3-none-any.whl"
+      "wheel": "pygments-2.21.1-py3-none-any.whl"
     },
     {
       "name": "pytest",
@@ -350,12 +350,12 @@
     },
     {
       "name": "python-multipart",
-      "declared": "==0.0.34",
-      "resolved": "0.0.34",
+      "declared": "==0.0.37",
+      "resolved": "0.0.37",
       "hashes": [
-        "sha256:ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91"
+        "sha256:d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd"
       ],
-      "wheel": "python_multipart-0.0.34-py3-none-any.whl"
+      "wheel": "python_multipart-0.0.37-py3-none-any.whl"
     },
     {
       "name": "referencing",
@@ -368,21 +368,21 @@
     },
     {
       "name": "rpds-py",
-      "declared": "==2026.9.1",
-      "resolved": "2026.9.1",
+      "declared": "==2026.12.2",
+      "resolved": "2026.12.2",
       "hashes": [
-        "sha256:addeda51556dac7c1a2f14cda62db8b621cd12afba3091d03a96c72932387eab"
+        "sha256:766949b55603920e450a9f38025af80cedd35d0af0237162067d929efa82aa9f"
       ],
-      "wheel": "rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"
+      "wheel": "rpds_py-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
     },
     {
       "name": "starlette",
-      "declared": "==1.10.0",
-      "resolved": "1.10.0",
+      "declared": "==1.11.2",
+      "resolved": "1.11.2",
       "hashes": [
-        "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+        "sha256:90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1"
       ],
-      "wheel": "starlette-1.10.0-py3-none-any.whl"
+      "wheel": "starlette-1.11.2-py3-none-any.whl"
     },
     {
       "name": "typing-extensions",
@@ -404,12 +404,12 @@
     },
     {
       "name": "uvicorn",
-      "declared": "==0.54.0",
-      "resolved": "0.54.0",
+      "declared": "==0.58.0",
+      "resolved": "0.58.0",
       "hashes": [
-        "sha256:505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf"
+        "sha256:438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e"
       ],
-      "wheel": "uvicorn-0.54.0-py3-none-any.whl"
+      "wheel": "uvicorn-0.58.0-py3-none-any.whl"
     }
   ]
 }

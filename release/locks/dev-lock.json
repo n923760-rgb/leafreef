@@ -10,7 +10,7 @@
   "inputs": [
     {
       "path": "requirements-migration-test.txt",
-      "sha256": "41d1f46bc5ed12b4eb03c88c3e14f0f852d1bb3b5a7f3fa142bdbf27156663f8",
+      "sha256": "3634ea38bc954a4c34386e66e2db6e52e29d869530534293460b257399e82c6b",
       "constraintStyle": "mixed-pin-and-range"
     }
   ],
@@ -26,12 +26,12 @@
     },
     {
       "name": "pglast",
-      "declared": "==7.25",
-      "resolved": "7.25",
+      "declared": "==8.9",
+      "resolved": "8.9",
       "hashes": [
-        "sha256:5f238eb3e9808d1b919ad3673ad66ef25299a84f908e19a8b33d0d861163e83d"
+        "sha256:8e77490a0d9f589c35c7bd25318ed95ccb3c93aef5d362a5b82890f63284d440"
       ],
-      "wheel": "pglast-7.25-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
+      "wheel": "pglast-8.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
     },
     {
       "name": "pgserver",
@@ -44,12 +44,12 @@
     },
     {
       "name": "platformdirs",
-      "declared": "==4.14.9",
-      "resolved": "4.14.9",
+      "declared": "==4.16.0",
+      "resolved": "4.16.0",
       "hashes": [
-        "sha256:d0d3a23e7ff282cfa94b77f5a22b81030dcb68ba0430f90c74f4bd8d090782ea"
+        "sha256:b1e850499b77dd0c1d949a34c72f54efa964c59e66eb94bcc9ea05ceeb33dc18"
       ],
-      "wheel": "platformdirs-4.14.9-py3-none-any.whl"
+      "wheel": "platformdirs-4.16.0-py3-none-any.whl"
     },
     {
       "name": "psutil",
@@ -62,21 +62,21 @@
     },
     {
       "name": "psycopg",
-      "declared": "==3.3.9",
-      "resolved": "3.3.9",
+      "declared": "==3.3.11",
+      "resolved": "3.3.11",
       "hashes": [
-        "sha256:d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
+        "sha256:df7bcaeacddfe33dd05bf8d83b1ea575af3a1f79346f6a675f5f78d32eccc94e"
       ],
-      "wheel": "psycopg-3.3.9-py3-none-any.whl"
+      "wheel": "psycopg-3.3.11-py3-none-any.whl"
     },
     {
       "name": "psycopg-binary",
-      "declared": "==3.3.9",
-      "resolved": "3.3.9",
+      "declared": "==3.3.11",
+      "resolved": "3.3.11",
       "hashes": [
-        "sha256:a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d"
+        "sha256:c90031a8381eab3f9229cf1a2e1926a009c646b8af234789542e994e8473b6e4"
       ],
-      "wheel": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+      "wheel": "psycopg_binary-3.3.11-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
     },
     {
       "name": "typing-extensions",
@@ -92,16 +92,16 @@
     "لا تُثبَّت أي حزمة dev داخل Dockerfile الإنتاجي",
     "pgserver ممنوع في صورة الإنتاج (منصوص في requirements-migration-test.txt)"
   ],
-  "blockedReason": "Hashed Python closure supplied; isolated installation and development qualification must be repeated for this candidate.",
+  "blockedReason": "Dependency refresh candidate regenerated from PyPI metadata; isolated installation and development qualification pending.",
   "blockedEvidence": [
-    "Owner reports clean installation PASS; full migration/analysis suite and exact toolchain not yet independently qualified."
+    "Registry metadata verified for the selected linux/amd64 wheels; clean hash-enforced install and full suite pending CI."
   ],
   "pythonClosure": {
-    "status": "OWNER_REPORTED_HASHED_INSTALL_PASS",
+    "status": "REGISTRY_METADATA_CANDIDATE",
     "path": "release/locks/dev-linux-amd64.txt",
-    "sha256": "19fe5acf6bb9fbd137b76969c283630cb49e0ee7f0605db3279cbc889a20cd6c",
+    "sha256": "b63d78894499d1c95c25341de2b3e3083d75ffe25f651296594cf3ee0d42acd1",
     "evidencePath": "release/locks/dev-wheel-evidence.json",
-    "evidenceSha256": "c9767318f27c1a8d85d89d80b0027a0231dc1c5216a42c551b0bf40d4836dddc",
+    "evidenceSha256": "2f602943410472f1127b996b87e3e17a090059f933a9cb6d1c63422b57f7a1fa",
     "platform": "linux/amd64",
     "python": "3.12.16",
     "packageCount": 8

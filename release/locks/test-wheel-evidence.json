@@ -3,6 +3,7 @@
   "python": "3.12.16",
   "platform": "linux/amd64",
   "count": 35,
+  "lockSha256": "c21992f0a10c0ab3a310889203a164bddbbe77864d78871846f4588d7796d0e1",
   "packages": [
     {
       "name": "annotated-doc",
@@ -12,9 +13,9 @@
     },
     {
       "name": "annotated-types",
-      "version": "0.8.0",
-      "filename": "annotated_types-0.8.0-py3-none-any.whl",
-      "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+      "version": "0.9.0",
+      "filename": "annotated_types-0.9.0-py3-none-any.whl",
+      "sha256": "aaec44242fa1ca64010f6ee8b9f5c19108ad9d0ffed1bdf51a6676c639261ed0"
     },
     {
       "name": "anyio",
@@ -42,9 +43,9 @@
     },
     {
       "name": "fastapi",
-      "version": "0.165.0",
-      "filename": "fastapi-0.165.0-py3-none-any.whl",
-      "sha256": "896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b"
+      "version": "0.170.2",
+      "filename": "fastapi-0.170.2-py3-none-any.whl",
+      "sha256": "2ca4cbef1a1bcc0a948802a65b713d07edd2bc47c47fcca001cc8b7926738b15"
     },
     {
       "name": "greenlet",
@@ -72,9 +73,9 @@
     },
     {
       "name": "idna",
-      "version": "3.20",
-      "filename": "idna-3.20-py3-none-any.whl",
-      "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
+      "version": "3.22",
+      "filename": "idna-3.22-py3-none-any.whl",
+      "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
     },
     {
       "name": "iniconfig",
@@ -96,9 +97,9 @@
     },
     {
       "name": "opentelemetry-api",
-      "version": "1.45.2",
-      "filename": "opentelemetry_api-1.45.2-py3-none-any.whl",
-      "sha256": "2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34"
+      "version": "1.46.2",
+      "filename": "opentelemetry_api-1.46.2-py3-none-any.whl",
+      "sha256": "fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e"
     },
     {
       "name": "packaging",
@@ -108,16 +109,15 @@
     },
     {
       "name": "pglast",
-      "version": "7.25",
-      "filename": "pglast-7.25-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "5f238eb3e9808d1b919ad3673ad66ef25299a84f908e19a8b33d0d861163e83d"
+      "version": "8.9",
+      "filename": "pglast-8.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "8e77490a0d9f589c35c7bd25318ed95ccb3c93aef5d362a5b82890f63284d440"
     },
     {
       "name": "pillow",
       "version": "13.0.0",
       "filename": "pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-      "sha256": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca",
-      "source": "pypi-release-metadata"
+      "sha256": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca"
     },
     {
       "name": "playwright",
@@ -133,15 +133,15 @@
     },
     {
       "name": "psycopg",
-      "version": "3.3.9",
-      "filename": "psycopg-3.3.9-py3-none-any.whl",
-      "sha256": "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6"
+      "version": "3.3.11",
+      "filename": "psycopg-3.3.11-py3-none-any.whl",
+      "sha256": "df7bcaeacddfe33dd05bf8d83b1ea575af3a1f79346f6a675f5f78d32eccc94e"
     },
     {
       "name": "psycopg-binary",
-      "version": "3.3.9",
-      "filename": "psycopg_binary-3.3.9-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
-      "sha256": "a99f0b9a19ed7a56bf5d6776456b8f15f5364db8853b0f5d184db394a45c391d"
+      "version": "3.3.11",
+      "filename": "psycopg_binary-3.3.11-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "c90031a8381eab3f9229cf1a2e1926a009c646b8af234789542e994e8473b6e4"
     },
     {
       "name": "pydantic",
@@ -163,9 +163,9 @@
     },
     {
       "name": "pygments",
-      "version": "2.21.0",
-      "filename": "pygments-2.21.0-py3-none-any.whl",
-      "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+      "version": "2.21.1",
+      "filename": "pygments-2.21.1-py3-none-any.whl",
+      "sha256": "25abec17e464ad42ce80606a0f2f9d9097c59868e168ec41f28620c1d74f15e6"
     },
     {
       "name": "pytest",
@@ -175,9 +175,9 @@
     },
     {
       "name": "python-multipart",
-      "version": "0.0.34",
-      "filename": "python_multipart-0.0.34-py3-none-any.whl",
-      "sha256": "ebacd224bd686eee2f9aa1066a657affe07435a185834e05e5235e2e59173e91"
+      "version": "0.0.37",
+      "filename": "python_multipart-0.0.37-py3-none-any.whl",
+      "sha256": "d5b93904aa435d764f9fe8136daf870671aeaba51655be8c1112131bfe8369cd"
     },
     {
       "name": "referencing",
@@ -187,15 +187,15 @@
     },
     {
       "name": "rpds-py",
-      "version": "2026.9.1",
-      "filename": "rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
-      "sha256": "addeda51556dac7c1a2f14cda62db8b621cd12afba3091d03a96c72932387eab"
+      "version": "2026.12.2",
+      "filename": "rpds_py-2026.12.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "766949b55603920e450a9f38025af80cedd35d0af0237162067d929efa82aa9f"
     },
     {
       "name": "starlette",
-      "version": "1.10.0",
-      "filename": "starlette-1.10.0-py3-none-any.whl",
-      "sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+      "version": "1.11.2",
+      "filename": "starlette-1.11.2-py3-none-any.whl",
+      "sha256": "90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1"
     },
     {
       "name": "typing-extensions",
@@ -211,10 +211,9 @@
     },
     {
       "name": "uvicorn",
-      "version": "0.54.0",
-      "filename": "uvicorn-0.54.0-py3-none-any.whl",
-      "sha256": "505bdb0f318731d45f1f712071fc781a8981f6847a31c902c9f5e652d4f67faf"
+      "version": "0.58.0",
+      "filename": "uvicorn-0.58.0-py3-none-any.whl",
+      "sha256": "438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e"
     }
-  ],
-  "lockSha256": "81e5c8f117d2e8c136e60dcd73d5dedb7139e04853f3e7055da7b16964f22322"
+  ]
 }
