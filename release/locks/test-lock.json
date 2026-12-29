@@ -75,8 +75,8 @@
   ],
   "embeddedPostgres": {
     "directDependencies": {
-      "@electric-sql/pglite": "0.5.14",
-      "@electric-sql/pglite-socket": "0.2.17"
+      "@electric-sql/pglite": "0.6.4",
+      "@electric-sql/pglite-socket": "0.3.5"
     },
     "packageLock": "release/locks/npm/package-lock.json",
     "status": "REQUIRED_IN_FROZEN_CANDIDATE"
