@@ -7,7 +7,8 @@ class StatusManagementTests(unittest.TestCase):
     @patch("app.subscription_status_management.change_contract_status")
     def test_allowed(self, change):
         for expected, target in [("pending","canceled"),("active","paused"),
-                                 ("paused","active"),("active","canceled"),("paused","canceled")]:
+                                 ("paused","active"),("active","canceled"),("paused","canceled"),
+                                 ("active","completed")]:
             conn = Mock()
             conn.execute.return_value.fetchone.side_effect = [(expected,), None]
             self.assertEqual(manage_contract_status(conn,"c1",expected,target,confirmed=True),target)
@@ -21,6 +22,10 @@ class StatusManagementTests(unittest.TestCase):
             ("pending","active",[],True),
             ("active","paused",[],False),
             ("canceled","active",[],True),
+            ("pending","completed",[("pending",)],True),
+            ("paused","completed",[("paused",)],True),
+            ("completed","active",[("completed",)],True),
+            ("active","completed",[("active",),(1,)],True),
         ]:
             conn = Mock()
             conn.execute.return_value.fetchone.side_effect = rows

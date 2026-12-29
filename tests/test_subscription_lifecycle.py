@@ -10,10 +10,10 @@ from app.subscription_lifecycle import (
 class LifecycleTests(unittest.TestCase):
     def test_transitions(self):
         allowed = {("pending", "active"), ("pending", "canceled"),
-                   ("active", "paused"), ("active", "canceled"),
+                   ("active", "paused"), ("active", "canceled"), ("active", "completed"),
                    ("paused", "active"), ("paused", "canceled")}
-        for current in ("pending", "active", "paused", "canceled", "unknown"):
-            for target in ("pending", "active", "paused", "canceled", "unknown"):
+        for current in ("pending", "active", "paused", "canceled", "completed", "unknown"):
+            for target in ("pending", "active", "paused", "canceled", "completed", "unknown"):
                 with self.subTest(current=current, target=target):
                     if (current, target) in allowed:
                         validate_contract_transition(current, target)

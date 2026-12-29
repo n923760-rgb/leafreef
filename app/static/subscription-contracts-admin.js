@@ -4,7 +4,7 @@
   const root=el('subscriptionContractsSettings');
   if(!root)return;
   const base='/api/admin/subscription-contracts';
-  const labels={pending:'بانتظار التفعيل',active:'نشط',paused:'متوقف مؤقتًا',canceled:'ملغى',
+  const labels={pending:'بانتظار التفعيل',active:'نشط',paused:'متوقف مؤقتًا',canceled:'ملغى',completed:'مكتمل',
     scheduled:'مجدول',preparing:'قيد التجهيز',delivering:'قيد التوصيل',delivered:'تم التوصيل'};
   const label=s=>labels[s]||'غير معروف';
   const sar=n=>Number.isSafeInteger(n)&&n>=0?money(n)+' ر.س':'غير متاح';
@@ -88,6 +88,7 @@
     if(c.status==='active'&&typeof window!=='undefined'&&window.leafreefRenewal?.available())card.append(action('تجديد الاشتراك',()=>window.leafreefRenewal.open(c.id,c.customer_name)));
     if(statusReady){
       if(c.status==='active')card.append(action('إيقاف مؤقت',()=>changeStatus(c,'paused')));
+      if(c.status==='active')card.append(action('إكمال الاشتراك',()=>changeStatus(c,'completed')));
       if(c.status==='paused')card.append(action('استئناف الاشتراك',()=>changeStatus(c,'active')));
       if(['pending','active','paused'].includes(c.status))card.append(action('إلغاء الاشتراك',()=>changeStatus(c,'canceled'),'button outline subscriberCancel'));
     }

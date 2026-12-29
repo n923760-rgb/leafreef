@@ -19,7 +19,7 @@ DDL = (
         request_id TEXT NOT NULL UNIQUE,
         terms_json TEXT NOT NULL,
         anchor_date TEXT NOT NULL,
-        status TEXT NOT NULL CHECK (status IN ('pending','active','paused','canceled')),
+        status TEXT NOT NULL CHECK (status IN ('pending','active','paused','canceled','completed')),
         created TEXT NOT NULL
     )""",
     """CREATE TABLE subscription_cycles (

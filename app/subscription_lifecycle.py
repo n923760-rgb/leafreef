@@ -6,14 +6,15 @@ from .subscription_cycles import cycle_boundary, validate_deliveries
 
 _TRANSITIONS = {
     "pending": frozenset(("active", "canceled")),
-    "active": frozenset(("paused", "canceled")),
+    "active": frozenset(("paused", "canceled", "completed")),
     "paused": frozenset(("active", "canceled")),
     "canceled": frozenset(),
+    "completed": frozenset(),
 }
 
 
 def validate_contract_transition(current: str, target: str) -> None:
-    """Cancellation is terminal; repeated commands require persisted idempotency."""
+    """Cancellation and completion are terminal; repeated commands need persisted idempotency."""
     if current not in _TRANSITIONS or target not in _TRANSITIONS[current]:
         raise ValueError("Invalid contract transition")
 

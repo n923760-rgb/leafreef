@@ -9,7 +9,7 @@ from .subscription_status_management import manage_contract_status
 class StatusRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expected: Literal["pending", "active", "paused"]
-    target: Literal["active", "paused", "canceled"]
+    target: Literal["active", "paused", "canceled", "completed"]
     confirmed: Literal[True]
 
     @field_validator("confirmed", mode="before")

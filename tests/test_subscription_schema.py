@@ -27,6 +27,11 @@ class SubscriptionSchemaTests(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):
                 self.conn.execute("INSERT INTO subscription_contracts VALUES (?,?,?,?,?,?,?)", values)
 
+    def test_completed_contract_status_is_allowed(self):
+        self.conn.execute("INSERT INTO subscription_contracts VALUES ('c3','u','r3','{}','2027-01-01','completed','now')")
+        self.conn.commit()
+        self.assertEqual(self.conn.execute("SELECT status FROM subscription_contracts WHERE id='c3'").fetchone()[0], "completed")
+
     def test_cycle_constraints(self):
         for values in (("p2","c",0,"2027-02-01","2027-03-01",1000),
                        ("p2","c",1,"2027-02-01","2027-02-01",1000),
