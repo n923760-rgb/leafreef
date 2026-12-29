@@ -14,7 +14,7 @@ function renderLanding(catalog){
     // Owner-selected hero variants stay exact (no catalog photo mix-in).
     const mobileSource = desktop && mobile
       ? `<source media="(max-width: 640px)" srcset="${esc(mobile)}">` : '';
-    heroMarkup = `<picture>${mobileSource}<img class="landingPhoto" src="${esc(desktop || mobile)}" alt="" fetchpriority="high"></picture>`;
+    heroMarkup = `<picture>${mobileSource}<img class="landingPhoto" src="${esc(desktop || mobile)}" alt="خضار طازجة مقطعة" fetchpriority="high"></picture>`;
   } else if (copy.hero_photo_mode !== 'none') {
     const pool = [...selected, ...(catalog.products || [])].filter(item => item && typeof item.image === 'string' && item.image);
     const seenSrc = new Set();
@@ -32,7 +32,7 @@ function renderLanding(catalog){
       heroMarkup = `<img class="landingPhoto heroSlide is-active" src="${esc(first.src)}"${setAttrs} width="400" height="267" alt="${esc(first.alt)}" fetchpriority="high" decoding="async">`;
     } else {
       // Decorative fallback so a fresh storefront with no approved photos is not blank.
-      heroMarkup = '<img class="landingPhoto" src="/static/assets/pepper-400.webp" width="400" height="400" alt="" aria-hidden="true" fetchpriority="high" decoding="async">';
+      heroMarkup = '<img class="landingPhoto" src="/static/assets/pepper-400.webp" width="400" height="400" alt="فلفل أخضر مقطّع" fetchpriority="high" decoding="async">';
     }
   }
   // Choose the source before insertion so the browser never sees a discarded hero image.

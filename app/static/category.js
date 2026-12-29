@@ -56,13 +56,13 @@
       const link = el('a', 'categoryCardMedia'); link.href = '/product/' + encodeURIComponent(product.id); link.setAttribute('aria-label', product.name);
       const image = safeImage(product.image);
       if (image) {
-        const img = el('img'); img.src = image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.width = 400; img.height = 400;
+        const img = el('img'); img.src = image; img.alt = product.name; img.loading = 'lazy'; img.decoding = 'async'; img.width = 400; img.height = 400;
         if (image.startsWith('/static/assets/') && image.endsWith('.webp')) {
           img.srcset = image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + image + ' 720w';
           img.sizes = '(max-width:700px) 44vw, 300px';
         }
         link.append(img);
-      } else link.append(el('span', 'categoryCardEmoji', product.emoji || '🌿'));
+      } else link.append(el('span', 'categoryCardEmoji', Array.from(String(product.name || '').trim())[0] || 'ل'));
       card.append(link);
       const body = el('div', 'categoryCardBody');
       body.append(el('h2', '', product.name));
@@ -122,11 +122,13 @@
     const visualProduct = products.find(item => safeImage(item.image));
     if (hero && visualProduct && !hero.querySelector('.categoryHeroVisual')) {
       const visual = el('img', 'categoryHeroVisual');
-      visual.src = safeImage(visualProduct.image); visual.alt = ''; visual.width = 400; visual.height = 400;
+      visual.src = safeImage(visualProduct.image); visual.alt = visualProduct.name || ''; visual.width = 400; visual.height = 400;
       visual.loading = 'eager'; visual.decoding = 'async';
       hero.append(visual);
     }
-    $('categoryCount').textContent = products.length ? products.length + ' منتجات متاحة' : 'لا توجد منتجات متاحة حالياً';
+    const count = products.length;
+    const countText = !count ? 'لا توجد منتجات متاحة حالياً' : count === 1 ? 'منتج واحد متاح' : count === 2 ? 'منتجان متاحان' : count <= 10 ? count + ' منتجات متاحة' : count + ' منتجاً متاحاً';
+    $('categoryCount').textContent = countText;
     $('categoryCount').textContent = $('categoryCount').textContent.replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
     renderBreadcrumb();
     renderChips();

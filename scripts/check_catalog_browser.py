@@ -419,7 +419,7 @@ def check_storefront_design_system(browser, base, catalog):
     image = BytesIO()
     Image.new('RGB', (120, 50), '#e8efe3').save(image, format='WEBP')
     for palette, green, pale, line in (
-        ('fresh', 'rgb(41, 73, 54)', 'rgb(232, 239, 227)', 'rgb(226, 231, 221)'),
+        ('fresh', 'rgb(18, 59, 42)', 'rgb(234, 243, 230)', 'rgb(221, 231, 220)'),
         ('olive', 'rgb(61, 73, 43)', 'rgb(233, 237, 218)', 'rgb(224, 227, 213)'),
     ):
         preview = {**catalog, 'shop_active': False, 'contact_url': '',
@@ -647,7 +647,7 @@ def check_published_appearance(page, api, base):
             expect(button).to_be_visible()
             expect(page.locator('.catalogShortcut')).to_be_hidden()
             assert button.bounding_box()['height'] >= 44
-            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(41, 73, 54)'
+            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(30, 107, 69)'
             # Contrast of actual computed CTA foreground/background, not a token-only assertion.
             assert button.evaluate("""e=>{
                 const s=getComputedStyle(e);
@@ -1169,7 +1169,7 @@ def main():
                         expect(page.locator('#catalogStart')).to_be_focused()
                         assert page.locator('#productsGrid').evaluate(
                             "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
-                        ) == (3 if width >= 768 else 2)
+                        ) == (4 if width >= 1024 else 3 if width >= 768 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
                         expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
@@ -1187,7 +1187,7 @@ def main():
                             box=frame.bounding_box()
                             assert abs(box['width']/box['height']-4/3)<=.05
                         for img in page.locator('.pImage img').all():
-                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='contain' && ['normal','multiply'].includes(getComputedStyle(i).mixBlendMode) && i.complete && i.naturalWidth>0")
+                            assert img.evaluate("i=>getComputedStyle(i).objectFit==='cover' && ['normal','multiply'].includes(getComputedStyle(i).mixBlendMode) && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
                         # R3 compacts dialog media: a bounded, smaller image height.
@@ -1204,8 +1204,8 @@ def main():
                         expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
-                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
-                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
+                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '20px'
+                        assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '14px'
                         print(f'PASS: store_and_photo_layout_{width}')
                     page.set_viewport_size({'width':320,'height':900})
                     page.locator('#search').fill('١ الصور ١٥٠جم')

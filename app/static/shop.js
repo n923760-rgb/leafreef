@@ -76,7 +76,7 @@ function qtyUI(p,inCart=false){
   const increase=`<button aria-label="زيادة ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="1"${limit?' disabled':''}>+</button>`;
   if(qty)return `<div><div class="qtyRow"><button aria-label="تقليل ${esc(p.name)}" data-id="${esc(p.id)}" data-delta="-1">−</button><b>${qty}</b>${increase}</div>${limit?`<small class="micro">${limit}</small>`:''}</div>`;
   return limit?`<button class="addBtn" disabled>${limit}</button>`:
-    `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="أضف ${esc(p.name)} إلى السلة">+ أضف</button>`;
+    `<button class="addBtn" data-id="${esc(p.id)}" data-delta="1" aria-label="أضف ${esc(p.name)} إلى السلة">أضف للسلة</button>`;
 }
 function catalogAction(product){
   if(!app.catalog.shop_active || !product.enabled) return '';
@@ -108,7 +108,7 @@ function categoryUI(){
     const photo = categoryPhotos.get(category.id);
     if (photo) {
       const thumb = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(photo) ? photo.replace(/\.webp$/, '-96.webp') : photo;
-      return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
+      return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="${esc(category.name)}" loading="lazy" decoding="async" fetchpriority="low">`;
     }
     return `<span class="categoryFallbackIcon" aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
   };
@@ -178,7 +178,7 @@ function calcUI(){
   $('basketGrandTotal').textContent=$('grandTotal').textContent=totalLabel;
   const minimum=app.catalog.minimum_halalas||0;
   const remaining=minimum-base;
-  $('basketMinimumTarget').textContent=minimum>0?'الحد الأدنى للمنتجات: '+money(minimum):'';
+  $('basketMinimumTarget').textContent=minimum>0?'الحد الأدنى للطلب (قيمة المنتجات): '+money(minimum):'';
   $('basketMinimumTarget').hidden=minimum<=0;
   const minimumNote=$('minimumNote');
   minimumNote.classList.toggle('minimumGap',remaining>0);
@@ -186,6 +186,7 @@ function calcUI(){
     !n?'أضف منتجات إلى السلة.':fee===null?'':'الإجمالي يشمل رسوم التوصيل للمدينة المختارة.';
   $('continueCheckout').disabled=!n||!hasCities||remaining>0||!app.catalog.shop_active||cartBlocked()||couponState.busy;
   $('cartCount').textContent=n;
+  if($('cartCount').setAttribute)$('cartCount').setAttribute('data-empty',n?'0':'1');
   if($('basketBar'))$('basketBar').hidden=!n;
   $('mobileSummary').textContent=n+' عبوة';
   $('mobileTotal').textContent=n?money(base):'';
@@ -252,7 +253,7 @@ function cartUI(){
     const product = toProduct(p.id);
     const itemLabel = esc([p.name, p.choice_label].filter(Boolean).join('، '));
     return `<article class="cartItem">
-      <div class="cartItemThumb">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : `<span aria-hidden="true">${esc(p.emoji || '🌿')}</span>`}</div>
+      <div class="cartItemThumb">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : `<span aria-hidden="true">${esc(p.emoji || '🌿')}</span>`}</div>
       <div class="cartItemDetails">
         <h3>${esc(p.name)}</h3>
         <p class="cartItemMeta">${weightLabel(p.weight, p.unit)} × ${qty}</p>
