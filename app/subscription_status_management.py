@@ -10,7 +10,7 @@ def manage_contract_status(conn, contract_id, expected, target, *, confirmed):
         raise ValueError("Explicit confirmation required")
     if (expected, target) not in {
         ("pending", "canceled"), ("active", "paused"), ("active", "canceled"),
-        ("paused", "active"), ("paused", "canceled"),
+        ("paused", "active"), ("paused", "canceled"), ("active", "completed"),
     }:
         raise ValueError("Unsupported management transition")
     validate_contract_transition(expected, target)
@@ -20,7 +20,7 @@ def manage_contract_status(conn, contract_id, expected, target, *, confirmed):
                        (contract_id,)).fetchone()
     if row is None or row[0] != expected:
         raise ValueError("Contract state changed; refresh before retry")
-    if target in ("paused", "canceled"):
+    if target in ("paused", "canceled", "completed"):
         opened = conn.execute(
             """SELECT 1 FROM subscription_deliveries d
                JOIN subscription_cycles c ON c.id=d.cycle_id

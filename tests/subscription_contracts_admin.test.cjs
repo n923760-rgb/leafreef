@@ -144,7 +144,7 @@ test('inconsistent progress or financial data never creates misleading indicator
   assert.equal(card.children[0].children[1].textContent,'الرصيد غير متاح');
   assert.equal(card.children.some(c=>c.textContent==='تسجيل دفعة'),false);
   assert.equal(card.children.find(c=>c.className==='cycleDeliveryProgress').children[0].textContent,'تقدم التوصيلات غير متاح');
-  assert.match(html,/subscription-contracts-admin\.js\?v=subscriber-terms-2/);
+  assert.match(html,/subscription-contracts-admin\.js\?v=completed-state-1/);
 });
 
 test('subscriber search is explicit, body-only, server-paged and reset on close or summary shortcut',async()=>{
@@ -330,4 +330,15 @@ test('subscriber-facing administration copy consistently uses period terminology
   for(const file of ['app/subscription_renewal_api.py','app/subscription_collection_api.py','scripts/check_catalog_browser.py','scripts/qa_subscription_customer_ui.cjs']){
     assert.doesNotMatch(fs.readFileSync(file,'utf8'),/الدورة|الدورات/,file);
   }
+});
+
+test('completion is explicit and posts completed state with confirmation',async()=>{
+  const h=harness([{ready:true},{items:[row],next_after:null},{status:'completed'},
+    {items:[{...row,status:'completed'}],next_after:null}],true,true);
+  await tick();h.root.open=true;h.root.fire('toggle');await tick();
+  const card=h.get('subscriptionContractList').children[0];
+  const complete=card.children.find(x=>x.textContent==='إكمال الاشتراك');
+  assert.ok(complete);complete.fire('click');await tick();
+  assert.equal(h.writes.length,1);
+  assert.equal(JSON.stringify(h.writes[0].body),JSON.stringify({expected:'active',target:'completed',confirmed:true}));
 });

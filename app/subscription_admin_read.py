@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from .subscription_lifecycle import remaining_balance
 from .subscription_snapshots import PlanDraft, decode_agreement
 
-_STATUSES = frozenset(("pending", "active", "paused", "canceled"))
+_STATUSES = frozenset(("pending", "active", "paused", "canceled", "completed"))
 
 
 def _identifier(value):

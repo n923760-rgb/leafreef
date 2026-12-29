@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-12-25T15:41:52.986Z",
         "reason": "Agent: admin modal dialog forms contain section cards; dialogs are overlays, not nested content cards (visual review clean)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "app/static/admin.html"
+        ],
+        "createdAt": "2026-12-29T09:57:21.125Z",
+        "reason": "Pre-existing approved Leaf Reef green/cream/paper brand palette in shared design-system.css; this change only adds a status filter option."
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "app/static/admin.html"
+        ],
+        "createdAt": "2026-12-29T09:57:21.138Z",
+        "reason": "Pre-existing storefront announcement ticker in design-system.css with prefers-reduced-motion disabled; admin.html change only adds a status filter option."
       }
     ]
   }

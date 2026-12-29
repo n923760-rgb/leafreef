@@ -59,7 +59,7 @@ def make_subscription_admin_router(db, auth, enabled):
             return {"ready": False}
 
     @subscription_router.get("")
-    def contracts(status: Literal["pending", "active", "paused", "canceled"] | None = None,
+    def contracts(status: Literal["pending", "active", "paused", "canceled", "completed"] | None = None,
                   after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                   limit: int = Query(25, ge=1, le=100),
                   attention: Literal["balance", "renewal_due", "renewal_overdue", "deliveries_today"] | None = None):
@@ -84,7 +84,7 @@ def make_subscription_admin_router(db, auth, enabled):
 
     @subscription_router.post("/search")
     def search_contracts(search: str = Depends(search_term),
-                         status: Literal["pending", "active", "paused", "canceled"] | None = None,
+                         status: Literal["pending", "active", "paused", "canceled", "completed"] | None = None,
                          after: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{1,100}$"),
                          limit: int = Query(25, ge=1, le=100),
                          attention: Literal["balance", "renewal_due", "renewal_overdue", "deliveries_today"] | None = None):

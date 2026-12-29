@@ -232,6 +232,7 @@ class SubscriptionAdminReadTests(unittest.TestCase):
 
     def test_empty_and_unknown(self):
         self.assertEqual(list_contracts(self.conn,status="paused"), {"items": [], "next_after": None})
+        self.assertEqual(list_contracts(self.conn,status="completed"), {"items": [], "next_after": None})
         self.assertEqual(list_contract_cycles(self.conn,"missing"), {"items": [], "next_after": None})
         self.assertEqual(list_cycle_deliveries(self.conn,"missing","missing"), [])
 
