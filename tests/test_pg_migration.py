@@ -173,11 +173,15 @@ def test_apply_is_idempotent_across_repeated_runs():
     assert first[3]["migration"] == "005_refund_columns"
     assert first[3]["action"] == pg_migrations.CREATE
     assert first[3]["applied"] is True
-    assert len(conn.executed) == 4, "001 index DDL plus 003/004/005 column DDL"
+    assert first[4]["migration"] == "006_subscription_completion"
+    assert first[4]["action"] == pg_migrations.CREATE
+    assert first[4]["applied"] is True
+    assert len(conn.executed) == 5, "001 index DDL plus 003/004/005/006 DDL"
     assert set(conn.registry) == {"001_coupon_composite_index",
                                   "003_reservation_payment_columns",
                                   "004_delivery_schedule_columns",
-                                  "005_refund_columns"}
+                                  "005_refund_columns",
+                                  "006_subscription_completion"}
     second = pg_migrations.apply(conn, SCHEMA)
     assert second[0]["action"] == pg_migrations.SKIP_EQUIVALENT
     assert second[0]["applied"] is False
@@ -187,9 +191,12 @@ def test_apply_is_idempotent_across_repeated_runs():
     assert second[2]["applied"] is False
     assert second[3]["action"] == pg_migrations.SKIP_RECORDED
     assert second[3]["applied"] is False
-    assert len(conn.executed) == 4, "repeated execution must not run the DDL twice"
+    assert second[4]["action"] == pg_migrations.SKIP_RECORDED
+    assert second[4]["applied"] is False
+    assert len(conn.executed) == 5, "repeated execution must not run the DDL twice"
     assert conn.locks == [
         f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE',
+        f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',

@@ -129,6 +129,16 @@ SQL_MIGRATIONS: tuple[SqlMigration, ...] = (
         template="app/migrations/005_refund_columns.sql",
         verify_columns=REFUND_ORDER_COLUMNS,
     ),
+    # 006 follows the payment package's 005_refund_columns. The template is
+    # guarded: schemas that never installed the subscription tables (002)
+    # are left untouched, and a later fresh 002 already creates the complete
+    # schema, so the anchor table is orders (always present) rather than a
+    # subscription table.
+    SqlMigration(
+        name="006_subscription_completion",
+        table="orders",
+        template="app/migrations/006_subscription_completion.sql",
+    ),
 )
 
 
@@ -466,7 +476,7 @@ def apply_subscription_schema(conn, schema, *, dry_run=True):
         # DDL is static and reviewed; scope both tables and foreign keys.
         for statement in DDL:
             scoped = re.sub(
-                r"(CREATE TABLE |REFERENCES )(subscription_[a-z]+)",
+                r"(CREATE TABLE |REFERENCES )(subscription_[a-z_]+)",
                 lambda match: match[1] + qualified + "." + quote_identifier(match[2]),
                 statement,
             )

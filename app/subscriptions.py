@@ -113,7 +113,8 @@ def box_line_plan_id(line_id):
 def cart_box(conn, plan_id):
     """Return a daily box plan that is explicitly eligible for normal cart checkout."""
     try:
-        offers = read(conn)['offers']
+        document = read(conn)
+        offers = document['offers']
     except (ValueError, ValidationError, TypeError):
         return None
     if not offers['enabled']:
@@ -151,7 +152,9 @@ def resolve_line(line, products):
         raise HTTPException(409, 'أحد منتجات الباقة غير متاح')
     modifier_ids = [line['modifier_id']] if line['modifier_id'] else []
     _, variant, mods = options.resolve(product, line['variant_id'], modifier_ids)
-    return {'name': product['name'], 'variant_name': variant['name'],
+    return {'product_id': line['product_id'], 'variant_id': line['variant_id'],
+            'modifier_id': line['modifier_id'],
+            'name': product['name'], 'variant_name': variant['name'],
             'weight': variant['weight'], 'unit': product['unit'], 'quantity': line['quantity'],
             'modifiers': [m['name'] for m in mods]}
 
@@ -201,7 +204,8 @@ def update(conn, revision, offers, products, city_ids):
 def public(conn, products, cities):
     # Invalid legacy/manual settings never break the normal product catalog.
     try:
-        offers = read(conn)['offers']
+        document = read(conn)
+        offers = document['offers']
     except (ValueError, ValidationError, TypeError):
         return None
     if not offers['enabled']:
@@ -243,6 +247,7 @@ def public(conn, products, cities):
     if not plans:
         return None
     return {
+        'revision': document['revision'],
         'headline': offers['headline'],
         'description': offers['description'],
         'mode': 'inquiry',

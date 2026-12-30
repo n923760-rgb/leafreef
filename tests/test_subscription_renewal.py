@@ -17,8 +17,11 @@ class RenewalTests(unittest.TestCase):
 
     def conn(self, status="active", latest=0, count=1):
         conn = Mock()
+        details = ("c1", "{}", "", "", "", "", "{}", "", None, 0, None, 0,
+                   None, None, None, None)
         conn.execute.return_value.fetchone.side_effect = [
-            (self.draft.serialize(), self.anchor.isoformat(), status), (latest, count)]
+            (self.draft.serialize(), self.anchor.isoformat(), status), (latest, count),
+            details, (0,)]
         return conn
 
     def test_preview(self):

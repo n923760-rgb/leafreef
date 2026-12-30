@@ -30,7 +30,7 @@ test('renewal shows identified subscriber, next cycle, city, exact amount and in
   assert.deepEqual(h.dates().map(d=>[d.min,d.max,d.value]),[['2027-01-01','2027-01-07','2027-01-01'],['2027-01-01','2027-01-07','2027-01-04']]);
   h.setAddress('الرياض شارع 10');await h.submit();assert.equal(h.writes.length,0);
   h.approve();await h.submit();
-  assert.deepEqual(h.writes,[{url:'/api/admin/subscription-renewal/contract',method:'POST',body:{index:1,dates:['2027-01-01','2027-01-04'],city_id:'riyadh',address:'الرياض شارع 10',confirmed:true}}]);
+  assert.deepEqual(h.writes,[{url:'/api/admin/subscription-renewal/contract',method:'POST',body:{index:1,dates:['2027-01-01','2027-01-04'],city_id:'riyadh',address:'الرياض شارع 10',confirmed:true,payment_override:false}}]);
   assert.equal(h.address.value,'');assert.equal(h.get('subscriptionContractRefresh').clicked,true);
 });
 test('invalid dates, duplicate dates and control characters cannot submit',async()=>{

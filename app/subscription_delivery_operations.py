@@ -14,7 +14,9 @@ _NEXT = {
 }
 
 
-def advance_delivery(conn, contract_id, cycle_id, delivery_id, expected, target, *, confirmed):
+def advance_delivery(conn, contract_id, cycle_id, delivery_id, expected, target, *, confirmed,
+                     require_payment=False, payment_override=False,
+                     credit_limit_halalas=0, on_transition=None):
     """Advance exactly one scoped delivery; exact retries do not duplicate events.
 
     Cancellation is deliberately excluded until its financial and delivery
@@ -48,6 +50,16 @@ def advance_delivery(conn, contract_id, cycle_id, delivery_id, expected, target,
             return target
     if row[1] != "active" or row[0] != expected:
         raise ValueError("Delivery state changed; refresh before retry")
+    if require_payment and target == "preparing":
+        # Preparation only after this delivery's cycle is paid (or within
+        # the owner's credit limit / explicit recorded admin override).
+        from .subscription_complete import enforce_payment_gate
+        enforce_payment_gate(conn, contract_id, cycle_id,
+                             credit_limit_halalas=credit_limit_halalas,
+                             override=payment_override,
+                             scope=f"preparing:{delivery_id}")
+    if on_transition is not None:
+        on_transition(conn, delivery_id, target)
     changed = conn.execute(
         """UPDATE subscription_deliveries SET status=%s
            WHERE id=%s AND cycle_id=%s AND status=%s RETURNING id""",

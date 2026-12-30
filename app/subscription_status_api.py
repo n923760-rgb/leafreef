@@ -11,6 +11,7 @@ class StatusRequest(BaseModel):
     expected: Literal["pending", "active", "paused"]
     target: Literal["active", "paused", "canceled", "completed"]
     confirmed: Literal[True]
+    mode: Literal["postpone", "cancel_open"] = "postpone"
 
     @field_validator("confirmed", mode="before")
     @classmethod
@@ -32,7 +33,7 @@ def status_ready(cursor):
     ).fetchone() == (True,)
 
 
-def make_subscription_status_router(db, auth, enabled):
+def make_subscription_status_router(db, auth, enabled, hooks=None):
     router = APIRouter(prefix="/api/admin/subscription-status", dependencies=[Depends(auth)])
 
     def operate(action):
@@ -42,7 +43,7 @@ def make_subscription_status_router(db, auth, enabled):
             with db() as conn, subscription_read_cursor(conn) as cursor:
                 if not status_ready(cursor):
                     raise HTTPException(503, "إدارة حالة الاشتراك غير متاحة")
-                return action(cursor)
+                return action(conn, cursor)
         except (ValueError, TypeError, KeyError):
             raise HTTPException(409, "حدّث العقد وعالج الشحنات المفتوحة قبل تغيير الحالة") from None
         except RuntimeError:
@@ -51,14 +52,23 @@ def make_subscription_status_router(db, auth, enabled):
     @router.get("/availability")
     def availability():
         try:
-            return operate(lambda cursor: {"ready": True})
+            return operate(lambda conn, cursor: {"ready": True})
         except HTTPException:
             return {"ready": False}
 
     @router.post("/{contract_id}")
     def change(request: StatusRequest,
                contract_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")]):
-        return operate(lambda cursor: {"status": manage_contract_status(
-            cursor, contract_id, request.expected, request.target, confirmed=request.confirmed)})
+        def action(conn, cursor):
+            if hooks is not None:
+                result = hooks.status_action(conn, cursor, contract_id,
+                                             request.expected, request.target,
+                                             request.mode)
+                if result is not None:
+                    return result
+            return {"status": manage_contract_status(
+                cursor, contract_id, request.expected, request.target,
+                confirmed=request.confirmed)}
+        return operate(action)
 
     return router

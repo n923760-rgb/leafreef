@@ -97,7 +97,7 @@
     selected = new Set();
     if (!choices.length) { wrap.append(text('p', 'هذا البوكس لا يتطلب اختيارات إضافية.', 'mutedLine')); return; }
     choices.forEach((item, index) => {
-      const id = String(item.product_id || item.id || index);
+      const id = item.product_id ? [item.product_id, item.variant_id || 'default', item.modifier_id || ''].join('|') : String(item.id || index);
       const label = document.createElement('label'); label.className = 'choiceCard';
       const input = document.createElement('input'); input.type = 'checkbox'; input.value = id;
       const mark = document.createElement('span'); mark.className = 'choiceMark'; mark.setAttribute('aria-hidden', 'true');
@@ -195,7 +195,7 @@
       : 'التوصيل يُحسب حسب المدينة بعد اختيار البوكس.';
     const cartBtn = $('addBoxToCart');
     if (cartBtn) { cartBtn.hidden = !cartEligible(current); cartBtn.dataset.plan = current.id; cartBtn.textContent = 'أضف إلى السلة'; }
-    renderContents(current); renderCities(current); renderChoices(current); refreshChoices(current); refresh(current);
+    renderContents(current); renderCities(current); renderChoices(current); refreshChoices(current); refresh(current); renderPurchase(current);
   }
 
   const crateAssets = [
@@ -251,13 +251,193 @@
     if (deliveryInfo) deliveryInfo.textContent = allIncluded ? 'شامل التوصيل ضمن المدن المتاحة' : (anyIncluded ? 'التوصيل حسب البوكس والمدينة' : 'يُحسب حسب المدينة');
   }
 
+
+  // --- In-store subscription purchase (weekly/monthly, first cycle only) ---
+  let purchaseQuote = null, purchaseRequestId = '';
+  const purchaseEnabled = () => Boolean(catalog?.subscription_purchase?.enabled);
+  const purchasable = plan => purchaseEnabled() && plan && ['weekly', 'monthly'].includes(plan.cadence);
+  const isoDate = d => d.toISOString().slice(0, 10);
+  function defaultDates(plan, anchorValue) {
+    const anchor = anchorValue ? new Date(anchorValue + 'T12:00:00') : new Date(Date.now() + 86400000);
+    const cycleDays = plan.cadence === 'weekly' ? 7 : 28;
+    const dates = [];
+    for (let i = 0; i < plan.deliveries; i++) {
+      const d = new Date(anchor);
+      d.setDate(d.getDate() + Math.floor(i * cycleDays / plan.deliveries));
+      dates.push(isoDate(d));
+    }
+    return {anchor: isoDate(anchor), dates};
+  }
+  function renderPurchase(plan) {
+    const box = $('purchaseBox');
+    if (!box) return;
+    box.hidden = !purchasable(plan);
+    purchaseQuote = null;
+    if ($('purchaseSummary')) $('purchaseSummary').hidden = true;
+    if ($('purchaseResult')) $('purchaseResult').hidden = true;
+    if (!purchasable(plan)) return;
+    const method = $('purchaseMethod');
+    if (method && !method.options?.length) {
+      const labels = {bank: 'تحويل بنكي — تأكيد يدوي', whatsapp: 'تأكيد عبر واتساب', moyasar: 'دفع إلكتروني'};
+      (catalog.subscription_purchase.methods || []).forEach(name => {
+        const opt = new Option(labels[name] || name, name); method.add(opt);
+      });
+    }
+    const account = $('purchaseAccount');
+    if (account && !account.options?.length) {
+      (catalog.transfer_accounts || []).forEach(item => {
+        const opt = new Option(`${item.name} · ${item.reference}`, item.id); account.add(opt);
+      });
+    }
+    if ($('purchaseAccountRow')) $('purchaseAccountRow').hidden = method?.value !== 'bank';
+    const anchorInput = $('purchaseAnchor');
+    if (anchorInput && !anchorInput.value) anchorInput.value = defaultDates(plan).anchor;
+    renderPurchaseDates(plan);
+    loadPurchaseWindows();
+  }
+  function renderPurchaseDates(plan) {
+    const wrap = $('purchaseDates');
+    if (!wrap || !purchasable(plan)) return;
+    const {dates} = defaultDates(plan, $('purchaseAnchor')?.value);
+    wrap.replaceChildren();
+    dates.forEach((value, index) => {
+      const row = document.createElement('div');
+      const label = text('label', `توصيلة ${arDigits(index + 1)}`);
+      const input = document.createElement('input');
+      input.type = 'date'; input.value = value; input.className = 'purchaseDate';
+      input.setAttribute('aria-label', `تاريخ التوصيلة ${index + 1}`);
+      row.append(label, input);
+      wrap.append(row);
+    });
+  }
+  async function loadPurchaseWindows() {
+    const select = $('purchaseWindow');
+    const cityId = $('citySelect')?.value;
+    if (!select || !cityId || typeof fetch !== 'function') return;
+    try {
+      const response = await fetch('/api/delivery-options?zone_id=' + encodeURIComponent(cityId),
+        {headers: {Accept: 'application/json'}, credentials: 'same-origin'});
+      if (!response.ok) return;
+      const data = await response.json();
+      const windows = data.days?.find(day => day.windows?.length)?.windows || [];
+      select.replaceChildren();
+      windows.forEach(win => {
+        const opt = new Option(`${win.start} – ${win.end}`, `${win.start}|${win.end}`);
+        select.add(opt);
+      });
+    } catch {}
+  }
+  function purchasePayload() {
+    const plan = current;
+    const [windowStart, windowEnd] = String($('purchaseWindow')?.value || '').split('|');
+    const dates = Array.from(document.querySelectorAll('.purchaseDate')).map(input => input.value);
+    const selectedKeys = Array.from(selected).map(key => key.split('|'));
+    if (!purchaseRequestId) {
+      purchaseRequestId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        b => b.toString(16).padStart(2, '0')).join('');
+    }
+    return {
+      request_id: purchaseRequestId,
+      customer_name: $('purchaseName')?.value?.trim() || '',
+      customer_phone: $('purchasePhone')?.value?.trim() || '',
+      plan_id: plan.id,
+      revision: catalog.subscription_offers.revision || '',
+      city_id: $('citySelect')?.value || '',
+      anchor: $('purchaseAnchor')?.value || '',
+      selected: selectedKeys,
+      address: $('purchaseAddress')?.value?.trim() || '',
+      window_start: windowStart || '', window_end: windowEnd || '',
+      delivery_dates: dates,
+      method: $('purchaseMethod')?.value || '',
+      transfer_account_id: $('purchaseMethod')?.value === 'bank'
+        ? ($('purchaseAccount')?.value || null) : null,
+    };
+  }
+  async function purchasePost(path, payload) {
+    const response = await fetch(path, {
+      method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'تعذّر إتمام العملية؛ راجع البيانات وحاول مجددًا');
+    return data;
+  }
+  function initPurchase() {
+    $('purchaseAnchor')?.addEventListener('change', () => renderPurchaseDates(current));
+    $('purchaseMethod')?.addEventListener('change', () => {
+      if ($('purchaseAccountRow')) $('purchaseAccountRow').hidden = $('purchaseMethod').value !== 'bank';
+      purchaseQuote = null;
+    });
+    $('citySelect')?.addEventListener('change', loadPurchaseWindows);
+    $('purchaseAccepted')?.addEventListener('change', () => {
+      if ($('purchaseAccept')) $('purchaseAccept').disabled = !$('purchaseAccepted').checked;
+    });
+    $('purchaseQuote')?.addEventListener('click', async () => {
+      const status = $('purchaseStatus');
+      try {
+        if (status) status.textContent = 'جارٍ احتساب السعر من المتجر…';
+        purchaseQuote = await purchasePost('/api/subscription/purchase/quote', purchasePayload());
+        $('purchaseSummary').hidden = false;
+        $('purchaseTotal').textContent =
+          `إجمالي الدورة الأولى: ${money(purchaseQuote.total_halalas)} (${arDigits(purchaseQuote.deliveries)} توصيلات، ${cadenceAdverb(purchaseQuote.cadence)}). لا يوجد خصم متكرر تلقائي.`;
+        $('purchaseTerms').textContent = purchaseQuote.terms_text +
+          (purchaseQuote.skip_policy === 'credit'
+            ? '\nتخطي توصيلة: تُضاف قيمتها إلى رصيدك.'
+            : '\nتخطي توصيلة: تُستبدل بتوصيلة في موعد لاحق متاح.');
+        if (status) status.textContent = 'راجع السعر والشروط ثم أكّد الاشتراك.';
+      } catch (error) {
+        purchaseQuote = null;
+        if (status) status.textContent = error.message;
+      }
+    });
+    $('purchaseAccept')?.addEventListener('click', async () => {
+      const status = $('purchaseStatus');
+      if (!purchaseQuote) { if (status) status.textContent = 'احسب السعر أولاً.'; return; }
+      try {
+        const result = await purchasePost('/api/subscription/purchase/accept', {
+          ...purchasePayload(), accepted: true,
+          quote_token: purchaseQuote.quote_token,
+          quote_expires: purchaseQuote.quote_expires,
+        });
+        const box = $('purchaseResult');
+        box.replaceChildren();
+        box.hidden = false;
+        box.append(text('p', `تم إنشاء اشتراكك بانتظار سداد الدورة الأولى (${money(result.total_halalas)}). يُفعّل بعد تأكيد السداد.`));
+        if (result.payment_instructions) box.append(text('p', result.payment_instructions));
+        if (result.transfer_account) {
+          box.append(text('p', `${result.transfer_account.name} · ${result.transfer_account.owner} · ${result.transfer_account.reference}`));
+        }
+        if (result.whatsapp_url) {
+          const link = text('a', 'تأكيد الدفع عبر واتساب', 'btnPrimary');
+          link.href = result.whatsapp_url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          box.append(link);
+        }
+        if (result.invoice_url) {
+          const link = text('a', 'ادفع الدورة الأولى الآن', 'btnPrimary');
+          link.href = result.invoice_url;
+          box.append(link);
+        }
+        if (result.customer_url) {
+          const link = text('a', 'رابط إدارة اشتراكي (احفظه)', 'btnPrimary');
+          link.href = result.customer_url;
+          box.append(link);
+        }
+        if (status) status.textContent = 'احتفظ برابط إدارة الاشتراك؛ به تتابع التوصيلات وتتخطى أو توقف أو تلغي.';
+        purchaseRequestId = '';
+      } catch (error) {
+        if (status) status.textContent = error.message;
+      }
+    });
+  }
+
   function init(data) {
     catalog = data;
     contact = safeContact(data.contact_url);
     productImages = new Map((Array.isArray(data.products) ? data.products : []).filter(product => product && product.name && typeof product.image === 'string' && /^\/static\/assets\/[a-zA-Z0-9_.-]+\.(?:webp|jpg|jpeg|png)$/.test(product.image)).map(product => [product.name, product.image]));
     const offers = data.subscription_offers;
     const cities = data.cities ?? (data.zones ?? []).filter(zone => !zone.district);
-    if (!data.shop_active || offers?.mode !== 'inquiry' || !Array.isArray(offers.plans) || !offers.plans.length || !Array.isArray(cities) || !cities.length || !contact) {
+    if (!data.shop_active || offers?.mode !== 'inquiry' || !Array.isArray(offers.plans) || !offers.plans.length || !Array.isArray(cities) || !cities.length || (!contact && !data.subscription_purchase?.enabled)) {
       if (contact) { const c = $('subsContact'); c.href = contact; c.hidden = false; const f = $('footerContact'); f.href = contact; f.hidden = false; }
       showEmpty(data.shop_active ? '' : 'المتجر غير مفعّل حالياً.');
       return;
@@ -283,6 +463,7 @@
         }
       }
     }
+    initPurchase();
     renderPlans(offers.plans);
     const pathMatch = location.pathname.match(/^\/boxes\/([A-Za-z0-9_-]{1,40})\/?$/);
     const requestedId = pathMatch ? pathMatch[1] : '';

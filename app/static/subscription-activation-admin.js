@@ -48,12 +48,12 @@
         !Number.isInteger(p.delivery_count)||p.delivery_count<1||p.delivery_count>Math.min(span,28)||
         !Number.isSafeInteger(p.due_halalas)||p.due_halalas<=0)throw Error();
       preview=p;
-      el('activationSummary').textContent='الفترة '+(mode==='renewal'?p.index+1:1)+': '+p.start_date+' إلى '+dateAt(p.end_date,-1)+' · المدينة: '+p.city_id+' · عدد التوصيلات: '+p.delivery_count+' · المستحق: '+money(p.due_halalas)+' ر.س';
+      el('activationSummary').textContent='الفترة '+(mode==='renewal'?p.index+1:1)+': '+p.start_date+' إلى '+dateAt(p.end_date,-1)+' · المدينة: '+p.city_id+' · عدد التوصيلات: '+p.delivery_count+' · المستحق: '+money(p.due_halalas)+' ر.س'+(Number.isSafeInteger(p.balance_halalas)?' · المتبقي من الدورة الأولى: '+money(p.balance_halalas)+' ر.س':'');
       for(let i=0;i<p.delivery_count;i++){
         const label=document.createElement('label');label.textContent='التوصيل '+(i+1);
         const input=document.createElement('input');input.type='date';input.required=true;
         input.min=p.start_date;input.max=dateAt(p.end_date,-1);
-        input.value=dateAt(p.start_date,Math.floor(i*span/p.delivery_count));
+        input.value=(Array.isArray(p.delivery_dates)&&validDate(p.delivery_dates[i]))?p.delivery_dates[i]:dateAt(p.start_date,Math.floor(i*span/p.delivery_count));
         label.append(input);el('activationDates').append(label);
       }
       status('راجع المواعيد المقترحة وعدّلها حسب اتفاق العميل.');
@@ -82,7 +82,7 @@
         seen.add(input.value);
       }
       const dates=inputs.map(n=>n.value).sort();
-      pending={id:preview.contract_id,base:endpoints[mode],body:{...(mode==='renewal'?{index:preview.index}:{}),dates,city_id:preview.city_id,address,confirmed:true}};
+      pending={id:preview.contract_id,base:endpoints[mode],body:{...(mode==='renewal'?{index:preview.index}:{}),dates,city_id:preview.city_id,address,confirmed:true,payment_override:el('activationPaymentOverride')?.checked===true}};
     }
     busy=true;controls();status('جارٍ '+verb()+'…');
     try{
