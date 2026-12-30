@@ -79,3 +79,13 @@ test('customer numbers use Arabic digits and decimal separator consistently',()=
   assert.match(css,/body\.searchPage \.categoryStatus \{/);
   assert.match(css,/body\.subsPage \.siteFooter \.footerLinks,/);
 });
+test('product quantity is labelled and static pages show a skeleton loader',()=>{
+  const js=read('product.js');
+  assert.match(js,/productQtyLabel', 'الكمية'/);
+  assert.match(js,/qty\.textContent = arabicDigits\(quantity\)/);
+  const html=read('page.html');
+  assert.match(html,/pageSkeleton/);
+  const css=read('design-system.css');
+  assert.match(css,/@keyframes lrSkeleton/);
+  assert.match(css,/prefers-reduced-motion: reduce/);
+});
