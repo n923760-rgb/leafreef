@@ -729,6 +729,9 @@ def status_page():
 
 @app.get('/static/{file_path:path}')
 def static(file_path: str):
+    # Design prototypes are engineering references, never public storefront files.
+    if file_path == 'prototypes' or file_path.startswith('prototypes/'):
+        raise HTTPException(404)
     # Explicitly confine public files to static directory (path traversal protection).
     resolved = (ROOT/'static'/file_path).resolve()
     if not resolved.is_relative_to((ROOT/'static').resolve()) or not resolved.is_file():

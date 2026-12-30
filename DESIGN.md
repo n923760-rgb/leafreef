@@ -2,7 +2,39 @@
 
 Leaf reef is a mobile-first Arabic storefront for prepared vegetables and fruit. The interface uses RTL document flow. Keep product discovery in the first screen at narrow widths. Place evergreen preparation information below the catalog and use the existing settings controls for campaigns, subscriptions, and prices.
 
-## Current direction: Integrated Editorial Photography (approved 2026-12-27)
+## Current direction: Calm Commerce, mobile-first (2026-12-30, supersedes Integrated Editorial Photography)
+
+Owner asked for radical simplification: an easier, smoother shopping flow over
+editorial composition. What changed and why:
+
+- **Product in the first screen, measured.** The hero is now a compact greeting
+  strip (title, one line, shop/boxes actions, small photo). No trust strip,
+  category cards or idea chips before the catalog: search, category chips and
+  the delivery-fee/minimum strip sit directly under the hero, then products.
+  Verified at 390×844: first add-to-cart button ends at ~752px, above the
+  bottom navigation; at 1280×800 it ends at ~778px.
+- **One navigation everywhere.** Bottom tabs on mobile for every customer page:
+  الرئيسية / الأقسام / البوكسات / السلة (boxes replace offers, matching the
+  owner's boxes/subscriptions focus). One search box, one cart entry; the
+  floating WhatsApp pill is desktop-only so it never covers products.
+- **Delivery facts early.** Fees per city and the order minimum render under
+  the category chips, not only inside the cart (review M13).
+- **Boxes get a calm card** after the product grid and a bottom-nav tab,
+  without prices or pressure copy; the boxes page leads with the builder and
+  moves the info tiles below it.
+- **Checkout errors next to the field** in gentle Arabic with
+  `aria-invalid`, instead of a browser bubble alone. Two steps stay:
+  basket (city, coupon, totals) then contact + payment method.
+- **Slim storefront CSS.** Customer pages load `app/static/storefront.css`
+  (~49KB, 5 `!important`) instead of the 501KB layered `design-system.css`,
+  which now serves admin only. Asset version bumped to `?v=redesign-1`
+  (review H10). Design prototypes moved out of public static to
+  `ENGINEERING/PROTOTYPES/` and `/static/prototypes/*` returns 404 (M14).
+- Identity kept: green `#294936`, warm cream, Tajawal, RTL, ≥44px primary
+  targets, visible focus, `prefers-reduced-motion`, olive palette and large
+  reading size still honored via CSS variables.
+
+## Previous direction: Integrated Editorial Photography (approved 2026-12-27)
 
 The active visual direction for the storefront is **Integrated Editorial
 Photography** with the main brand green `#294936` kept as the dominant color.

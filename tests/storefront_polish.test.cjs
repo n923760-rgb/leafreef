@@ -1,10 +1,9 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..','app','static',name),'utf8');
 test('search input reserves start padding for the clear button and single results stretch',()=>{
-  const css=read('design-system.css');
-  assert.match(css,/body\.searchPage \.searchInputRow input \{ padding: 0 52px 0 12px; \}/);
-  assert.match(css,/body\.categoryPage \.categoryGrid\.is-single,\s*body\.searchPage \.categoryGrid\.is-single \{ grid-template-columns: minmax\(0, 560px\) !important; justify-content: start; \}/);
-  assert.doesNotMatch(css,/body\.searchPage \.categoryGrid\.is-single \{ grid-template-columns: repeat\(2/);
+  const css=read('storefront.css');
+  assert.match(css,/body\.searchPage \.searchInputRow input\{padding-inline-end:52px\}/);
+  assert.match(css,/\.categoryGrid\.is-single\{grid-template-columns:minmax\(0,560px\);justify-content:start\}/);
 });
 test('product page shows only owner-authored preparation choices',()=>{
   const js=read('product.js');
@@ -48,17 +47,20 @@ test('home subscription prompt reflects included delivery',()=>{
   assert.match(js,/plan\.delivery_included\?'اختر المدينة للتأكد من التغطية\.':'اختر المدينة لمعرفة تكلفة البوكس مع التوصيل\.'/);
 });
 test('product page hides empty preparation section and centers photo fallback',()=>{
-  const css=read('design-system.css');
-  assert.match(css,/body\.productPage \.productChoices\[hidden\] \{ display: none !important; \}/);
-  assert.match(css,/body\.productPage \.productGallery:has\(\.productEmoji\)/);
-  assert.match(css,/body\.productPage \.productGallery \.productPhoto\.productEmoji/);
+  const css=read('storefront.css');
+  assert.match(css,/\.productChoices\[hidden\]\{display:none\}/);
+  assert.match(css,/\.productGallery:has\(\.productEmoji\)/);
+  assert.match(css,/\.productGallery \.productPhoto\.productEmoji/);
   const js=read('product.js');
   assert.match(js,/fallback\.setAttribute\('aria-hidden', 'true'\)/);
 });
-test('mobile inner pages expose header navigation and hide city chip',()=>{
-  const css=read('design-system.css');
-  assert.match(css,/body:not\(\.storePage\) \.cHeader \.cNav \{/);
-  assert.match(css,/body:not\(\.storePage\) \.cHeader \.headerArea \{ display: none; \}/);
+test('mobile inner pages use the bottom navigation instead of header links',()=>{
+  const css=read('storefront.css');
+  assert.match(css,/\.cNav,\.headerArea,\.headerContact,\.kitchenHeaderSearch\{display:none\}/);
+  assert.match(css,/\.modernBottomNav\{position:fixed/);
+  for(const page of ['boxes.html','category.html','product.html','search.html','offers.html','page.html','status.html']){
+    assert.match(read(page),/modernBottomNav/);
+  }
 });
 test('boxes sticky bar waits for scroll and offers fallback uses box icon',()=>{
   const js=read('boxes.js');
@@ -75,9 +77,9 @@ test('customer numbers use Arabic digits and decimal separator consistently',()=
   assert.match(read('boxes.js'),/\.replace\('\.', '٫'\)/);
   assert.match(read('landing.js'),/const arDigits = value =>/);
   assert.match(read('landing.js'),/عدد التوصيلات: '\+arDigits\(plan\.deliveries\)/);
-  const css=read('design-system.css');
-  assert.match(css,/body\.searchPage \.categoryStatus \{/);
-  assert.match(css,/body\.subsPage \.siteFooter \.footerLinks,/);
+  const css=read('storefront.css');
+  assert.match(css,/\.categoryStatus\{/);
+  assert.match(css,/\.footerLinks\{/);
 });
 test('product quantity is labelled and static pages show a skeleton loader',()=>{
   const js=read('product.js');
@@ -85,27 +87,27 @@ test('product quantity is labelled and static pages show a skeleton loader',()=>
   assert.match(js,/qty\.textContent = arabicDigits\(quantity\)/);
   const html=read('page.html');
   assert.match(html,/pageSkeleton/);
-  const css=read('design-system.css');
+  const css=read('storefront.css');
   assert.match(css,/@keyframes lrSkeleton/);
-  assert.match(css,/prefers-reduced-motion: reduce/);
+  assert.match(css,/prefers-reduced-motion:reduce/);
 });
 test('bottom navigation has clear active state and accessible cart label',()=>{
   const html=read('index.html');
   assert.match(html,/modernBottomNav/);
-  assert.match(html,/M20\.5 13\.5 13 21/);
+  assert.match(html,/href="\/boxes"/);
   const js=read('modern4.js');
   assert.match(js,/syncCartLabel/);
   assert.match(js,/السلة فارغة/);
-  const css=read('design-system.css');
-  assert.match(css,/Bottom bar polish 2026-12-30/);
+  const css=read('storefront.css');
+  assert.match(css,/\.modernBottomNav a\.is-active\{color:var\(--green\)\}/);
 });
-test('bottom navigation omits duplicate contact tab and hero uses editorial redesign',()=>{
+test('bottom navigation omits duplicate contact tab and hero stays compact',()=>{
   const html=read('index.html');
   const nav=html.slice(html.indexOf('<nav class="modernBottomNav"'), html.indexOf('</nav>', html.indexOf('<nav class="modernBottomNav"')));
   assert.doesNotMatch(nav,/href="\/contact"/);
   assert.doesNotMatch(nav,/تواصل/);
-  const css=read('design-system.css');
-  assert.match(css,/Hero banner redesign \+ 4-tab bottom nav 2026-12-30/);
-  assert.match(css,/grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) !important/);
-  assert.match(css,/landingHero\.cHero \{[\s\S]*linear-gradient\(135deg, #123B2A/);
+  const css=read('storefront.css');
+  assert.match(css,/mobile-first redesign/);
+  assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.landingHero\{[^}]*linear-gradient\(135deg,var\(--green\),var\(--green-deep\)\)/);
 });
