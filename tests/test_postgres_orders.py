@@ -45,6 +45,9 @@ def pg_client(sqlite_client,tmp_path,monkeypatch):
             assert client.post('/api/checkout',json=order('none')).status_code==409
             # Fixture-only replacement; the shipped database validation stays locked.
             monkeypatch.setattr(m,'db',partial(d.postgres_database,url,schema))
+            # Synthetic intake now runs under the explicit postgres-live
+            # backend; preview/manual must keep refusing electronic payment.
+            monkeypatch.setattr(m,'DB_BACKEND','postgres-live')
             monkeypatch.setattr(m,'ALLOW_CHECKOUT',True)
             monkeypatch.setattr(m,'PAYMENT_KEY','sk_test_NOT_REAL_DO_NOT_USE')
             async def no_external_provider(*args,**kwargs):
