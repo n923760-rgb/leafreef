@@ -145,7 +145,11 @@ def _sqlstate(error):
 
 
 @contextmanager
-def postgres_database(url, schema):
+def postgres_database(url, schema, *, read_only=False):
+    # read_only ends the transaction with ROLLBACK instead of COMMIT. The
+    # caller must not write; this is for pure candidate/read sweeps (for
+    # example reservation-expiry selection) so they neither publish a
+    # commit boundary nor take the ambiguous-commit path.
     import psycopg
     connection=connect_postgres(url)
     try:
@@ -169,6 +173,12 @@ def postgres_database(url, schema):
             if isinstance(error, psycopg.Error):
                 raise RuntimeError('PostgreSQL preview operation failed; transaction rolled back') from None
             raise
+        if read_only:
+            try:
+                connection.rollback()
+            except Exception:
+                pass
+            return
         # The body completed; COMMIT is the only remaining step. Any failure at
         # this point leaves the outcome unproven: the server may have committed
         # before the acknowledgement was lost. A SQLSTATE alone does not prove a

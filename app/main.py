@@ -128,9 +128,11 @@ def delivery_now():
 
 
 @contextmanager
-def db():
+def db(*, read_only=False):
+    # read_only is a PostgreSQL rollback-instead-of-commit hint for pure
+    # read sweeps; SQLite simply commits the (write-free) transaction.
     database.validate_preview(DB_BACKEND,DATABASE_URL,PG_SCHEMA,ALLOW_CHECKOUT,ALLOW_LIVE_PAYMENTS,PAYMENT_KEY)
-    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
+    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA,read_only=read_only) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
     with connection as conn:
         yield conn
 
@@ -1693,7 +1695,10 @@ async def expire_due_orders(now=None, limit=20, order_id=None, phone_normalized=
     if phone_normalized:
         query+=' AND phone_normalized=?';params.append(phone_normalized)
     query+=' ORDER BY reservation_expires_at LIMIT ?';params.append(limit)
-    with db() as conn:
+    # Selection only: end with ROLLBACK on PostgreSQL so a sweep with no
+    # due orders publishes no commit boundary ahead of the caller's own
+    # transaction (checkout creation must stay the first COMMIT).
+    with db(read_only=True) as conn:
         candidates=[dict(r) for r in conn.execute(query,params)]
     result={'checked':len(candidates),'expired':0,'paid':0,'deferred':0}
     for row in candidates:
