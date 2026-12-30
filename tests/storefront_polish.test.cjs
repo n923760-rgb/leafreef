@@ -16,6 +16,10 @@ test('subscription share accessible name contains the visible label',()=>{
   assert.match(js,/share\.textContent='نسخ رابط البوكس'/);
   assert.match(js,/share\.setAttribute\('aria-label','نسخ رابط البوكس — '\+plan\.name\)/);
 });
+test('product share accessible name contains the visible label',()=>{
+  const js=read('shop.js');
+  assert.match(js,/aria-label="نسخ رابط المنتج — \$\{esc\(p\.name\)\}"/);
+});
 test('boxes page no longer claims delivery is always calculated by city',()=>{
   const html=read('boxes.html');
   assert.match(html,/id="planNote"/);
