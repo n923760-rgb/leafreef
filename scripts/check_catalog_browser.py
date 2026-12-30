@@ -280,7 +280,7 @@ def check_catalog_refinements(browser, base, catalog):
             expect(cards).to_have_count(2)
             expect(page.locator('#resultCount')).to_have_text('النتائج: 2')
             page.locator('#search').fill('بصل أصفر')
-            assert 'q=' in page.url
+            expect(page).to_have_url(re.compile(r'[?&]q='))
             expect(cards).to_have_count(0)
             expect(page.locator('#productsGrid')).to_contain_text('ألغِ تصفية التوفر')
             page.locator('#resetCatalogRefinements').click()
