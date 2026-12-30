@@ -377,7 +377,7 @@ def main(webkit=False):
                         expect(store.locator('#heroShopButton')).to_have_count(0)
                         expect(store.locator('.storeQuickLinks a:visible')).to_have_count(2)
                         expect(store.locator('.landingHero .landingPhoto')).to_have_count(1)
-                        expect(store.locator('.landingHero .cSmallPlate img')).to_have_count(1)
+                        expect(store.locator('.landingHero .landingMedia img')).to_have_count(1)
                         delivery=store.locator('#catalogDelivery')
                         expect(delivery).to_be_visible()
                         expect(delivery.locator('dt')).to_have_count(2)
@@ -430,7 +430,7 @@ def main(webkit=False):
                     back.click()
                     expect(store.locator('#search')).to_be_in_viewport()
                     expect(catalog_start).to_be_focused()
-                    assert 0 <= catalog_start.bounding_box()['y'] <= 24
+                    assert 0 <= catalog_start.bounding_box()['y'] <= 90, catalog_start.bounding_box()  # sticky-header scroll margin
                     assert store.locator('#catalogStart').evaluate("node => getComputedStyle(node).outlineStyle") == 'none'
                     store.set_viewport_size({'width':390,'height':850})
                     store.goto(base)

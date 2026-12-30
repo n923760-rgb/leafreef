@@ -16,6 +16,8 @@ import argparse
 import os
 import re
 import shlex
+import select
+import signal
 import subprocess
 import sys
 import time
@@ -49,22 +51,43 @@ def parse_case(raw: str):
 
 def run_case(label, command, root, timeout):
     started = time.monotonic()
+    print(f"RUN {label} (timeout {timeout}s)", flush=True)
+    process = subprocess.Popen(
+        ["bash", "-lc", command],
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+        start_new_session=True,
+    )
+    lines = []
     try:
-        completed = subprocess.run(
-            ["bash", "-lc", command],
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env=os.environ.copy(),
-        )
-        output = (completed.stdout or "") + (completed.stderr or "")
-        code = completed.returncode
-    except subprocess.TimeoutExpired as expired:
-        output = f"timed out after {timeout}s\n{expired.stdout or ''}{expired.stderr or ''}"
+        while True:
+            remaining = timeout - (time.monotonic() - started)
+            if remaining <= 0:
+                os.killpg(process.pid, signal.SIGKILL)
+                lines.append(f"timed out after {timeout}s\n")
+                break
+            ready, _, _ = select.select([process.stdout], [], [], min(remaining, 5))
+            if not ready:
+                if process.poll() is not None:
+                    break
+                continue
+            line = process.stdout.readline()
+            if not line:
+                break
+            lines.append(line)
+            print("  | " + sanitize(line.rstrip("\n"), root), flush=True)
+        code = process.wait(timeout=10)
+        if lines and lines[-1].startswith("timed out after"):
+            code = 124
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
         code = 124
+        lines.append(f"timed out after {timeout}s\n")
     duration = time.monotonic() - started
-    return label, code, sanitize(output, root), duration
+    return label, code, sanitize("".join(lines), root), duration
 
 
 def write_junit(path: Path, suite: str, results):
@@ -106,7 +129,7 @@ def main(argv=None):
     parser.add_argument("--case", action="append", required=True,
                         help="'label::command' (repeatable)")
     parser.add_argument("--root", default=".")
-    parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--fail-fast", action="store_true")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()

@@ -225,10 +225,14 @@ def test_public_status_reads_throttle_provider_calls(client, monkeypatch):
 # --- C6: no cash-on-delivery promise ---------------------------------------
 
 def test_no_cod_promise_in_customer_copy():
-    for name in ('pages.js', 'product.js',
-                 'prototypes/reimagined/concept-b-market.html',
-                 'prototypes/reimagined/flows.html'):
+    for name in ('pages.js', 'product.js'):
         text = (STATIC / name).read_text(encoding='utf-8')
         assert 'عند الاستلام' not in text, name
+    # Design prototypes moved out of public static (M14); they must not
+    # reappear there, and their archived copies carry no COD promise either.
+    assert not (STATIC / 'prototypes').exists()
+    archived = STATIC.parents[1] / 'ENGINEERING' / 'PROTOTYPES' / 'reimagined'
+    for name in ('concept-b-market.html', 'flows.html'):
+        assert 'عند الاستلام' not in (archived / name).read_text(encoding='utf-8'), name
     assert 'طرق الدفع المتاحة تظهر عند إتمام الطلب' in \
         (STATIC / 'pages.js').read_text(encoding='utf-8')
