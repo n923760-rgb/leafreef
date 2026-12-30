@@ -182,6 +182,33 @@
         ],
         "createdAt": "2026-12-30T03:30:00.000Z",
         "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "app/static/page.html"
+        ],
+        "createdAt": "2026-12-30T04:25:00.000Z",
+        "reason": "Pre-existing shared site footer/hero styles in design-system.css; this change only adds a loading skeleton to the page shell."
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "app/static/page.html"
+        ],
+        "createdAt": "2026-12-30T04:45:00.000Z",
+        "reason": "Pre-existing Leaf Reef brand palette / announcement ticker in shared design-system.css; this change only adds a loading skeleton to the page shell."
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "app/static/page.html"
+        ],
+        "createdAt": "2026-12-30T04:45:00.000Z",
+        "reason": "Pre-existing Leaf Reef brand palette / announcement ticker in shared design-system.css; this change only adds a loading skeleton to the page shell."
       }
     ]
   }

@@ -7856,3 +7856,27 @@ body.productPage .relatedCard .weightLabel {
     line-height: 1.75;
   }
 }
+
+
+/* ===== Batch 3: quantity clarity and page loading skeleton ===== */
+body.productPage .productQtyWrap { display: grid; gap: 5px; justify-items: start; }
+body.productPage .productQtyLabel { font-size: 12px; font-weight: 600; color: #526359; padding-inline-start: 4px; }
+body.productPage .productBuyRow { align-items: end; }
+body.pagesPage .pageSkeleton { display: grid; gap: 10px; max-width: 620px; }
+body.pagesPage .pageSkeleton span {
+  display: block; height: 16px; border-radius: 8px;
+  background: linear-gradient(90deg, #EDF2EC 0%, #F7F3E8 50%, #EDF2EC 100%);
+  background-size: 200% 100%; animation: lrSkeleton 1.4s ease-in-out infinite;
+}
+body.pagesPage .pageSkeleton span:nth-child(1) { width: 42%; height: 28px; }
+body.pagesPage .pageSkeleton span:nth-child(2) { width: 92%; }
+body.pagesPage .pageSkeleton span:nth-child(3) { width: 78%; }
+body.pagesPage .pageSkeleton span:nth-child(4) { width: 60%; }
+@keyframes lrSkeleton { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+body.pagesPage .pageSkeletonText {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.pagesPage .pageSkeleton span { animation: none; }
+}

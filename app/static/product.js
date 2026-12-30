@@ -8,6 +8,7 @@
     return node;
   };
   const safeImage = value => typeof value === 'string' && /^(?:\/static\/assets\/[A-Za-z0-9_.-]+\.(?:webp|jpg|jpeg|png)|\/media\/[a-f0-9]{32}\.webp)$/.test(value) ? value : '';
+  const arabicDigits = value => String(value).replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
   const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
   const STORAGE_KEY = 'leafreef_cart_v3';
   let catalog = null;
@@ -128,7 +129,7 @@
     const weight = $('productWeight');
     if (weight && selectedPackage) weight.textContent = weightLabel(selectedPackage.weight, product.unit) + ' · عبوة جاهزة للاستخدام';
     const qty = $('productQty');
-    if (qty) qty.textContent = String(quantity);
+    if (qty) qty.textContent = arabicDigits(quantity);
     const plus = $('productQtyPlus'), minus = $('productQtyMinus'), add = $('productAdd');
     const stock = selectedPackage ? selectedPackage.stock : 0;
     if (plus) plus.disabled = !selectedPackage || quantity >= (stock == null ? 30 : Math.min(30, stock));
@@ -250,8 +251,10 @@
     const count = el('b', '', '1'); count.id = 'productQty';
     const plus = el('button', 'qtyStep', '+'); plus.type = 'button'; plus.id = 'productQtyPlus'; plus.setAttribute('aria-label', 'زيادة الكمية');
     qty.append(minus, count, plus);
+    const qtyWrap = el('div', 'productQtyWrap');
+    qtyWrap.append(el('span', 'productQtyLabel', 'الكمية'), qty);
     const add = el('button', 'btnPrimary productAdd', 'أضف إلى السلة'); add.type = 'button'; add.id = 'productAdd';
-    buy.append(qty, add);
+    buy.append(qtyWrap, add);
     info.append(buy);
     const status = el('div', 'productCartStatus'); status.id = 'productCartStatus'; status.hidden = true; status.setAttribute('role', 'status');
     info.append(status);
