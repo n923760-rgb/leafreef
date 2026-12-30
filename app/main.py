@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import sqlite3
+import time
 import uuid
 from PIL import Image
 from contextlib import contextmanager, asynccontextmanager
@@ -21,6 +22,7 @@ import httpx
 from . import options as product_options
 from . import checkout_rules
 from . import transfer_accounts
+from .iban import mask_reference, validate_saudi_iban
 from . import notifications
 from . import coupons
 from . import delivery
@@ -126,11 +128,9 @@ def delivery_now():
 
 
 @contextmanager
-def db(*, read_only=False):
-    # read_only is a PostgreSQL rollback-instead-of-commit hint for pure
-    # read sweeps; SQLite simply commits the (write-free) transaction.
+def db():
     database.validate_preview(DB_BACKEND,DATABASE_URL,PG_SCHEMA,ALLOW_CHECKOUT,ALLOW_LIVE_PAYMENTS,PAYMENT_KEY)
-    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA,read_only=read_only) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
+    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
     with connection as conn:
         yield conn
 
@@ -1292,8 +1292,40 @@ def trusted_invoice_url(value):
     return parsed.scheme == 'https' and parsed.netloc.lower() == 'checkout.moyasar.com' and parsed.path.startswith('/invoices/')
 
 
-async def reconcile_invoice(row):
+# Public order-status reads must not let a tracking-link holder hammer the
+# payment provider through us: at most 3 provider pulls per invoice per
+# minute on the public path. The provider callback and the authenticated
+# admin check bypass the budget so a genuine payment is never delayed.
+RECONCILE_PUBLIC_LIMIT=3
+RECONCILE_PUBLIC_WINDOW_SECONDS=60
+_reconcile_public_attempts={}
+
+def _reconcile_public_allowed(invoice_id):
+    now=time.monotonic()
+    attempts=[t for t in _reconcile_public_attempts.get(invoice_id,[])
+              if now-t<RECONCILE_PUBLIC_WINDOW_SECONDS]
+    if len(attempts)>=RECONCILE_PUBLIC_LIMIT:
+        _reconcile_public_attempts[invoice_id]=attempts
+        return False
+    if len(_reconcile_public_attempts)>=4096 and invoice_id not in _reconcile_public_attempts:
+        for key in [k for k,v in _reconcile_public_attempts.items()
+                    if not v or now-v[-1]>=RECONCILE_PUBLIC_WINDOW_SECONDS]:
+            del _reconcile_public_attempts[key]
+        if len(_reconcile_public_attempts)>=4096:return False
+    attempts.append(now)
+    _reconcile_public_attempts[invoice_id]=attempts
+    return True
+
+
+async def reconcile_invoice(row, *, force=False):
     if not valid_invoice_id(row['invoice_id']): return row['payment_status']
+    # Terminal states have no outgoing transition; never call the provider.
+    # payment_setup_failed is NOT terminal: a recovered orphan invoice may
+    # still prove payment (see recover_order_payment).
+    if row['payment_status'] in ('refunded','expired','canceled'):
+        return row['payment_status']
+    if not force and not _reconcile_public_allowed(row['invoice_id']):
+        return row['payment_status']
     invoice = await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
     # Never trust browser return URLs or callback bodies as payment evidence.
     if not (isinstance(invoice,dict) and invoice.get('id') == row['invoice_id'] and invoice.get('currency') == 'SAR'
@@ -1337,6 +1369,10 @@ async def reconcile_invoice(row):
             current = conn.execute('SELECT payment_status FROM orders WHERE id=?', (row['id'],)).fetchone()
             return current['payment_status'] if current else old
         order_event(conn, row['id'], 'provider_payment', old, new_state)
+        if new_state=='paid':
+            # Owner must learn about a paid Moyasar order, not only
+            # WhatsApp/bank ones. Same durable queue; no new live sending.
+            notifications.enqueue(conn, row['id'])
         return new_state
 
 
@@ -1346,7 +1382,7 @@ async def invoice_callback(callback_token: str):
         row=conn.execute('SELECT * FROM orders WHERE invoice_token=? AND method=?',(callback_token,'moyasar')).fetchone()
     if not row: raise HTTPException(404)
     # Do not trust webhook body or status. Pull confirmed invoice from Moyasar server using secret key.
-    await reconcile_invoice(row)
+    await reconcile_invoice(row, force=True)
     return {'received':True}
 
 
@@ -1386,7 +1422,7 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
     if not row:raise HTTPException(404)
     if row['method']!='moyasar':raise HTTPException(400,'التحويل اليدوي يحتاج مراجعة حساب المنشأة')
     if not valid_invoice_id(row['invoice_id']):raise HTTPException(409,'لا توجد فاتورة مرتبطة يمكن فحصها؛ راجع مزود الدفع قبل الإلغاء')
-    status=await reconcile_invoice(row)
+    status=await reconcile_invoice(row, force=True)
     labels = {
         'awaiting_payment': 'بانتظار الدفع؛ لا يوجد تأكيد دفع جديد',
         'paid': 'مدفوع',
@@ -1464,7 +1500,7 @@ async def recover_order_payment(oid:str, payload:PaymentRecovery, _:bool=Depends
                              (invoice['id'], invoice.get('url') if trusted_invoice_url(invoice.get('url')) else None, oid))
                 order_event(conn,oid,'invoice_recovered','','paid','وجدت فاتورة مدفوعة مرتبطة بالطلب لدى المزود')
             live=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
-        status=await reconcile_invoice(live)
+        status=await reconcile_invoice(live, force=True)
         raise HTTPException(409,f'الفاتورة مدفوعة لدى المزود وسُجلت الحالة {status}؛ لم يُلغ الطلب')
     unknown=[inv for inv in invoices if inv.get('status') not in
              ('initiated','on_hold','expired','canceled','failed','voided')]
@@ -1657,10 +1693,7 @@ async def expire_due_orders(now=None, limit=20, order_id=None, phone_normalized=
     if phone_normalized:
         query+=' AND phone_normalized=?';params.append(phone_normalized)
     query+=' ORDER BY reservation_expires_at LIMIT ?';params.append(limit)
-    # Selection only: end with ROLLBACK on PostgreSQL so a sweep with no
-    # due orders publishes no commit boundary ahead of the caller's own
-    # transaction (checkout creation must stay the first COMMIT).
-    with db(read_only=True) as conn:
+    with db() as conn:
         candidates=[dict(r) for r in conn.execute(query,params)]
     result={'checked':len(candidates),'expired':0,'paid':0,'deferred':0}
     for row in candidates:
@@ -1767,7 +1800,7 @@ def admin_data(_: bool=Depends(auth)):
         from app.operations import order_summary
         operations_summary = order_summary(conn)
         archived=archived_category_ids(conn)
-        orders=[dict(r) for r in conn.execute("SELECT o.*, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id WHERE o.fulfilment_status IN ('new','accepted','preparing','delivering') OR o.id IN (SELECT id FROM orders ORDER BY created DESC,id DESC LIMIT 250) ORDER BY o.created DESC,o.id DESC")]
+        orders=[dict(r) for r in conn.execute("SELECT o.id,o.created,o.customer,o.phone,o.zone_id,o.district,o.address,o.notes,o.items_json,o.subtotal,o.shipping,o.total,o.method,o.payment_status,o.fulfilment_status,o.review_due_at,o.admin_note,o.delivered_at,o.transfer_account_json,o.delivery_date,o.delivery_window_start,o.delivery_window_end,o.delivery_city,o.reservation_expires_at,o.payment_mode,(o.invoice_id IS NOT NULL) AS has_invoice, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id WHERE o.fulfilment_status IN ('new','accepted','preparing','delivering') OR o.id IN (SELECT id FROM orders ORDER BY created DESC,id DESC LIMIT 250) ORDER BY o.created DESC,o.id DESC")]
         discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
         for saved in orders:saved['discount']=discounts.get(saved['id'])
         zones=[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')]
@@ -1842,8 +1875,19 @@ class AdminConfig(BaseModel):
     max_orders_per_phone_per_day: int = Field(default=5,ge=1,le=100,strict=True)
 
 
+# Config keys whose change can redirect money or open/close the store.
+# Their before/after values are audited (IBAN masked to last 4); no secret
+# or payment key ever lives in config, so nothing here can leak one.
+AUDITED_CONFIG_KEYS=('shop_active','whatsapp','whatsapp_active','bank_active',
+                     'bank_name','bank_iban','bank_owner','moyasar_active')
+
+def _transfer_snapshot(row):
+    if not row:return None
+    return {'kind':row['kind'],'name':row['name'],'owner':row['owner'],
+            'reference':mask_reference(row['reference']),'enabled':bool(row['enabled'])}
+
 @app.put('/api/admin/config')
-def save_config(payload: AdminConfig, _: bool=Depends(auth)):
+def save_config(payload: AdminConfig, request: Request, _: bool=Depends(auth)):
     if DB_BACKEND=='postgres-manual' and payload.moyasar_active:
         raise HTTPException(409,'وضع الطلبات اليدوية لا يتيح الدفع الإلكتروني')
     phone=re.sub(r'\D','',payload.whatsapp)
@@ -1851,12 +1895,15 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
     if payload.shop_active and not ALLOW_CHECKOUT:
         raise HTTPException(409, 'فتح استقبال الطلبات مقفل من إعدادات الخادم LEAFREEF_ALLOW_CHECKOUT')
     if payload.shop_active and not phone and payload.whatsapp_active: raise HTTPException(400,'أدخل رقم واتساب أو عطّل خيار واتساب')
-    if payload.bank_iban and not re.fullmatch(r'SA\d{22}',payload.bank_iban.replace(' ','')): raise HTTPException(400,'أدخل IBAN سعودي صحيح الصيغة')
-    if payload.bank_active and not payload.bank_iban:
+    bank_iban=''
+    if payload.bank_iban.strip():
+        try:bank_iban=validate_saudi_iban(payload.bank_iban)
+        except ValueError as error:raise HTTPException(400,str(error))
+    if payload.bank_active and not bank_iban:
         with db() as conn:
             if not conn.execute('SELECT 1 FROM transfer_accounts WHERE enabled=1').fetchone():raise HTTPException(400,'أضف حساب تحويل مفعّلًا أولًا')
     if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم')
-    values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':payload.bank_iban.replace(' ','')}
+    values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':bank_iban}
     if values.get('shipping_note') is None:values.pop('shipping_note',None)
     if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
     for key in RESERVATION_SETTING_DEFAULTS:
@@ -1895,6 +1942,9 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
                 raise HTTPException(400, f'أدخل رابط {name} كاملًا يبدأ بـ https:// ومن نطاق المنصة')
             values[key] = url
     with db() as conn:
+        database.begin_write(conn)
+        before_cfg=config(conn)
+        legacy_before=_transfer_snapshot(conn.execute("SELECT kind,name,owner,reference,enabled FROM transfer_accounts WHERE id='legacy'").fetchone())
         if 'storefront_featured_ids' in values:
             ids=values['storefront_featured_ids']
             if len(set(ids))!=len(ids) or any(not conn.execute('SELECT 1 FROM products WHERE id=?',(pid,)).fetchone() for pid in ids):
@@ -1902,26 +1952,41 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
             values['storefront_featured_ids']=json.dumps(ids)
         for k,v in values.items(): conn.execute('INSERT INTO config(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(k,'1' if v is True else '0' if v is False else str(v)))
         transfer_accounts.migrate_legacy(conn)
+        before_audit={};after_audit={}
+        for key in AUDITED_CONFIG_KEYS:
+            if key not in values:continue
+            stored='1' if values[key] is True else '0' if values[key] is False else str(values[key])
+            previous=before_cfg.get(key,'')
+            if previous!=stored:
+                before_audit[key]=mask_reference(previous) if key=='bank_iban' else previous
+                after_audit[key]=mask_reference(stored) if key=='bank_iban' else stored
+        if after_audit:audit(conn,'config_updated','config',before_audit,after_audit,request=request)
+        legacy_after=_transfer_snapshot(conn.execute("SELECT kind,name,owner,reference,enabled FROM transfer_accounts WHERE id='legacy'").fetchone())
+        if legacy_after!=legacy_before:
+            audit(conn,'transfer_account_created' if legacy_before is None else 'transfer_account_updated',
+                  'legacy',legacy_before,legacy_after,request=request)
     return {'ok':True}
 
 
 @app.post('/api/admin/transfer-accounts')
-def create_transfer_account(value: transfer_accounts.Account, _:bool=Depends(auth)):
+def create_transfer_account(value: transfer_accounts.Account, request: Request, _:bool=Depends(auth)):
     aid=uuid.uuid4().hex
     with db() as conn:
         database.begin_write(conn)
         if conn.execute('SELECT COUNT(*) FROM transfer_accounts').fetchone()[0]>=20:raise HTTPException(400,'الحد الأقصى 20 حسابًا')
         conn.execute('INSERT INTO transfer_accounts(id,kind,name,owner,reference,enabled) VALUES (?,?,?,?,?,?)',(aid,value.kind,value.name,value.owner,value.reference,int(value.enabled)))
-        audit(conn,'transfer_account_created',aid,None,{'name':value.name,'enabled':value.enabled})
+        audit(conn,'transfer_account_created',aid,None,_transfer_snapshot(value.model_dump()),request=request)
     return {'id':aid}
 
 
 @app.put('/api/admin/transfer-accounts/{aid}')
-def update_transfer_account(aid:str,value:transfer_accounts.Account,_:bool=Depends(auth)):
+def update_transfer_account(aid:str,value:transfer_accounts.Account,request:Request,_:bool=Depends(auth)):
     with db() as conn:
-        if not conn.execute('SELECT 1 FROM transfer_accounts WHERE id=?',(aid,)).fetchone():raise HTTPException(404)
+        database.begin_write(conn)
+        before=_transfer_snapshot(conn.execute('SELECT kind,name,owner,reference,enabled FROM transfer_accounts WHERE id=?',(aid,)).fetchone())
+        if before is None:raise HTTPException(404)
         conn.execute('UPDATE transfer_accounts SET kind=?,name=?,owner=?,reference=?,enabled=? WHERE id=?',(value.kind,value.name,value.owner,value.reference,int(value.enabled),aid))
-        audit(conn,'transfer_account_updated',aid,None,{'name':value.name,'enabled':value.enabled})
+        audit(conn,'transfer_account_updated',aid,before,_transfer_snapshot(value.model_dump()),request=request)
     return {'ok':True}
 
 
@@ -1962,7 +2027,12 @@ def create_product(product:ProductCreate, _:bool=Depends(auth)):
     return {'id':pid}
 
 
-def audit(conn, action: str, target: str, before, after):
+def audit(conn, action: str, target: str, before, after, request=None):
+    # Actor/IP ride inside after_json (no schema change; works on the
+    # PostgreSQL import too). Single shared admin credential for now, so
+    # actor is that username, never a password or key.
+    if request is not None and isinstance(after,dict):
+        after={**after,'_actor':ADMIN_USER,'_ip':request.client.host if request.client else 'unknown'}
     conn.execute('INSERT INTO audit_log (created,action,target,before_json,after_json) VALUES (?,?,?,?,?)',
                  (utc_now(), action, target, json.dumps(before, ensure_ascii=False) if before is not None else None,
                   json.dumps(after, ensure_ascii=False) if after is not None else None))

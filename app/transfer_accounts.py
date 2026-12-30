@@ -2,6 +2,7 @@
 import re
 import uuid
 from . import database
+from .iban import validate_saudi_iban
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, model_validator
 
@@ -18,8 +19,7 @@ class Account(BaseModel):
         if len(self.name)<2 or len(self.owner)<2: raise ValueError('أكمل اسم الجهة والمستفيد')
         if self.kind=='auto':self.kind='bank' if self.reference.upper().startswith('SA') else 'wallet'
         if self.kind=='bank':
-            self.reference=self.reference.replace(' ','').upper()
-            if not re.fullmatch(r'SA\d{22}',self.reference):raise ValueError('أدخل آيبان سعودي صحيح الصيغة')
+            self.reference=validate_saudi_iban(self.reference)
         else:
             self.reference=re.sub(r'[ +\-]','',self.reference)
             if not re.fullmatch(r'(05\d{8}|9665\d{8})',self.reference):raise ValueError('أدخل رقم المحفظة السعودي المرتبط بالجوال')

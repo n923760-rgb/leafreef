@@ -32,14 +32,7 @@ def main():
                 api.put('/api/admin/products/BAS-ONI-150',json={'enabled':True,'price_halalas':550}).raise_for_status()
                 zone=api.post('/api/admin/cities',json={'city':'أبها','fee_halalas':1000,'enabled':True});zone.raise_for_status()
                 api.put('/api/admin/config',json={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0}).raise_for_status()
-                # Checkout requires a delivery slot; pick the first bookable
-                # one from the public options API, as a customer would.
-                options=api.get('/api/delivery-options',params={'zone_id':zone.json()['id']});options.raise_for_status()
-                slot=next({'delivery_date':day['date'],'delivery_window_start':window['start'],
-                           'delivery_window_end':window['end']}
-                          for day in options.json()['days'] for window in day['windows']
-                          if window['status']=='available')
-                saved=api.post('/api/checkout',json={'customer':'عميل اصطناعي','phone':'0500000000','zone_id':zone.json()['id'],'method':'whatsapp','request_key':'b'*32,'items':[{'id':'BAS-ONI-150','quantity':1}],**slot})
+                saved=api.post('/api/checkout',json={'customer':'عميل اصطناعي','phone':'0500000000','zone_id':zone.json()['id'],'method':'whatsapp','request_key':'b'*32,'items':[{'id':'BAS-ONI-150','quantity':1}]})
                 saved.raise_for_status();oid=saved.json()['id']
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(executable_path=os.getenv('LEAFREEF_BROWSER_EXECUTABLE'))

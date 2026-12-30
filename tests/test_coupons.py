@@ -193,7 +193,7 @@ def test_landing_config_persists_without_exposing_hidden_products(client):
     enable(client)
     original=client.get('/api/admin/data',auth=AUTH).json()['config']
     fields={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,
-            'bank_iban':'SA'+'0'*22,'moyasar_active':False,'minimum_halalas':0,
+            'bank_iban':'SA0380000000608010167519','moyasar_active':False,'minimum_halalas':0,
             'storefront_about':'اختبار <صريح>','storefront_featured_ids':['BAS-ONI-150']}
     assert client.put('/api/admin/config',auth=AUTH,json=fields).status_code==200
     copy=client.get('/api/catalog').json()['storefront']

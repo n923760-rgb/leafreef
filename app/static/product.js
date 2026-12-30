@@ -260,7 +260,7 @@
     info.append(status);
 
     const guarantees = el('ul', 'productGuarantees');
-    guarantees.append(el('li', '', 'خضار تُغسل وتُقطّع بعناية في مطبخنا'), el('li', '', 'التوصيل متاح داخل مدننا حسب رسوم المدينة'), el('li', '', 'الدفع عبر واتساب أو تحويل بنكي أو عند الاستلام'));
+    guarantees.append(el('li', '', 'خضار تُغسل وتُقطّع بعناية في مطبخنا'), el('li', '', 'التوصيل متاح داخل مدننا حسب رسوم المدينة'), el('li', '', 'طرق الدفع المتاحة تظهر عند إتمام الطلب'));
     info.append(guarantees);
     article.append(info);
 

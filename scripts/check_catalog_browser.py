@@ -18,35 +18,6 @@ from playwright.sync_api import sync_playwright, expect
 
 
 
-def choose_delivery_slot(page):
-    """Confirm a bookable slot in the picker, as a customer would.
-
-    Selecting a city loads delivery options asynchronously and pre-selects
-    the first available window; submitting before that load finishes is
-    rejected for a missing slot instead of reaching the checks below, so
-    wait for the pressed window chip and click it before submitting.
-    """
-    window = page.locator(
-        '#deliverySlotOptions button[data-delivery-window][aria-pressed="true"]')
-    expect(window).to_have_count(1)
-    window.click()
-    expect(page.locator('#deliverySlotMessage')).to_contain_text('موعدك:')
-    expect(page.locator('#deliverySlotSummary')).not_to_have_text('يُختار قبل الدفع')
-
-
-def first_delivery_slot(api, zone_id):
-    """First bookable slot from the public options API, as a customer sees."""
-    options = api.get('/api/delivery-options', params={'zone_id': zone_id})
-    options.raise_for_status()
-    for day in options.json()['days']:
-        for window in day['windows']:
-            if window['status'] == 'available':
-                return {'delivery_date': day['date'],
-                        'delivery_window_start': window['start'],
-                        'delivery_window_end': window['end']}
-    raise AssertionError('No available delivery slot in the fixture schedule')
-
-
 def check_csrf_retry(page, api, product_id):
     path = '/api/admin/products/' + product_id
     pattern = '**' + path
@@ -1722,7 +1693,6 @@ def main():
                     expect(page.locator('#basketCity')).to_have_value(cities[0]['id'])
                     page.locator('#continueCheckout').click()
                     expect(page.locator('#paymentOptionsHeading')).not_to_be_visible()
-                    choose_delivery_slot(page)
                     page.locator('#customer').fill('عميل اختبار')
                     page.locator('#phone').fill('0500000000')
                     page.locator('.deliveryExtras summary').click()
@@ -1750,14 +1720,12 @@ def main():
                     page.locator('#cartLines [data-delta="1"]').click()
                     page.locator('#continueCheckout').click()
                     expect(page.locator('#customer')).to_have_value('عميل اختبار')
-                    choose_delivery_slot(page)
                     page.locator('#submitOrder').click()
                     page.wait_for_url(re.compile(r'/status\?ref='))
                     expect(page.locator('#priceSummary')).to_be_visible()
                     expect(page.locator('#orderItems')).to_contain_text('شرائح')
                     saved_order=api.get('/api/admin/data').json()['orders'][0]
                     assert saved_order['shipping']==1000 and saved_order['total']==3600
-                    assert saved_order['delivery_date'] and saved_order['delivery_city']==cities[0]['city']
                     line=json.loads(saved_order['items_json'])[0]
                     assert line['weight']==500 and line['variant_id']==vid and line['quantity']==2
                     assert line['modifiers'][0]['id']==mid and line['unit_halalas']==1300
@@ -1825,8 +1793,7 @@ def main():
                     api.put('/api/admin/products/'+ids[0],json={'options':option_config}).raise_for_status()
                     purchase={'items':[{'id':ids[0],'quantity':2,'expected_unit_halalas':current['price_halalas']}],
                               'customer':'عميل اختبار الإلغاء','phone':'0500000000','zone_id':cities[0]['id'],
-                              'method':'whatsapp','address':'','notes':'اختبار معزول','request_key':'a'*32,
-                              **first_delivery_slot(api,cities[0]['id'])}
+                              'method':'whatsapp','address':'','notes':'اختبار معزول','request_key':'a'*32}
                     created=api.post('/api/checkout',json=purchase)
                     created.raise_for_status()
                     cancel_id=created.json()['id']

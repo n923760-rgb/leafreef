@@ -51,7 +51,7 @@ def make_coupon(client, code='ONCE10', percent=10, maximum_uses=None,
 
 def save_config(client, **overrides):
     cfg = {'shop_active': True, 'whatsapp': '966500000000', 'whatsapp_active': True,
-           'bank_active': True, 'bank_name': 'تجريبي', 'bank_iban': 'SA' + '0' * 22,
+           'bank_active': True, 'bank_name': 'تجريبي', 'bank_iban': 'SA0380000000608010167519',
            'bank_owner': 'Leaf reef', 'moyasar_active': True, 'minimum_halalas': 0,
            **overrides}
     response = client.put('/api/admin/config', auth=AUTH, json=cfg)

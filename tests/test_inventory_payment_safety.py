@@ -107,7 +107,7 @@ def test_idempotent_retry_survives_shop_closure(client):
     created = client.post('/api/checkout', json=payload)
     assert created.status_code == 200, created.text
     cfg = {'shop_active': False, 'whatsapp': '966500000000', 'whatsapp_active': True,
-           'bank_active': True, 'bank_name': 'تجريبي', 'bank_iban': 'SA' + '0' * 22,
+           'bank_active': True, 'bank_name': 'تجريبي', 'bank_iban': 'SA0380000000608010167519',
            'bank_owner': 'Leaf reef', 'moyasar_active': False, 'minimum_halalas': 0}
     assert client.put('/api/admin/config', auth=AUTH, json=cfg).status_code == 200
     retry = client.post('/api/checkout', json=payload)
