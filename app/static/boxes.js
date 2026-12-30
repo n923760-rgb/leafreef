@@ -7,6 +7,7 @@
   const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
   const cartEligible = plan => Boolean(plan && plan.cart_enabled && plan.cadence === 'daily' && !plan.selection);
   const cadenceAdverb = c => c === 'daily' ? 'يومياً' : c === 'weekly' ? 'أسبوعياً' : 'شهرياً';
+  const cadenceName = c => c === 'daily' ? 'يومية' : c === 'weekly' ? 'أسبوعية' : 'شهرية';
   const cadenceUnit = c => c === 'daily' ? ' / يوم' : c === 'weekly' ? ' / أسبوع' : ' / شهر';
   const itemLabel = item => arDigits([item.name, item.variant_name, `${item.weight} ${item.unit} × ${item.quantity}`, ...(Array.isArray(item.modifiers) ? item.modifiers : [])].filter(Boolean).join(' · '));
   let catalog = null, current = null, selected = new Set(), cityFee = null, contact = '', productImages = new Map();
@@ -47,12 +48,24 @@
     const items = [];
     if (Array.isArray(plan.contents)) items.push(...plan.contents);
     else if (Array.isArray(plan.delivery_menus)) items.push(...plan.delivery_menus.flat());
-    if (!items.length) { list.append(text('li', 'تُحدد المحتويات عند تأكيد البوكس.', 'mutedLine')); return; }
-    items.forEach(item => {
-      const row = document.createElement('li');
-      row.append(text('span', itemLabel(item)));
-      list.append(row);
-    });
+    if (items.length) {
+      items.forEach(item => {
+        const row = document.createElement('li');
+        row.append(text('span', itemLabel(item)));
+        list.append(row);
+      });
+      return;
+    }
+    const lines = String(plan.description || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (lines.length) {
+      lines.forEach(line => {
+        const row = document.createElement('li');
+        row.append(text('span', line));
+        list.append(row);
+      });
+      return;
+    }
+    list.append(text('li', 'تُحدد المحتويات عند تأكيد البوكس.', 'mutedLine'));
   }
 
   function eligibleCities(plan) {
@@ -75,8 +88,14 @@
   function renderChoices(plan) {
     const wrap = $('choiceList'); wrap.replaceChildren();
     const choices = Array.isArray(plan.selection?.choices) ? plan.selection.choices : [];
+    const title = $('choicesTitle');
+    if (title) title.textContent = choices.length ? '٢ · اختر مكوناتك' : '٢ · حدد مدينة التوصيل';
+    const note = $('builderNote');
+    if (note) note.textContent = choices.length
+      ? 'اختياراتك ضمن سعر البوكس وتُضاف إلى محتويات البوكس الأساسية. هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.'
+      : 'هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.';
     selected = new Set();
-    if (!choices.length) { wrap.append(text('p', 'هذا البوكس لا يتطلب اختيار مكونات إضافية.', 'mutedLine')); return; }
+    if (!choices.length) { wrap.append(text('p', 'هذا البوكس لا يتطلب اختيارات إضافية.', 'mutedLine')); return; }
     choices.forEach((item, index) => {
       const id = String(item.product_id || item.id || index);
       const label = document.createElement('label'); label.className = 'choiceCard';
@@ -128,8 +147,9 @@
   function refresh(plan) {
     const pick = Number(plan.selection?.pick_count) || 0;
     const status = $('pickStatus');
+    status.hidden = !pick;
     if (pick) status.textContent = selected.size === pick ? `اكتمل الاختيار · ${arDigits(selected.size)} من ${arDigits(pick)}` : `مطلوب ${arDigits(pick)} · اخترت ${arDigits(selected.size)}`;
-    else status.textContent = 'لا يتطلب اختيارات إضافية';
+    else status.textContent = '';
     $('planChip').textContent = `${plan.name} · ${money(plan.price_halalas)} ${cadenceAdverb(plan.cadence)}`;
     $('estPlan').textContent = money(plan.price_halalas);
     const city = eligibleCities(plan).find(c => c.id === $('citySelect').value);
@@ -168,6 +188,7 @@
     const plans = catalog.subscription_offers.plans;
     current = plans.find(plan => plan.id === id) || plans[0];
     document.querySelectorAll('.planBtn').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.plan === current.id)));
+    updateCrate(current);
     const planNote = $('planNote');
     if (planNote) planNote.textContent = current.delivery_included
       ? 'سعر هذا البوكس شامل التوصيل ضمن المدن المتاحة.'
@@ -175,6 +196,59 @@
     const cartBtn = $('addBoxToCart');
     if (cartBtn) { cartBtn.hidden = !cartEligible(current); cartBtn.dataset.plan = current.id; cartBtn.textContent = 'أضف إلى السلة'; }
     renderContents(current); renderCities(current); renderChoices(current); refreshChoices(current); refresh(current);
+  }
+
+  const crateAssets = [
+    ['فلفل حار', '/static/assets/chili-96.webp'], ['فلفل', '/static/assets/pepper-96.webp'], ['طماط', '/static/assets/tomato-96.webp'],
+    ['جزر', '/static/assets/carrot-96.webp'], ['بصل', '/static/assets/onion-96.webp'], ['ثوم', '/static/assets/garlic-96.webp'],
+    ['زنج', '/static/assets/ginger-96.webp'],
+  ];
+  const crateEmoji = [['بطاط', '🥔'], ['خضار', '🥬'], ['ورق', '🥬'], ['نعناع', '🌿']];
+  function planLines(plan) {
+    const items = [];
+    if (Array.isArray(plan.contents)) items.push(...plan.contents);
+    else if (Array.isArray(plan.delivery_menus)) items.push(...plan.delivery_menus.flat());
+    if (items.length) return items.map(itemLabel);
+    return String(plan.description || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  }
+  function updateCrate(plan) {
+    const caption = $('crateMiniPlan');
+    if (caption) caption.textContent = plan.name || '';
+    const slots = $('crateMiniSlots');
+    if (!slots) return;
+    slots.replaceChildren();
+    const lines = planLines(plan).slice(0, 4);
+    if (!lines.length) return;
+    lines.forEach(line => {
+      const slot = document.createElement('span'); slot.className = 'miniSlot filled';
+      const asset = crateAssets.find(([word]) => line.includes(word));
+      const product = [...productImages.entries()].find(([name]) => name.includes(line.slice(0, 3)));
+      const image = asset ? asset[1] : (product ? product[1] : '');
+      if (image) {
+        const img = document.createElement('img'); img.src = image; img.width = 96; img.height = 96; img.alt = '';
+        slot.append(img);
+      } else {
+        const emoji = crateEmoji.find(([word]) => line.includes(word));
+        slot.textContent = emoji ? emoji[1] : String(line).trim().charAt(0);
+      }
+      slots.append(slot);
+    });
+  }
+
+  function renderPlanOverview(plans) {
+    const names = [...new Set(plans.map(plan => cadenceName(plan.cadence)))];
+    const cadenceText = names.length === 1 ? `باقات ${names[0]}` : `باقات ${names.join(' و')}`;
+    const cadenceBadge = $('subsCadenceBadge');
+    if (cadenceBadge) cadenceBadge.textContent = names.length === 1 ? (names[0] === 'أسبوعية' ? 'أسبوعي' : names[0] === 'يومية' ? 'يومي' : 'شهري') : 'باقات متنوعة';
+    const cadenceInfo = $('infoCadenceText');
+    if (cadenceInfo) cadenceInfo.textContent = cadenceText;
+    const hasChoices = plans.some(plan => Array.isArray(plan.selection?.choices) && plan.selection.choices.length > 0);
+    const choicesInfo = $('infoChoicesText');
+    if (choicesInfo) choicesInfo.textContent = hasChoices ? 'تختار المكونات المطلوبة لكل بوكس' : 'مكونات كل بوكس موضحة في بطاقته';
+    const allIncluded = plans.every(plan => plan.delivery_included === true);
+    const anyIncluded = plans.some(plan => plan.delivery_included === true);
+    const deliveryInfo = $('infoDeliveryText');
+    if (deliveryInfo) deliveryInfo.textContent = allIncluded ? 'شامل التوصيل ضمن المدن المتاحة' : (anyIncluded ? 'التوصيل حسب البوكس والمدينة' : 'يُحسب حسب المدينة');
   }
 
   function init(data) {
@@ -189,8 +263,7 @@
       return;
     }
     if (contact) { const f = $('footerContact'); f.href = contact; f.hidden = false; }
-    if (offers.description) $('subsIntro').textContent = offers.description;
-    if (offers.headline) $('builderTitle').textContent = offers.headline;
+    renderPlanOverview(offers.plans);
     $('subsLoading').hidden = true;
     $('subsEmpty').hidden = true;
     $('builder').hidden = false;

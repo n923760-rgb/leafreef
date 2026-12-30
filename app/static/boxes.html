@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#123B2A">
 <title>بوكسات ليف ريف | خضار مقطّعة وجاهزة للطبخ</title>
-<meta name="description" content="اكتشف بوكسات ليف ريف الأسبوعية، اختر مكونات بوكسك من الخضار المقطّعة، واحسب التوصيل حسب مدينتك.">
+<meta name="description" content="تعرّف على بوكسات ليف ريف المتاحة، اختر البوكس والمدينة، وأكمل الاستفسار عبر واتساب.">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/design-system.css?v=asir-1"><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,32 +29,27 @@
 <main class="subsMain">
   <section class="subsIntro">
     <div>
-      <h1 id="subsTitle">بوكسك، بمكونات تختارها.</h1>
-      <p id="subsIntro">اكتشف بوكسات ليف ريف، حدّد المكونات اللي تناسب مطبخك، ونكمل التفاصيل والمواعيد معك عبر واتساب.</p>
-      <div class="subsIntroBadges"><span>أسبوعي</span><span>طازج ومقطّع</span><span>استفسار عبر واتساب — بدون دفع الآن</span></div>
+      <h1 id="subsTitle">بوكسات ليف ريف.</h1>
+      <p id="subsIntro">اختر البوكس والمدينة، ونكمل التفاصيل والمواعيد معك عبر واتساب.</p>
+      <div class="subsIntroBadges"><span id="subsCadenceBadge">أسبوعي</span><span>طازج ومقطّع</span><span>استفسار عبر واتساب — بدون دفع الآن</span></div>
     </div>
     <div class="crateMini" aria-hidden="true">
-      <div class="crateMiniHead"><b>بوكسات ليف ريف</b><span>مثال توضيحي</span></div>
-      <div class="crateMiniSlots">
-        <span class="miniSlot filled"><img src="/static/assets/tomato-96.webp" width="96" height="96" alt=""></span>
-        <span class="miniSlot"><img src="/static/assets/carrot-96.webp" width="96" height="96" alt=""></span>
-        <span class="miniSlot"><img src="/static/assets/garlic-96.webp" width="96" height="96" alt=""></span>
-        <span class="miniSlot"><img src="/static/assets/ginger-96.webp" width="96" height="96" alt=""></span>
-      </div>
+      <div class="crateMiniHead"><b>بوكسات ليف ريف</b><span id="crateMiniPlan"></span></div>
+      <div class="crateMiniSlots" id="crateMiniSlots"></div>
     </div>
   </section>
 
   <section class="subsInfo" aria-label="معلومات البوكسات">
-    <div><b>مرن</b><span>بوكس يومي أو أسبوعي أو شهري حسب ما يناسبك</span></div>
-    <div><b>اختياراتك</b><span>تختار المكونات المطلوبة لكل بوكس</span></div>
-    <div><b>التوصيل</b><span>حسب البوكس والمدينة</span></div>
+    <div><b>الباقات</b><span id="infoCadenceText">باقات بوكسات ليف ريف</span></div>
+    <div><b>المكونات</b><span id="infoChoicesText">مكونات كل بوكس موضحة في بطاقته</span></div>
+    <div><b>التوصيل</b><span id="infoDeliveryText">حسب البوكس والمدينة</span></div>
     <div><b>التأكيد</b><span>نؤكد التفاصيل والمواعيد عبر واتساب</span></div>
   </section>
 
   <div id="builder" class="builder" hidden>
     <div class="builderHead">
-      <h2 id="builderTitle">اختر بوكسك ومكوناتك</h2>
-      <p>اختر البوكس ثم المكونات — نكمل التفاصيل والمواعيد معك عبر واتساب.</p>
+      <h2 id="builderTitle">اختر بوكسك</h2>
+      <p>اختر البوكس والمدينة — نكمل التفاصيل والمواعيد معك عبر واتساب.</p>
     </div>
     <div class="builderGrid">
       <div class="builderPlans">
@@ -62,13 +57,13 @@
         <div id="planList" class="planList" role="group" aria-label="اختيار البوكس"></div>
         <p class="planNote" id="planNote">التوصيل يُحسب حسب المدينة بعد اختيار البوكس.</p>
         <div class="contentsBox">
-          <h4>محتويات البوكس الأساسية</h4>
+          <h4>محتويات وتفاصيل البوكس</h4>
           <ul id="contentsList"></ul>
         </div>
       </div>
       <div class="builderChoices">
         <div class="pickHead">
-          <h3>٢ · اختر مكوناتك</h3>
+          <h3 id="choicesTitle">٢ · اختر مكوناتك</h3>
           <span id="pickStatus" class="pickStatus" role="status" aria-live="polite"></span>
         </div>
         <p id="planChip" class="planChip"></p>
@@ -84,10 +79,10 @@
             <div class="grand"><span>الإجمالي التقديري</span><b id="estTotal">بانتظار المدينة</b></div>
           </div>
         </div>
-        <p class="builderNote">اختياراتك ضمن سعر البوكس وتُضاف إلى محتويات البوكس الأساسية. هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.</p>
+        <p class="builderNote" id="builderNote">هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.</p>
         <div class="builderActions">
           <a id="inquiryLink" class="btnPrimary" aria-disabled="true">أكمل الاستفسار عبر واتساب</a>
-          <span id="readyNote" class="builderNote">اختر المكونات والمدينة أولاً.</span>
+          <span id="readyNote" class="builderNote">اختر المدينة أولاً.</span>
         </div>
       </div>
     </div>
