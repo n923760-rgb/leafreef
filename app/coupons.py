@@ -3,7 +3,10 @@
 All amounts are integer halalas. Call quote/record inside the order transaction.
 SQLite BEGIN IMMEDIATE / PostgreSQL advisory locks serialize capacity checks.
 Quoting does not reserve usage; successful order creation consumes one use.
-Cancellation never silently resets usage. Disable codes instead of deleting them.
+Cancelling or expiring an unpaid order returns its use through release():
+an explicit coupon_released event, keeping both events auditable. Paid
+uses keep counting, including toward the per-phone limit.
+Disable codes instead of deleting them.
 """
 import json
 import re
@@ -35,6 +38,8 @@ class Edit(BaseModel):
     minimum_halalas: int = Field(default=0, ge=0, le=10000000, strict=True)
     maximum_discount_halalas: int | None = Field(default=None, ge=1, le=10000000, strict=True)
     maximum_uses: int | None = Field(default=None, ge=1, le=1000000, strict=True)
+    # Owner-approved default: once per phone. None means unlimited per phone.
+    maximum_uses_per_phone: int | None = Field(default=1, ge=1, le=1000000, strict=True)
     expires_at: datetime | None = None
 
     @field_validator('code')
@@ -73,8 +78,14 @@ def checked(conn, revision):
     return doc
 
 
+RELEASE_EVENT = 'coupon_released'
+
+
 def used(conn, cid):
-    return conn.execute('SELECT COUNT(*) FROM order_events WHERE event_type=? AND current=?', (EVENT, cid)).fetchone()[0]
+    row = conn.execute(
+        'SELECT SUM(CASE WHEN event_type=? THEN 1 ELSE -1 END) FROM order_events '
+        'WHERE event_type IN (?,?) AND current=?', (EVENT, EVENT, RELEASE_EVENT, cid)).fetchone()
+    return max(0, row[0] or 0)
 
 
 def admin(conn):
@@ -84,11 +95,15 @@ def admin(conn):
     if ids:
         placeholders = ','.join('?' for _ in ids)
         rows = conn.execute(
-            'SELECT current, COUNT(*) AS n FROM order_events WHERE event_type=? AND current IN (' + placeholders + ') GROUP BY current',
-            (EVENT, *ids)
+            'SELECT current, SUM(CASE WHEN event_type=? THEN 1 ELSE -1 END) AS n FROM order_events '
+            'WHERE event_type IN (?,?) AND current IN (' + placeholders + ') GROUP BY current',
+            (EVENT, EVENT, RELEASE_EVENT, *ids)
         )
-        counts = {row['current']: row['n'] for row in rows}
-    return {**doc, 'items': [{**item, 'used': counts.get(item['id'], 0)} for item in doc['items']]}
+        counts = {row['current']: max(0, row['n'] or 0) for row in rows}
+    # Coupons saved before the per-phone limit existed default to once
+    # per phone, matching the owner-approved rule.
+    return {**doc, 'items': [{**item, 'maximum_uses_per_phone': item.get('maximum_uses_per_phone', 1),
+                              'used': counts.get(item['id'], 0)} for item in doc['items']]}
 
 
 def save(conn, doc):
@@ -96,7 +111,20 @@ def save(conn, doc):
     return admin(conn)
 
 
-def quote(conn, code, subtotal, shipping, now=None):
+def used_by_phone(conn, cid, phone_normalized):
+    """Active/paid uses by one phone; cancelled/expired/released excluded."""
+    row = conn.execute(
+        'SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id '
+        'WHERE e.event_type=? AND e.current=? AND o.phone_normalized=? '
+        "AND o.fulfilment_status!='canceled' "
+        "AND o.payment_status NOT IN ('canceled','expired') "
+        'AND NOT EXISTS (SELECT 1 FROM order_events r WHERE r.order_id=e.order_id '
+        'AND r.event_type=? AND r.current=e.current)',
+        (EVENT, cid, phone_normalized, RELEASE_EVENT)).fetchone()
+    return row[0] or 0
+
+
+def quote(conn, code, subtotal, shipping, now=None, phone_normalized=None):
     result = {'subtotal': subtotal, 'original_shipping': shipping, 'shipping': shipping,
               'discount_halalas': 0, 'shipping_discount_halalas': 0,
               'total': subtotal + shipping, 'coupon': None}
@@ -113,6 +141,10 @@ def quote(conn, code, subtotal, shipping, now=None):
         raise HTTPException(409, 'لم تصل قيمة المنتجات إلى الحد الأدنى لهذا الكود')
     if item['maximum_uses'] is not None and used(conn, item['id']) >= item['maximum_uses']:
         raise HTTPException(409, 'وصل كود الخصم إلى الحد الأقصى للاستخدام')
+    per_phone = item.get('maximum_uses_per_phone', 1)
+    if (phone_normalized and per_phone is not None
+            and used_by_phone(conn, item['id'], phone_normalized) >= per_phone):
+        raise HTTPException(409, 'استُخدم كود الخصم بالحد المسموح لهذا الرقم')
     if item['kind'] == 'percent':
         discount = (subtotal * item['percent'] + 50) // 100
         if item['maximum_discount_halalas'] is not None:
@@ -123,6 +155,7 @@ def quote(conn, code, subtotal, shipping, now=None):
         result['shipping'] = 0
     result['total'] = subtotal - result['discount_halalas'] + result['shipping']
     result['coupon'] = {k: item[k] for k in ('id', 'code', 'kind', 'percent')}
+    result['coupon']['maximum_uses_per_phone'] = per_phone
     return result
 
 
@@ -150,3 +183,28 @@ def order_discounts(conn, order_ids):
     for row in rows:
         if row['order_id'] not in result:result[row['order_id']]=json.loads(row['note'])
     return result
+
+
+def release(conn, oid):
+    """Return one coupon use for a cancelled/expired unpaid order; idempotent.
+
+    Appends a coupon_released event instead of deleting the redemption
+    snapshot, so the audit trail keeps both facts. Returns True when a use
+    was actually returned by this call.
+    """
+    applied = conn.execute(
+        'SELECT current FROM order_events WHERE order_id=? AND event_type=? ORDER BY id LIMIT 1',
+        (oid, EVENT)).fetchone()
+    if not applied:
+        return False
+    cid = applied['current']
+    already = conn.execute(
+        'SELECT 1 FROM order_events WHERE order_id=? AND event_type=? AND current=?',
+        (oid, RELEASE_EVENT, cid)).fetchone()
+    if already:
+        return False
+    conn.execute(
+        'INSERT INTO order_events(order_id,created,event_type,previous,current,note) VALUES (?,?,?,?,?,?)',
+        (oid, datetime.now(timezone.utc).isoformat(), RELEASE_EVENT, EVENT, cid,
+         'أُعيد استخدام الكود بعد إلغاء الطلب أو انتهاء حجزه دون دفع مؤكد'))
+    return True

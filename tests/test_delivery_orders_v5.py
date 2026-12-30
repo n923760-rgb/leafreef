@@ -31,8 +31,10 @@ def activate(c,method='bank'):
 
 
 def checkout(c,z,method='bank'):
+    import uuid
     r=c.post('/api/checkout',json={'customer':'اسم تجربة','phone':'0500000000','zone_id':z,
                                    'address':'عنوان تجريبي في الحي','notes':'', 'method':method,
+                                   'request_key':uuid.uuid4().hex,
                                    'items':[{'id':'BAS-ONI-150','quantity':2}]})
     assert r.status_code==200,r.text
     return r.json()

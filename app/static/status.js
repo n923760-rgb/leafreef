@@ -68,6 +68,12 @@ async function refreshStatus(){
   el('number').textContent='#'+o.id;
   el('number').hidden=false;
   el('status').textContent=paymentStates[o.status]||'الحالة قيد المراجعة';
+  const deadline=o.reservation_expires_at?new Date(o.reservation_expires_at):null;
+  const deadlineValid=deadline&&Number.isFinite(deadline.getTime())&&o.fulfilment==='new';
+  el('reservationDeadline').hidden=!deadlineValid;
+  if(deadlineValid)el('reservationDeadline').textContent=deadline.getTime()<=Date.now()
+    ?'انتهت مهلة حجز الطلب؛ جارٍ التحقق قبل الإلغاء وتحرير الحجز.'
+    :'ينتهي حجز الطلب في '+deadline.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'})+' بتوقيت الرياض إن لم يكتمل الدفع أو التأكيد.';
   el('fulfilment').textContent=fulfilmentStates[o.fulfilment]||'حالة التجهيز غير متاحة';
   el('trackingOverview').hidden=false;
   el('orderTitle').textContent=o.fulfilment==='new'?'استلمنا طلبك':'متابعة طلبك';
@@ -102,7 +108,7 @@ async function refreshStatus(){
   el('updatedAt').textContent='';el('orderTitle').textContent='متابعة الطلب';
   el('priceSummary').hidden=true;el('orderedItems').hidden=true;
   el('statusError').hidden=false;el('statusError').textContent='تعذر تحديث الحالة. حاول مرة أخرى.';
-  el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;
+  el('payLink').hidden=true;el('bankDetails').hidden=true;el('waLink').hidden=true;el('contactHint').hidden=true;el('reservationDeadline').hidden=true;
  }finally{button.disabled=false;}
 }
 function refreshOnReturn(){

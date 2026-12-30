@@ -12,7 +12,7 @@ test('settings controller loads once before admin startup and owns its functions
  assert.equal(html.split(src).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
  assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
- assert.ok(html.includes('src="'+src+'?v=subscription-launch-review-1" defer'));
+ assert.ok(html.includes('src="'+src+'?v=reservation-limits-1" defer'));
  for(const name of ['drawConfig','previewStorefrontCopy','saveSettings']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-settings.js'),re);
@@ -38,6 +38,7 @@ test('settings save requires launch confirmation and suppresses overlapping subm
  assert.equal(calls[0][2].minimum_halalas,5000);
  assert.equal(calls[0][2].storefront_hero_photo_mode,'none');
  assert.equal(calls[0][2].shop_active,true);
+ for(const field of ['reservation_expiry_moyasar_minutes','reservation_expiry_bank_minutes','reservation_expiry_whatsapp_minutes','max_active_unpaid_orders_per_phone','max_orders_per_phone_per_day'])assert.equal(Object.hasOwn(calls[0][2],field),true);
  for(const field of ['title','steps','enabled']){
   assert.equal(Object.hasOwn(calls[0][2],'storefront_journey_'+field),false);
  }

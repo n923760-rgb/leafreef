@@ -245,7 +245,11 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             env['LEAFREEF_ALLOW_MANUAL_ORDERS']='0'
             run('up','-d','--no-build','--no-deps','leafreef')
             assert ready()['shop_active'] is False
-            assert api.post('/api/checkout',json=body).status_code == 409
+            # Replay resolves before the shop gate so the customer recovers
+            # the already-created order; a fresh attempt stays blocked.
+            replay = api.post('/api/checkout',json=body)
+            assert replay.status_code == 200 and replay.json()['id'] == saved['id']
+            assert api.post('/api/checkout',json={**body,'request_key':'6'*32}).status_code == 409
         finally:
             run('down', '--volumes', '--remove-orphans')
     assert m.DB_PATH.read_bytes() == before

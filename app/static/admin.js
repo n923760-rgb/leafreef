@@ -196,6 +196,8 @@ $('ordersRows').addEventListener('click',async e=>{
   if(orderActionsPending.has(tr.dataset.oid))return;
   try{
     if(e.target.closest('.checkOrderPayment')){await checkOrderPayment(tr);return;}
+    if(e.target.closest('.recoverOrderPayment')){await recoverOrderPayment(tr);return;}
+    if(e.target.closest('.extendReservation')){await extendOrderReservation(tr);return;}
     if(e.target.closest('.confirmManualCollection')){await confirmManualCollection(tr);return;}
     if(e.target.closest('.completeManualOrder')){await finishManualOrder(tr);return;}
     if(e.target.closest('.cancelManualOrder')){await finishManualOrder(tr,true);return;}

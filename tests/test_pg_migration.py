@@ -26,14 +26,21 @@ class FakeCursor:
     def fetchall(self):
         return self._rows
 
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
 
 class FakeConnection:
-    """Minimal catalog stand-in: records executed DDL and tracks created indexes."""
+    """Minimal catalog stand-in: records migration DDL, tracks created
+    indexes, the schema_migrations registry and the orders columns."""
 
     def __init__(self, rows=()):
         self.rows = list(rows)
         self.executed = []
         self.locks = []
+        self.registry = {}
+        self.registry_exists = False
+        self.orders_columns = {"id", "phone", "created"}
 
     def execute(self, sql, params=None):
         if "pg_index" in sql:
@@ -42,8 +49,26 @@ class FakeConnection:
         if sql.startswith("LOCK TABLE"):
             self.locks.append(sql)
             return FakeCursor([])
+        if "schema_migrations" in sql:
+            if sql.startswith("CREATE TABLE IF NOT EXISTS"):
+                self.registry_exists = True
+                return FakeCursor([])
+            if "pg_catalog.pg_class" in sql:  # dry-run presence probe
+                return FakeCursor([{"?column?": 1}] if self.registry_exists else [])
+            if sql.startswith("SELECT name, checksum"):
+                return FakeCursor(
+                    [{"name": name, "checksum": checksum}
+                     for name, checksum in self.registry.items()])
+            if sql.startswith("INSERT INTO"):
+                self.registry.setdefault(params[0], params[1])
+                return FakeCursor([])
+        if "information_schema.columns" in sql:
+            return FakeCursor([{"column_name": c} for c in sorted(self.orders_columns)])
         self.executed.append(sql)
-        self.rows.append(catalog_row())
+        if "ADD COLUMN" in sql:
+            self.orders_columns.update(pg_migrations.CRITICAL_ORDER_COLUMNS)
+        else:
+            self.rows.append(catalog_row())
         return FakeCursor([])
 
 
@@ -139,12 +164,23 @@ def test_apply_is_idempotent_across_repeated_runs():
     first = pg_migrations.apply(conn, SCHEMA)
     assert first[0]["action"] == pg_migrations.CREATE
     assert first[0]["applied"] is True
-    assert len(conn.executed) == 1
+    assert first[1]["migration"] == "003_reservation_payment_columns"
+    assert first[1]["action"] == pg_migrations.CREATE
+    assert first[1]["applied"] is True
+    assert len(conn.executed) == 2, "001 index DDL plus 003 column DDL"
+    assert set(conn.registry) == {"001_coupon_composite_index",
+                                  "003_reservation_payment_columns"}
     second = pg_migrations.apply(conn, SCHEMA)
     assert second[0]["action"] == pg_migrations.SKIP_EQUIVALENT
     assert second[0]["applied"] is False
-    assert len(conn.executed) == 1, "repeated execution must not run the DDL twice"
-    assert conn.locks == [f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE'] * 2
+    assert second[1]["action"] == pg_migrations.SKIP_RECORDED
+    assert second[1]["applied"] is False
+    assert len(conn.executed) == 2, "repeated execution must not run the DDL twice"
+    assert conn.locks == [
+        f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE',
+        f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
+        f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE',
+    ]
 
 
 def test_apply_dry_run_never_executes_ddl():
@@ -152,8 +188,11 @@ def test_apply_dry_run_never_executes_ddl():
     result = pg_migrations.apply(conn, SCHEMA, dry_run=True)
     assert result[0]["action"] == pg_migrations.CREATE
     assert result[0]["applied"] is False
+    assert result[1]["action"] == pg_migrations.CREATE
+    assert result[1]["applied"] is False
     assert conn.executed == []
     assert conn.locks == []
+    assert conn.registry_exists is False, "dry run must not create the registry"
 
 
 def test_apply_aborts_on_a_conflict_without_executing_anything():

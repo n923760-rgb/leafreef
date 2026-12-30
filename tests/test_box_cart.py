@@ -11,14 +11,18 @@ def _plan(**overrides):
         'cadence': 'daily', 'deliveries': 1, 'price_halalas': 3900,
         'delivery_included': False, 'enabled': True,
         'purchase_type': 'one_time', 'badge': 'جديد', 'image': '',
+        'contents': [{'product_id': 'BAS-ONI-150', 'variant_id': 'default',
+                      'modifier_id': '', 'quantity': 1}],
     }
     plan.update(overrides)
     return plan
 
 
 def _order(zone, plan_ref):
+    import uuid
     return {'customer': 'اختبار بوكس', 'phone': '0500000000', 'zone_id': zone,
             'address': 'شارع تجريبي قرب المعلم', 'method': 'whatsapp',
+            'request_key': uuid.uuid4().hex,
             'items': [dict(BOX_LINE)]}
 
 
@@ -71,7 +75,10 @@ def test_public_marks_only_fixed_daily_box_as_cart_enabled(monkeypatch):
         _plan(id='week', cadence='weekly', name='بوكس الأسبوع'),
     ])
     monkeypatch.setattr(subscriptions, 'read', lambda conn: {'revision': 'r', 'offers': offers.model_dump()})
-    public = subscriptions.public(None, [], [])
+    product = {'id': 'BAS-ONI-150', 'name': 'بصل', 'weight': 150, 'unit': 'جم',
+               'price_halalas': 550, 'price_approved': 1, 'enabled': 1,
+               'options_json': '{}'}
+    public = subscriptions.public(None, [product], [])
     plans = {plan['id']: plan for plan in public['plans']}
     assert plans['day'].get('cart_enabled') is True
     assert 'cart_enabled' not in plans['week']

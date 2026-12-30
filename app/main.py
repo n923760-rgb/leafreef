@@ -1,4 +1,5 @@
 """Leaf reef store MVP. Server decides every price, total and payment state."""
+import asyncio
 import hmac
 import hashlib
 from html import escape
@@ -11,6 +12,7 @@ import uuid
 from PIL import Image
 from contextlib import contextmanager, asynccontextmanager
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote, urlsplit
@@ -76,7 +78,14 @@ async def lifespan(application):
         raise RuntimeError('PUBLIC_URL must be HTTPS outside localhost')
     validate_forwarded_allow_ips(os.getenv('FORWARDED_ALLOW_IPS','127.0.0.1'))
     start_db()
-    yield
+    # Reservation expiry runs inside the app (no external cron assumed);
+    # safe entry points also sweep opportunistically. See
+    # RESERVATION_LIMITS_AR.md for the mechanism and its limits.
+    expiry_task = asyncio.create_task(_reservation_expiry_loop())
+    try:
+        yield
+    finally:
+        expiry_task.cancel()
 
 
 app = FastAPI(title='Leaf reef Shop', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -111,9 +120,11 @@ def utc_now():
 
 
 @contextmanager
-def db():
+def db(*, read_only=False):
+    # read_only is a PostgreSQL rollback-instead-of-commit hint for pure
+    # read sweeps; SQLite simply commits the (write-free) transaction.
     database.validate_preview(DB_BACKEND,DATABASE_URL,PG_SCHEMA,ALLOW_CHECKOUT,ALLOW_LIVE_PAYMENTS,PAYMENT_KEY)
-    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
+    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA,read_only=read_only) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
     with connection as conn:
         yield conn
 
@@ -153,9 +164,17 @@ def start_db():
             if col not in existing_cols:
                 conn.execute(f'ALTER TABLE products ADD COLUMN {col} {decl}')
         order_cols = {row['name'] for row in conn.execute('PRAGMA table_info(orders)')}
-        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT')):
+        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT'), ('payment_mode', 'TEXT'), ('reservation_expires_at', 'TEXT'), ('reservation_expiry_retry_at', 'TEXT'), ('phone_normalized', 'TEXT')):
             if col not in order_cols:
                 conn.execute(f'ALTER TABLE orders ADD COLUMN {col} {decl}')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_phone_created ON orders(phone_normalized, created DESC)')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_reservation_expiry ON orders(reservation_expires_at)')
+        # Backfill the canonical phone for orders saved before it existed;
+        # unparseable legacy values stay NULL and simply miss phone limits.
+        for row in conn.execute("SELECT id, phone FROM orders WHERE phone_normalized IS NULL OR phone_normalized=''").fetchall():
+            normalized = normalize_phone(row['phone'])
+            if normalized:
+                conn.execute('UPDATE orders SET phone_normalized=? WHERE id=?', (normalized, row['id']))
         product_options.init_schema(conn)
         transfer_accounts.init_schema(conn)
         conn.execute('CREATE TABLE IF NOT EXISTS product_create_requests (request_key TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id))')
@@ -178,7 +197,7 @@ def start_db():
                 conn.execute('''INSERT INTO products (id,cat,name,weight,unit,price_halalas,image,emoji,enabled,sort,description,archived,updated_at,price_approved)
                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                              (p['id'], p['cat'], p['name'], p['weight'], p['unit'], None, p['image'], p['emoji'], 0, ix, '', 0, utc_now(), 0))
-        defaults = {'announcement_text':'', 'announcement_enabled':'0', 'shop_active':'0', 'whatsapp':'', 'bank_name':'', 'bank_iban':'', 'bank_owner':'', 'bank_active':'0', 'whatsapp_active':'1', 'moyasar_active':'0', 'shipping_note':'رسوم التوصيل حسب الحي', 'minimum_halalas':'0','pending_review_minutes':'0'}
+        defaults = {'announcement_text':'', 'announcement_enabled':'0', 'shop_active':'0', 'whatsapp':'', 'bank_name':'', 'bank_iban':'', 'bank_owner':'', 'bank_active':'0', 'whatsapp_active':'1', 'moyasar_active':'0', 'shipping_note':'رسوم التوصيل حسب الحي', 'minimum_halalas':'0','pending_review_minutes':'0', **{key: str(value) for key, value in RESERVATION_SETTING_DEFAULTS.items()}}
         for key, val in defaults.items():
             conn.execute('INSERT INTO config (key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING', (key, val))
         transfer_accounts.migrate_legacy(conn)
@@ -187,6 +206,118 @@ def start_db():
 
 def config(conn):
     return {r['key']:r['value'] for r in conn.execute('SELECT key,value FROM config')}
+
+
+# Owner-approved reservation/limit numbers (2026-12-28). Every value is
+# adjustable from admin settings; these are only the defaults, also used
+# when an existing PostgreSQL config has no rows for them yet.
+RESERVATION_SETTING_DEFAULTS = {
+    'reservation_expiry_moyasar_minutes': 30,
+    'reservation_expiry_bank_minutes': 180,
+    'reservation_expiry_whatsapp_minutes': 120,
+    'max_active_unpaid_orders_per_phone': 2,
+    'max_orders_per_phone_per_day': 5,
+}
+# Payment states that still hold a stock/coupon reservation without a
+# confirmed payment. Paid/test-paid/refunded never expire automatically.
+UNPAID_PAYMENT_STATUSES = ('awaiting_payment', 'payment_setup_failed',
+                           'awaiting_transfer', 'awaiting_confirmation',
+                           'expired', 'canceled')
+# A Moyasar order whose provider state cannot be proven is retried after
+# this backoff instead of being guessed at on every sweep.
+RESERVATION_EXPIRY_RETRY_MINUTES = 15
+RESERVATION_SWEEP_INTERVAL_SECONDS = 60
+RIYADH = ZoneInfo('Asia/Riyadh')
+
+
+def reservation_settings(cfg):
+    settings = {}
+    for key, default in RESERVATION_SETTING_DEFAULTS.items():
+        try:
+            value = int(cfg.get(key, default))
+        except (TypeError, ValueError):
+            value = default
+        settings[key] = value if 1 <= value <= 10080 else default
+    return settings
+
+
+def normalize_phone(value):
+    """Canonical Saudi mobile (9665xxxxxxxx) or None.
+
+    Accepts every format checkout historically accepted (05..., 9665...,
+    with spaces, '+' or '-') plus 00966 and Arabic-Indic digits, so the
+    per-phone limits cannot be dodged by reformatting the same number.
+    """
+    text = str(value or '').translate(str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹',
+                                                     '01234567890123456789'))
+    digits = re.sub(r'[\s\-()]', '', text)
+    if digits.startswith('+'):
+        digits = digits[1:]
+    if digits.startswith('00966'):
+        digits = digits[2:]
+    if re.fullmatch(r'05\d{8}', digits):
+        digits = '966' + digits[1:]
+    return digits if re.fullmatch(r'9665\d{8}', digits) else None
+
+
+def reservation_deadline(method, cfg, now=None):
+    minutes = reservation_settings(cfg)[f'reservation_expiry_{method}_minutes']
+    return ((now or datetime.now(timezone.utc)) + timedelta(minutes=minutes)).isoformat()
+
+
+def _row_value(row, key):
+    try:
+        return row[key]
+    except (KeyError, IndexError, TypeError):
+        return None
+
+
+def public_reservation_expires_at(row):
+    """Deadline shown to the customer, only while expiry can still apply.
+
+    Paid orders and orders the owner has accepted (fulfilment beyond
+    'new') are confirmed and never expire, so they show no deadline.
+    """
+    if _row_value(row, 'fulfilment_status') != 'new':
+        return None
+    if _row_value(row, 'payment_status') not in UNPAID_PAYMENT_STATUSES:
+        return None
+    return _row_value(row, 'reservation_expires_at')
+
+
+def riyadh_day_bounds_utc(now=None):
+    """[start, end) of the current Asia/Riyadh calendar day, in UTC."""
+    local = (now or datetime.now(timezone.utc)).astimezone(RIYADH)
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return (start.astimezone(timezone.utc).isoformat(),
+            (start + timedelta(days=1)).astimezone(timezone.utc).isoformat())
+
+
+def enforce_phone_limits(conn, phone_normalized, cfg, now=None):
+    """Per-phone caps, checked inside the order-creation transaction.
+
+    SQLite BEGIN IMMEDIATE and the PostgreSQL advisory lock serialize
+    checkout, so concurrent submits cannot both pass these counts.
+    'Today' is the Asia/Riyadh calendar day; cancelled/expired orders
+    still count toward the daily total, but not toward active unpaid.
+    """
+    settings = reservation_settings(cfg)
+    placeholders = ','.join('?' for _ in UNPAID_PAYMENT_STATUSES)
+    active = conn.execute(
+        'SELECT COUNT(*) FROM orders WHERE phone_normalized=? '
+        "AND fulfilment_status IN ('new','accepted','preparing','delivering') "
+        f'AND payment_status IN ({placeholders})',
+        (phone_normalized, *UNPAID_PAYMENT_STATUSES)).fetchone()[0]
+    if active >= settings['max_active_unpaid_orders_per_phone']:
+        raise HTTPException(409, 'لديك طلبات غير مدفوعة نشطة بالحد المسموح لهذا الرقم؛ '
+                                 'أكمل دفعها أو تواصل مع المتجر قبل إنشاء طلب جديد')
+    start, end = riyadh_day_bounds_utc(now)
+    today = conn.execute(
+        'SELECT COUNT(*) FROM orders WHERE phone_normalized=? AND created>=? AND created<?',
+        (phone_normalized, start, end)).fetchone()[0]
+    if today >= settings['max_orders_per_phone_per_day']:
+        raise HTTPException(409, 'وصلت إلى الحد الأقصى لطلبات هذا الرقم اليوم؛ '
+                                 'تواصل مع المتجر إن احتجت طلبًا إضافيًا')
 
 
 async def auth(request: Request):
@@ -690,14 +821,16 @@ class Line(BaseModel):
 
 class Checkout(BaseModel):
     customer: str = Field(min_length=2, max_length=80)
-    phone: str = Field(min_length=10, max_length=16)
+    phone: str = Field(min_length=10, max_length=24)
     zone_id: str = Field(max_length=80)
     address: str = Field(default='', max_length=240)
     notes: str = Field(default='', max_length=400)
     location_url: str = Field(default='', max_length=500)
     method: Literal['whatsapp','bank','moyasar']
     transfer_account_id: str | None = Field(default=None,max_length=40)
-    request_key: str | None = Field(default=None,pattern=r'^[a-f0-9]{32}$')
+    # Required: the storefront always sends an attempt key; without one a
+    # retried submit would create a second order, reservation and coupon use.
+    request_key: str = Field(pattern=r'^[a-f0-9]{32}$')
     coupon_code: str = Field(default='', max_length=32)
     expected_total_halalas: int | None = Field(default=None, ge=0, strict=True)
     items: list[Line] = Field(min_length=1, max_length=35)
@@ -738,10 +871,12 @@ class Checkout(BaseModel):
     @field_validator('phone')
     @classmethod
     def phone_format(cls, v):
-        clean = re.sub(r'[ +\-]', '', v)
-        if not re.fullmatch(r'(05\d{8}|9665\d{8})', clean):
+        # Stored canonically (9665...) so limits and coupon rules see one
+        # identity per number however the customer typed it.
+        normalized = normalize_phone(v)
+        if not normalized:
             raise ValueError('أدخل رقم جوال سعودي صحيح')
-        return clean
+        return normalized
 
 
 # Shared quote/checkout budget; bounded memory and synchronized across threads.
@@ -773,7 +908,9 @@ def order_whatsapp_url(cfg, oid):
 def order_payload(row):
     return {'id':row['id'], 'created':row['created'], 'status':row['payment_status'],
             'fulfilment':row['fulfilment_status'], 'total':row['total'], 'shipping':row['shipping'],
-            'subtotal':row['subtotal'], 'method':row['method'], 'transfer_account':json.loads(row['transfer_account_json']), 'items':json.loads(row['items_json'])}
+            'subtotal':row['subtotal'], 'method':row['method'],
+            'reservation_expires_at':public_reservation_expires_at(row),
+            'transfer_account':json.loads(row['transfer_account_json']), 'items':json.loads(row['items_json'])}
 
 
 async def moyasar_call(method, path, data=None):
@@ -835,7 +972,54 @@ def resolve_cart_box(conn, line, zone):
     unit = plan['price_halalas']
     if line.expected_unit_halalas is not None and line.expected_unit_halalas != unit:
         raise HTTPException(409, {'code': 'price_changed', 'message': 'تغير سعر البوكس؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
+    if not plan.get('contents'):
+        # A box with no defined contents cannot be verified against stock or
+        # preparation capacity, so it is not sellable through the cart.
+        raise HTTPException(409, 'هذا البوكس غير متاح للطلب عبر السلة حالياً')
     return plan, unit
+
+
+def box_content_demand(plan, box_quantity):
+    """Aggregate a box's contents into per-variant demand lines."""
+    demand = {}
+    for content in plan.get('contents') or []:
+        modifier_ids = [content['modifier_id']] if content.get('modifier_id') else []
+        key = (content['product_id'], content['variant_id'], tuple(modifier_ids))
+        demand[key] = demand.get(key, 0) + content['quantity'] * box_quantity
+    return [(pid, vid, list(mids), qty) for (pid, vid, mids), qty in demand.items()]
+
+
+def check_box_contents(conn, plan, box_quantity, archived, demand):
+    """Read-only quote check: contents must exist and tracked stock suffice.
+
+    Demand is aggregated with direct cart lines through the shared demand
+    dict, so a box plus the same product bought directly cannot oversell.
+    Untracked variants stay unlimited, matching direct-sale semantics.
+    """
+    for pid, vid, mids, qty in box_content_demand(plan, box_quantity):
+        product = checkout_rules.purchasable_product(conn, pid, archived)
+        _, variant, _mods = product_options.resolve(product, vid, mids)
+        key = (pid, vid)
+        demand[key] = demand.get(key, 0) + qty
+        if variant['stock'] is not None and demand[key] > variant['stock']:
+            raise product_options.availability_changed('مكونات البوكس غير متوفرة بالكمية المطلوبة')
+
+
+def reserve_box_contents(conn, plan, box_quantity, archived):
+    """Reserve tracked box contents against the order being created.
+
+    Returns reservation lines for save_reservations; they are deliberately
+    not part of the customer-facing items snapshot, which shows the box.
+    Cancelling the order releases them through finish_reservations.
+    """
+    from types import SimpleNamespace
+    reserved = []
+    for pid, vid, mids, qty in box_content_demand(plan, box_quantity):
+        product = checkout_rules.purchasable_product(conn, pid, archived)
+        line = SimpleNamespace(variant_id=vid, modifier_ids=mids, quantity=qty,
+                               expected_unit_halalas=None)
+        reserved.append(product_options.reserve(conn, product, line))
+    return reserved
 
 
 @app.post('/api/checkout/quote')
@@ -851,6 +1035,7 @@ def checkout_quote(request: Request, payload: CartQuote):
         for line in payload.items:
             if subscriptions.box_line_plan_id(line.id):
                 plan,unit=resolve_cart_box(conn,line,zone)
+                check_box_contents(conn,plan,line.quantity,archived,demand)
                 subtotal+=unit*line.quantity
                 if plan.get('delivery_included'): free_delivery=True
                 continue
@@ -865,7 +1050,8 @@ def checkout_quote(request: Request, payload: CartQuote):
             subtotal+=price*line.quantity
         values=checkout_rules.priced_amounts(conn, payload.coupon_code, subtotal, zone, cfg, shipping_halalas=0 if free_delivery else None)
         # Do not expose internal coupon IDs or the private coupon document.
-        if values['coupon']:values['coupon'].pop('id')
+        if values['coupon']:
+            values['coupon'].pop('id');values['coupon'].pop('maximum_uses_per_phone',None)
         return values
 
 
@@ -896,6 +1082,10 @@ def coupon_update(cid:str,payload:coupons.Edit,_:bool=Depends(auth)):
         if item is None:raise HTTPException(404,'الكود غير موجود')
         if payload.code!=item['code']:raise HTTPException(409,'رمز الكود ثابت؛ عطّله وأنشئ كودًا آخر')
         before=dict(item);item.update(payload.model_dump(mode='json',exclude={'revision'}))
+        if 'maximum_uses_per_phone' not in payload.model_fields_set:
+            # Older admin clients do not send the per-phone limit; keep the
+            # stored value (or the approved default) instead of resetting it.
+            item['maximum_uses_per_phone']=before.get('maximum_uses_per_phone',1)
         if payload.maximum_uses is not None and payload.maximum_uses<coupons.used(conn,cid):
             raise HTTPException(409,'حد الاستخدام أقل من الاستخدامات المسجلة')
         audit(conn,'coupon_updated',cid,before,item)
@@ -908,37 +1098,55 @@ async def checkout(request: Request, order: Checkout):
     if DB_BACKEND=='postgres-manual' and order.method=='moyasar':
         raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية')
     reject_duplicate_cart_lines(order.items)
+    # Free this customer's due reservations first so expiry, not the
+    # per-phone caps, decides whether they may order again.
+    await expire_due_orders(phone_normalized=order.phone)
     with db() as conn:
         database.begin_write(conn)
         cfg = config(conn)
-        if not ALLOW_CHECKOUT or cfg['shop_active']!='1': raise HTTPException(409, 'الطلبات لم تُفعّل بعد')
+        # Idempotent replay is resolved before the shop gate: a customer who
+        # already created an order must recover it (and its payment link)
+        # even if the shop closed in the meantime.
         fingerprint_data=order.model_dump(exclude={'request_key'})
         if not order.coupon_code:fingerprint_data.pop('coupon_code')
         if order.expected_total_halalas is None:fingerprint_data.pop('expected_total_halalas')
         if not order.location_url:fingerprint_data.pop('location_url')  # Preserve old retry fingerprints.
         fingerprint=hashlib.sha256(json.dumps(fingerprint_data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
-        if order.request_key:
-            previous=conn.execute('SELECT * FROM checkout_requests WHERE request_key=?',(order.request_key,)).fetchone()
-            if previous:
-                if not hmac.compare_digest(previous['fingerprint'],fingerprint):raise HTTPException(409,'محاولة الطلب مرتبطة ببيانات مختلفة؛ راجع الطلب')
-                saved=conn.execute('SELECT * FROM orders WHERE id=?',(previous['order_id'],)).fetchone()
-                if saved['method']=='moyasar' and (not valid_invoice_id(saved['invoice_id']) or not trusted_invoice_url(saved['invoice_url'])):
-                    raise HTTPException(409,'الطلب مسجّل ونتيجة تجهيز الدفع تحتاج مراجعة؛ لا تنشئ طلبًا جديدًا، تواصل مع المتجر')
-                return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
-                        'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' else None,
-                        'message':'تم استرجاع الطلب المسجّل','whatsapp':cfg['whatsapp'] if saved['method']=='whatsapp' else None}
+        # Orders stored before canonical phones fingerprinted the local
+        # 05... form; accept that spelling of the same number on retry.
+        legacy_data={**fingerprint_data,'phone':'0'+order.phone[3:]}
+        legacy_fingerprint=hashlib.sha256(json.dumps(legacy_data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        previous=conn.execute('SELECT * FROM checkout_requests WHERE request_key=?',(order.request_key,)).fetchone()
+        if previous:
+            if not (hmac.compare_digest(previous['fingerprint'],fingerprint)
+                    or hmac.compare_digest(previous['fingerprint'],legacy_fingerprint)):
+                raise HTTPException(409,'محاولة الطلب مرتبطة ببيانات مختلفة؛ راجع الطلب')
+            saved=conn.execute('SELECT * FROM orders WHERE id=?',(previous['order_id'],)).fetchone()
+            if (saved['method']=='moyasar' and saved['fulfilment_status']!='canceled' and saved['payment_status'] in ('awaiting_payment','payment_setup_failed')
+                    and (not valid_invoice_id(saved['invoice_id']) or not trusted_invoice_url(saved['invoice_url']))):
+                raise HTTPException(409,'الطلب مسجّل ونتيجة تجهيز الدفع تحتاج مراجعة؛ لا تنشئ طلبًا جديدًا، تواصل مع المتجر')
+            return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
+                    'reservation_expires_at':public_reservation_expires_at(saved),
+                    'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' and trusted_invoice_url(saved['invoice_url']) else None,
+                    'message':'تم استرجاع الطلب المسجّل','whatsapp':cfg['whatsapp'] if saved['method']=='whatsapp' else None}
+        if not ALLOW_CHECKOUT or cfg['shop_active']!='1': raise HTTPException(409, 'الطلبات لم تُفعّل بعد')
         z = checkout_rules.delivery_zone(conn, order.zone_id)
         accounts=transfer_accounts.available(conn,cfg) if order.method=='bank' and cfg['bank_active']=='1' else []
         if order.method=='bank' and not accounts: raise HTTPException(409,'التحويل غير مفعّل')
         if order.method=='whatsapp' and not (cfg['whatsapp_active']=='1' and cfg['whatsapp']): raise HTTPException(409,'واتساب غير مفعّل')
         if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
         destination=transfer_accounts.select(conn,cfg,order.transfer_account_id,accounts=accounts) if order.method=='bank' else {}
+        # Inside the serialized creation transaction: concurrent submits
+        # for one phone cannot both slip past the caps.
+        enforce_phone_limits(conn, order.phone, cfg)
         lines=[]
+        box_reservations=[]
         archived_categories=archived_category_ids(conn)
         free_delivery=False
         for line in order.items:
             if subscriptions.box_line_plan_id(line.id):
                 plan,unit=resolve_cart_box(conn,line,z)
+                box_reservations.extend(reserve_box_contents(conn,plan,line.quantity,archived_categories))
                 lines.append({'id':line.id,'name':plan['name'],'weight':1,'unit':'بوكس',
                               'variant_id':'default','variant_name':'بوكس يومي','base_halalas':unit,
                               'modifiers':[],'quantity':line.quantity,'unit_halalas':unit,
@@ -948,24 +1156,34 @@ async def checkout(request: Request, order: Checkout):
             p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
             lines.append(product_options.reserve(conn, p, line))
         subtotal = sum(x['line_halalas'] for x in lines)
-        amounts = checkout_rules.priced_amounts(conn, order.coupon_code, subtotal, z, cfg, shipping_halalas=0 if free_delivery else None)
+        amounts = checkout_rules.priced_amounts(conn, order.coupon_code, subtotal, z, cfg, shipping_halalas=0 if free_delivery else None, phone_normalized=order.phone)
         total = amounts['total']
         if order.expected_total_halalas is not None and order.expected_total_halalas != total:
             raise HTTPException(409, {'code':'quote_changed','message':'تغير إجمالي الطلب؛ أعد تطبيق الكود وراجع المبلغ قبل الإرسال'})
+        if order.method=='moyasar' and total<=0:
+            # A zero-total invoice can never be paid; fail before creating an
+            # order whose stock and coupon would be trapped in setup failure.
+            raise HTTPException(409,'إجمالي الطلب صفر؛ أكمل الطلب عبر واتساب أو التحويل بدل الدفع الإلكتروني')
         oid=uuid.uuid4().hex[:12].upper()
         token=secrets.token_urlsafe(25)
         invtoken=secrets.token_urlsafe(26) if order.method=='moyasar' else None
         status='awaiting_payment' if order.method=='moyasar' else ('awaiting_transfer' if order.method=='bank' else 'awaiting_confirmation')
-        conn.execute('''INSERT INTO orders (id,token,created,customer,phone,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                     (oid,token,utc_now(),order.customer.strip(),order.phone,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,amounts['shipping'],total,order.method,status,invtoken))
+        # The provider mode is frozen on the order: rotating keys later must
+        # never reinterpret a test invoice as real payment (or vice versa).
+        payment_mode=('test' if PAYMENT_KEY.startswith('sk_test_') else
+                      'live' if PAYMENT_KEY.startswith('sk_live_') else 'unknown') if order.method=='moyasar' else None
+        created_at=datetime.now(timezone.utc)
+        expires_at=reservation_deadline(order.method,cfg,created_at)
+        conn.execute('''INSERT INTO orders (id,token,created,customer,phone,phone_normalized,reservation_expires_at,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token,payment_mode)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                     (oid,token,created_at.isoformat(),order.customer.strip(),order.phone,order.phone,expires_at,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,amounts['shipping'],total,order.method,status,invtoken,payment_mode))
         review_minutes=int(cfg.get('pending_review_minutes','0'))
         if review_minutes:
             due=(datetime.now(timezone.utc)+timedelta(minutes=review_minutes)).isoformat()
             conn.execute('UPDATE orders SET review_due_at=? WHERE id=?',(due,oid))
         conn.execute('UPDATE orders SET transfer_account_json=? WHERE id=?',(json.dumps(destination,ensure_ascii=False),oid))
-        if order.request_key:conn.execute('INSERT INTO checkout_requests(request_key,fingerprint,order_id) VALUES (?,?,?)',(order.request_key,fingerprint,oid))
-        product_options.save_reservations(conn, oid, lines)
+        conn.execute('INSERT INTO checkout_requests(request_key,fingerprint,order_id) VALUES (?,?,?)',(order.request_key,fingerprint,oid))
+        product_options.save_reservations(conn, oid, [*lines, *box_reservations])
         order_event(conn, oid, 'order_created', '', 'new', f'طريقة الطلب: {order.method}')
         coupons.record(conn, oid, amounts)
         if order.method in ('whatsapp','bank'):notifications.enqueue(conn,oid)
@@ -977,7 +1195,10 @@ async def checkout(request: Request, order: Checkout):
                     'description':f'Leaf reef order {oid}',
                     'success_url':f'{PUBLIC_URL}/status?ref={quote(oid)}&token={quote(token)}',
                     'back_url':f'{PUBLIC_URL}/status?ref={quote(oid)}&token={quote(token)}',
-                    'callback_url':f'{PUBLIC_URL}/api/moyasar/invoice-callback/{quote(invtoken)}'})
+                    'callback_url':f'{PUBLIC_URL}/api/moyasar/invoice-callback/{quote(invtoken)}',
+                    # Lets admin recovery find an invoice whose creation
+                    # response was lost before its id could be stored.
+                    'metadata':{'order_id':oid}})
         except HTTPException:
             with db() as conn:
                 database.begin_write(conn)
@@ -997,6 +1218,7 @@ async def checkout(request: Request, order: Checkout):
             conn.execute('UPDATE orders SET invoice_id=?, invoice_url=? WHERE id=?',(invoice_id,payment_url,oid))
             order_event(conn, oid, 'invoice_created', '', str(invoice_id)[:90])
     return {'id':oid,'token':token,'total':total,'payment_status':status,'payment_url':payment_url,
+            'reservation_expires_at':expires_at,
             'message':'تم إنشاء الطلب، ولم يتم تأكيد الدفع بعد',
             'whatsapp':cfg['whatsapp'] if order.method=='whatsapp' else None}
 
@@ -1025,7 +1247,17 @@ async def reconcile_invoice(row):
         return row['payment_status']
     remote = invoice.get('status')
     if remote == 'paid':
-        new_state = 'test_paid' if PAYMENT_KEY.startswith('sk_test_') else 'paid'
+        # Mode frozen at order creation; legacy rows without it fall back to
+        # the current key prefix, preserving their historical behaviour.
+        try:
+            mode = row['payment_mode']
+        except (KeyError, IndexError):
+            mode = None
+        if mode is None:
+            mode = 'test' if PAYMENT_KEY.startswith('sk_test_') else 'live'
+        if mode not in ('test', 'live'):
+            return row['payment_status']
+        new_state = 'test_paid' if mode == 'test' else 'paid'
     elif remote in ('refunded', 'expired', 'canceled'):
         new_state = remote
     else:
@@ -1040,6 +1272,7 @@ async def reconcile_invoice(row):
         # Never regress a confirmed payment on a stale provider response.
         allowed = {
             'awaiting_payment': {'paid', 'test_paid', 'refunded', 'expired', 'canceled'},
+            'payment_setup_failed': {'paid', 'test_paid', 'refunded', 'expired', 'canceled'},
             'paid': {'refunded'}, 'test_paid': {'refunded'},
         }
         if new_state == old or new_state not in allowed.get(old, set()):
@@ -1068,9 +1301,22 @@ async def public_order(oid: str, token: str):
     with db() as conn:
         row=conn.execute('SELECT * FROM orders WHERE id=? AND token=?',(oid,token)).fetchone()
     if not row: raise HTTPException(404)
-    # Payment status is NOT taken from the user redirect URL.
-    status = await reconcile_invoice(row) if row['method']=='moyasar' else row['payment_status']
+    # Opportunistic expiry for this order; Moyasar orders are only
+    # cancelled after provider proof inside expire_due_orders.
+    await expire_due_orders(order_id=oid)
+    with db() as conn:
+        row=conn.execute('SELECT * FROM orders WHERE id=? AND token=?',(oid,token)).fetchone()
+    # Payment status is NOT taken from the user redirect URL. A provider
+    # outage shows the last recorded state instead of failing the page.
+    if row['method']=='moyasar':
+        try:
+            status = await reconcile_invoice(row)
+        except HTTPException:
+            status = row['payment_status']
+    else:
+        status = row['payment_status']
     result=order_payload(row); result['status']=status
+    if status in ('paid','test_paid','refunded'): result['reservation_expires_at']=None
     with db() as conn:
         result['whatsapp_url']=order_whatsapp_url(config(conn), row['id'])
         result['discount']=coupons.order_discount(conn,row['id'])
@@ -1098,6 +1344,303 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
     }
     label = labels.get(status, 'تحتاج مراجعة')
     return {'payment_status':status,'message':f'الحالة المسجلة: {label}؛ لم يُلغ الطلب أو يُحرر الحجز تلقائيًا'}
+
+
+class PaymentRecovery(BaseModel):
+    # Legacy orders created before invoice metadata existed cannot be proven
+    # unpaid by API lookup alone; the owner confirms a dashboard check.
+    confirm_no_provider_invoice: bool = False
+    note: str = Field(default='', max_length=250)
+
+
+def _provider_invoice_matches(invoice, row):
+    return (isinstance(invoice, dict) and valid_invoice_id(invoice.get('id'))
+            and invoice.get('currency') == 'SAR'
+            and type(invoice.get('amount')) is int and invoice['amount'] == row['total'])
+
+
+@app.post('/api/admin/orders/{oid}/recover-payment')
+async def recover_order_payment(oid:str, payload:PaymentRecovery, _:bool=Depends(auth)):
+    """Cancel an unpaid Moyasar order after proving non-payment at provider.
+
+    Finds the invoice by stored id or by order_id metadata (orphan invoices
+    whose creation response was lost), cancels still-payable invoices at the
+    provider, then releases stock reservations and the coupon use. A paid
+    invoice is reconciled and never cancelled here.
+    """
+    with db() as conn:
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+    if not row:raise HTTPException(404)
+    if row['method']!='moyasar':raise HTTPException(400,'الاسترداد متاح لطلبات الدفع الإلكتروني فقط')
+    if row['fulfilment_status']=='canceled':
+        return {'ok':True,'already_canceled':True,'payment_status':row['payment_status']}
+    if row['fulfilment_status']=='delivered':raise HTTPException(409,'طلب مسلّم لا يُلغى من مسار الاسترداد')
+    if row['payment_status'] in ('paid','test_paid'):
+        raise HTTPException(409,'الطلب مدفوع؛ راجع الاسترداد لدى مزود الدفع قبل الإلغاء')
+    if row['payment_status']=='refunded':
+        raise HTTPException(409,'الدفع مسترد؛ راجع حالة التجهيز والمخزون يدويًا قبل إغلاق الطلب')
+    if row['payment_status'] not in ('awaiting_payment','payment_setup_failed','expired','canceled'):
+        raise HTTPException(409,'حالة الدفع الحالية لا تسمح بالاسترداد')
+    invoices=[]
+    if valid_invoice_id(row['invoice_id']):
+        invoice=await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
+        if not _provider_invoice_matches(invoice,row) or invoice['id']!=row['invoice_id']:
+            raise HTTPException(409,'بيانات الفاتورة لدى المزود لا تطابق الطلب؛ لم يتغير شيء')
+        invoices=[invoice]
+    else:
+        listing=await moyasar_call('GET', f"/invoices?metadata[order_id]={quote(oid)}")
+        found=listing.get('invoices') if isinstance(listing,dict) else None
+        if not isinstance(found,list):
+            raise HTTPException(502,'تعذر التحقق من فواتير المزود؛ لم يتغير شيء')
+        for invoice in found:
+            metadata=invoice.get('metadata') if isinstance(invoice,dict) else None
+            if not isinstance(metadata,dict) or metadata.get('order_id')!=oid:
+                continue
+            if not _provider_invoice_matches(invoice,row):
+                raise HTTPException(409,'وجدت فاتورة مرتبطة بالطلب بمبلغ مختلف؛ راجع مزود الدفع يدويًا')
+            invoices.append(invoice)
+    paid=[inv for inv in invoices if inv.get('status')=='paid']
+    if paid:
+        # Attach the orphan invoice and reconcile truthfully; never cancel.
+        invoice=paid[0]
+        with db() as conn:
+            database.begin_write(conn)
+            if not valid_invoice_id(row['invoice_id']):
+                conn.execute('UPDATE orders SET invoice_id=?,invoice_url=? WHERE id=?',
+                             (invoice['id'], invoice.get('url') if trusted_invoice_url(invoice.get('url')) else None, oid))
+                order_event(conn,oid,'invoice_recovered','','paid','وجدت فاتورة مدفوعة مرتبطة بالطلب لدى المزود')
+            live=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        status=await reconcile_invoice(live)
+        raise HTTPException(409,f'الفاتورة مدفوعة لدى المزود وسُجلت الحالة {status}؛ لم يُلغ الطلب')
+    unknown=[inv for inv in invoices if inv.get('status') not in
+             ('initiated','on_hold','expired','canceled','failed','voided')]
+    if unknown:
+        raise HTTPException(409,'حالة فاتورة لدى المزود غير محسومة؛ راجعها يدويًا قبل الإلغاء')
+    if not invoices and not payload.confirm_no_provider_invoice:
+        raise HTTPException(409,'لا توجد فاتورة مرتبطة برقم الطلب لدى المزود. إن تحققت من لوحة المزود أنه لا توجد فاتورة لهذا الطلب، أكّد ذلك صراحة لإلغاء الطلب وتحرير الحجز')
+    for invoice in invoices:
+        if invoice.get('status') in ('initiated','on_hold'):
+            canceled=await moyasar_call('PUT', f"/invoices/{invoice['id']}/cancel")
+            if not _provider_invoice_matches(canceled,row) or canceled.get('status')!='canceled' or canceled['id']!=invoice['id']:
+                raise HTTPException(502,'تعذر إلغاء الفاتورة لدى المزود بصورة مؤكدة؛ لم يُلغ الطلب')
+    note=payload.note.strip() or ('أُلغي بعد ثبوت عدم الدفع لدى مزود الدفع' if invoices
+                                  else 'أُلغي بعد تأكيد المالك عدم وجود فاتورة لدى المزود')
+    with db() as conn:
+        database.begin_write(conn)
+        live=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        if live['fulfilment_status']=='canceled':
+            return {'ok':True,'already_canceled':True,'payment_status':live['payment_status']}
+        if invoices and not valid_invoice_id(live['invoice_id']):
+            conn.execute('UPDATE orders SET invoice_id=? WHERE id=?',(invoices[0]['id'],oid))
+        coupon_released=_cancel_unpaid_order(conn,oid,note,'payment_recovery_canceled')
+    return {'ok':True,'payment_status':'canceled','fulfilment':'canceled',
+            'coupon_released':coupon_released,
+            'message':'أُلغي الطلب وحُرّر حجز المخزون'+(' وأُعيد استخدام الكود' if coupon_released else '')}
+
+
+class ReservationExtension(BaseModel):
+    # Omitted minutes extend by the method's configured duration.
+    minutes: int | None = Field(default=None, ge=1, le=10080, strict=True)
+    note: str = Field(default='', max_length=250)
+
+
+@app.post('/api/admin/orders/{oid}/extend-reservation')
+def extend_order_reservation(oid:str, payload:ReservationExtension, _:bool=Depends(auth)):
+    """Owner extension of an unpaid reservation deadline."""
+    with db() as conn:
+        database.begin_write(conn)
+        row=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        if not row:raise HTTPException(404)
+        if row['fulfilment_status'] in ('canceled','delivered') or row['payment_status'] not in UNPAID_PAYMENT_STATUSES:
+            raise HTTPException(409,'تمديد الحجز متاح للطلبات غير المدفوعة غير المغلقة فقط')
+        cfg=config(conn)
+        minutes=payload.minutes or reservation_settings(cfg)[f"reservation_expiry_{row['method']}_minutes"]
+        now=datetime.now(timezone.utc)
+        current=None
+        if row['reservation_expires_at']:
+            try:
+                current=datetime.fromisoformat(row['reservation_expires_at'])
+                if current.tzinfo is None:current=current.replace(tzinfo=timezone.utc)
+            except ValueError:
+                current=None
+        base=max(now,current) if current else now
+        expires_at=(base+timedelta(minutes=minutes)).isoformat()
+        conn.execute('UPDATE orders SET reservation_expires_at=?,reservation_expiry_retry_at=NULL WHERE id=?',
+                     (expires_at,oid))
+        order_event(conn,oid,'reservation_extended',row['reservation_expires_at'] or '',
+                    expires_at,payload.note.strip() or f'مدّد المالك حجز الطلب {minutes} دقيقة')
+    return {'ok':True,'reservation_expires_at':expires_at,'message':'تم تمديد حجز الطلب'}
+
+
+def _cancel_unpaid_order(conn, oid, note, event_type):
+    """Cancel an unpaid order in the caller's transaction.
+
+    Releases held stock reservations and the coupon use, and records both
+    the payment and fulfilment transitions. Returns whether a coupon use
+    was returned, or None when the order was already cancelled. Callers
+    must already have proven non-payment where a provider is involved.
+    """
+    live=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+    if live['fulfilment_status']=='canceled':
+        return None
+    if live['payment_status'] in ('paid','test_paid','refunded') or live['fulfilment_status']=='delivered':
+        raise HTTPException(409,'تغيرت حالة الطلب؛ لم يُلغ')
+    old_payment,old_fulfilment=live['payment_status'],live['fulfilment_status']
+    conn.execute("UPDATE orders SET payment_status='canceled',fulfilment_status='canceled',"
+                 'reservation_expiry_retry_at=NULL WHERE id=?',(oid,))
+    product_options.finish_reservations(conn,oid,restore=old_fulfilment in ('new','accepted'))
+    coupon_released=coupons.release(conn,oid)
+    order_event(conn,oid,event_type,old_payment,'canceled',note)
+    order_event(conn,oid,'fulfilment_changed',old_fulfilment,'canceled',note)
+    return coupon_released
+
+
+def _defer_reservation_expiry(oid, now, reason):
+    """Leave an unprovable Moyasar order for a later safe retry."""
+    retry=(now+timedelta(minutes=RESERVATION_EXPIRY_RETRY_MINUTES)).isoformat()
+    with db() as conn:
+        database.begin_write(conn)
+        live=conn.execute('SELECT payment_status,fulfilment_status FROM orders WHERE id=?',(oid,)).fetchone()
+        if not live or live['fulfilment_status']!='new' or live['payment_status'] not in UNPAID_PAYMENT_STATUSES:
+            return
+        conn.execute('UPDATE orders SET reservation_expiry_retry_at=? WHERE id=?',(retry,oid))
+        order_event(conn,oid,'reservation_expiry_deferred',live['payment_status'],
+                    live['payment_status'],reason)
+
+
+async def _expire_moyasar_order(row, now):
+    """Expire one due Moyasar order only after proving non-payment.
+
+    Returns 'expired', 'paid' or 'deferred'. Any provider uncertainty
+    (unreachable, mismatched, unknown status, or no invoice found) defers
+    with backoff; the order is never cancelled by guessing.
+    """
+    oid=row['id']
+    try:
+        if valid_invoice_id(row['invoice_id']):
+            invoice=await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
+            if not _provider_invoice_matches(invoice,row) or invoice['id']!=row['invoice_id']:
+                _defer_reservation_expiry(oid,now,'بيانات الفاتورة لدى المزود لا تطابق الطلب؛ أُجّل انتهاء الحجز للمراجعة')
+                return 'deferred'
+            invoices=[invoice]
+        else:
+            listing=await moyasar_call('GET', f"/invoices?metadata[order_id]={quote(oid)}")
+            found=listing.get('invoices') if isinstance(listing,dict) else None
+            if not isinstance(found,list):
+                _defer_reservation_expiry(oid,now,'تعذر التحقق من فواتير المزود؛ أُجّل انتهاء الحجز')
+                return 'deferred'
+            invoices=[]
+            for invoice in found:
+                metadata=invoice.get('metadata') if isinstance(invoice,dict) else None
+                if not isinstance(metadata,dict) or metadata.get('order_id')!=oid:
+                    continue
+                if not _provider_invoice_matches(invoice,row):
+                    _defer_reservation_expiry(oid,now,'وجدت فاتورة مرتبطة بالطلب بمبلغ مختلف؛ أُجّل انتهاء الحجز للمراجعة')
+                    return 'deferred'
+                invoices.append(invoice)
+    except HTTPException:
+        _defer_reservation_expiry(oid,now,'تعذر الاتصال بمزود الدفع؛ أُجّل انتهاء الحجز لإعادة المحاولة')
+        return 'deferred'
+    paid=[inv for inv in invoices if inv.get('status')=='paid']
+    if paid:
+        invoice=paid[0]
+        with db() as conn:
+            database.begin_write(conn)
+            if not valid_invoice_id(row['invoice_id']):
+                conn.execute('UPDATE orders SET invoice_id=?,invoice_url=? WHERE id=?',
+                             (invoice['id'], invoice.get('url') if trusted_invoice_url(invoice.get('url')) else None, oid))
+                order_event(conn,oid,'invoice_recovered','','paid','وجدت فاتورة مدفوعة مرتبطة بالطلب لدى المزود')
+            live=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        await reconcile_invoice(live)
+        return 'paid'
+    if not invoices:
+        _defer_reservation_expiry(oid,now,'لا توجد فاتورة مرتبطة برقم الطلب لدى المزود؛ أُجّل انتهاء الحجز لمراجعة المالك')
+        return 'deferred'
+    if any(inv.get('status') not in ('initiated','on_hold','expired','canceled','failed','voided')
+           for inv in invoices):
+        _defer_reservation_expiry(oid,now,'حالة فاتورة لدى المزود غير محسومة؛ أُجّل انتهاء الحجز للمراجعة')
+        return 'deferred'
+    try:
+        for invoice in invoices:
+            if invoice.get('status') in ('initiated','on_hold'):
+                canceled=await moyasar_call('PUT', f"/invoices/{invoice['id']}/cancel")
+                if not _provider_invoice_matches(canceled,row) or canceled.get('status')!='canceled' or canceled['id']!=invoice['id']:
+                    _defer_reservation_expiry(oid,now,'تعذر إلغاء الفاتورة لدى المزود بصورة مؤكدة؛ أُجّل انتهاء الحجز')
+                    return 'deferred'
+    except HTTPException:
+        _defer_reservation_expiry(oid,now,'تعذر إلغاء الفاتورة لدى المزود؛ أُجّل انتهاء الحجز لإعادة المحاولة')
+        return 'deferred'
+    with db() as conn:
+        database.begin_write(conn)
+        live=conn.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+        if live['fulfilment_status']!='new' or live['payment_status'] not in UNPAID_PAYMENT_STATUSES:
+            return 'deferred'
+        if not valid_invoice_id(live['invoice_id']):
+            conn.execute('UPDATE orders SET invoice_id=? WHERE id=?',(invoices[0]['id'],oid))
+        _cancel_unpaid_order(conn,oid,'انتهت مهلة حجز الطلب بعد ثبوت عدم الدفع لدى مزود الدفع',
+                             'reservation_expired')
+    return 'expired'
+
+
+async def expire_due_orders(now=None, limit=20, order_id=None, phone_normalized=None):
+    """Cancel due unpaid reservations and release stock and coupons.
+
+    Runs from the in-app background loop and opportunistically at safe
+    entry points (checkout, customer order status), so no external cron
+    is assumed. Only orders still in fulfilment 'new' expire: paid orders
+    and orders the owner has accepted/confirmed never expire. Legacy
+    orders without a stored deadline are left for the owner.
+    """
+    now=now or datetime.now(timezone.utc)
+    placeholders=','.join('?' for _ in UNPAID_PAYMENT_STATUSES)
+    query=('SELECT * FROM orders WHERE reservation_expires_at IS NOT NULL '
+           "AND reservation_expires_at<=? AND fulfilment_status='new' "
+           f'AND payment_status IN ({placeholders}) '
+           'AND (reservation_expiry_retry_at IS NULL OR reservation_expiry_retry_at<=?)')
+    params=[now.isoformat(), *UNPAID_PAYMENT_STATUSES, now.isoformat()]
+    if order_id:
+        query+=' AND id=?';params.append(order_id)
+    if phone_normalized:
+        query+=' AND phone_normalized=?';params.append(phone_normalized)
+    query+=' ORDER BY reservation_expires_at LIMIT ?';params.append(limit)
+    # Selection only: end with ROLLBACK on PostgreSQL so a sweep with no
+    # due orders publishes no commit boundary ahead of the caller's own
+    # transaction (checkout creation must stay the first COMMIT).
+    with db(read_only=True) as conn:
+        candidates=[dict(r) for r in conn.execute(query,params)]
+    result={'checked':len(candidates),'expired':0,'paid':0,'deferred':0}
+    for row in candidates:
+        if row['method']=='moyasar':
+            outcome=await _expire_moyasar_order(row,now)
+        else:
+            outcome='deferred'
+            with db() as conn:
+                database.begin_write(conn)
+                live=conn.execute('SELECT * FROM orders WHERE id=?',(row['id'],)).fetchone()
+                # Re-check inside the write transaction: the owner may have
+                # extended, confirmed or paid the order since selection.
+                if (live['fulfilment_status']=='new'
+                        and live['payment_status'] in UNPAID_PAYMENT_STATUSES
+                        and live['reservation_expires_at']
+                        and live['reservation_expires_at']<=now.isoformat()):
+                    _cancel_unpaid_order(conn,row['id'],
+                                         'انتهت مهلة حجز الطلب دون تأكيد الدفع',
+                                         'reservation_expired')
+                    outcome='expired'
+        result[outcome]+=1
+    return result
+
+
+async def _reservation_expiry_loop():
+    while True:
+        try:
+            await expire_due_orders()
+        except Exception:
+            # A failed sweep (for example the database being briefly
+            # unavailable) must not kill the loop; deadlines are stored,
+            # so the next sweep or safe entry point retries them.
+            pass
+        await asyncio.sleep(RESERVATION_SWEEP_INTERVAL_SECONDS)
 
 
 def electronic_payment_readiness():
@@ -1232,6 +1775,11 @@ class AdminConfig(BaseModel):
     moyasar_active: bool
     minimum_halalas: int = Field(ge=0,le=1000000)
     pending_review_minutes: int = Field(default=0,ge=0,le=10080)
+    reservation_expiry_moyasar_minutes: int = Field(default=30,ge=1,le=10080,strict=True)
+    reservation_expiry_bank_minutes: int = Field(default=180,ge=1,le=10080,strict=True)
+    reservation_expiry_whatsapp_minutes: int = Field(default=120,ge=1,le=10080,strict=True)
+    max_active_unpaid_orders_per_phone: int = Field(default=2,ge=1,le=100,strict=True)
+    max_orders_per_phone_per_day: int = Field(default=5,ge=1,le=100,strict=True)
 
 
 @app.put('/api/admin/config')
@@ -1251,6 +1799,8 @@ def save_config(payload: AdminConfig, _: bool=Depends(auth)):
     values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':payload.bank_iban.replace(' ','')}
     if values.get('shipping_note') is None:values.pop('shipping_note',None)
     if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
+    for key in RESERVATION_SETTING_DEFAULTS:
+        if key not in payload.model_fields_set: values.pop(key,None)
     storefront_keys = (
         'announcement_text', 'announcement_enabled',
         'storefront_headline', 'storefront_subtitle', 'storefront_footnote',
@@ -1761,6 +2311,9 @@ def manage_order(oid:str, payload:OrderUpdate, _:bool=Depends(auth)):
             order_event(conn,oid,kind,row['payment_status'],new_pay,note or 'تم التحقق يدويًا من وصول المبلغ')
         if payload.fulfilment=='canceled':
             product_options.finish_reservations(conn, oid, restore=old_fulfilment in ('new','accepted') and row['payment_status']!='refunded')
+            # A cancelled unpaid order returns its coupon use (auditable
+            # coupon_released event); paid orders cannot reach this branch.
+            coupons.release(conn, oid)
         elif payload.fulfilment=='delivered':
             product_options.finish_reservations(conn, oid)
         changed=(payload.fulfilment!=old_fulfilment)

@@ -19,11 +19,17 @@ TABLES = ('categories','products','zones','config','orders','order_events','audi
           'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
 SUBSCRIPTION_TABLES = ('subscription_customers','subscription_contracts','subscription_cycles',
                        'subscription_deliveries','subscription_payments','subscription_events')
+# Created by scripts/pg_migrate.py (numbered migrations 001/003+). A schema
+# that has run the migrations carries this registry; it is part of the
+# backed-up state, so a migrated schema must not read as "unexpected".
+OPTIONAL_TABLES = ('schema_migrations',)
 
 
 def verified_tables(actual):
     names = set(actual or [])
-    for allowed in (TABLES, TABLES + SUBSCRIPTION_TABLES):
+    for allowed in (TABLES, TABLES + SUBSCRIPTION_TABLES,
+                    TABLES + OPTIONAL_TABLES,
+                    TABLES + SUBSCRIPTION_TABLES + OPTIONAL_TABLES):
         if names == set(allowed):
             return allowed
     raise BackupError('Unexpected or incomplete tables in the application schema')
@@ -87,7 +93,7 @@ def environment(info):
 
 
 def table_name(schema,name):
-    require(bool(re.fullmatch(r'leafreef_[a-z][a-z0-9_]{0,53}',schema)) and name in TABLES + SUBSCRIPTION_TABLES,'Unsafe table scope')
+    require(bool(re.fullmatch(r'leafreef_[a-z][a-z0-9_]{0,53}',schema)) and name in TABLES + SUBSCRIPTION_TABLES + OPTIONAL_TABLES,'Unsafe table scope')
     return '"'+schema+'"."'+name+'"'
 
 

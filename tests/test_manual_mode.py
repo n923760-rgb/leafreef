@@ -29,6 +29,11 @@ def test_manual_schema_checks_do_not_seed_or_write():
         def __init__(self,active,electronic):self.active=active;self.electronic=electronic;self.sql=[]
         def execute(self,sql):
             self.sql.append(sql);self.last=sql;return self
+        def fetchall(self):
+            if "table_name='orders'" in self.last:
+                from app.pg_migrations import CRITICAL_ORDER_COLUMNS
+                return [{'column_name':c} for c in CRITICAL_ORDER_COLUMNS]
+            return []
         def fetchone(self):
             if 'is_identity' in self.last:return {'is_identity':'YES'}
             return {'value': self.electronic if 'moyasar_active' in self.last else self.active}

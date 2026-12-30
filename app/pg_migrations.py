@@ -9,6 +9,7 @@ The application never runs these migrations at startup: an imported preview
 schema is read-only from the app's point of view (``database.verify_preview_schema``
 refuses to migrate), so an operator applies them explicitly with the CLI.
 """
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +20,18 @@ IDENT_RE = re.compile(r"[a-z_][a-z0-9_]*\Z")
 
 CREATE = "create"
 SKIP_EQUIVALENT = "skip_equivalent"
+SKIP_RECORDED = "skip_recorded"
 CONFLICT = "conflict"
+
+# Orders columns the application requires on PostgreSQL. Startup verifies
+# these loudly (database.verify_preview_schema) so a schema that has not run
+# migration 003 fails before the first request, not during it.
+CRITICAL_ORDER_COLUMNS = (
+    "payment_mode",
+    "reservation_expires_at",
+    "reservation_expiry_retry_at",
+    "phone_normalized",
+)
 
 
 class MigrationError(RuntimeError):
@@ -69,6 +81,30 @@ MIGRATIONS: tuple[Migration, ...] = (
 )
 
 
+@dataclass(frozen=True)
+class SqlMigration:
+    """A numbered, idempotent DDL template recorded in schema_migrations.
+
+    Numbering note: 002 is the subscription schema installation
+    (apply_subscription_schema below), so the next free number is 003.
+    """
+
+    name: str
+    table: str
+    template: str
+    verify_columns: tuple[str, ...] = ()
+
+
+SQL_MIGRATIONS: tuple[SqlMigration, ...] = (
+    SqlMigration(
+        name="003_reservation_payment_columns",
+        table="orders",
+        template="app/migrations/003_reservation_payment_columns.sql",
+        verify_columns=CRITICAL_ORDER_COLUMNS,
+    ),
+)
+
+
 def validate_schema(schema: object) -> str:
     """Accept only a dedicated lowercase ``leafreef_`` preview schema name."""
     if not isinstance(schema, str) or not SCHEMA_RE.match(schema):
@@ -82,15 +118,27 @@ def quote_identifier(name: object) -> str:
     return '"' + name + '"'
 
 
+def render_template(template: str, schema: str) -> str:
+    """Render a reviewed SQL template with an explicit, quoted schema."""
+    validate_schema(schema)
+    text = (ROOT / template).read_text(encoding="utf-8")
+    if "{schema}" not in text:
+        raise MigrationError(f"{template} is not a schema-scoped template")
+    rendered = text.replace("{schema}", quote_identifier(schema))
+    # Regex quantifiers such as {8} are legitimate SQL; only named
+    # placeholders ({schema} and friends) must all be resolved.
+    if re.search(r"\{[a-z_]+\}", rendered):
+        raise MigrationError(f"{template} contains an unresolved placeholder")
+    return rendered
+
+
+def template_checksum(template: str) -> str:
+    return hashlib.sha256((ROOT / template).read_bytes()).hexdigest()
+
+
 def render_sql(migration: Migration, schema: str) -> str:
     """Render the reviewed SQL template with an explicit, quoted schema."""
-    validate_schema(schema)
-    text = (ROOT / migration.template).read_text(encoding="utf-8")
-    if "{schema}" not in text:
-        raise MigrationError(f"{migration.template} is not a schema-scoped template")
-    rendered = text.replace("{schema}", quote_identifier(schema))
-    if "{" in rendered or "}" in rendered:
-        raise MigrationError(f"{migration.template} contains an unresolved placeholder")
+    rendered = render_template(migration.template, schema)
     qualified = quote_identifier(schema)
     if f"CREATE INDEX {quote_identifier(migration.index)}\n" not in rendered:
         raise MigrationError(f"{migration.template} must use an unqualified index name")
@@ -176,11 +224,107 @@ def _apply_one(conn, schema: str, migration: Migration, dry_run: bool) -> tuple[
     return decision, applied
 
 
-def apply(conn, schema: str, migrations=MIGRATIONS, *, dry_run: bool = False) -> list[dict]:
-    """Plan and (unless ``dry_run``) apply every migration inside the caller's transaction."""
+def _registry_table(schema: str) -> str:
+    return f"{quote_identifier(schema)}.{quote_identifier('schema_migrations')}"
+
+
+def _read_registry(conn, schema: str, *, dry_run: bool) -> dict[str, str]:
+    """Return {migration name: checksum}; create the registry unless dry-run.
+
+    A dry run never writes: when the registry table does not exist yet it
+    simply reports nothing recorded.
+    """
+    if dry_run:
+        present = conn.execute(
+            "SELECT 1 FROM pg_catalog.pg_class c "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = %s AND c.relname = 'schema_migrations'",
+            (schema,),
+        ).fetchall()
+        if not present:
+            return {}
+    else:
+        conn.execute(
+            f"CREATE TABLE IF NOT EXISTS {_registry_table(schema)} ("
+            "name TEXT PRIMARY KEY, checksum TEXT NOT NULL, "
+            "applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+        )
+    rows = conn.execute(
+        f"SELECT name, checksum FROM {_registry_table(schema)}"
+    ).fetchall()
+    return {row["name"]: row["checksum"] for row in rows}
+
+
+def _check_recorded(name: str, template: str, recorded: dict[str, str]) -> bool:
+    """True when already recorded; refuse when the template drifted."""
+    checksum = recorded.get(name)
+    if checksum is None:
+        return False
+    if checksum != template_checksum(template):
+        raise MigrationError(
+            f"{name}: recorded checksum does not match {template}; "
+            "the migration template changed after it was applied — refusing"
+        )
+    return True
+
+
+def _record(conn, schema: str, name: str, template: str) -> None:
+    conn.execute(
+        f"INSERT INTO {_registry_table(schema)} (name, checksum) VALUES (%s, %s) "
+        "ON CONFLICT (name) DO NOTHING",
+        (name, template_checksum(template)),
+    )
+
+
+def _apply_sql_migration(conn, schema: str, migration: SqlMigration,
+                         recorded: dict[str, str], dry_run: bool) -> dict:
+    if _check_recorded(migration.name, migration.template, recorded):
+        return {"migration": migration.name, "index": None,
+                "action": SKIP_RECORDED,
+                "reason": "already recorded in schema_migrations",
+                "applied": False}
+    if dry_run:
+        return {"migration": migration.name, "index": None, "action": CREATE,
+                "reason": "not recorded in schema_migrations; would apply",
+                "applied": False}
+    table = f"{quote_identifier(schema)}.{quote_identifier(migration.table)}"
+    conn.execute(f"LOCK TABLE {table} IN SHARE UPDATE EXCLUSIVE MODE")
+    # The template is idempotent DDL (IF NOT EXISTS / empty-only backfill),
+    # so a schema partially migrated by hand converges instead of failing.
+    conn.execute(render_template(migration.template, schema))
+    if migration.verify_columns:
+        rows = conn.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = %s AND table_name = %s",
+            (schema, migration.table),
+        ).fetchall()
+        present = {row["column_name"] for row in rows}
+        missing = [c for c in migration.verify_columns if c not in present]
+        if missing:
+            raise MigrationError(
+                f"{migration.name}: columns still missing after applying: "
+                + ", ".join(missing)
+            )
+    _record(conn, schema, migration.name, migration.template)
+    return {"migration": migration.name, "index": None, "action": CREATE,
+            "reason": "applied and recorded in schema_migrations",
+            "applied": True}
+
+
+def apply(conn, schema: str, migrations=MIGRATIONS, sql_migrations=SQL_MIGRATIONS,
+          *, dry_run: bool = False) -> list[dict]:
+    """Plan and (unless ``dry_run``) apply every migration inside the caller's transaction.
+
+    Index migrations (001) keep their equivalence/conflict verification on
+    every run; SQL migrations (003+) are skipped once recorded. Both kinds
+    are recorded in the schema's ``schema_migrations`` registry with the
+    template checksum, and a drifted template is refused.
+    """
     validate_schema(schema)
+    recorded = _read_registry(conn, schema, dry_run=dry_run)
     results = []
     for migration in migrations:
+        _check_recorded(migration.name, migration.template, recorded)
         try:
             decision, applied = _apply_one(conn, schema, migration, dry_run)
         except MigrationError:
@@ -195,6 +339,8 @@ def apply(conn, schema: str, migrations=MIGRATIONS, *, dry_run: bool = False) ->
                     f"'{schema}' — export with the current migration tool before applying"
                 ) from error
             raise
+        if not dry_run and migration.name not in recorded:
+            _record(conn, schema, migration.name, migration.template)
         results.append(
             {
                 "migration": migration.name,
@@ -204,6 +350,20 @@ def apply(conn, schema: str, migrations=MIGRATIONS, *, dry_run: bool = False) ->
                 "applied": applied,
             }
         )
+    for migration in sql_migrations:
+        try:
+            results.append(
+                _apply_sql_migration(conn, schema, migration, recorded, dry_run)
+            )
+        except MigrationError:
+            raise
+        except Exception as error:
+            if getattr(error, "sqlstate", None) in {"42P01", "3F000"}:
+                raise MigrationError(
+                    f"{migration.name}: table '{migration.table}' is missing from schema "
+                    f"'{schema}' — export with the current migration tool before applying"
+                ) from error
+            raise
     return results
 
 

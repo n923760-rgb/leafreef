@@ -1793,7 +1793,7 @@ def main():
                     api.put('/api/admin/products/'+ids[0],json={'options':option_config}).raise_for_status()
                     purchase={'items':[{'id':ids[0],'quantity':2,'expected_unit_halalas':current['price_halalas']}],
                               'customer':'عميل اختبار الإلغاء','phone':'0500000000','zone_id':cities[0]['id'],
-                              'method':'whatsapp','address':'','notes':'اختبار معزول'}
+                              'method':'whatsapp','address':'','notes':'اختبار معزول','request_key':'a'*32}
                     created=api.post('/api/checkout',json=purchase)
                     created.raise_for_status()
                     cancel_id=created.json()['id']

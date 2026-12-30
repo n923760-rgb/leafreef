@@ -10,6 +10,11 @@ import tempfile
 
 TABLES = ('categories','products','zones','config','orders','order_events','audit_log',
           'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
+# Keep in sync with app.pg_migrations.CRITICAL_ORDER_COLUMNS (migration 003):
+# an export without these columns imports a schema the application refuses
+# to start on, so refuse here instead of publishing an unusable rehearsal.
+CRITICAL_ORDER_COLUMNS = ('payment_mode','reservation_expires_at',
+                          'reservation_expiry_retry_at','phone_normalized')
 
 
 def identifier(value):
@@ -35,6 +40,13 @@ def schema_statements(conn, schema):
         raise ValueError('Unexpected source tables; upgrade/review the source schema first')
     if conn.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') LIMIT 1").fetchone():
         raise ValueError('Source triggers/views require review')
+    order_columns = {r[1] for r in conn.execute('PRAGMA table_info(' + identifier('orders') + ')')}
+    missing = [c for c in CRITICAL_ORDER_COLUMNS if c not in order_columns]
+    if missing:
+        raise ValueError('Source orders table is missing reservation/payment columns: '
+                         + ','.join(missing)
+                         + '; start the current application once against this database '
+                           '(SQLite adds them in place) before exporting')
     columns = {}
     identities = []
     statements = ['BEGIN;', "SET LOCAL standard_conforming_strings=on;", 'CREATE SCHEMA ' + identifier(schema) + ';']

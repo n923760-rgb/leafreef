@@ -70,7 +70,7 @@ def test_local_http_admin_store_media_and_restart(tmp_path):
             assert c.get(media).status_code==200
             assert any(p['id']==product_id and p['price_halalas']==750 for p in c.get('/api/catalog').json()['products'])
             assert c.get('/api/catalog').json()['shop_active'] is False
-            assert c.post('/api/checkout',json={'customer':'عميل اختبار','phone':'0500000000','zone_id':'none','address':'عنوان اختباري','method':'bank','items':[{'id':product_id,'quantity':1}]}).status_code==409
+            assert c.post('/api/checkout',json={'customer':'عميل اختبار','phone':'0500000000','zone_id':'none','address':'عنوان اختباري','method':'bank','request_key':'a'*32,'items':[{'id':product_id,'quantity':1}]}).status_code==409
         pid.terminate();pid.wait(timeout=5);pid=None
         pid,origin=start()
         with httpx.Client(base_url=origin,auth=auth,trust_env=False,headers={'Origin': origin}) as c:

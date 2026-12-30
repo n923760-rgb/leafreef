@@ -150,3 +150,16 @@ test('restoring a cached tracking page respects a recent manual refresh',async()
  assert.equal(get('statusError').hidden,true);
  assert.equal(get('orderStep-delivered').attrs['aria-current'],'step');
 });
+
+test('reservation deadline is shown in Riyadh time and hidden once paid',async()=>{
+ const {get,responses,run}=await fixture();
+ const deadline=new Date(Date.now()+3600000).toISOString();
+ responses.push({ok:true,json:async()=>({id:'ABC',status:'awaiting_transfer',fulfilment:'new',method:'bank',total:1500,reservation_expires_at:deadline})});
+ await run('refreshStatus()');
+ assert.equal(get('reservationDeadline').hidden,false);
+ assert.match(get('reservationDeadline').textContent,/ينتهي حجز الطلب/);
+ assert.match(get('reservationDeadline').textContent,/بتوقيت الرياض/);
+ responses.push({ok:true,json:async()=>({id:'ABC',status:'paid',fulfilment:'accepted',method:'bank',total:1500,reservation_expires_at:null})});
+ await run('refreshStatus()');
+ assert.equal(get('reservationDeadline').hidden,true);
+});
