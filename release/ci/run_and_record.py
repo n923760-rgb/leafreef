@@ -17,6 +17,7 @@ import os
 import re
 import shlex
 import select
+import signal
 import subprocess
 import sys
 import time
@@ -57,14 +58,15 @@ def run_case(label, command, root, timeout):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        env=os.environ.copy(),
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+        start_new_session=True,
     )
     lines = []
     try:
         while True:
             remaining = timeout - (time.monotonic() - started)
             if remaining <= 0:
-                process.kill()
+                os.killpg(process.pid, signal.SIGKILL)
                 lines.append(f"timed out after {timeout}s\n")
                 break
             ready, _, _ = select.select([process.stdout], [], [], min(remaining, 5))
@@ -81,7 +83,7 @@ def run_case(label, command, root, timeout):
         if lines and lines[-1].startswith("timed out after"):
             code = 124
     except subprocess.TimeoutExpired:
-        process.kill()
+        os.killpg(process.pid, signal.SIGKILL)
         code = 124
         lines.append(f"timed out after {timeout}s\n")
     duration = time.monotonic() - started
@@ -127,7 +129,7 @@ def main(argv=None):
     parser.add_argument("--case", action="append", required=True,
                         help="'label::command' (repeatable)")
     parser.add_argument("--root", default=".")
-    parser.add_argument("--timeout", type=int, default=360)
+    parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--fail-fast", action="store_true")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
