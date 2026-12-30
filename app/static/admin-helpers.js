@@ -93,7 +93,7 @@ function orderNeedsReview(o,now=Date.now()){
 function validationMessage(detail){
  if(typeof detail==='string')return detail;
  if(!Array.isArray(detail))return 'تعذر تنفيذ الطلب؛ حاول مرة أخرى';
- const labels={name:'الاسم',owner:'اسم المستفيد',reference:'الآيبان أو رقم جوال المحفظة',weight:'الوزن',price_halalas:'السعر',extra_halalas:'زيادة التجهيز',stock:'الكمية',cat:'القسم',sort:'الترتيب',pending_review_minutes:'مدة مراجعة الطلب',minimum_halalas:'الحد الأدنى للطلب',customer:'اسم المستلم',phone:'الجوال',address:'العنوان',whatsapp:'رقم واتساب',enabled:'التوفر'};
+ const labels={name:'الاسم',owner:'اسم المستفيد',reference:'الآيبان أو رقم جوال المحفظة',weight:'الوزن',price_halalas:'السعر',extra_halalas:'زيادة التجهيز',stock:'الكمية',cat:'القسم',sort:'الترتيب',pending_review_minutes:'مدة مراجعة الطلب',reservation_expiry_moyasar_minutes:'مهلة حجز الدفع الإلكتروني',reservation_expiry_bank_minutes:'مهلة حجز التحويل البنكي',reservation_expiry_whatsapp_minutes:'مهلة حجز واتساب',max_active_unpaid_orders_per_phone:'حد الطلبات غير المدفوعة لكل جوال',max_orders_per_phone_per_day:'حد طلبات الجوال اليومي',minimum_halalas:'الحد الأدنى للطلب',customer:'اسم المستلم',phone:'الجوال',address:'العنوان',whatsapp:'رقم واتساب',enabled:'التوفر'};
  const fields=[...new Set(detail.map(e=>labels[(e.loc||[]).filter(x=>typeof x==='string').at(-1)]||'الحقول المطلوبة'))];
  return 'راجع البيانات: '+fields.slice(0,4).join('، ');
 }

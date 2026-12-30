@@ -9,7 +9,7 @@ function electronicPaymentNeedsReview(o){
 function electronicPaymentReviewGuidance(o){
   if(o.method!=='moyasar'||!electronicPaymentNeedsReview(o))return '';
   const guidance={
-    payment_setup_failed:'راجع مزود الدفع للتأكد من نتيجة إنشاء الفاتورة قبل اتخاذ أي إجراء. لا تنشئ طلبًا بديلًا قبل المراجعة.',
+    payment_setup_failed:'تعذر إعداد الفاتورة. استخدم «استرداد وإلغاء غير المدفوع» للتحقق لدى المزود وتحرير الحجز؛ لا تنشئ طلبًا بديلًا قبل المراجعة.',
     expired:'انتهت صلاحية الفاتورة. راجع حالة الطلب قبل اتخاذ قرار الإلغاء.',
     canceled:'أُلغيت الفاتورة لدى مزود الدفع. راجع حالة الطلب قبل إلغائه.',
     refunded:'سُجّل استرداد الدفع. راجع حالة التجهيز والمخزون قبل إغلاق الطلب.'
@@ -73,6 +73,48 @@ async function checkOrderPayment(tr){
     await refreshAfterSave(result.message);
   }finally{endOrderAction(tr);}
 }
+async function recoverOrderPayment(tr){
+  const id=tr.dataset.oid;
+  if(orderActionsPending.has(id))return;
+  if(!confirm('سيتحقق النظام لدى مزود الدفع من فاتورة هذا الطلب، ولن يلغيه إن وُجدت مدفوعة. إن ثبت عدم الدفع سيُلغى الطلب ويُحرّر المخزون والكود. متابعة؟'))return;
+  beginOrderAction(tr);
+  try{
+    const url='/api/admin/orders/'+encodeURIComponent(id)+'/recover-payment';
+    let result;
+    try{
+      result=await call(url,'POST',{});
+    }catch(e){
+      // Legacy orders may have no metadata-linked invoice; only an explicit
+      // owner confirmation after a provider-dashboard check may proceed.
+      if(!String(e.message).includes('لا توجد فاتورة مرتبطة'))throw e;
+      if(!confirm('لا توجد فاتورة مرتبطة برقم الطلب لدى المزود. هل تحققت بنفسك من لوحة مزود الدفع أنه لا توجد فاتورة لهذا الطلب؟'))return;
+      result=await call(url,'POST',{confirm_no_provider_invoice:true});
+    }
+    await refreshAfterSave(result.message||'أُلغي الطلب وحُرّر الحجز');
+  }finally{endOrderAction(tr);}
+}
+function reservationMarkup(o){
+  const unpaid=['awaiting_payment','payment_setup_failed','awaiting_transfer','awaiting_confirmation','expired','canceled'].includes(o.payment_status);
+  const open=!['canceled','delivered'].includes(o.fulfilment_status);
+  if(!unpaid||!open)return '';
+  const deadline=o.reservation_expires_at?new Date(o.reservation_expires_at):null;
+  const text=deadline&&Number.isFinite(deadline.getTime())
+    ?`<p class="micro">ينتهي حجز الطلب في ${esc(deadline.toLocaleString('ar-SA',{timeZone:'Asia/Riyadh'}))} بتوقيت الرياض إن لم يكتمل الدفع أو التأكيد.</p>`:'';
+  return text+'<button type="button" class="button outline extendReservation">تمديد حجز الطلب</button>';
+}
+async function extendOrderReservation(tr){
+  const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
+  const answer=prompt('كم دقيقة تريد تمديد حجز الطلب؟ اتركها فارغة للتمديد بالمهلة الافتراضية لطريقة الطلب.','');
+  if(answer===null)return;
+  const minutes=answer.trim()?Number(answer):null;
+  if(minutes!==null&&(!Number.isInteger(minutes)||minutes<1||minutes>10080)){message('أدخل عدد دقائق صحيحًا بين 1 و10080',true);return;}
+  beginOrderAction(tr);
+  try{
+    const result=await call('/api/admin/orders/'+encodeURIComponent(id)+'/extend-reservation','POST',minutes?{minutes}:{});
+    await refreshAfterSave(result.message||'تم تمديد حجز الطلب');
+  }catch(e){message(e.message,true);}
+  finally{endOrderAction(tr);}
+}
 async function saveOrderRow(tr){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
   const verify_bank_transfer=!!tr.querySelector('.bankVerified')?.checked;
@@ -98,7 +140,7 @@ function manualOrderMarkup(o){
   const phone=String(o.phone||'').replace(/[^0-9]/g,'').replace(/^05/,'9665');
   const contact=/^9665[0-9]{8}$/.test(phone)?`<a class="button primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/${phone}?text=${encodeURIComponent('مرحبًا، بخصوص طلبك من ليف ريف رقم '+o.id)}">تواصل واتساب</a>`:'';
   const collection=canCollect?`<details class="manualCollectionDetails" ${orderNoteDrafts.has(o.id)?'open':''}><summary>تسجيل استلام المبلغ</summary><p class="micro">أكد فقط بعد التحقق من استلام كامل الإجمالي: ${money(o.total)} ر.س. إنهاء الطلب وحده لا يسجّل التحصيل.</p><label for="collection-note-${esc(o.id)}">كيف تحققت من استلام المبلغ؟</label><input id="collection-note-${esc(o.id)}" class="collectionNote" minlength="5" maxlength="250" value="${esc(orderNoteValue(o.id))}" placeholder="مثل: تحويل مطابق في كشف الحساب أو استلام نقدي"><button type="button" class="button outline confirmManualCollection">تأكيد استلام كامل المبلغ</button></details>`:'';
-  return `<tr data-oid="${esc(o.id)}"><td class="orderCardCell"><details class="orderCard"><summary><span class="orderCardIdentity"><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}</small></span><span class="orderCardTotal"><strong>${money(o.total)} ر.س</strong><small>${closed?(o.fulfilment_status==='delivered'?'مكتمل':'ملغي'):'طلب مفتوح'}</small></span><span class="statusPill ${o.payment_status==='paid'?'settled':pending?'pending':''}">${esc(paymentLabel)}</span><small class="orderNoteState">${orderNoteDrafts.has(o.id)?'ملاحظة غير محفوظة':''}</small><span class="orderCardPrompt">عرض التفاصيل</span></summary><div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p><section><h3>العميل والتوصيل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||o.district||'')}</p><p>${esc(o.address||'العنوان يُنسّق عبر واتساب')}</p>${o.notes?`<p class="orderCustomerNote">${esc(o.notes)}</p>`:''}</section><section><h3>طلب العميل</h3><div>${orderItemsMarkup(o.items_json)}</div><p>المنتجات: ${money(o.subtotal)} ر.س · التوصيل: ${money(o.shipping)} ر.س</p>${o.discount?`<p class="couponSaving">الكود ${esc(o.discount.code)} · ${o.discount.kind==='free_shipping'?'توصيل مجاني':'خصم المنتجات'}: ${money(o.discount.discount_halalas+o.discount.shipping_discount_halalas)} ر.س</p>`:''}<strong>الإجمالي: ${money(o.total)} ر.س</strong>${orderTransferMarkup(o.transfer_account_json)}</section>${collection}<label class="inlineOption"><input type="checkbox" class="includePreparation" ${!preparationExcluded.has(o.id)?'checked':''} ${closed?'disabled':''}> ضمن كشف التجهيز</label><div class="orderButtons">${contact}${!closed?'<button type="button" class="button outline completeManualOrder">إنهاء الطلب</button>':''}${!closed&&!['paid','test_paid'].includes(o.payment_status)?'<button type="button" class="textButton cancelManualOrder">إلغاء الطلب</button>':''}<button type="button" class="button outline orderHistory">سجل الطلب</button></div>${!closed?'<p class="micro">بعد تسليم الطلب، اضغط «إنهاء الطلب» لإزالته من الطلبات المفتوحة. التحصيل يُؤكد بصورة مستقلة.</p>':''}</div></details></td></tr>`;
+  return `<tr data-oid="${esc(o.id)}"><td class="orderCardCell"><details class="orderCard"><summary><span class="orderCardIdentity"><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}</small></span><span class="orderCardTotal"><strong>${money(o.total)} ر.س</strong><small>${closed?(o.fulfilment_status==='delivered'?'مكتمل':'ملغي'):'طلب مفتوح'}</small></span><span class="statusPill ${o.payment_status==='paid'?'settled':pending?'pending':''}">${esc(paymentLabel)}</span><small class="orderNoteState">${orderNoteDrafts.has(o.id)?'ملاحظة غير محفوظة':''}</small><span class="orderCardPrompt">عرض التفاصيل</span></summary><div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p><section><h3>العميل والتوصيل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||o.district||'')}</p><p>${esc(o.address||'العنوان يُنسّق عبر واتساب')}</p>${o.notes?`<p class="orderCustomerNote">${esc(o.notes)}</p>`:''}</section><section><h3>طلب العميل</h3><div>${orderItemsMarkup(o.items_json)}</div><p>المنتجات: ${money(o.subtotal)} ر.س · التوصيل: ${money(o.shipping)} ر.س</p>${o.discount?`<p class="couponSaving">الكود ${esc(o.discount.code)} · ${o.discount.kind==='free_shipping'?'توصيل مجاني':'خصم المنتجات'}: ${money(o.discount.discount_halalas+o.discount.shipping_discount_halalas)} ر.س</p>`:''}<strong>الإجمالي: ${money(o.total)} ر.س</strong>${orderTransferMarkup(o.transfer_account_json)}</section>${reservationMarkup(o)}${collection}<label class="inlineOption"><input type="checkbox" class="includePreparation" ${!preparationExcluded.has(o.id)?'checked':''} ${closed?'disabled':''}> ضمن كشف التجهيز</label><div class="orderButtons">${contact}${!closed?'<button type="button" class="button outline completeManualOrder">إنهاء الطلب</button>':''}${!closed&&!['paid','test_paid'].includes(o.payment_status)?'<button type="button" class="textButton cancelManualOrder">إلغاء الطلب</button>':''}<button type="button" class="button outline orderHistory">سجل الطلب</button></div>${!closed?'<p class="micro">بعد تسليم الطلب، اضغط «إنهاء الطلب» لإزالته من الطلبات المفتوحة. التحصيل يُؤكد بصورة مستقلة.</p>':''}</div></details></td></tr>`;
 }
 async function confirmManualCollection(tr){
   const id=tr.dataset.oid;if(orderActionsPending.has(id))return;
@@ -147,15 +189,15 @@ function drawOrders(){
     <div class="orderCardBody"><p class="micro">${esc(String(o.created||'').slice(0,16).replace('T',' '))}</p>
     <section><h3>التوصيل والعميل</h3><p dir="ltr" class="orderPhone">${esc(o.phone)}</p><p>${esc(o.city||'')} — ${esc(o.district)}</p><p>${esc(o.address)}</p>${o.notes?`<p class="orderCustomerNote">ملاحظة العميل: ${esc(o.notes)}</p>`:''}</section>
     <section><h3>أصناف الطلب</h3><div>${orderItemsMarkup(o.items_json)}</div><p class="micro">${o.discount?`الكود ${esc(o.discount.code)} · الخصم ${money(o.discount.discount_halalas+o.discount.shipping_discount_halalas)} ر.س · `:''}التوصيل: ${money(o.shipping)} ر.س · الإجمالي: ${money(o.total)} ر.س</p></section>
-    <section><h3>الدفع</h3><p>${esc(PAYS[o.payment_status]||o.payment_status)}</p>${orderTransferMarkup(o.transfer_account_json)}${check}${electronicPaymentReviewGuidance(o)?`<p class="micro stockWarning">${esc(electronicPaymentReviewGuidance(o))}</p>`:orderNeedsReview(o)?'<p class="micro">راجع الدفع؛ الحجز لم يُحرّر.</p>':''}${o.review_due_at?`<p class="micro">موعد المراجعة: ${esc(new Date(o.review_due_at).toLocaleString('ar-SA'))}</p>`:''}</section>
-    <section><h3>تحديث الطلب</h3><label>حالة التجهيز<select class="fulfilment" aria-label="حالة تجهيز الطلب ${esc(o.id)}">${options}</select></label><input class="orderNote" aria-label="ملاحظة الطلب ${esc(o.id)}" maxlength="250" placeholder="ملاحظة للتجهيز أو التحصيل" value="${esc(orderNoteValue(o.id))}" ${!open?'disabled':''}><div class="orderButtons"><button type="button" class="button primary orderSave" ${!open?'disabled':''}>حفظ التحديث</button>${o.method==='moyasar'&&o.invoice_id?'<button type="button" class="button outline checkOrderPayment">فحص الدفع</button>':''}<button class="button outline orderHistory" type="button">سجل الطلب</button></div></section></div></details></td></tr>`;
+    <section><h3>الدفع</h3><p>${esc(PAYS[o.payment_status]||o.payment_status)}</p>${orderTransferMarkup(o.transfer_account_json)}${check}${electronicPaymentReviewGuidance(o)?`<p class="micro stockWarning">${esc(electronicPaymentReviewGuidance(o))}</p>`:orderNeedsReview(o)?'<p class="micro">راجع الدفع؛ الحجز لم يُحرّر.</p>':''}${o.review_due_at?`<p class="micro">موعد المراجعة: ${esc(new Date(o.review_due_at).toLocaleString('ar-SA'))}</p>`:''}${reservationMarkup(o)}</section>
+    <section><h3>تحديث الطلب</h3><label>حالة التجهيز<select class="fulfilment" aria-label="حالة تجهيز الطلب ${esc(o.id)}">${options}</select></label><input class="orderNote" aria-label="ملاحظة الطلب ${esc(o.id)}" maxlength="250" placeholder="ملاحظة للتجهيز أو التحصيل" value="${esc(orderNoteValue(o.id))}" ${!open?'disabled':''}><div class="orderButtons"><button type="button" class="button primary orderSave" ${!open?'disabled':''}>حفظ التحديث</button>${o.method==='moyasar'&&o.invoice_id?'<button type="button" class="button outline checkOrderPayment">فحص الدفع</button>':''}${o.method==='moyasar'&&open&&['awaiting_payment','payment_setup_failed','expired','canceled'].includes(o.payment_status)?'<button type="button" class="button outline recoverOrderPayment">استرداد وإلغاء غير المدفوع</button>':''}<button class="button outline orderHistory" type="button">سجل الطلب</button></div></section></div></details></td></tr>`;
   }).join(''):'<tr><td>لا توجد طلبات مطابقة.</td></tr>';
   document.querySelectorAll('#ordersRows tr[data-oid]').forEach(tr=>{if(orderActionsPending.has(tr.dataset.oid))setOrderBusy(tr,true);});updateOrderDraftBanner();
 }
 async function openOrderHistory(id){
   const result=await call('/api/admin/orders/'+encodeURIComponent(id)+'/history');
   const notificationStates={queued:'في الانتظار',retry:'محاولة مؤجلة',sending:'جارٍ الإرسال',accepted:'قبله مزود واتساب',unknown:'نتيجة غير مؤكدة — تحتاج مراجعة',failed:'تعذر الإرسال',skipped:'تُرك لأن الطلب مغلق'};
-  const labels={coupon_applied:'تطبيق كود خصم',owner_whatsapp_notification:'إشعار واتساب للمتجر',order_created:'إنشاء الطلب',invoice_created:'إنشاء فاتورة الدفع',payment_setup_failed:'تعذر إنشاء الفاتورة',provider_payment:'تحديث من مزود الدفع',bank_transfer_verified:'تحقق من وصول تحويل',manual_collection_verified:'تحصيل يدوي مؤكّد',fulfilment_changed:'تغيير حالة التجهيز',admin_note:'ملاحظة إدارية'};
+  const labels={coupon_applied:'تطبيق كود خصم',owner_whatsapp_notification:'إشعار واتساب للمتجر',order_created:'إنشاء الطلب',invoice_created:'إنشاء فاتورة الدفع',payment_setup_failed:'تعذر إنشاء الفاتورة',invoice_recovered:'العثور على فاتورة مرتبطة',payment_recovery_canceled:'إلغاء بعد ثبوت عدم الدفع',reservation_expired:'انتهاء مهلة حجز الطلب',reservation_extended:'تمديد حجز الطلب',reservation_expiry_deferred:'تأجيل انتهاء الحجز للتحقق',coupon_released:'إعادة استخدام كود الخصم',provider_payment:'تحديث من مزود الدفع',bank_transfer_verified:'تحقق من وصول تحويل',manual_collection_verified:'تحصيل يدوي مؤكّد',fulfilment_changed:'تغيير حالة التجهيز',admin_note:'ملاحظة إدارية'};
   $('historyTitle').textContent='سجل الطلب #'+id;
   $('orderHistoryContent').innerHTML=result.events.length?result.events.map(e=>`<div class="historyEvent"><small>${esc(e.created.slice(0,19).replace('T',' '))}</small><strong>${esc(labels[e.event_type]||e.event_type)}</strong><div>${e.event_type==='coupon_applied'?'خصم محفوظ مع الطلب':esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.previous]||''):e.previous)} ${e.event_type!=='coupon_applied'&&e.current&&e.current!==e.previous?'← '+esc(e.event_type==='owner_whatsapp_notification'?(notificationStates[e.current]||'تحتاج مراجعة'):e.current):''}</div>${e.note&&e.event_type!=='owner_whatsapp_notification'?`<p>${esc(e.event_type==='coupon_applied'?couponEventSummary(e.note):e.note)}</p>`:''}</div>`).join(''):'لا يوجد سجل تاريخي للطلب.';
   $('orderHistoryDialog').showModal();

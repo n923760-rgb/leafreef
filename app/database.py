@@ -205,6 +205,19 @@ def verify_preview_schema(conn, *, require_closed=True):
     for table in ('categories','products','zones','config','orders','order_events','audit_log',
                   'stock_reservations','transfer_accounts','product_create_requests','checkout_requests'):
         conn.execute('SELECT * FROM '+table+' LIMIT 0')
+    # Fail loudly at startup, before the first request, when the schema has
+    # not run the numbered migration that adds the reservation/payment
+    # columns this code writes on every order (migration 003).
+    from .pg_migrations import CRITICAL_ORDER_COLUMNS
+    present={row['column_name'] for row in conn.execute(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema=current_schema() AND table_name='orders'").fetchall()}
+    missing=[c for c in CRITICAL_ORDER_COLUMNS if c not in present]
+    if missing:
+        raise RuntimeError(
+            'PostgreSQL schema is missing critical orders columns: '
+            +', '.join(missing)
+            +'; run scripts/pg_migrate.py for this schema before starting')
     identity=conn.execute("SELECT is_identity FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='transfer_accounts' AND column_name='legacy_rowid'").fetchone()
     if not identity or identity['is_identity']!='YES':
         raise RuntimeError('Re-export with the current migration tool before PostgreSQL preview')

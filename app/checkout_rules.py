@@ -30,9 +30,15 @@ def require_minimum(subtotal, cfg):
         raise HTTPException(409, 'الطلب أقل من الحد الأدنى')
 
 
-def priced_amounts(conn, coupon_code, subtotal, zone, cfg, shipping_halalas=None):
-    """Shared server-side minimum, delivery fee and coupon calculation."""
+def priced_amounts(conn, coupon_code, subtotal, zone, cfg, shipping_halalas=None,
+                   phone_normalized=None):
+    """Shared server-side minimum, delivery fee and coupon calculation.
+
+    Quote has no phone, so the per-phone coupon limit is enforced only at
+    order creation, inside the same transaction that records the use.
+    """
     from . import coupons
     require_minimum(subtotal, cfg)
     fee = zone['fee_halalas'] if shipping_halalas is None else shipping_halalas
-    return coupons.quote(conn, coupon_code, subtotal, fee)
+    return coupons.quote(conn, coupon_code, subtotal, fee,
+                         phone_normalized=phone_normalized)

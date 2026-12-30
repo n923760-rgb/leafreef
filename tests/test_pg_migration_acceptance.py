@@ -46,6 +46,7 @@ def catalog(engine):
         with conn.transaction():
             conn.execute(f'CREATE TABLE "{schema}".order_events (event_type text, "current" text, note text)')
             conn.execute(f'CREATE TABLE "{schema}".other_events (event_type text, "current" text)')
+            conn.execute(f'CREATE TABLE "{schema}".orders (id text, phone text, created text)')
         yield conn, schema, connect
 
 

@@ -177,6 +177,12 @@ def resolve_priced_line(p, line):
 
 
 def reserve(conn, p, line):
+    # Never trust a possibly stale caller-held row: re-read inside the
+    # caller's transaction so two lines for one variant (e.g. different
+    # preparation choices) always see each other's reservation.
+    fresh = conn.execute('SELECT * FROM products WHERE id=?', (p['id'],)).fetchone()
+    if fresh is not None:
+        p = fresh
     cfg, variant, mods, unit_price = resolve_priced_line(p, line)
     tracked = variant['stock'] is not None
     if tracked:

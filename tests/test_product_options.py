@@ -142,8 +142,10 @@ def test_prepared_cancellation_does_not_restock_food(client):
 def test_concurrent_last_package_not_oversold(client):
     zone=enable(client);config(client,stock=1)
     payload=purchase(zone,variant='default',mod='',price=550)
+    # Two distinct buyers: distinct attempt keys, one last package.
+    attempts=[{**payload,'request_key':k*32} for k in 'ef']
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results=list(pool.map(lambda _:client.post('/api/checkout',json=payload).status_code,range(2)))
+        results=list(pool.map(lambda body:client.post('/api/checkout',json=body).status_code,attempts))
     assert sorted(results)==[200,409]
     assert options(client)['stock']==0
 
@@ -208,8 +210,12 @@ def test_legacy_product_options_migration_is_repeatable(client):
 
 def test_untracked_stock_can_take_repeated_orders_and_be_enabled_later(client):
     zone=enable(client);config(client,stock=None)
-    for _ in range(3):
-        result=client.post('/api/checkout',json=purchase(zone,variant='default',mod='',qty=10,price=550))
+    # Distinct phones: this test is about untracked stock, not the
+    # per-phone active-unpaid cap covered in test_reservation_limits.
+    for index in range(3):
+        payload=purchase(zone,variant='default',mod='',qty=10,price=550)
+        payload['phone']=f'050000001{index}'
+        result=client.post('/api/checkout',json=payload)
         assert result.status_code==200,result.text
     cfg=options(client)
     assert cfg['stock'] is None

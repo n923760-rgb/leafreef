@@ -32,7 +32,8 @@ def enable(client, method='bank'):
 
 
 def order(zone,method='bank',quantity=2):
-    return {'customer':'اختبار عميل','phone':'0500000000','zone_id':zone,'address':'شارع تجريبي قرب المعلم','notes':'اختبار فقط','method':method,'items':[{'id':'BAS-ONI-150','quantity':quantity}]}
+    import uuid
+    return {'customer':'اختبار عميل','phone':'0500000000','zone_id':zone,'address':'شارع تجريبي قرب المعلم','notes':'اختبار فقط','method':method,'request_key':uuid.uuid4().hex,'items':[{'id':'BAS-ONI-150','quantity':quantity}]}
 
 
 def test_new_store_is_off_and_admin_needs_auth(client):
@@ -182,7 +183,9 @@ def test_multiple_transfer_destinations_snapshot_and_disabled_rejection(client):
     assert client.put('/api/admin/transfer-accounts/'+aid,auth=AUTH,json=changed).status_code==200
     snapshot=client.get('/api/orders/'+d['id']+'?token='+d['token']).json()['transfer_account']
     assert snapshot['reference']=='0500000000'
-    assert client.post('/api/checkout',json=body).status_code==409
+    # A fresh attempt (new request_key) may not use the disabled destination;
+    # replaying the original attempt would return the saved order instead.
+    assert client.post('/api/checkout',json={**body,'request_key':'d'*32}).status_code==409
     assert not any(a['id']==aid for a in client.get('/api/catalog').json()['transfer_accounts'])
     m.start_db()
     assert client.get('/api/orders/'+d['id']+'?token='+d['token']).json()['transfer_account']==snapshot

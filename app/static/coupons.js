@@ -16,7 +16,7 @@
     el('couponKind').value=item?.kind||'percent';el('couponPercent').value=item?.percent||10;
     el('couponMinimum').value=(item?.minimum_halalas||0)/100;
     el('couponCap').value=item?.maximum_discount_halalas==null?'':item.maximum_discount_halalas/100;
-    el('couponUses').value=item?.maximum_uses??'';el('couponEnabled').checked=!!item?.enabled;
+    el('couponUses').value=item?.maximum_uses??'';el('couponUsesPerPhone').value=item?.maximum_uses_per_phone??1;el('couponEnabled').checked=!!item?.enabled;
     el('couponExpiry').value=item?.expires_at?new Date(new Date(item.expires_at).getTime()+3*3600000).toISOString().slice(0,16):'';
     el('couponEditorTitle').textContent=item?'تعديل '+item.code:'كود جديد';dirty=false;typeUI();
   }
@@ -26,7 +26,7 @@
       const button=document.createElement('button');button.type='button';button.className='button outline couponListItem';
       const offer=item.kind==='free_shipping'?'توصيل مجاني':'خصم '+item.percent+'٪';
       const state=!item.enabled?'معطّل':item.expires_at&&new Date(item.expires_at)<=new Date()?'منتهي':item.maximum_uses!=null&&item.used>=item.maximum_uses?'مستنفد':'مفعّل';
-      button.textContent=item.code+' · '+offer+' · '+state+' · استخدام '+item.used+(item.maximum_uses?' / '+item.maximum_uses:'');
+      button.textContent=item.code+' · '+offer+' · '+state+' · استخدام '+item.used+(item.maximum_uses?' / '+item.maximum_uses:'')+' · لكل جوال '+(item.maximum_uses_per_phone??1);
       button.onclick=()=>{if(!busy&&(!dirty||confirm('ترك التعديلات غير المحفوظة؟')))edit(item);};el('couponList').append(button);
     }
     if(!doc.items.length)el('couponList').textContent='لا توجد أكواد خصم بعد.';
@@ -53,7 +53,7 @@
         percent:percent?Number(el('couponPercent').value):0,enabled:el('couponEnabled').checked,
         minimum_halalas:amount(el('couponMinimum').value),
         maximum_discount_halalas:percent&&el('couponCap').value?amount(el('couponCap').value):null,
-        maximum_uses:el('couponUses').value?Number(el('couponUses').value):null,
+        maximum_uses:el('couponUses').value?Number(el('couponUses').value):null,maximum_uses_per_phone:el('couponUsesPerPhone').value?Number(el('couponUsesPerPhone').value):null,
         expires_at:el('couponExpiry').value?new Date(el('couponExpiry').value+':00+03:00').toISOString():null};
     }catch(e){say(e.message);return;}
     busy=true;el('couponFields').disabled=true;say('جارٍ الحفظ…');
