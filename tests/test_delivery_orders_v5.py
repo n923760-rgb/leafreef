@@ -25,7 +25,7 @@ def activate(c,method='bank'):
     zone=c.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1100,'enabled':True})
     assert zone.status_code==200,zone.text
     cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,
-         'bank_name':'test','bank_iban':'SA'+'0'*22,'bank_owner':'Leafreef','moyasar_active':False,
+         'bank_name':'test','bank_iban':'SA0380000000608010167519','bank_owner':'Leafreef','moyasar_active':False,
          'minimum_halalas':0}
     assert c.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
     return zone.json()['id']
