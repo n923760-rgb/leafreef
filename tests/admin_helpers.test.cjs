@@ -30,7 +30,7 @@ test('admin loads helpers exactly once before startup and keeps one declaration'
  assert.equal(html.split(helper).length-1,1);
  assert.ok(html.indexOf('/static/shared-ui.js')<html.indexOf(helper));
  assert.ok(html.indexOf(helper)<html.indexOf('/static/admin.js'));
- assert.match(html,/src="\/static\/admin-helpers\.js\?v=1" defer/);
+ assert.match(html,/src="\/static\/admin-helpers\.js\?v=2" defer/);
  for(const name of ['toHalalas','weightValue','formatWeight','preparationSummary','validationMessage']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-helpers.js'),re);

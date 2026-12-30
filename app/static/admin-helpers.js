@@ -57,10 +57,10 @@ function productPreviewMarkup(v){
   return `<div class="previewProductCard">${v.image?`<img src="${esc(v.image)}" alt="معاينة صورة المنتج">`:''}<h3>${esc(v.name||'اسم المنتج')}</h3><p>${esc(v.category)} · ${esc(v.weight)} ${esc(v.unit)}</p><strong>${v.price?esc(v.price)+' ر.س':'السعر غير محدد'}</strong><p>${esc(v.description||'لا يوجد وصف بعد')}</p><small>معاينة للتعديلات الحالية قبل الحفظ</small></div>`;
 }
 function preparationSummary(orders){
-  const groups=new Map();let orderCount=0,invalid=0;
+  const groups=new Map(),deliverySlots=new Map();let orderCount=0,invalid=0;
   for(const o of orders){
     if(['delivered','canceled'].includes(o.fulfilment_status))continue;
-    orderCount++;let lines;try{lines=JSON.parse(o.items_json);if(!Array.isArray(lines))throw Error();}catch{invalid++;continue;}
+    orderCount++;const slot=o.delivery_date?`${o.delivery_city||''} ${o.delivery_date} ${o.delivery_window_start||''}–${o.delivery_window_end||''}`.trim():'بلا موعد محفوظ';deliverySlots.set(slot,(deliverySlots.get(slot)||0)+1);let lines;try{lines=JSON.parse(o.items_json);if(!Array.isArray(lines))throw Error();}catch{invalid++;continue;}
     for(const x of lines){
       if(!x||!Number.isInteger(x.quantity)||x.quantity<1||!Number.isInteger(x.weight)||x.weight<1||!x.name){invalid++;continue;}
       const rawMods=x.modifiers??[];if(!Array.isArray(rawMods)||rawMods.some(m=>!m||typeof m.name!=='string')){invalid++;continue;}
@@ -70,7 +70,7 @@ function preparationSummary(orders){
       groups.get(key).quantity+=x.quantity;
     }
   }
-  return {rows:[...groups.values()],orderCount,invalid};
+  return {rows:[...groups.values()],orderCount,invalid,deliverySlots:[...deliverySlots].sort().map(([slot,count])=>({slot,count}))};
 }
 
 function preparationCopyText(report,copiedAt=''){
@@ -81,6 +81,7 @@ function preparationCopyText(report,copiedAt=''){
     ...(copiedAt?['وقت النسخ: '+oneLine(copiedAt)]:[]),
     'الطلبات المفتوحة المختارة: '+report.orderCount,
     'بنود التجهيز: '+report.rows.length,
+    ...(Array.isArray(report.deliverySlots)&&report.deliverySlots.length?['مواعيد التوصيل: '+report.deliverySlots.map(x=>x.slot+' ('+x.count+')').join(' · ')]:[]),
     ...report.rows.map((x,i)=>(i+1)+'. '+oneLine(x.name)+' — '+oneLine(formatWeight(x.weight,x.unit))+(x.variant?' — '+oneLine(x.variant):'')+(x.modifiers?' — '+oneLine(x.modifiers):'')+' × '+x.quantity+' عبوة'),
     'تنبيه: هذا كشف من الطلبات المحمّلة حاليًا، وليس سجلًا نهائيًا لكل الطلبات. حدّث الطلبات وراجع الاستثناءات قبل التجهيز.'
   ].join('\n');
@@ -92,8 +93,9 @@ function orderNeedsReview(o,now=Date.now()){
 }
 function validationMessage(detail){
  if(typeof detail==='string')return detail;
+ if(detail&&typeof detail.message==='string')return detail.message;
  if(!Array.isArray(detail))return 'تعذر تنفيذ الطلب؛ حاول مرة أخرى';
- const labels={name:'الاسم',owner:'اسم المستفيد',reference:'الآيبان أو رقم جوال المحفظة',weight:'الوزن',price_halalas:'السعر',extra_halalas:'زيادة التجهيز',stock:'الكمية',cat:'القسم',sort:'الترتيب',pending_review_minutes:'مدة مراجعة الطلب',reservation_expiry_moyasar_minutes:'مهلة حجز الدفع الإلكتروني',reservation_expiry_bank_minutes:'مهلة حجز التحويل البنكي',reservation_expiry_whatsapp_minutes:'مهلة حجز واتساب',max_active_unpaid_orders_per_phone:'حد الطلبات غير المدفوعة لكل جوال',max_orders_per_phone_per_day:'حد طلبات الجوال اليومي',minimum_halalas:'الحد الأدنى للطلب',customer:'اسم المستلم',phone:'الجوال',address:'العنوان',whatsapp:'رقم واتساب',enabled:'التوفر'};
+ const labels={name:'الاسم',owner:'اسم المستفيد',reference:'الآيبان أو رقم جوال المحفظة',weight:'الوزن',price_halalas:'السعر',extra_halalas:'زيادة التجهيز',stock:'الكمية',cat:'القسم',sort:'الترتيب',pending_review_minutes:'مدة مراجعة الطلب',reservation_expiry_moyasar_minutes:'مهلة حجز الدفع الإلكتروني',reservation_expiry_bank_minutes:'مهلة حجز التحويل البنكي',reservation_expiry_whatsapp_minutes:'مهلة حجز واتساب',max_active_unpaid_orders_per_phone:'حد الطلبات غير المدفوعة لكل جوال',max_orders_per_phone_per_day:'حد طلبات الجوال اليومي',minimum_halalas:'الحد الأدنى للطلب',customer:'اسم المستلم',phone:'الجوال',weekdays:'أيام التوصيل',windows:'نوافذ التوصيل',daily_capacity:'السعة اليومية',cutoff_time:'وقت القطع',capacity:'سعة النافذة',start:'بداية النافذة',end:'نهاية النافذة',city:'المدينة',address:'العنوان',whatsapp:'رقم واتساب',enabled:'التوفر'};
  const fields=[...new Set(detail.map(e=>labels[(e.loc||[]).filter(x=>typeof x==='string').at(-1)]||'الحقول المطلوبة'))];
  return 'راجع البيانات: '+fields.slice(0,4).join('، ');
 }

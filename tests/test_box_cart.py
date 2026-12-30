@@ -1,6 +1,6 @@
 from app import main as m
 from app import subscriptions
-from test_checkout import client, AUTH, enable
+from test_checkout import client, AUTH, delivery_slot, enable
 
 BOX_LINE = {'id': 'box-day', 'quantity': 1, 'variant_id': 'default', 'modifier_ids': [], 'expected_unit_halalas': 3900}
 
@@ -23,7 +23,7 @@ def _order(zone, plan_ref):
     return {'customer': 'اختبار بوكس', 'phone': '0500000000', 'zone_id': zone,
             'address': 'شارع تجريبي قرب المعلم', 'method': 'whatsapp',
             'request_key': uuid.uuid4().hex,
-            'items': [dict(BOX_LINE)]}
+            'items': [dict(BOX_LINE)], **delivery_slot()}
 
 
 def test_daily_box_cart_quote_and_checkout(client, monkeypatch):

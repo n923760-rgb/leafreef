@@ -23,6 +23,7 @@ from . import checkout_rules
 from . import transfer_accounts
 from . import notifications
 from . import coupons
+from . import delivery
 from . import banners
 from . import storefront_appearance, storefront_share
 from . import subscriptions
@@ -119,6 +120,11 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def delivery_now():
+    """Clock seam for delivery cutoff/horizon decisions (Riyadh rules)."""
+    return datetime.now(timezone.utc)
+
+
 @contextmanager
 def db():
     database.validate_preview(DB_BACKEND,DATABASE_URL,PG_SCHEMA,ALLOW_CHECKOUT,ALLOW_LIVE_PAYMENTS,PAYMENT_KEY)
@@ -162,11 +168,12 @@ def start_db():
             if col not in existing_cols:
                 conn.execute(f'ALTER TABLE products ADD COLUMN {col} {decl}')
         order_cols = {row['name'] for row in conn.execute('PRAGMA table_info(orders)')}
-        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT'), ('payment_mode', 'TEXT'), ('reservation_expires_at', 'TEXT'), ('reservation_expiry_retry_at', 'TEXT'), ('phone_normalized', 'TEXT')):
+        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT'), ('payment_mode', 'TEXT'), ('reservation_expires_at', 'TEXT'), ('reservation_expiry_retry_at', 'TEXT'), ('phone_normalized', 'TEXT'), ('delivery_date', 'TEXT'), ('delivery_window_start', 'TEXT'), ('delivery_window_end', 'TEXT'), ('delivery_city', 'TEXT')):
             if col not in order_cols:
                 conn.execute(f'ALTER TABLE orders ADD COLUMN {col} {decl}')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_phone_created ON orders(phone_normalized, created DESC)')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_reservation_expiry ON orders(reservation_expires_at)')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_delivery_slot ON orders(delivery_city, delivery_date)')
         # Backfill the canonical phone for orders saved before it existed;
         # unparseable legacy values stay NULL and simply miss phone limits.
         for row in conn.execute("SELECT id, phone FROM orders WHERE phone_normalized IS NULL OR phone_normalized=''").fetchall():
@@ -817,7 +824,25 @@ class Line(BaseModel):
     expected_unit_halalas: int | None = Field(default=None, ge=0, le=11000000)
 
 
-class Checkout(BaseModel):
+class DeliverySlotFields(BaseModel):
+    # All three or none: a partial slot is never guessed at. Checkout
+    # requires a slot (enforced after idempotent replay so pre-schedule
+    # retries still recover their order); quote validates a supplied slot
+    # and otherwise reports that one is still required.
+    delivery_date: str | None = Field(default=None, pattern=r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    delivery_window_start: str | None = Field(default=None, pattern=r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
+    delivery_window_end: str | None = Field(default=None, pattern=r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
+
+    @model_validator(mode='after')
+    def complete_slot(self):
+        supplied = [self.delivery_date, self.delivery_window_start,
+                    self.delivery_window_end]
+        if any(supplied) and not all(supplied):
+            raise ValueError('اختر تاريخ ونافذة التوصيل معًا')
+        return self
+
+
+class Checkout(DeliverySlotFields):
     customer: str = Field(min_length=2, max_length=80)
     phone: str = Field(min_length=10, max_length=24)
     zone_id: str = Field(max_length=80)
@@ -908,6 +933,7 @@ def order_payload(row):
             'fulfilment':row['fulfilment_status'], 'total':row['total'], 'shipping':row['shipping'],
             'subtotal':row['subtotal'], 'method':row['method'],
             'reservation_expires_at':public_reservation_expires_at(row),
+            'delivery':delivery.order_delivery(row),
             'transfer_account':json.loads(row['transfer_account_json']), 'items':json.loads(row['items_json'])}
 
 
@@ -927,7 +953,7 @@ async def moyasar_call(method, path, data=None):
         raise HTTPException(502, 'تعذر الاتصال بمزود الدفع؛ لم يتم تأكيد الدفع')
 
 
-class CartQuote(BaseModel):
+class CartQuote(DeliverySlotFields):
     items: list[Line] = Field(min_length=1, max_length=35)
     zone_id: str = Field(max_length=80)
     coupon_code: str = Field(default='', max_length=32)
@@ -1020,6 +1046,15 @@ def reserve_box_contents(conn, plan, box_quantity, archived):
     return reserved
 
 
+@app.get('/api/delivery-options')
+def delivery_options(zone_id: str):
+    """Next seven Riyadh days for one enabled city/zone; counts only."""
+    with db() as conn:
+        zone = checkout_rules.delivery_zone(conn, zone_id)
+        result = delivery.options_for(conn, zone, config(conn), delivery_now())
+    return JSONResponse(result, headers={'Cache-Control': 'no-store'})
+
+
 @app.post('/api/checkout/quote')
 def checkout_quote(request: Request, payload: CartQuote):
     throttle(request)
@@ -1028,6 +1063,13 @@ def checkout_quote(request: Request, payload: CartQuote):
         cfg=config(conn)
         if not ALLOW_CHECKOUT or cfg['shop_active']!='1':raise HTTPException(409,'الطلبات لم تُفعّل بعد')
         zone=checkout_rules.delivery_zone(conn, payload.zone_id)
+        # Preview enforces a supplied slot exactly like order creation
+        # (day, window, cutoff, capacity) without reserving anything.
+        slot=(delivery.validate_selection(conn, zone, cfg, payload.delivery_date,
+                                          payload.delivery_window_start,
+                                          payload.delivery_window_end,
+                                          delivery_now())
+              if payload.delivery_date else None)
         archived=archived_category_ids(conn);subtotal=0;demand={};free_delivery=False
         products={}
         for line in payload.items:
@@ -1050,6 +1092,7 @@ def checkout_quote(request: Request, payload: CartQuote):
         # Do not expose internal coupon IDs or the private coupon document.
         if values['coupon']:
             values['coupon'].pop('id');values['coupon'].pop('maximum_uses_per_phone',None)
+        values['delivery']={'required':True,'selected':slot}
         return values
 
 
@@ -1109,6 +1152,9 @@ async def checkout(request: Request, order: Checkout):
         if not order.coupon_code:fingerprint_data.pop('coupon_code')
         if order.expected_total_halalas is None:fingerprint_data.pop('expected_total_halalas')
         if not order.location_url:fingerprint_data.pop('location_url')  # Preserve old retry fingerprints.
+        if not order.delivery_date:
+            for field in ('delivery_date','delivery_window_start','delivery_window_end'):
+                fingerprint_data.pop(field)  # Pre-schedule retries recover their order.
         fingerprint=hashlib.sha256(json.dumps(fingerprint_data,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
         # Orders stored before canonical phones fingerprinted the local
         # 05... form; accept that spelling of the same number on retry.
@@ -1124,6 +1170,7 @@ async def checkout(request: Request, order: Checkout):
                     and (not valid_invoice_id(saved['invoice_id']) or not trusted_invoice_url(saved['invoice_url']))):
                 raise HTTPException(409,'الطلب مسجّل ونتيجة تجهيز الدفع تحتاج مراجعة؛ لا تنشئ طلبًا جديدًا، تواصل مع المتجر')
             return {'id':saved['id'],'token':saved['token'],'total':saved['total'],'payment_status':saved['payment_status'],
+                    'delivery':delivery.order_delivery(saved),
                     'reservation_expires_at':public_reservation_expires_at(saved),
                     'payment_url':saved['invoice_url'] if saved['payment_status']=='awaiting_payment' and trusted_invoice_url(saved['invoice_url']) else None,
                     'message':'تم استرجاع الطلب المسجّل','whatsapp':cfg['whatsapp'] if saved['method']=='whatsapp' else None}
@@ -1134,6 +1181,12 @@ async def checkout(request: Request, order: Checkout):
         if order.method=='whatsapp' and not (cfg['whatsapp_active']=='1' and cfg['whatsapp']): raise HTTPException(409,'واتساب غير مفعّل')
         if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
         destination=transfer_accounts.select(conn,cfg,order.transfer_account_id,accounts=accounts) if order.method=='bank' else {}
+        # Delivery day/window/cutoff/capacity, counted in this same
+        # serialized transaction so the last slot cannot be sold twice.
+        slot=delivery.validate_selection(conn, z, cfg, order.delivery_date,
+                                         order.delivery_window_start,
+                                         order.delivery_window_end,
+                                         delivery_now())
         # Inside the serialized creation transaction: concurrent submits
         # for one phone cannot both slip past the caps.
         enforce_phone_limits(conn, order.phone, cfg)
@@ -1172,9 +1225,9 @@ async def checkout(request: Request, order: Checkout):
                       'live' if PAYMENT_KEY.startswith('sk_live_') else 'unknown') if order.method=='moyasar' else None
         created_at=datetime.now(timezone.utc)
         expires_at=reservation_deadline(order.method,cfg,created_at)
-        conn.execute('''INSERT INTO orders (id,token,created,customer,phone,phone_normalized,reservation_expires_at,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token,payment_mode)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                     (oid,token,created_at.isoformat(),order.customer.strip(),order.phone,order.phone,expires_at,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,amounts['shipping'],total,order.method,status,invtoken,payment_mode))
+        conn.execute('''INSERT INTO orders (id,token,created,customer,phone,phone_normalized,reservation_expires_at,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token,payment_mode,delivery_date,delivery_window_start,delivery_window_end,delivery_city)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                     (oid,token,created_at.isoformat(),order.customer.strip(),order.phone,order.phone,expires_at,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,amounts['shipping'],total,order.method,status,invtoken,payment_mode,slot['date'],slot['window_start'],slot['window_end'],slot['city']))
         review_minutes=int(cfg.get('pending_review_minutes','0'))
         if review_minutes:
             due=(datetime.now(timezone.utc)+timedelta(minutes=review_minutes)).isoformat()
@@ -1182,7 +1235,7 @@ async def checkout(request: Request, order: Checkout):
         conn.execute('UPDATE orders SET transfer_account_json=? WHERE id=?',(json.dumps(destination,ensure_ascii=False),oid))
         conn.execute('INSERT INTO checkout_requests(request_key,fingerprint,order_id) VALUES (?,?,?)',(order.request_key,fingerprint,oid))
         product_options.save_reservations(conn, oid, [*lines, *box_reservations])
-        order_event(conn, oid, 'order_created', '', 'new', f'طريقة الطلب: {order.method}')
+        order_event(conn, oid, 'order_created', '', 'new', f"طريقة الطلب: {order.method} · التوصيل: {slot['label']}")
         coupons.record(conn, oid, amounts)
         if order.method in ('whatsapp','bank'):notifications.enqueue(conn,oid)
     payment_url=None
@@ -1216,6 +1269,7 @@ async def checkout(request: Request, order: Checkout):
             conn.execute('UPDATE orders SET invoice_id=?, invoice_url=? WHERE id=?',(invoice_id,payment_url,oid))
             order_event(conn, oid, 'invoice_created', '', str(invoice_id)[:90])
     return {'id':oid,'token':token,'total':total,'payment_status':status,'payment_url':payment_url,
+            'delivery':slot,
             'reservation_expires_at':expires_at,
             'message':'تم إنشاء الطلب، ولم يتم تأكيد الدفع بعد',
             'whatsapp':cfg['whatsapp'] if order.method=='whatsapp' else None}
@@ -1680,7 +1734,12 @@ def launch_review(conn, cfg, archived, zones):
     subscription_plans = offers['plans'] if offers else []
     subscription_read = DB_BACKEND in ('postgres-preview','postgres-manual') and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ','0')=='1'
     subscription_write = subscription_read and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE','0')=='1'
-    return {'subscription_review':{'weekly_offers':sum(p['cadence']=='weekly' for p in subscription_plans),
+    delivery_document=delivery.parse_document(cfg.get(delivery.KEY))
+    enabled_cities={delivery.normalize_city(z['city']) for z in zones if z['enabled']}
+    cities_using_defaults=sum(1 for city in enabled_cities if city not in delivery_document)
+    return {'delivery_schedule_saved':bool(enabled_cities) and not cities_using_defaults,
+            'cities_using_default_delivery_schedule':cities_using_defaults,
+            'subscription_review':{'weekly_offers':sum(p['cadence']=='weekly' for p in subscription_plans),
                                     'monthly_offers':sum(p['cadence']=='monthly' for p in subscription_plans),
                                     'active_cities':len(subscription_cities_active),
                                     'inquiry_visible':bool(subscription_plans and subscription_cities_active and ALLOW_CHECKOUT and cfg['shop_active']=='1' and 'whatsapp' in methods),
@@ -1716,6 +1775,7 @@ def admin_data(_: bool=Depends(auth)):
                 'products':[{**dict(r), 'options':product_options.read_options(r)} for r in conn.execute('SELECT * FROM products ORDER BY sort')],
                 'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
                 'zones':zones,
+                'delivery_schedule':delivery.admin_view(conn),
                 'cities':[z for z in zones if z['district']==''],
                 'orders':orders, 'operations_summary':operations_summary}
 
@@ -2203,8 +2263,28 @@ def update_city(zid:str,value:CityInput,_:bool=Depends(auth)):
         if not old:raise HTTPException(404)
         check_city_name(conn,value.city,zid)
         conn.execute('UPDATE zones SET city=?,fee_halalas=?,enabled=? WHERE id=?',(value.city,value.fee_halalas,int(value.enabled),zid))
+        delivery.rename_city(conn, old['city'], value.city, delivery_now())
         audit(conn,'city_updated',zid,dict(old),value.model_dump())
     return {'ok':True}
+
+
+@app.get('/api/admin/delivery-schedule')
+def delivery_schedule_read(_:bool=Depends(auth)):
+    with db() as conn:
+        return delivery.admin_view(conn)
+
+
+@app.put('/api/admin/delivery-schedule')
+def delivery_schedule_save(payload:delivery.Edit,_:bool=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        known={delivery.normalize_city(row['city'])
+               for row in conn.execute('SELECT city FROM zones')}
+        if payload.city not in known:
+            raise HTTPException(404,'المدينة غير موجودة؛ أضفها أولًا')
+        before,after=delivery.save_settings(conn,payload)
+        audit(conn,'delivery_schedule_updated',payload.city,before,after)
+        return {'ok':True,**delivery.admin_view(conn)}
 
 
 class ZoneInput(BaseModel):
