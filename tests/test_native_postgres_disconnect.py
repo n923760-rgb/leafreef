@@ -172,6 +172,9 @@ def test_native_checkout_disconnect_retry_is_exactly_once(pg_client, monkeypatch
     payload = {**products.purchase(zone, variant='default', mod='', price=550), 'request_key': 'd' * 32}
     original_db = m.db
     with CommitDisconnect(m.DATABASE_URL, mode) as proxy:
+        # Checkout first sweeps due reservations for this phone; that
+        # selection is read-only (ROLLBACK), so the first COMMIT the proxy
+        # can cut is still the order-creation transaction itself.
         monkeypatch.setattr(m, 'db', partial(d.postgres_database, proxy.url, m.PG_SCHEMA))
         with pytest.raises(RuntimeError, match='PostgreSQL preview'):
             pg_client.post('/api/checkout', json=payload)

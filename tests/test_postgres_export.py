@@ -94,6 +94,17 @@ def test_export_parses_as_postgresql_and_closes_only_target_intake(client,tmp_pa
     assert 'BIGINT' in out.read_text() and 'CREATE SCHEMA "leafreef_import"' in out.read_text()
 
 
+def test_pre_003_source_is_refused_instead_of_exporting_unusable_schema(client,tmp_path):
+    from app.pg_migrations import CRITICAL_ORDER_COLUMNS
+    from scripts.export_postgres import CRITICAL_ORDER_COLUMNS as EXPORT_CRITICAL
+    assert EXPORT_CRITICAL == CRITICAL_ORDER_COLUMNS
+    with m.db() as conn:conn.execute('ALTER TABLE orders DROP COLUMN payment_mode')
+    out=tmp_path/'migration.sql'
+    with pytest.raises(ValueError,match='missing reservation/payment columns: payment_mode'):
+        export_postgres(m.DB_PATH,out)
+    assert not out.exists()
+
+
 def test_unsupported_schema_leaves_no_export(client,tmp_path):
     with m.db() as conn:conn.execute('CREATE TABLE unexpected (id TEXT PRIMARY KEY)')
     out=tmp_path/'migration.sql'

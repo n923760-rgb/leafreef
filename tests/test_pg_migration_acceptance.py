@@ -59,11 +59,35 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
     conn, schema, connect = catalog
     from psycopg.rows import dict_row
 
+    # A pre-003 imported schema: orders has none of the critical columns
+    # yet, and a legacy order waits for the phone backfill.
+    with conn.transaction():
+        conn.execute(f'INSERT INTO "{schema}".orders VALUES (%s, %s, %s)',
+                     ('legacy-1', '0500000000', '2026-01-01T00:00:00+00:00'))
     assert run_migration(conn, schema, dry_run=True)['action'] == pg_migrations.CREATE
     # Use the harness-owned local connection, never an arbitrary DSN.
     monkeypatch.setattr(pg_migrate, 'connect', lambda _: connect(row_factory=dict_row))
     assert pg_migrate.main(['--schema', schema, '--dsn', 'postgresql://unused.invalid/test']) == 0
     assert run_migration(conn, schema)['action'] == pg_migrations.SKIP_EQUIVALENT
+    with conn.transaction():
+        results = pg_migrations.apply(conn, schema)
+        assert [r['action'] for r in results] == [
+            pg_migrations.SKIP_EQUIVALENT, pg_migrations.SKIP_RECORDED]
+        columns = {row['column_name'] for row in conn.execute(
+            'SELECT column_name FROM information_schema.columns '
+            'WHERE table_schema=%s AND table_name=%s', (schema, 'orders')).fetchall()}
+        assert set(pg_migrations.CRITICAL_ORDER_COLUMNS) <= columns
+        legacy = conn.execute(
+            f'SELECT phone_normalized, payment_mode, reservation_expires_at '
+            f'FROM "{schema}".orders WHERE id=%s', ('legacy-1',)).fetchone()
+        assert legacy['phone_normalized'] == '966500000000'
+        # Legacy orders keep NULL mode/deadline on purpose.
+        assert legacy['payment_mode'] is None
+        assert legacy['reservation_expires_at'] is None
+        recorded = {row['name'] for row in conn.execute(
+            f'SELECT name FROM "{schema}".schema_migrations').fetchall()}
+        assert recorded == {'001_coupon_composite_index',
+                            '003_reservation_payment_columns'}
     with conn.transaction():
         catalog = pg_migrations.fetch_index_states(conn, schema, pg_migrations.MIGRATIONS[0])
         assert [(entry.name, entry.method, entry.usable) for entry in catalog] == [(INDEX, 'btree', True)]
