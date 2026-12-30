@@ -5,10 +5,12 @@ origin rules can be exercised by real behavioral tests without FastAPI.
 
 Model
 -----
-A token is an HMAC-SHA256 over a time bucket derived from ``ADMIN_PASS``. The
-token is *not* bound to a session and creates no server state, so it protects
-against cross-site request forgery only (not session fixation); a stolen token
-is useless without the Basic-auth credentials, which every admin call needs.
+A token is an HMAC-SHA256 over a time bucket, keyed by a scrypt-derived key
+from ``ADMIN_PASS`` (optionally bound to one admin session id). It creates no
+server state, so it protects against cross-site request forgery only (not
+session fixation); a stolen token is useless without the admin credentials,
+which every admin call needs, and the expensive derivation keeps a leaked
+token from becoming a fast offline password-guessing oracle.
 
 A token stays valid for the bucket it was issued in plus ``RETIRED_WINDOWS``
 later buckets, so the effective lifetime is between ``WINDOW_SECONDS`` and
@@ -20,6 +22,7 @@ import hashlib
 import hmac
 import re
 import time
+from functools import lru_cache
 from urllib.parse import urlsplit
 
 WINDOW_SECONDS = 300
@@ -30,29 +33,45 @@ DEFAULT_PORTS = {"http": 80, "https": 443}
 UNSAFE_SITE_VALUES = frozenset({"cross-site", "same-site"})
 
 
-def _secret(password: str) -> bytes:
-    return hmac.new(b"leafreef-csrf-v1", password.encode("utf-8"), hashlib.sha256).digest()
+@lru_cache(maxsize=2)
+def _derived_key(password: str) -> bytes:
+    # Computationally expensive derivation (same scrypt parameters as the
+    # admin password hashes), cached in-process so token issue/validate
+    # stay cheap after the first call. The password itself already lives
+    # in this process's environment; the cache adds no new exposure.
+    return hashlib.scrypt(password.encode("utf-8"),
+                          salt=b"leafreef-csrf-v1", n=16384, r=8, p=1,
+                          dklen=32, maxmem=64 * 1024 * 1024)
+
+
+def _secret(password: str, subject: str = "") -> bytes:
+    # ``subject`` binds a token to one admin session id; empty keeps the
+    # legacy bootstrap/Basic token. A token from another session never
+    # validates, so a leaked token cannot be replayed across sessions.
+    return hmac.new(_derived_key(password),
+                    b"leafreef-csrf-v1\x00" + subject.encode("utf-8"),
+                    hashlib.sha256).digest()
 
 
 def _expected(secret: bytes, bucket: int) -> str:
     return hmac.new(secret, str(bucket).encode("ascii"), hashlib.sha256).hexdigest()
 
 
-def issue(password: str, now: float | None = None) -> tuple[str, int]:
+def issue(password: str, now: float | None = None, subject: str = "") -> tuple[str, int]:
     """Return ``(token, expires_in_seconds)`` for the current bucket."""
     moment = time.time() if now is None else now
     bucket = int(moment // WINDOW_SECONDS)
     expires_in = (bucket + 1 + RETIRED_WINDOWS) * WINDOW_SECONDS - int(moment)
-    return _expected(_secret(password), bucket), max(expires_in, 1)
+    return _expected(_secret(password, subject), bucket), max(expires_in, 1)
 
 
-def validate(password: str, token: object, now: float | None = None) -> bool:
+def validate(password: str, token: object, now: float | None = None, subject: str = "") -> bool:
     """Constant-time validation of a token, including shape and expiry checks."""
     if not isinstance(token, str) or not TOKEN_RE.match(token):
         return False
     moment = time.time() if now is None else now
     bucket = int(moment // WINDOW_SECONDS)
-    secret = _secret(password)
+    secret = _secret(password, subject)
     for candidate in range(bucket - RETIRED_WINDOWS, bucket + 1):
         if hmac.compare_digest(token, _expected(secret, candidate)):
             return True

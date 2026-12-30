@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 
 TABLES = ('categories','products','zones','config','orders','order_events','audit_log',
-          'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
+          'stock_reservations','transfer_accounts','product_create_requests','checkout_requests','admin_users')
 # Keep in sync with app.pg_migrations.CRITICAL_ORDER_COLUMNS (migrations
 # 003+004+005): an export without these columns imports a schema the
 # application refuses to start on, so refuse here instead of publishing

@@ -62,7 +62,7 @@ async function call(url,method='GET',body){
   if(!r.ok)throw Error(validationMessage(d.detail));
   return d;
 }
-async function reload(){reload.pending=(reload.pending||0)+1;try{const serial=++adminReloadSerial;const next=await call('/api/admin/data');if(serial!==adminReloadSerial)return;data=next;loadCats();drawProducts();drawZones();drawOrders();drawPreparation();if(!editState.settings)drawConfig();drawAudit();drawHome();drawCategories();drawTransferAccounts();if(typeof drawDeliverySchedule==='function')drawDeliverySchedule();}finally{reload.pending--;}}
+async function reload(){reload.pending=(reload.pending||0)+1;try{const serial=++adminReloadSerial;const next=await call('/api/admin/data');if(serial!==adminReloadSerial)return;data=next;loadCats();drawProducts();drawZones();drawOrders();drawPreparation();if(!editState.settings)drawConfig();drawAudit();drawHome();drawCategories();drawTransferAccounts();if(data.me&&$('adminIdentity'))$('adminIdentity').textContent=data.me.username+' · '+({owner:'مالك',operator:'مشغّل',viewer:'مشاهد'}[data.me.role]||data.me.role);if(typeof loadAdminUsers==='function'&&data.me?.role==='owner')loadAdminUsers();if(typeof drawDeliverySchedule==='function')drawDeliverySchedule();}finally{reload.pending--;}}
 function drawZones(){const cities=data.cities||data.zones.filter(z=>!z.district);$('zonesRows').innerHTML=cities.length?cities.map(z=>`<tr data-zid="${esc(z.id)}"><td><input class="zoneCity" aria-label="اسم المدينة" maxlength="80" value="${esc(z.city)}"></td><td><input class="zoneFee" aria-label="رسوم توصيل ${esc(z.city)}" type="number" min="0" step="0.01" value="${money(z.fee_halalas)}"></td><td><input class="zoneActive" aria-label="تفعيل ${esc(z.city)}" type="checkbox" ${z.enabled?'checked':''}></td><td><button class="button secondary zoneSave" type="button">حفظ</button></td></tr>`).join(''):'<tr><td colspan="4">لا توجد مدن مضافة. أضف مدينة وحدد رسومها.</td></tr>';}
 
 function drawAudit(){
@@ -82,13 +82,13 @@ function drawAudit(){
     else if(after.image)change='تم حفظ صورة جديدة';
     else if(after.archived!==undefined)change=after.archived?'إخفاء المنتج من الكتالوج':'إعادة المنتج غير مفعّل';
     else change='تعديل بيانات المنتج';
-    return `<tr><td>${esc(a.created.slice(0,16).replace('T',' '))}</td><td>${esc(labels[a.action]||a.action)}</td><td>${esc(a.target)}</td><td>${esc(change)}</td></tr>`;
-  }).join('')||'<tr><td colspan="4">لا توجد تغييرات مسجلة بعد.</td></tr>';
+    return `<tr><td>${esc(a.created.slice(0,16).replace('T',' '))}</td><td>${esc(labels[a.action]||a.action)}</td><td>${esc(a.target)}</td><td>${esc(a.actor||after._actor||'system')}${a.ip||after._ip?' · '+esc(a.ip||after._ip):''}</td><td>${esc(change)}</td></tr>`;
+  }).join('')||'<tr><td colspan="5">لا توجد تغييرات مسجلة بعد.</td></tr>';
 }
-function panelFromHash(hash){const name=String(hash||'').replace(/^#admin\//,'');return ['home','orders','products','subscriptions','settings','shipping','audit'].includes(name)?name:'home';}
+function panelFromHash(hash){const name=String(hash||'').replace(/^#admin\//,'');return ['home','orders','products','subscriptions','reports','settings','shipping','audit'].includes(name)?name:'home';}
 function writePanelLocation(name,push){try{const hash='#admin/'+name;if(location.hash!==hash)history[push?'pushState':'replaceState'](null,'',hash);}catch{}}
 function goPanel(name,push=true){
-  if(!['home','orders','products','subscriptions','settings','shipping','audit'].includes(name))return false;
+  if(!['home','orders','products','subscriptions','reports','settings','shipping','audit'].includes(name))return false;
   if(name!=='settings'&&editState.settings){if(!canDiscardChanges(true,confirm))return false;editState.settings=false;drawConfig();$('settingsSaveState').textContent='';}
   const top=['shipping','audit'].includes(name)?'settings':name;
   document.querySelectorAll('#tabs button').forEach(el=>{const active=el.dataset.panel===top;el.classList.toggle('selected',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
@@ -112,9 +112,9 @@ function openOperationShortcut(action){
     if(!goPanel('subscriptions'))return;
     const target=$('subscriptionOffersSettings');target.open=true;target.scrollIntoView({block:'start'});target.querySelector('summary')?.focus();return;
   }
-  if(action==='stock'){
+  if(action==='stock'||action==='untracked'){
     if(!goPanel('products'))return;
-    $('productSearch').value='';$('categoryFilter').value='all';$('productFilter').value='low';$('productFilters').open=true;drawProducts();return;
+    $('productSearch').value='';$('categoryFilter').value='all';$('productFilter').value=action==='stock'?'low':'untracked';$('productFilters').open=true;drawProducts();return;
   }
   if(!['new','pending','electronic-review','preparation','delivered-unpaid'].includes(action)||!goPanel('orders'))return;
   $('orderSearch').value='';$('orderFilter').value=action==='new'?'new':action==='delivered-unpaid'?'delivered':'all';
@@ -141,6 +141,8 @@ function drawHome(){
   if(summary?.pending_collection_orders>0)attention.push(['بانتظار التحصيل','pending']);
   if(summary?.delivered_unpaid?.count>0)attention.push(['مسلّم بانتظار التحصيل','delivered-unpaid']);
   if(lowStock>0)attention.push(['مخزون منخفض','stock']);
+  const untracked=data.launch_review?.untracked_enabled_products||0;
+  if(untracked>0)attention.push([untracked+' بلا تتبع مخزون','untracked']);
   const attentionHtml=attention.length
     ? `<div id="adminAttention"><span class="attentionCopy"><strong>يحتاج انتباهك الآن</strong><small>${attention.map(x=>x[0]).join(' · ')}</small></span><span class="attentionActions">${attention.slice(0,3).map(x=>`<button type="button" class="button outline" data-operation-action="${x[1]}">${x[0]}</button>`).join('')}</span></div>`
     : `<div id="adminAttention"><span class="attentionCopy"><strong>لا توجد مهام عاجلة</strong><small>كل الطلبات والمخزون تحت السيطرة.</small></span></div>`;

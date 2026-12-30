@@ -47,6 +47,14 @@ REFUND_ORDER_COLUMNS = (
 )
 CRITICAL_ORDER_COLUMNS = (RESERVATION_ORDER_COLUMNS + DELIVERY_ORDER_COLUMNS
                           + REFUND_ORDER_COLUMNS)
+# Migration 007 (admin accounts). 006 is reserved for the parallel
+# subscriptions package expected to merge first; 007 is independent of it.
+ADMIN_USER_COLUMNS = (
+    "id", "username", "password_hash", "role", "totp_secret_enc",
+    "totp_enabled", "totp_last_counter", "recovery_codes_json",
+    "enabled", "session_version", "created_at", "updated_at",
+    "last_login_at",
+)
 
 
 class MigrationError(RuntimeError):
@@ -138,6 +146,12 @@ SQL_MIGRATIONS: tuple[SqlMigration, ...] = (
         name="006_subscription_completion",
         table="orders",
         template="app/migrations/006_subscription_completion.sql",
+    ),
+    SqlMigration(
+        name="007_admin_accounts",
+        table="admin_users",
+        template="app/migrations/007_admin_accounts.sql",
+        verify_columns=ADMIN_USER_COLUMNS,
     ),
 )
 
@@ -325,7 +339,16 @@ def _apply_sql_migration(conn, schema: str, migration: SqlMigration,
                 "reason": "not recorded in schema_migrations; would apply",
                 "applied": False}
     table = f"{quote_identifier(schema)}.{quote_identifier(migration.table)}"
-    conn.execute(f"LOCK TABLE {table} IN SHARE UPDATE EXCLUSIVE MODE")
+    # A migration that creates its table (007) cannot lock it first; lock
+    # only when it already exists, the idempotent DDL converges either way.
+    present = conn.execute(
+        "SELECT 1 FROM pg_catalog.pg_class c "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = %s AND c.relname = %s",
+        (schema, migration.table),
+    ).fetchall()
+    if present:
+        conn.execute(f"LOCK TABLE {table} IN SHARE UPDATE EXCLUSIVE MODE")
     # The template is idempotent DDL (IF NOT EXISTS / empty-only backfill),
     # so a schema partially migrated by hand converges instead of failing.
     conn.execute(render_template(migration.template, schema))

@@ -47,6 +47,7 @@ def catalog(engine):
             conn.execute(f'CREATE TABLE "{schema}".order_events (event_type text, "current" text, note text)')
             conn.execute(f'CREATE TABLE "{schema}".other_events (event_type text, "current" text)')
             conn.execute(f'CREATE TABLE "{schema}".orders (id text, phone text, created text)')
+            conn.execute(f'CREATE TABLE "{schema}".audit_log (id bigint)')
         yield conn, schema, connect
 
 
@@ -76,11 +77,12 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
             '003_reservation_payment_columns',
             '004_delivery_schedule_columns',
             '005_refund_columns',
-            '006_subscription_completion']
+            '006_subscription_completion',
+            '007_admin_accounts']
         assert [r['action'] for r in results] == [
             pg_migrations.SKIP_EQUIVALENT, pg_migrations.SKIP_RECORDED,
             pg_migrations.SKIP_RECORDED, pg_migrations.SKIP_RECORDED,
-            pg_migrations.SKIP_RECORDED]
+            pg_migrations.SKIP_RECORDED, pg_migrations.SKIP_RECORDED]
         columns = {row['column_name'] for row in conn.execute(
             'SELECT column_name FROM information_schema.columns '
             'WHERE table_schema=%s AND table_name=%s', (schema, 'orders')).fetchall()}
@@ -104,7 +106,8 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
                             '003_reservation_payment_columns',
                             '004_delivery_schedule_columns',
                             '005_refund_columns',
-                            '006_subscription_completion'}
+                            '006_subscription_completion',
+                            '007_admin_accounts'}
     with conn.transaction():
         catalog = pg_migrations.fetch_index_states(conn, schema, pg_migrations.MIGRATIONS[0])
         assert [(entry.name, entry.method, entry.usable) for entry in catalog] == [(INDEX, 'btree', True)]

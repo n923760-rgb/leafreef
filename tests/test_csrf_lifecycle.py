@@ -69,6 +69,13 @@ def test_token_from_another_password_rejected():
     assert csrf.validate(PASSWORD, token, now=BASE) is False
 
 
+def test_token_bound_to_one_session_subject():
+    token, _ = csrf.issue(PASSWORD, now=BASE, subject="session-a")
+    assert csrf.validate(PASSWORD, token, now=BASE, subject="session-a") is True
+    assert csrf.validate(PASSWORD, token, now=BASE, subject="session-b") is False
+    assert csrf.validate(PASSWORD, token, now=BASE) is False
+
+
 def test_same_origin_accepts_the_request_origin():
     assert csrf.same_origin(
         "http://127.0.0.1:8088", request_scheme="http", request_host="127.0.0.1:8088"

@@ -24,10 +24,12 @@ def client(tmp_path,monkeypatch):
 
 
 def enable(client, method='bank'):
-    assert client.put('/api/admin/products/BAS-ONI-150', auth=AUTH,json={'enabled':True,'price_halalas':550}).status_code==200
+    # Complete launch content: the shop-opening gate requires a described,
+    # pictured saleable product plus saved policies.
+    assert client.put('/api/admin/products/BAS-ONI-150', auth=AUTH,json={'enabled':True,'price_halalas':550,'description':'بصل مقطع جاهز للطبخ'}).status_code==200
     zone=client.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1200,'enabled':True})
     assert zone.status_code==200
-    cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,'bank_name':'تجريبي','bank_iban':'SA0380000000608010167519','bank_owner':'Leaf reef','moyasar_active':method=='moyasar','minimum_halalas':0}
+    cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,'bank_name':'تجريبي','bank_iban':'SA0380000000608010167519','bank_owner':'Leaf reef','moyasar_active':method=='moyasar','minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد المختار','storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام'}
     assert client.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
     return zone.json()['id']
 
@@ -207,7 +209,9 @@ def test_transfer_account_validation_and_wallet_only_setup(client):
     assert client.post('/api/admin/transfer-accounts',auth=AUTH,json={**account,'kind':'wallet','reference':'https://example.test'}).status_code==422
     wallet={**account,'kind':'wallet','reference':'0500000000','enabled':True}
     aid=client.post('/api/admin/transfer-accounts',auth=AUTH,json=wallet).json()['id']
-    cfg={'shop_active':True,'whatsapp_active':False,'bank_active':True,'bank_iban':'','moyasar_active':False,'minimum_halalas':0}
+    # Wallet-only setup check; content gate is covered elsewhere, so the
+    # owner override (audited) opens the shop for this fixture.
+    cfg={'shop_active':True,'whatsapp_active':False,'bank_active':True,'bank_iban':'','moyasar_active':False,'minimum_halalas':0,'launch_override_reason':'اختبار إعداد المحفظة فقط'}
     assert client.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
     assert client.get('/api/catalog').json()['bank_active'] is True
     assert client.get('/api/catalog').json()['transfer_accounts'][0]['id']==aid

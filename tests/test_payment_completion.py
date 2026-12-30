@@ -64,9 +64,13 @@ class _SchemaConn:
         return self
 
     def fetchall(self):
+        from app.pg_migrations import ADMIN_USER_COLUMNS, CRITICAL_ORDER_COLUMNS
         if "table_name='orders'" in self.last:
-            from app.pg_migrations import CRITICAL_ORDER_COLUMNS
             return [{'column_name': c} for c in CRITICAL_ORDER_COLUMNS]
+        if "table_name='admin_users'" in self.last:
+            return [{'column_name': c} for c in ADMIN_USER_COLUMNS]
+        if "table_name='audit_log'" in self.last:
+            return [{'column_name': c} for c in ('actor', 'ip')]
         return []
 
     def fetchone(self):

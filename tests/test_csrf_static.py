@@ -27,7 +27,7 @@ def _checks() -> list[str]:
     admin_src = ADMIN_JS.read_text(encoding="utf-8")
     csrf_src = CSRF_MODULE.read_text(encoding="utf-8")
 
-    if "def csrf_token()" not in main_src:
+    if "def csrf_token(" not in main_src:
         fails.append("csrf_token() helper missing")
     if "def _csrf_token_valid(" not in main_src:
         fails.append("_csrf_token_valid() helper missing")

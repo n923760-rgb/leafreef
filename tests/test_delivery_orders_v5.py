@@ -20,13 +20,13 @@ def client(tmp_path, monkeypatch):
 
 
 def activate(c,method='bank'):
-    p=c.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'price_halalas':700,'enabled':True})
+    p=c.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'price_halalas':700,'enabled':True,'description':'بصل مقطع جاهز'})
     assert p.status_code==200,p.text
     zone=c.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1100,'enabled':True})
     assert zone.status_code==200,zone.text
     cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,
          'bank_name':'test','bank_iban':'SA0380000000608010167519','bank_owner':'Leafreef','moyasar_active':False,
-         'minimum_halalas':0}
+         'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد','storefront_returns_policy':'الاسترجاع خلال يوم'}
     assert c.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
     return zone.json()['id']
 
@@ -118,7 +118,7 @@ def test_shipping_snapshot_and_no_duplicate_districts(client):
 def test_store_activation_requires_explicit_server_gate(client,monkeypatch):
     monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
     body={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,
-          'bank_name':'','bank_iban':'','bank_owner':'','moyasar_active':False,'minimum_halalas':0}
+          'bank_name':'','bank_iban':'','bank_owner':'','moyasar_active':False,'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد','storefront_returns_policy':'الاسترجاع خلال يوم'}
     assert client.put('/api/admin/config',auth=AUTH,json=body).status_code==409
     assert client.get('/api/catalog').json()['shop_active'] is False
 

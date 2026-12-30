@@ -179,10 +179,14 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             env['LEAFREEF_ALLOW_MANUAL_ORDERS'] = '1'
             run('up', '-d', '--no-build', '--no-deps', 'leafreef')
             assert ready()['shop_active'] is False
-            assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'price_halalas':550,'enabled':True}).status_code == 200
+            # Description + policies complete the launch content the
+            # shop-opening gate requires (seed product carries an image).
+            assert api.put('/api/admin/products/' + pid, auth=AUTH, json={'price_halalas':550,'enabled':True,'description':'بصل مقطع جاهز للطبخ'}).status_code == 200
             zone = api.post('/api/admin/cities', auth=AUTH, json={'city':'أبها','fee_halalas':1000,'enabled':True})
             assert zone.status_code == 200
-            manual = {**settings, 'shop_active':True,'whatsapp_active':True,'whatsapp':'966500000000','minimum_halalas':0}
+            manual = {**settings, 'shop_active':True,'whatsapp_active':True,'whatsapp':'966500000000','minimum_halalas':0,
+                      'storefront_delivery_policy':'التوصيل في الموعد المختار',
+                      'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام'}
             assert api.put('/api/admin/config',auth=AUTH,json=manual).status_code == 200
             body = {**order(zone.json()['id'],'whatsapp'), 'address':'', 'request_key':'4'*32,'location_url':'https://maps.app.goo.gl/synthetic'}
             first = api.post('/api/checkout',json=body)

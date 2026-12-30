@@ -231,12 +231,12 @@ def account_order(conn):
 def verify_preview_schema(conn, *, require_closed=True, backend=None):
     # Imported schema only: no automatic creation, migration or sample reseeding.
     for table in ('categories','products','zones','config','orders','order_events','audit_log',
-                  'stock_reservations','transfer_accounts','product_create_requests','checkout_requests'):
+                  'stock_reservations','transfer_accounts','product_create_requests','checkout_requests','admin_users'):
         conn.execute('SELECT * FROM '+table+' LIMIT 0')
     # Fail loudly at startup, before the first request, when the schema has
     # not run the numbered migrations that add the reservation/payment and
     # delivery-schedule columns this code writes on every order (003/004).
-    from .pg_migrations import CRITICAL_ORDER_COLUMNS
+    from .pg_migrations import ADMIN_USER_COLUMNS, CRITICAL_ORDER_COLUMNS
     present={row['column_name'] for row in conn.execute(
         "SELECT column_name FROM information_schema.columns "
         "WHERE table_schema=current_schema() AND table_name='orders'").fetchall()}
@@ -245,6 +245,21 @@ def verify_preview_schema(conn, *, require_closed=True, backend=None):
         raise RuntimeError(
             'PostgreSQL schema is missing critical orders columns: '
             +', '.join(missing)
+            +'; run scripts/pg_migrate.py for this schema before starting')
+    # Migration 007: individual admin accounts + actor/ip columns. Auth
+    # reads admin_users on every session login, so refuse to start
+    # half-migrated instead of failing the first login.
+    admin_present={row['column_name'] for row in conn.execute(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema=current_schema() AND table_name='admin_users'").fetchall()}
+    admin_missing=[c for c in ADMIN_USER_COLUMNS if c not in admin_present]
+    actor_present={row['column_name'] for row in conn.execute(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema=current_schema() AND table_name='audit_log'").fetchall()}
+    if admin_missing or not {'actor','ip'} <= actor_present:
+        raise RuntimeError(
+            'PostgreSQL schema is missing admin account columns (migration 007): '
+            +', '.join(admin_missing or ['audit_log.actor/ip'])
             +'; run scripts/pg_migrate.py for this schema before starting')
     identity=conn.execute("SELECT is_identity FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='transfer_accounts' AND column_name='legacy_rowid'").fetchone()
     if not identity or identity['is_identity']!='YES':

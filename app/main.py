@@ -41,6 +41,8 @@ from . import subscription_complete, subscription_policy
 from . import media_upload
 from . import media_paths
 from . import csrf
+from . import admin_auth
+from . import reports
 from . import database
 from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, File
@@ -110,17 +112,27 @@ admin_login_limiter = AdminLoginLimiter()
 CSRF_WINDOW_SECONDS = csrf.WINDOW_SECONDS
 
 
-def csrf_token() -> str:
-    return csrf.issue(ADMIN_PASS)[0]
+def admin_secret() -> str:
+    """Server-side secret for sessions/TOTP encryption (never stored)."""
+    return os.getenv('LEAFREEF_ADMIN_SECRET') or ADMIN_PASS
 
 
-def csrf_token_expiry() -> tuple[str, int]:
+def _session_payload(request: Request):
+    return admin_auth.verify_session(
+        admin_secret(), request.cookies.get(admin_auth.SESSION_COOKIE, ''))
+
+
+def csrf_token(subject: str = '') -> str:
+    return csrf.issue(ADMIN_PASS, subject=subject)[0]
+
+
+def csrf_token_expiry(subject: str = '') -> tuple[str, int]:
     """Return the current token and the seconds until it stops validating."""
-    return csrf.issue(ADMIN_PASS)
+    return csrf.issue(ADMIN_PASS, subject=subject)
 
 
-def _csrf_token_valid(token: str) -> bool:
-    return csrf.validate(ADMIN_PASS, token)
+def _csrf_token_valid(token: str, subject: str = '') -> bool:
+    return csrf.validate(ADMIN_PASS, token, subject=subject)
 
 
 def utc_now():
@@ -190,6 +202,7 @@ def start_db():
             if normalized:
                 conn.execute('UPDATE orders SET phone_normalized=? WHERE id=?', (normalized, row['id']))
         product_options.init_schema(conn)
+        admin_auth.init_schema(conn)
         transfer_accounts.init_schema(conn)
         conn.execute('CREATE TABLE IF NOT EXISTS product_create_requests (request_key TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id))')
         conn.execute('CREATE TABLE IF NOT EXISTS checkout_requests (request_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, order_id TEXT NOT NULL REFERENCES orders(id))')
@@ -334,27 +347,80 @@ def enforce_phone_limits(conn, phone_normalized, cfg, now=None):
                                  'تواصل مع المتجر إن احتجت طلبًا إضافيًا')
 
 
+def _request_ip(request: Request) -> str:
+    # Uvicorn alone may interpret forwarding headers from configured trusted
+    # IPs. Never read X-Forwarded-For/X-Real-IP directly in the application.
+    return request.client.host if request.client else 'unknown'
+
+
+def _identity_from_session(request: Request):
+    """Resolve a signed session cookie to a live identity, or None.
+
+    Individual accounts are re-read from the database on every request so
+    disabling a user or changing their role takes effect immediately,
+    not at session expiry. The environment bootstrap account (uid 'env')
+    has no row; it is the documented break-glass owner.
+    """
+    payload = _session_payload(request)
+    if not payload:
+        return None
+    if payload.get('uid') == 'env':
+        if payload.get('u') != ADMIN_USER:
+            return None
+        return {'user_id': 'env', 'username': ADMIN_USER, 'role': 'owner',
+                'bootstrap': True, 'sid': payload['sid']}
+    with db() as conn:
+        row = conn.execute(
+            'SELECT id,username,role,enabled,totp_enabled,session_version FROM admin_users WHERE id=?',
+            (payload.get('uid'),)).fetchone()
+    if (not row or not row['enabled'] or row['username'] != payload.get('u')
+            or int(row['session_version'] or 0) != int(payload.get('sv') or 0)):
+        return None
+    return {'user_id': row['id'], 'username': row['username'],
+            'role': row['role'], 'bootstrap': False, 'sid': payload['sid'],
+            'totp_enabled': bool(row['totp_enabled'])}
+
+
 async def auth(request: Request):
-    try:
-        credentials=await basic(request)
-    except HTTPException as error:
-        if error.status_code!=401:raise
-        credentials=None
-    username=credentials.username if credentials else ''
-    password=credentials.password if credentials else ''
-    # Evaluate both comparisons, including for missing/malformed credentials.
-    user_ok=hmac.compare_digest(username.encode(),ADMIN_USER.encode())
-    password_ok=hmac.compare_digest(password.encode(),ADMIN_PASS.encode())
-    valid=credentials is not None and user_ok and password_ok
-    # Uvicorn alone may interpret forwarding headers from configured trusted IPs.
-    # Never read X-Forwarded-For/X-Real-IP directly in the application.
-    source=request.client.host if request.client else 'unknown'
-    retry=admin_login_limiter.attempt(source,valid)
-    if retry:
-        raise HTTPException(429,'محاولات دخول متكررة؛ انتظر ثم أعد المحاولة',headers={'Retry-After':str(retry)})
-    if not valid:
-        raise HTTPException(401,'غير مصرح',headers={'WWW-Authenticate':'Basic realm="Leafreef Administration"'})
-    return True
+    """Authenticate an admin request: signed session, else Basic bootstrap.
+
+    Basic is kept only for the environment account (bootstrap/break-glass
+    owner) and can be switched off with LEAFREEF_DISABLE_BASIC_AUTH=1 once
+    individual owner accounts exist. Role policy is enforced here for
+    every admin route, including the subscription routers that share
+    this dependency.
+    """
+    source = _request_ip(request)
+    identity = _identity_from_session(request)
+    if identity is None:
+        try:
+            credentials = await basic(request)
+        except HTTPException as error:
+            if error.status_code != 401:
+                raise
+            credentials = None
+        username = credentials.username if credentials else ''
+        password = credentials.password if credentials else ''
+        # Evaluate both comparisons, including for missing/malformed credentials.
+        user_ok = hmac.compare_digest(username.encode(), ADMIN_USER.encode())
+        password_ok = hmac.compare_digest(password.encode(), ADMIN_PASS.encode())
+        valid = (credentials is not None and user_ok and password_ok
+                 and os.getenv('LEAFREEF_DISABLE_BASIC_AUTH', '0') != '1')
+        retry = admin_login_limiter.attempt(source, valid)
+        if retry:
+            raise HTTPException(429, 'محاولات دخول متكررة؛ انتظر ثم أعد المحاولة',
+                                headers={'Retry-After': str(retry)})
+        if not valid:
+            raise HTTPException(401, 'غير مصرح',
+                                headers={'WWW-Authenticate': 'Basic realm="Leafreef Administration"'})
+        identity = {'user_id': 'env', 'username': ADMIN_USER, 'role': 'owner',
+                    'bootstrap': True, 'sid': ''}
+    admin_auth.set_actor(identity['username'], source)
+    request.state.identity = identity
+    if not admin_auth.role_allows(identity['role'], request.method,
+                                  request.url.path):
+        raise HTTPException(403, 'صلاحيات حسابك لا تسمح بهذا الإجراء')
+    return identity
 
 
 # Explicit opt-in, independent of storefront offers, checkout and payment gates.
@@ -406,16 +472,29 @@ async def security_headers(req: Request, call_next):
         if not csrf.site_allowed(req.headers.get('sec-fetch-site')):
             return apply_security_headers(req, JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403))
         origin = req.headers.get('origin')
-        if origin is not None:
-            if not csrf.same_origin(
-                origin,
-                request_scheme=req.url.scheme,
-                request_host=req.headers.get('host', ''),
-                public_url=PUBLIC_URL,
-            ):
-                return apply_security_headers(req, JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403))
-        else:
-            # No browser Origin: require an explicit, short-lived CSRF token.
+        if origin is not None and not csrf.same_origin(
+            origin,
+            request_scheme=req.url.scheme,
+            request_host=req.headers.get('host', ''),
+            public_url=PUBLIC_URL,
+        ):
+            return apply_security_headers(req, JSONResponse({'detail': 'مصدر الطلب غير مسموح'}, status_code=403))
+        # Session-cookie mutations always need a token bound to that
+        # session (the cookie is ambient authority, unlike Basic). The
+        # login endpoint itself has no session yet and relies on the
+        # Origin/fetch-metadata checks above. Basic/non-browser clients
+        # without an Origin keep the legacy unbound token requirement.
+        session = _session_payload(req)
+        if req.url.path == '/api/admin/login':
+            pass
+        elif session is not None:
+            if not _csrf_token_valid(req.headers.get('x-csrf-token', ''),
+                                     subject=session['sid']):
+                return apply_security_headers(req, JSONResponse(
+                    {'detail': 'مطلوب رمز CSRF'}, status_code=403,
+                    headers={'X-Leafreef-CSRF-Error': 'token-required'},
+                ))
+        elif origin is None:
             if not _csrf_token_valid(req.headers.get('x-csrf-token', '')):
                 return apply_security_headers(req, JSONResponse(
                     {'detail': 'مطلوب رمز CSRF'}, status_code=403,
@@ -720,18 +799,328 @@ def sitemap():
 
 
 @app.get('/admin')
-def admin_page(_: bool = Depends(auth)):
+def admin_page(_=Depends(auth)):
     return FileResponse(ROOT/'static/admin.html')
 
 
+@app.get('/admin/login')
+def admin_login_page():
+    return FileResponse(ROOT/'static/admin-login.html')
+
+
 @app.get('/api/admin/csrf')
-def admin_csrf(_: bool = Depends(auth)):
-    """Issue a short-lived CSRF token for authenticated non-browser clients.
+def admin_csrf(request: Request, identity=Depends(auth)):
+    """Issue a short-lived CSRF token, bound to the caller's session.
 
     ``expires_in`` lets an authenticated client refresh before the token lapses.
     """
-    token, expires_in = csrf_token_expiry()
+    token, expires_in = csrf_token_expiry(subject=identity.get('sid', ''))
     return {'token': token, 'expires_in': expires_in}
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=60)
+    password: str = Field(min_length=1, max_length=200)
+    code: str = Field(default='', max_length=20)
+
+
+def _set_session_cookie(response, request, *, user_id, username, role,
+                        session_version=0):
+    token = admin_auth.issue_session(admin_secret(), user_id=user_id,
+                                     username=username, role=role,
+                                     session_version=session_version)
+    response.set_cookie(
+        admin_auth.SESSION_COOKIE, token,
+        max_age=admin_auth.SESSION_TTL_SECONDS, path='/', httponly=True,
+        samesite='lax',
+        # Secure only on an actual HTTPS request (TLS proxy sets the
+        # scheme via trusted forwarded headers); a Secure cookie on a
+        # plain-HTTP localhost login would silently never come back.
+        secure=request.url.scheme == 'https')
+    return response
+
+
+@app.post('/api/admin/login')
+def admin_login(payload: LoginRequest, request: Request):
+    """Session login for individual accounts (and the bootstrap owner).
+
+    Failures share the Basic login budget. An owner with TOTP enabled
+    must present a fresh TOTP code or a one-time recovery code; replays
+    of an already-used TOTP counter are refused.
+    """
+    source = _request_ip(request)
+    username = payload.username.strip().lower()
+    identity = None
+    totp_required = False
+    if (username == ADMIN_USER.lower()
+            and hmac.compare_digest(payload.password.encode(), ADMIN_PASS.encode())):
+        identity = ('env', ADMIN_USER, 'owner', 0)
+    else:
+        with db() as conn:
+            database.begin_write(conn)
+            row = conn.execute(
+                'SELECT * FROM admin_users WHERE username=?', (username,)).fetchone()
+            stored = row['password_hash'] if row else admin_auth.DUMMY_HASH
+            password_ok = admin_auth.verify_password(payload.password, stored)
+            if row and row['enabled'] and password_ok:
+                if row['totp_enabled']:
+                    totp_required = True
+                    secret = admin_auth.decrypt_secret(
+                        admin_secret(), row['totp_secret_enc'] or '')
+                    counter = (admin_auth.verify_totp(
+                        secret, payload.code,
+                        last_counter=row['totp_last_counter'])
+                        if secret else None)
+                    if counter is not None:
+                        conn.execute(
+                            'UPDATE admin_users SET totp_last_counter=? WHERE id=?',
+                            (counter, row['id']))
+                        identity = (row['id'], row['username'], row['role'],
+                                            int(row['session_version'] or 0))
+                    else:
+                        remaining = admin_auth.consume_recovery_code(
+                            json.loads(row['recovery_codes_json'] or '[]'),
+                            payload.code)
+                        if remaining is not None:
+                            conn.execute(
+                                'UPDATE admin_users SET recovery_codes_json=? WHERE id=?',
+                                (json.dumps(remaining), row['id']))
+                            identity = (row['id'], row['username'], row['role'],
+                                        int(row['session_version'] or 0))
+                else:
+                    identity = (row['id'], row['username'], row['role'],
+                                            int(row['session_version'] or 0))
+            if identity and identity[0] != 'env':
+                conn.execute(
+                    'UPDATE admin_users SET last_login_at=? WHERE id=?',
+                    (utc_now(), identity[0]))
+    retry = admin_login_limiter.attempt(source, identity is not None)
+    if retry:
+        raise HTTPException(429, 'محاولات دخول متكررة؛ انتظر ثم أعد المحاولة',
+                            headers={'Retry-After': str(retry)})
+    if identity is None:
+        return JSONResponse(
+            {'detail': 'بيانات الدخول غير صحيحة', 'totp_required': totp_required},
+            status_code=401)
+    admin_auth.set_actor(identity[1], source)
+    with db() as conn:
+        database.begin_write(conn)
+        audit(conn, 'admin_login', identity[1], None,
+              {'role': identity[2], 'bootstrap': identity[0] == 'env'})
+    response = JSONResponse({'ok': True, 'username': identity[1],
+                             'role': identity[2],
+                             'bootstrap': identity[0] == 'env'})
+    return _set_session_cookie(response, request, user_id=identity[0],
+                               username=identity[1], role=identity[2],
+                               session_version=identity[3])
+
+
+@app.post('/api/admin/logout')
+def admin_logout(request: Request, identity=Depends(auth)):
+    with db() as conn:
+        database.begin_write(conn)
+        audit(conn, 'admin_logout', identity['username'], None,
+              {'role': identity['role']})
+    response = JSONResponse({'ok': True})
+    response.delete_cookie(admin_auth.SESSION_COOKIE, path='/', httponly=True,
+                           samesite='lax')
+    return response
+
+
+@app.get('/api/admin/me')
+def admin_me(identity=Depends(auth)):
+    return {'username': identity['username'], 'role': identity['role'],
+            'bootstrap': identity['bootstrap'],
+            'totp_enabled': bool(identity.get('totp_enabled'))}
+
+
+class AdminUserCreate(BaseModel):
+    username: str = Field(pattern=admin_auth.USERNAME_RE)
+    password: str = Field(min_length=12, max_length=200)
+    role: Literal['owner', 'operator', 'viewer']
+
+
+class AdminUserUpdate(BaseModel):
+    role: Literal['owner', 'operator', 'viewer'] | None = None
+    enabled: bool | None = None
+    password: str | None = Field(default=None, min_length=12, max_length=200)
+
+
+def _public_admin_user(row):
+    return {'id': row['id'], 'username': row['username'], 'role': row['role'],
+            'enabled': bool(row['enabled']),
+            'totp_enabled': bool(row['totp_enabled']),
+            'created_at': row['created_at'],
+            'last_login_at': row['last_login_at']}
+
+
+@app.get('/api/admin/users')
+def admin_users_list(_=Depends(auth)):
+    with db() as conn:
+        rows = conn.execute(
+            'SELECT * FROM admin_users ORDER BY created_at,username').fetchall()
+    return {'users': [_public_admin_user(r) for r in rows],
+            'bootstrap_username': ADMIN_USER}
+
+
+@app.post('/api/admin/users')
+def admin_user_create(payload: AdminUserCreate, _=Depends(auth)):
+    if payload.username == ADMIN_USER.lower():
+        raise HTTPException(409, 'اسم المستخدم محجوز لحساب الإقلاع')
+    uid = uuid.uuid4().hex
+    with db() as conn:
+        database.begin_write(conn)
+        if conn.execute('SELECT 1 FROM admin_users WHERE username=?',
+                        (payload.username,)).fetchone():
+            raise HTTPException(409, 'اسم المستخدم مستخدم بالفعل')
+        conn.execute(
+            'INSERT INTO admin_users (id,username,password_hash,role,created_at,updated_at) '
+            'VALUES (?,?,?,?,?,?)',
+            (uid, payload.username, admin_auth.hash_password(payload.password),
+             payload.role, utc_now(), utc_now()))
+        audit(conn, 'admin_user_created', payload.username, None,
+              {'role': payload.role})
+    return {'id': uid, 'username': payload.username, 'role': payload.role}
+
+
+@app.put('/api/admin/users/{uid}')
+def admin_user_update(uid: str, payload: AdminUserUpdate, identity=Depends(auth)):
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(400, 'لم تُرسل أي تغييرات')
+    with db() as conn:
+        database.begin_write(conn)
+        row = conn.execute('SELECT * FROM admin_users WHERE id=?', (uid,)).fetchone()
+        if not row:
+            raise HTTPException(404, 'المستخدم غير موجود')
+        new_role = changes.get('role', row['role'])
+        new_enabled = changes.get('enabled', bool(row['enabled']))
+        # Never leave the store without an enabled individual owner once
+        # one exists (the bootstrap account is break-glass, not a plan).
+        if row['role'] == 'owner' and row['enabled'] and (
+                new_role != 'owner' or not new_enabled):
+            others = conn.execute(
+                "SELECT COUNT(*) FROM admin_users WHERE role='owner' "
+                'AND enabled=1 AND id!=?', (uid,)).fetchone()[0]
+            if not others:
+                raise HTTPException(
+                    409, 'لا يمكن تعطيل أو تخفيض دور آخر مالك مفعّل')
+        if 'role' in changes:
+            conn.execute('UPDATE admin_users SET role=? WHERE id=?',
+                         (new_role, uid))
+        if 'enabled' in changes:
+            conn.execute('UPDATE admin_users SET enabled=? WHERE id=?',
+                         (int(new_enabled), uid))
+        if changes.get('password'):
+            conn.execute(
+                'UPDATE admin_users SET password_hash=?,'
+                'session_version=session_version+1 WHERE id=?',
+                (admin_auth.hash_password(changes['password']), uid))
+        conn.execute('UPDATE admin_users SET updated_at=? WHERE id=?',
+                     (utc_now(), uid))
+        audit(conn, 'admin_user_updated', row['username'],
+              {'role': row['role'], 'enabled': bool(row['enabled'])},
+              {'role': new_role, 'enabled': bool(new_enabled),
+               'password_reset': bool(changes.get('password'))})
+    return {'ok': True}
+
+
+class TotpRequest(BaseModel):
+    action: Literal['start', 'confirm', 'disable']
+    password: str = Field(default='', max_length=200)
+    code: str = Field(default='', max_length=20)
+
+
+@app.post('/api/admin/me/totp')
+def admin_totp(payload: TotpRequest, identity=Depends(auth)):
+    """Owner TOTP enrollment: start returns the secret once (otpauth URL
+    for QR/manual entry); confirm with a fresh code enables it and
+    returns one-time recovery codes (stored only as hashes)."""
+    if identity['bootstrap'] or identity['role'] != 'owner':
+        raise HTTPException(403, 'التحقق بخطوتين لحسابات المالك الفردية')
+    with db() as conn:
+        database.begin_write(conn)
+        row = conn.execute('SELECT * FROM admin_users WHERE id=?',
+                           (identity['user_id'],)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        if payload.action == 'start':
+            if not admin_auth.verify_password(payload.password,
+                                              row['password_hash']):
+                raise HTTPException(401, 'كلمة المرور غير صحيحة')
+            if row['totp_enabled']:
+                # Re-enrollment replaces the secret; require a fresh code
+                # from the current one so a hijacked session cannot
+                # silently swap the owner's second factor.
+                current_secret = admin_auth.decrypt_secret(
+                    admin_secret(), row['totp_secret_enc'] or '')
+                if not current_secret or admin_auth.verify_totp(
+                        current_secret, payload.code,
+                        last_counter=row['totp_last_counter']) is None:
+                    raise HTTPException(
+                        401, 'أدخل رمز التحقق الحالي لإعادة التسجيل')
+            secret = admin_auth.new_totp_secret()
+            conn.execute(
+                'UPDATE admin_users SET totp_secret_enc=?,totp_enabled=0,'
+                'totp_last_counter=-1,updated_at=? WHERE id=?',
+                (admin_auth.encrypt_secret(admin_secret(), secret),
+                 utc_now(), row['id']))
+            audit(conn, 'admin_totp_enrollment_started', row['username'],
+                  None, {'totp_enabled': False})
+            return {'secret': secret,
+                    'otpauth_url': admin_auth.otpauth_url(row['username'], secret)}
+        secret = admin_auth.decrypt_secret(admin_secret(),
+                                           row['totp_secret_enc'] or '')
+        if not secret:
+            raise HTTPException(409, 'ابدأ تسجيل التحقق بخطوتين أولًا')
+        counter = admin_auth.verify_totp(
+            secret, payload.code, last_counter=row['totp_last_counter'])
+        if counter is None:
+            raise HTTPException(401, 'رمز التحقق غير صحيح أو مستخدم من قبل')
+        if payload.action == 'confirm':
+            codes, hashes = admin_auth.new_recovery_codes()
+            conn.execute(
+                'UPDATE admin_users SET totp_enabled=1,totp_last_counter=?,'
+                'recovery_codes_json=?,updated_at=? WHERE id=?',
+                (counter, json.dumps(hashes), utc_now(), row['id']))
+            audit(conn, 'admin_totp_enabled', row['username'], None,
+                  {'totp_enabled': True})
+            return {'ok': True, 'recovery_codes': codes}
+        # disable: password + fresh code
+        if not admin_auth.verify_password(payload.password, row['password_hash']):
+            raise HTTPException(401, 'كلمة المرور غير صحيحة')
+        conn.execute(
+            'UPDATE admin_users SET totp_enabled=0,totp_secret_enc=NULL,'
+            "recovery_codes_json='[]',updated_at=? WHERE id=?",
+            (utc_now(), row['id']))
+        audit(conn, 'admin_totp_disabled', row['username'], None,
+              {'totp_enabled': False})
+        return {'ok': True}
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=12, max_length=200)
+
+
+@app.post('/api/admin/me/password')
+def admin_password_change(payload: PasswordChange, identity=Depends(auth)):
+    if identity['bootstrap']:
+        raise HTTPException(409, 'حساب الإقلاع يُدار من إعدادات الخادم')
+    with db() as conn:
+        database.begin_write(conn)
+        row = conn.execute('SELECT * FROM admin_users WHERE id=?',
+                           (identity['user_id'],)).fetchone()
+        if not row or not admin_auth.verify_password(
+                payload.current_password, row['password_hash']):
+            raise HTTPException(401, 'كلمة المرور الحالية غير صحيحة')
+        conn.execute(
+            'UPDATE admin_users SET password_hash=?,'
+            'session_version=session_version+1,updated_at=? WHERE id=?',
+            (admin_auth.hash_password(payload.new_password), utc_now(), row['id']))
+        audit(conn, 'admin_password_changed', row['username'], None,
+              {'password_reset': True})
+    return {'ok': True}
 
 
 @app.get('/status')
@@ -792,7 +1181,12 @@ def catalog():
         if not packages:
             p['_not_saleable'] = True
             continue
-        cfg_options['variants'] = [v for v in cfg_options['variants'] if v['enabled']]
+        # Unit cost is owner-only profitability data, never storefront data.
+        cfg_options.pop('cost_halalas', None)
+        cfg_options['variants'] = [{k: v for k, v in variant.items()
+                                    if k != 'cost_halalas'}
+                                   for variant in cfg_options['variants']
+                                   if variant['enabled']]
         cfg_options['modifiers'] = [m for m in cfg_options['modifiers'] if m['enabled']]
         p['options'] = cfg_options
         if cfg_options.get('package_mode') == 'explicit':
@@ -943,8 +1337,9 @@ def throttle(request: Request):
 
 def order_event(conn, oid, event_type, previous, current, note=''):
     # Events contain no customer name, phone, address or payment provider secret.
-    conn.execute('''INSERT INTO order_events (order_id,created,event_type,previous,current,note)
-                    VALUES (?,?,?,?,?,?)''', (oid, utc_now(), event_type, previous, current, note[:250]))
+    actor, ip = admin_auth.current_actor()
+    conn.execute('''INSERT INTO order_events (order_id,created,event_type,previous,current,note,actor,ip)
+                    VALUES (?,?,?,?,?,?,?,?)''', (oid, utc_now(), event_type, previous, current, note[:250], actor, ip))
 
 
 def order_whatsapp_url(cfg, oid):
@@ -960,7 +1355,10 @@ def order_payload(row):
             'subtotal':row['subtotal'], 'method':row['method'],
             'reservation_expires_at':public_reservation_expires_at(row),
             'delivery':delivery.order_delivery(row),
-            'transfer_account':json.loads(row['transfer_account_json']), 'items':json.loads(row['items_json'])}
+            'transfer_account':json.loads(row['transfer_account_json']),
+            'items':[{k: v for k, v in item.items() if k != 'cost_halalas'}
+                     if isinstance(item, dict) else item
+                     for item in json.loads(row['items_json'])]}
 
 
 async def moyasar_call(method, path, data=None):
@@ -1227,7 +1625,7 @@ async def checkout(request: Request, order: Checkout):
                 lines.append({'id':line.id,'name':plan['name'],'weight':1,'unit':'بوكس',
                               'variant_id':'default','variant_name':'بوكس يومي','base_halalas':unit,
                               'modifiers':[],'quantity':line.quantity,'unit_halalas':unit,
-                              'line_halalas':unit*line.quantity,'stock_tracked':False,'is_box':True})
+                              'line_halalas':unit*line.quantity,'cost_halalas':None,'stock_tracked':False,'is_box':True})
                 if plan.get('delivery_included'): free_delivery=True
                 continue
             p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
@@ -1344,13 +1742,16 @@ def _reconcile_public_allowed(invoice_id):
 TERMINAL_PAYMENT_STATUSES = ('refunded', 'expired', 'canceled')
 
 
-def _record_waste(conn, live, terminal_state):
-    """Explicit waste record for prepared goods on a terminal payment.
+def _record_waste(conn, live, terminal_state, source='payment_terminal'):
+    """Explicit waste record for prepared goods that will not be sold.
 
-    Quantities come from the frozen items_json snapshot. Idempotent: a
-    second closure attempt finds the waste_recorded event and writes
-    nothing. Stock itself is not touched here — reservations were already
-    deducted and are consumed, never restored, by the caller.
+    Shared by terminal-payment closure (source='payment_terminal') and
+    admin cancellation from preparing/delivering (source='order_cancel').
+    Quantities/costs come from the frozen items_json snapshot, tracked
+    and untracked alike. Idempotent: a second attempt finds the
+    waste_recorded event and writes nothing, so the two paths can never
+    double-record. Stock itself is not touched here — reservations were
+    already deducted and are consumed, never restored, by the caller.
     """
     oid = live['id']
     if conn.execute("SELECT 1 FROM order_events WHERE order_id=? AND event_type='waste_recorded'",
@@ -1362,24 +1763,30 @@ def _record_waste(conn, live, terminal_state):
         items = []
     lines = [{'id': x.get('id'), 'name': x.get('name'),
               'variant_id': x.get('variant_id', 'default'),
-              'quantity': x.get('quantity')}
+              'quantity': x.get('quantity'),
+              'unit_halalas': x.get('unit_halalas'),
+              'cost_halalas': x.get('cost_halalas'),
+              'stock_tracked': bool(x.get('stock_tracked'))}
              for x in items if isinstance(x, dict)
              and type(x.get('quantity')) is int and x['quantity'] > 0]
+    actor, ip = admin_auth.current_actor()
     # Direct insert: order_event truncates notes, waste quantities must not.
-    conn.execute('INSERT INTO order_events (order_id,created,event_type,previous,current,note) '
-                 'VALUES (?,?,?,?,?,?)',
+    conn.execute('INSERT INTO order_events (order_id,created,event_type,previous,current,note,actor,ip) '
+                 'VALUES (?,?,?,?,?,?,?,?)',
                  (oid, utc_now(), 'waste_recorded', live['fulfilment_status'],
                   'canceled' if live['fulfilment_status'] != 'delivered' else 'delivered',
-                  json.dumps({'reason': 'waste', 'source': 'payment_terminal',
+                  json.dumps({'reason': 'waste', 'source': source,
                               'terminal_payment_status': terminal_state,
-                              'items': lines}, ensure_ascii=False)))
+                              'items': lines}, ensure_ascii=False),
+                  actor, ip))
     for line in lines:
         if isinstance(line['id'], str):
             audit(conn, 'inventory_adjusted', line['id'],
                   {'order_id': oid},
-                  {'reason': 'waste', 'source': 'payment_terminal',
+                  {'reason': 'waste', 'source': source,
                    'order_id': oid, 'terminal_payment_status': terminal_state,
                    'variant_id': line['variant_id'],
+                   'stock_tracked': line['stock_tracked'],
                    'quantity': line['quantity'], 'delta': -line['quantity']})
     return True
 
@@ -2088,32 +2495,94 @@ def electronic_payment_readiness():
     return 'unknown_configuration'
 
 
+def _launch_counts(conn, cfg, archived, zones):
+    """Server-side readiness counts.
+
+    Saleable includes explicit packages: enabled, in a visible category,
+    with at least one priced package in stock (untracked counts as in
+    stock). Content counts (description/image) cover saleable products;
+    untracked counts every enabled visible product with an untracked
+    package, priced or not.
+    """
+    visible = {r['id'] for r in conn.execute(
+        'SELECT id FROM categories WHERE enabled=1') if r['id'] not in archived}
+    counts = {'saleable': 0, 'hidden': 0, 'unpriced': 0, 'out_of_stock': 0,
+              'missing_description': 0, 'missing_image': 0, 'untracked': 0}
+    saleable_categories = set()
+    subscription_products = []
+    for product in conn.execute(
+            'SELECT * FROM products WHERE archived=0 AND enabled=1'):
+        if product['cat'] not in visible:
+            counts['hidden'] += 1
+            continue
+        subscription_products.append(dict(product))
+        options = product_options.read_options(product)
+        packages = product_options.package_options(
+            product, include_unavailable=True, cfg=options)
+        if any(package.get('stock') is None for package in packages):
+            counts['untracked'] += 1
+        if not packages:
+            counts['unpriced'] += 1
+        elif not product_options.package_options(product, cfg=options):
+            counts['out_of_stock'] += 1
+        else:
+            counts['saleable'] += 1
+            saleable_categories.add(product['cat'])
+            if not (product['description'] or '').strip():
+                counts['missing_description'] += 1
+            if not product['image']:
+                counts['missing_image'] += 1
+    counts['empty_visible_categories'] = len(visible - saleable_categories)
+    methods = []
+    if cfg.get('whatsapp_active') == '1' and re.fullmatch(
+            r'9665[0-9]{8}', cfg.get('whatsapp', '')):
+        methods.append('whatsapp')
+    if cfg.get('bank_active') == '1' and (
+            transfer_accounts.available(conn, cfg) or cfg.get('bank_iban')):
+        methods.append('bank')
+    if (cfg.get('moyasar_active') == '1'
+            and electronic_payment_readiness() == 'live_configured'):
+        methods.append('moyasar')
+    counts['methods'] = methods
+    counts['enabled_zones'] = sum(1 for z in zones if z['enabled'])
+    counts['subscription_products'] = subscription_products
+    return counts
+
+
+def launch_blockers(conn, cfg, archived, zones):
+    """Reasons the shop must not open, as [{code,label,count}]."""
+    counts = _launch_counts(conn, cfg, archived, zones)
+    checks = [
+        ('no_saleable_products', 'لا يوجد منتج قابل للبيع',
+         counts['saleable'] == 0, 0),
+        ('unpriced_enabled_products', 'منتجات مفعّلة بلا سعر معتمد',
+         counts['unpriced'] > 0, counts['unpriced']),
+        ('hidden_enabled_products', 'منتجات مفعّلة في أقسام مخفية',
+         counts['hidden'] > 0, counts['hidden']),
+        ('no_delivery_zones', 'لا توجد مناطق توصيل مفعّلة',
+         counts['enabled_zones'] == 0, 0),
+        ('no_payment_method', 'لا توجد طريقة طلب أو دفع مهيأة',
+         not counts['methods'], 0),
+        ('missing_delivery_policy', 'سياسة التوصيل غير محفوظة',
+         not cfg.get('storefront_delivery_policy', '').strip(), 0),
+        ('missing_returns_policy', 'سياسة الاسترجاع غير محفوظة',
+         not cfg.get('storefront_returns_policy', '').strip(), 0),
+        ('missing_description', 'منتجات قابلة للبيع بلا وصف',
+         counts['missing_description'] > 0, counts['missing_description']),
+        ('missing_image', 'منتجات قابلة للبيع بلا صورة',
+         counts['missing_image'] > 0, counts['missing_image']),
+    ]
+    return [{'code': code, 'label': label, 'count': count}
+            for code, label, blocked, count in checks if blocked]
+
+
 def launch_review(conn, cfg, archived, zones):
     """Saved configuration checks only; no claim of operational approval."""
-    visible = {r['id'] for r in conn.execute('SELECT id FROM categories WHERE enabled=1') if r['id'] not in archived}
-    saleable = hidden = unpriced = out_of_stock = 0
-    subscription_products = []
-    for p in conn.execute('SELECT * FROM products WHERE archived=0 AND enabled=1'):
-        if p['cat'] not in visible:
-            hidden += 1
-            continue
-        subscription_products.append(dict(p))
-        options = product_options.read_options(p)
-        if not product_options.package_options(p, include_unavailable=True, cfg=options):
-            unpriced += 1
-        elif not product_options.package_options(p, cfg=options):
-            out_of_stock += 1
-        else:
-            saleable += 1
-    methods = []
-    if cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']):
-        methods.append('whatsapp')
-    if cfg['bank_active']=='1' and transfer_accounts.available(conn,cfg):
-        methods.append('bank')
-    if cfg['moyasar_active']=='1' and electronic_payment_readiness()=='live_configured':
-        methods.append('moyasar')
+    counts = _launch_counts(conn, cfg, archived, zones)
+    methods = counts['methods']
     subscription_cities_active = [z for z in zones if z['enabled'] and not z['district']]
-    offers = subscriptions.public(conn, subscription_products, subscription_cities_active)
+    offers = subscriptions.public(conn, counts['subscription_products'],
+                                  subscription_cities_active)
     subscription_plans = offers['plans'] if offers else []
     subscription_read = DB_BACKEND in database.POSTGRES_BACKENDS and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ','0')=='1'
     subscription_write = subscription_read and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE','0')=='1'
@@ -2133,16 +2602,39 @@ def launch_review(conn, cfg, archived, zones):
                                     'delivery':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_DELIVERY_OPERATIONS','0')=='1',
                                     'purchase':subscription_purchase_gate(),
                                     'customer_link':subscription_purchase_gate() or subscription_complete_admin_gate()},
-            'saleable_products':saleable,'hidden_enabled_products':hidden,
-            'unpriced_enabled_products':unpriced,'out_of_stock_enabled_products':out_of_stock,
-            'enabled_delivery_zones':sum(1 for z in zones if z['enabled']),
-            'configured_methods':methods,'delivery_policy_saved':bool(cfg.get('storefront_delivery_policy','').strip()),
+            'saleable_products':counts['saleable'],
+            'hidden_enabled_products':counts['hidden'],
+            'unpriced_enabled_products':counts['unpriced'],
+            'out_of_stock_enabled_products':counts['out_of_stock'],
+            'missing_description_products':counts['missing_description'],
+            'missing_image_products':counts['missing_image'],
+            'empty_visible_categories':counts['empty_visible_categories'],
+            'untracked_enabled_products':counts['untracked'],
+            'launch_blockers':launch_blockers(conn, cfg, archived, zones),
+            'enabled_delivery_zones':counts['enabled_zones'],
+            'configured_methods':methods,
+            'delivery_policy_saved':bool(cfg.get('storefront_delivery_policy','').strip()),
             'returns_policy_saved':bool(cfg.get('storefront_returns_policy','').strip()),
             'checkout_gate_open':ALLOW_CHECKOUT,'shop_active_saved':cfg['shop_active']=='1'}
 
 
+def _admin_product(row, owner):
+    product={**dict(row), 'options':product_options.read_options(row)}
+    product['stock_untracked']=any(
+        package.get('stock') is None
+        for package in product_options.package_options(
+            row, include_unavailable=True, cfg=product['options']))
+    if not owner:
+        product['options'].pop('cost_halalas', None)
+        product['options']['variants']=[
+            {k:v for k,v in variant.items() if k!='cost_halalas'}
+            for variant in product['options'].get('variants', [])]
+        product.pop('options_json', None)
+    return product
+
+
 @app.get('/api/admin/data')
-def admin_data(_: bool=Depends(auth)):
+def admin_data(identity=Depends(auth)):
     with db() as conn:
         from app.operations import order_summary
         operations_summary = order_summary(conn)
@@ -2152,17 +2644,59 @@ def admin_data(_: bool=Depends(auth)):
         for saved in orders:saved['discount']=discounts.get(saved['id'])
         zones=[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')]
         cfg=config(conn)
+        owner=identity['role']=='owner'
+        if not owner:
+            for saved in orders:
+                try:
+                    items=json.loads(saved['items_json'])
+                    saved['items_json']=json.dumps(
+                        [{k:v for k,v in item.items() if k!='cost_halalas'}
+                         if isinstance(item,dict) else item for item in items],
+                        ensure_ascii=False)
+                except (TypeError,ValueError):
+                    pass
+            # Money destinations and the full audit trail are owner-only;
+            # operators/viewers get the operational view without them.
+            cfg={**cfg,'bank_iban':'','bank_name':'','bank_owner':''}
         return {'config':cfg, 'launch_gate_open':ALLOW_CHECKOUT,
+                'me':{'username':identity['username'],'role':identity['role'],
+                      'bootstrap':identity['bootstrap']},
                 'launch_review':launch_review(conn,cfg,archived,zones),
                 'electronic_payment_readiness':electronic_payment_readiness(),
-                'transfer_accounts':transfer_accounts.list_accounts(conn),
+                'transfer_accounts':transfer_accounts.list_accounts(conn) if owner else [],
                 'categories':[{**dict(r),'archived':r['id'] in archived} for r in conn.execute('SELECT * FROM categories ORDER BY sort,id')],
-                'products':[{**dict(r), 'options':product_options.read_options(r)} for r in conn.execute('SELECT * FROM products ORDER BY sort')],
-                'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')],
+                'products':[_admin_product(r, owner) for r in conn.execute('SELECT * FROM products ORDER BY sort')],
+                'audit':[dict(r) for r in conn.execute('SELECT * FROM audit_log ORDER BY id DESC LIMIT 80')] if owner else [],
                 'zones':zones,
                 'delivery_schedule':delivery.admin_view(conn),
                 'cities':[z for z in zones if z['district']==''],
                 'orders':orders, 'operations_summary':operations_summary}
+
+
+@app.get('/api/admin/reports/{name}')
+def admin_report(name: str, request: Request, _=Depends(auth)):
+    if name not in reports.REPORTS:
+        raise HTTPException(404, 'التقرير غير موجود')
+    def parse_date(value):
+        if not value:
+            return None
+        try:
+            return datetime.strptime(value, '%Y-%m-%d').date()
+        except ValueError:
+            raise HTTPException(400, 'صيغة التاريخ YYYY-MM-DD')
+    try:
+        with db() as conn:
+            report = reports.REPORTS[name](
+                conn, parse_date(request.query_params.get('from')),
+                parse_date(request.query_params.get('to')))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    if request.query_params.get('format') == 'csv':
+        return Response(
+            reports.report_csv(name, report), media_type='text/csv',
+            headers={'Content-Disposition':
+                     f'attachment; filename="leafreef-{name}.csv"'})
+    return report
 
 
 SOCIAL_PLATFORMS = {'tiktok': 'تيك توك', 'instagram': 'إنستغرام', 'snapchat': 'سناب شات'}
@@ -2182,6 +2716,8 @@ def valid_social_url(platform, url):
 
 
 class AdminConfig(BaseModel):
+    # Owner-only launch-gate override; audited, never stored in config.
+    launch_override_reason: str = Field(default='', max_length=300)
     announcement_text: str = Field(default='', max_length=180)
     announcement_enabled: bool = False
     storefront_headline: str = Field(default='', max_length=80)
@@ -2250,7 +2786,7 @@ def save_config(payload: AdminConfig, request: Request, _: bool=Depends(auth)):
         with db() as conn:
             if not conn.execute('SELECT 1 FROM transfer_accounts WHERE enabled=1').fetchone():raise HTTPException(400,'أضف حساب تحويل مفعّلًا أولًا')
     if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS)): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم وافتح بوابة الدفع الحي عند استخدام مفتاح حي')
-    values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':bank_iban}
+    values={**payload.model_dump(exclude={'launch_override_reason'}), 'whatsapp':phone,'bank_iban':bank_iban}
     if values.get('shipping_note') is None:values.pop('shipping_note',None)
     if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
     for key in RESERVATION_SETTING_DEFAULTS:
@@ -2291,6 +2827,25 @@ def save_config(payload: AdminConfig, request: Request, _: bool=Depends(auth)):
     with db() as conn:
         database.begin_write(conn)
         before_cfg=config(conn)
+        if payload.shop_active and before_cfg.get('shop_active')!='1':
+            # Opening transition only: closing is never blocked, and
+            # re-saving while already open does not re-litigate content.
+            proposed={**before_cfg}
+            for k,v in values.items():
+                proposed[k]='1' if v is True else '0' if v is False else str(v)
+            zones=[dict(r) for r in conn.execute('SELECT * FROM zones')]
+            blockers=launch_blockers(conn,proposed,archived_category_ids(conn),zones)
+            if blockers:
+                reason=payload.launch_override_reason.strip()
+                if len(reason)<5:
+                    raise HTTPException(409,{
+                        'code':'launch_blocked',
+                        'message':'لا يمكن فتح المتجر بعد: '+ '، '.join(
+                            b['label']+(f" ({b['count']})" if b['count'] else '')
+                            for b in blockers),
+                        'blockers':blockers})
+                audit(conn,'shop_launch_override','config',None,
+                      {'reason':reason,'blockers':blockers},request=request)
         legacy_before=_transfer_snapshot(conn.execute("SELECT kind,name,owner,reference,enabled FROM transfer_accounts WHERE id='legacy'").fetchone())
         if 'storefront_featured_ids' in values:
             ids=values['storefront_featured_ids']
@@ -2375,14 +2930,20 @@ def create_product(product:ProductCreate, _:bool=Depends(auth)):
 
 
 def audit(conn, action: str, target: str, before, after, request=None):
-    # Actor/IP ride inside after_json (no schema change; works on the
-    # PostgreSQL import too). Single shared admin credential for now, so
-    # actor is that username, never a password or key.
-    if request is not None and isinstance(after,dict):
-        after={**after,'_actor':ADMIN_USER,'_ip':request.client.host if request.client else 'unknown'}
-    conn.execute('INSERT INTO audit_log (created,action,target,before_json,after_json) VALUES (?,?,?,?,?)',
+    # Actor/IP come from the request-scoped ContextVar set by auth (or
+    # 'system' for background/provider actions) and are stored in their
+    # own columns (migration 007) plus _actor/_ip inside after_json for
+    # readers of older rows. Never a password or key.
+    actor, ip = admin_auth.current_actor()
+    if request is not None:
+        ip = _request_ip(request)
+        if actor == 'system':
+            actor = ADMIN_USER
+    if isinstance(after, dict):
+        after = {**after, '_actor': actor, '_ip': ip}
+    conn.execute('INSERT INTO audit_log (created,action,target,before_json,after_json,actor,ip) VALUES (?,?,?,?,?,?,?)',
                  (utc_now(), action, target, json.dumps(before, ensure_ascii=False) if before is not None else None,
-                  json.dumps(after, ensure_ascii=False) if after is not None else None))
+                  json.dumps(after, ensure_ascii=False) if after is not None else None, actor, ip))
 
 
 def archived_category_ids(conn):
@@ -2568,7 +3129,7 @@ class ProductUpdate(BaseModel):
 
 
 @app.put('/api/admin/products/{product_id}')
-def update_product(product_id:str, value:ProductUpdate, _:bool=Depends(auth)):
+def update_product(product_id:str, value:ProductUpdate, identity=Depends(auth)):
     # PATCH-like partial update; explicit null price means unpriced/unavailable.
     changes=value.model_dump(exclude_unset=True)
     options_value=changes.pop('options', None)
@@ -2590,6 +3151,15 @@ def update_product(product_id:str, value:ProductUpdate, _:bool=Depends(auth)):
             # Saving a price is the explicit admin approval; old V3 sample prices stay unapproved.
             changes['price_approved']=int(bool(changes['price_halalas']))
             effective['price_approved']=changes['price_approved']
+        if options_value is not None and identity['role']!='owner':
+            # Cost is owner-only and stripped from non-owner payloads;
+            # preserve the stored values instead of wiping them on save.
+            stored_options=product_options.read_options(old)
+            options_value['cost_halalas']=stored_options.get('cost_halalas')
+            stored_costs={v['id']:v.get('cost_halalas')
+                          for v in stored_options.get('variants',[])}
+            for variant in options_value.get('variants',[]):
+                variant['cost_halalas']=stored_costs.get(variant['id'])
         proposed_options = options_value if options_value is not None else product_options.read_options(old)
         effective['options_json'] = json.dumps(proposed_options, ensure_ascii=False)
         enabling = effective['enabled'] and (changes.get('enabled') is True or 'price_halalas' in changes)
@@ -2808,8 +3378,11 @@ def manage_order(oid:str, payload:OrderUpdate, _:bool=Depends(auth)):
             order_event(conn,oid,kind,row['payment_status'],new_pay,note or 'تم التحقق يدويًا من وصول المبلغ')
         if payload.fulfilment=='canceled':
             product_options.finish_reservations(conn, oid, restore=old_fulfilment in ('new','accepted'))
-            if old_fulfilment in ('preparing','delivering') and row['payment_status'] in TERMINAL_PAYMENT_STATUSES:
-                _record_waste(conn, row, row['payment_status'])
+            if old_fulfilment in ('preparing','delivering'):
+                # Prepared goods are consumed, not silently lost: record
+                # waste for tracked and untracked lines alike.
+                _record_waste(conn, row, row['payment_status'],
+                              source='order_cancel')
             # A cancelled unpaid order returns its coupon use (auditable
             # coupon_released event); paid orders cannot reach this branch.
             coupons.release(conn, oid)
@@ -2896,7 +3469,7 @@ def order_history(oid:str, _:bool=Depends(auth)):
     with db() as conn:
         row=conn.execute('SELECT id,created,method,payment_status,fulfilment_status,admin_note,delivered_at FROM orders WHERE id=?',(oid,)).fetchone()
         if not row: raise HTTPException(404)
-        events=[dict(r) for r in conn.execute("SELECT created,event_type,previous,current,note FROM order_events WHERE order_id=? ORDER BY id DESC", (oid,))]
+        events=[dict(r) for r in conn.execute("SELECT created,event_type,previous,current,note,actor,ip FROM order_events WHERE order_id=? ORDER BY id DESC", (oid,))]
     return {'order':dict(row),'events':events}
 
 

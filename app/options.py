@@ -16,6 +16,8 @@ class Variant(BaseModel):
     price_halalas: int = Field(ge=1, le=10000000)
     enabled: bool = False
     stock: int | None = Field(default=None, ge=0, le=1000000)
+    # Optional unit cost for profitability; None means unknown, never zero.
+    cost_halalas: int | None = Field(default=None, ge=0, le=10000000)
 
     @field_validator('name')
     @classmethod
@@ -42,6 +44,8 @@ class Options(BaseModel):
     revision: int = Field(ge=0)
     package_mode: Literal['legacy', 'explicit'] = 'legacy'
     stock: int | None = Field(default=None, ge=0, le=1000000)
+    # Cost of the legacy base package; explicit packages carry their own.
+    cost_halalas: int | None = Field(default=None, ge=0, le=10000000)
     variants: list[Variant] = Field(default_factory=list, max_length=8)
     modifiers: list[Modifier] = Field(default_factory=list, max_length=8)
 
@@ -59,7 +63,7 @@ def init_schema(conn):
 
 def read_options(p):
     raw = p.get('options_json', '{}') if isinstance(p, dict) else p['options_json']
-    value = {'revision': 0, 'stock': None, 'variants': [], 'modifiers': [], **json.loads(raw or '{}')}
+    value = {'revision': 0, 'stock': None, 'cost_halalas': None, 'variants': [], 'modifiers': [], **json.loads(raw or '{}')}
     if 'package_mode' in value and value['package_mode'] not in ('legacy', 'explicit'):
         # Fail closed: an unknown mode must never expose a synthetic default.
         value['package_mode'] = 'explicit'
@@ -91,7 +95,8 @@ def package_options(product, include_unavailable=False, *, cfg=None):
         return variants
     price = _value(product, 'price_halalas')
     legacy = {'id': 'default', 'name': 'العبوة الأساسية', 'weight': _value(product, 'weight'),
-              'price_halalas': price, 'stock': cfg.get('stock')}
+              'price_halalas': price, 'stock': cfg.get('stock'),
+              'cost_halalas': cfg.get('cost_halalas')}
     if (_value(product, 'enabled') and legacy_default_available(product, cfg)
             and (include_unavailable or legacy['stock'] != 0)):
         return [legacy, *variants]
@@ -148,7 +153,7 @@ def resolve(p, variant_id='default', modifier_ids=()):
             # An unapproved, zero or missing base price must never resolve as a
             # synthetic default for display, quote or checkout.
             raise HTTPException(409, 'العبوة الأساسية غير معتمدة')
-        variant = dict(id='default', name='العبوة الأساسية', weight=p['weight'], price_halalas=p['price_halalas'], stock=cfg['stock'])
+        variant = dict(id='default', name='العبوة الأساسية', weight=p['weight'], price_halalas=p['price_halalas'], stock=cfg['stock'], cost_halalas=cfg.get('cost_halalas'))
     else:
         variant = next((v for v in cfg['variants'] if v['id'] == variant_id and v['enabled'] and v['price_halalas'] > 0), None)
         if not variant:
@@ -198,6 +203,8 @@ def reserve(conn, p, line):
             'base_halalas': variant['price_halalas'],
             'modifiers': [{'id': m['id'], 'name': m['name'], 'extra_halalas': m['extra_halalas']} for m in mods],
             'quantity': line.quantity, 'unit_halalas': unit_price, 'line_halalas': unit_price * line.quantity,
+            # Frozen cost snapshot (None = unknown) for profitability.
+            'cost_halalas': variant.get('cost_halalas'),
             'stock_tracked': tracked}
 
 
