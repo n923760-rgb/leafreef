@@ -4,7 +4,7 @@ from functools import partial
 import os
 import socket
 import struct
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from urllib.parse import urlsplit, urlunsplit
 
 import pytest
@@ -35,7 +35,14 @@ def frame(sock):
 
 
 class CommitDisconnect:
-    """One connection, no TLS, no payload logs; never a production proxy."""
+    """Sequential connections, no TLS, no payload logs; never a production proxy.
+
+    Checkout opens more than one connection (the read-only reservation-expiry
+    sweep ends in ROLLBACK on its own connection before the order-creation
+    transaction), so the proxy accepts connections until it cuts the first
+    COMMIT seen on any of them. Connections that end without a COMMIT pass
+    through untouched.
+    """
     def __init__(self, url, mode):
         validate_test_url(url)
         self.target = urlsplit(url)
@@ -46,85 +53,114 @@ class CommitDisconnect:
         self.committed = Event()
         self.finished = Event()
         self.errors = []
-        self.front = self.back = None
+        self._lock = Lock()
+        self._streams = set()
+        self._threads = []
+        self._closing = False
 
-    def close_stream(self):
-        for stream in (self.front, self.back):
+    def _register(self, *streams):
+        with self._lock:
+            self._streams.update(streams)
+
+    def _close(self, *streams):
+        for stream in streams:
             if stream:
                 with suppress(OSError):
                     stream.shutdown(socket.SHUT_RDWR)
                 stream.close()
 
-    def frontend(self):
+    def _claim_commit(self, state):
+        # Only the first COMMIT across all connections is the fault target.
+        with self._lock:
+            if self.seen.is_set():
+                return False
+            self.seen.set()
+            state['claimed'] = True
+            return True
+
+    def frontend(self, front, back, state):
         try:
-            header = exact(self.front, 4)
+            header = exact(front, 4)
             size = struct.unpack('!I', header)[0]
             if not 8 <= size <= 65536:
                 raise ValueError('Invalid startup size')
-            startup = exact(self.front, size - 4)
+            startup = exact(front, size - 4)
             if startup[:4] != struct.pack('!I', 196608):
                 raise ValueError('Only test protocol 3.0 without encryption negotiation is supported')
-            self.back.sendall(header + startup)
+            back.sendall(header + startup)
             while True:
-                header, payload = frame(self.front)
+                header, payload = frame(front)
                 # psycopg uses the simple-query command for transaction completion.
                 if header[:1] == b'Q' and payload.rstrip(b'\x00').strip().upper() == b'COMMIT':
-                    self.seen.set()
-                    if self.mode == 'before_commit':
-                        self.close_stream()
+                    if self._claim_commit(state) and self.mode == 'before_commit':
+                        self._close(front, back)
+                        self.finished.set()
                         return
-                self.back.sendall(header + payload)
+                back.sendall(header + payload)
         except (EOFError, OSError):
             pass
         except Exception as error:
             self.errors.append(type(error).__name__)
         finally:
-            self.close_stream()
+            self._close(front, back)
 
-    def backend(self):
+    def backend(self, front, back, state):
         try:
             while True:
-                header, payload = frame(self.back)
-                if self.seen.is_set() and self.mode == 'after_commit':
+                header, payload = frame(back)
+                if state.get('claimed') and self.mode == 'after_commit':
                     if header[:1] == b'C' and payload == b'COMMIT\x00':
                         self.committed.set()
+                        continue
                     if header[:1] == b'Z':
                         if payload != b'I' or not self.committed.is_set():
                             raise AssertionError('Expected a successfully committed idle transaction')
                         # Consume success from the real server, then close TCP before
                         # delivering either CommandComplete or ReadyForQuery to psycopg.
+                        self.finished.set()
                         return
-                else:
-                    self.front.sendall(header + payload)
+                front.sendall(header + payload)
         except (EOFError, OSError):
             pass
         except Exception as error:
             self.errors.append(type(error).__name__)
         finally:
-            self.close_stream()
-            self.finished.set()
+            self._close(front, back)
+
+    def handle(self, front):
+        try:
+            front.settimeout(15)
+            back = socket.create_connection((self.target.hostname, self.target.port or 5432), timeout=15)
+            back.settimeout(15)
+            self._register(front, back)
+            state = {}
+            worker = Thread(target=self.frontend, args=(front, back, state), daemon=True)
+            worker.start()
+            self.backend(front, back, state)
+            worker.join(timeout=5)
+        except OSError:
+            if not self.finished.is_set() and not self._closing:
+                self.errors.append('SocketSetupError')
+            self._close(front)
 
     def serve(self):
-        try:
-            self.front, _ = self.listener.accept()
-            self.front.settimeout(15)
-            self.back = socket.create_connection((self.target.hostname, self.target.port or 5432), timeout=15)
-            self.worker = Thread(target=self.frontend, daemon=True)
-            self.worker.start()
-            self.backend()
-            self.worker.join(timeout=5)
-        except OSError:
-            if not self.finished.is_set():
-                self.errors.append('SocketSetupError')
-        finally:
-            self.close_stream()
-            self.finished.set()
+        while not self.finished.is_set() and not self._closing:
+            try:
+                front, _ = self.listener.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            thread = Thread(target=self.handle, args=(front,), daemon=True)
+            with self._lock:
+                self._threads.append(thread)
+            thread.start()
 
     def __enter__(self):
         self.listener = socket.socket()
         self.listener.bind(('127.0.0.1', 0))
-        self.listener.listen(1)
-        self.listener.settimeout(15)
+        self.listener.listen(5)
+        self.listener.settimeout(0.5)
         port = self.listener.getsockname()[1]
         userinfo = self.target.netloc.rsplit('@', 1)[0]
         self.url = urlunsplit(self.target._replace(netloc=userinfo + '@127.0.0.1:' + str(port)))
@@ -133,11 +169,18 @@ class CommitDisconnect:
         return self
 
     def __exit__(self, *_):
-        self.close_stream()
+        self._closing = True
         self.listener.close()
+        with self._lock:
+            streams = list(self._streams)
+            threads = list(self._threads)
+        self._close(*streams)
         self.finished.set()
         self.thread.join(timeout=20)
+        for thread in threads:
+            thread.join(timeout=20)
         assert not self.thread.is_alive(), 'Test TCP proxy did not stop'
+        assert not any(thread.is_alive() for thread in threads), 'Test TCP proxy connection did not stop'
 
 
 @pytest.mark.parametrize('url,mode', [
@@ -172,6 +215,9 @@ def test_native_checkout_disconnect_retry_is_exactly_once(pg_client, monkeypatch
     payload = {**products.purchase(zone, variant='default', mod='', price=550), 'request_key': 'd' * 32}
     original_db = m.db
     with CommitDisconnect(m.DATABASE_URL, mode) as proxy:
+        # Checkout first sweeps due reservations for this phone on its own
+        # connection; that selection is read-only (ROLLBACK), so the first
+        # COMMIT the proxy can cut is the order-creation transaction itself.
         monkeypatch.setattr(m, 'db', partial(d.postgres_database, proxy.url, m.PG_SCHEMA))
         with pytest.raises(RuntimeError, match='PostgreSQL preview'):
             pg_client.post('/api/checkout', json=payload)

@@ -139,9 +139,12 @@ def test_postgres_partial_reservation_rolls_back(pg_client,failure):
 native_only=pytest.mark.skipif(os.environ.get('LEAFREEF_PG_TEST_ENGINE')!='native',reason='Requires standalone PostgreSQL with independent connections')
 
 
-def simultaneous_orders(payload):
+def simultaneous_orders(payloads):
+    # A single payload is the same attempt sent twice (idempotent replay);
+    # a list sends distinct attempts racing each other.
+    if not isinstance(payloads,list):payloads=[payloads,payloads]
     barrier=Barrier(2,timeout=10)
-    def send(_):
+    def send(payload):
         # The outer fixture already ran lifespan. Separate clients without a
         # lifespan context create independent event loops and DB connections.
         client=TestClient(m.app, headers={'Origin': 'http://testserver'})
@@ -150,14 +153,18 @@ def simultaneous_orders(payload):
             return client.post('/api/checkout',json=payload)
         finally:client.close()
     with ThreadPoolExecutor(max_workers=2) as pool:
-        return list(pool.map(send,range(2)))
+        return list(pool.map(send,payloads))
 
 
 @native_only
 def test_native_concurrent_last_package_not_oversold(pg_client):
     zone=enable(pg_client);option_cases.config(pg_client,stock=1)
     payload=option_cases.purchase(zone,variant='default',mod='',price=550)
-    results=simultaneous_orders(payload)
+    # Two distinct attempts (distinct request_keys) race for the last
+    # package; reusing one payload would be one attempt replayed, which
+    # correctly returns the saved order twice instead of overselling.
+    attempts=[{**payload,'request_key':key*32} for key in 'ab']
+    results=simultaneous_orders(attempts)
     assert sorted(r.status_code for r in results)==[200,409]
     assert option_cases.options(pg_client)['stock']==0
     with m.db() as conn:
@@ -204,7 +211,11 @@ def test_manual_runtime_uses_real_postgres_without_database_bypass(sqlite_client
             assert saved['status']=='awaiting_confirmation' and result['id'] in saved['whatsapp_url']
             assert api.get('/api/catalog').json()['shop_active'] is True
             monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
-            assert api.post('/api/checkout',json=body).status_code==409
+            # Replay resolves before the shop gate so the customer recovers
+            # the already-created order; a fresh attempt stays blocked.
+            replay=api.post('/api/checkout',json=body)
+            assert replay.status_code==200 and replay.json()['id']==result['id']
+            assert api.post('/api/checkout',json={**body,'request_key':'e'*32}).status_code==409
 
 
 
