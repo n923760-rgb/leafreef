@@ -41,9 +41,9 @@ test('included-delivery box recalculates to zero shipping after city selection',
   await tick();
   node('citySelect').value='c1';
   node('citySelect').on_change();
-  assert.equal(node('estShip').textContent,'٠.٠٠ ر.س');
-  assert.match(node('estTotal').textContent,/٤٥\.٠٠/);
-  assert.match(node('stickyTotal').textContent,/٤٥\.٠٠/);
+  assert.equal(node('estShip').textContent,'٠٫٠٠ ر.س');
+  assert.match(node('estTotal').textContent,/٤٥٫٠٠/);
+  assert.match(node('stickyTotal').textContent,/٤٥٫٠٠/);
   assert.match(node('inquiryLink').href,/^https:\/\/wa\.me\/966596211280\?text=/);
   assert.match(decodeURIComponent(node('inquiryLink').href),/شامل التوصيل/);
 });
@@ -56,8 +56,8 @@ test('non-included plan keeps calculated delivery wording and adds city fee',asy
   assert.match(node('stickyTotal').textContent,/\+ التوصيل/);
   node('citySelect').value='c2';
   node('citySelect').on_change();
-  assert.equal(node('estShip').textContent,'١٥.٠٠ ر.س');
-  assert.match(node('estTotal').textContent,/٦٠\.٠٠/);
+  assert.equal(node('estShip').textContent,'١٥٫٠٠ ر.س');
+  assert.match(node('estTotal').textContent,/٦٠٫٠٠/);
 });
 
 test('single weekly box without choices does not promise ingredient selection',async()=>{

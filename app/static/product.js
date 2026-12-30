@@ -117,7 +117,7 @@
       const button = el('button', 'productOptionBtn');
       button.type = 'button'; button.setAttribute('aria-pressed', String(selectedPreparation === prep.id));
       button.append(el('b', '', prep.name), el('span', '', prep.extra_halalas > 0 ? '+' + formatCustomerMoney(prep.extra_halalas) : 'بدون رسوم إضافية'));
-      button.addEventListener('click', () => { selectedPreparation = prep.id; renderPreparations(); updateSummary(); });
+      button.addEventListener('click', () => { selectedPreparation = selectedPreparation === prep.id ? '' : prep.id; renderPreparations(); updateSummary(); });
       holder.append(button);
     });
   }
@@ -201,6 +201,8 @@
       card.append(el('h3', '', item.name));
       const info = availablePackages(item).filter(pack => pack.stock !== 0);
       const price = info.length ? Math.min(...info.flatMap(pack => packagePreparations(item, pack.id).length ? packagePreparations(item, pack.id).map(prep => pack.price_halalas + prep.extra_halalas) : [pack.price_halalas])) : null;
+      const weights = [...new Set(info.map(pack => weightLabel(pack.weight, item.unit)).filter(Boolean))];
+      if (weights.length) card.append(el('span', 'weightLabel', weights.join(' / ')));
       card.append(el('b', '', price ? formatCustomerMoney(price) : 'غير متاح'));
       grid.append(card);
     });
