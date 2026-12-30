@@ -163,6 +163,19 @@ def test_successful_commit_is_not_unknown(monkeypatch):
     assert not database.commit_outcome_is_unknown(RuntimeError("x"))
 
 
+def test_read_only_sweep_rolls_back_instead_of_committing(monkeypatch):
+    # Reservation-expiry candidate selection runs ahead of checkout on
+    # PostgreSQL; it must not publish a COMMIT boundary of its own.
+    install(monkeypatch)
+    connection = FakeConnection()
+    monkeypatch.setattr(database, "connect_postgres", lambda url: connection)
+    with database.postgres_database(
+            "postgresql://user@localhost/db", "leafreef_test", read_only=True):
+        pass
+    assert not connection.commit_called
+    assert connection.rolled_back and connection.closed
+
+
 def test_setup_error_is_sanitized_and_never_commits(monkeypatch):
     psycopg = install(monkeypatch)
     connection = FakeConnection()
