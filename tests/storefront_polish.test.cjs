@@ -25,3 +25,25 @@ test('boxes page no longer claims delivery is always calculated by city',()=>{
   assert.match(html,/id="planNote"/);
   assert.doesNotMatch(html,/<span>يُحسب حسب مدينتك<\/span>/);
 });
+test('boxes page copy adapts to the configured box instead of promising missing features',()=>{
+  const html=read('boxes.html');
+  assert.doesNotMatch(html,/بوكس يومي أو أسبوعي أو شهري/);
+  assert.doesNotMatch(html,/تختار المكونات المطلوبة لكل بوكس/);
+  assert.doesNotMatch(html,/بمكونات تختارها/);
+  assert.match(html,/id="choicesTitle"/);
+  assert.match(html,/id="builderNote"/);
+  assert.match(html,/id="subsCadenceBadge"/);
+  assert.match(html,/id="infoCadenceText"/);
+  assert.match(html,/id="infoChoicesText"/);
+  assert.match(html,/id="infoDeliveryText"/);
+  assert.doesNotMatch(html,/مثال توضيحي/);
+  assert.match(html,/id="crateMiniSlots"/);
+  const js=read('boxes.js');
+  assert.doesNotMatch(js,/\$\('builderTitle'\)\.textContent\s*=\s*offers\.headline/);
+  assert.doesNotMatch(js,/\$\('subsIntro'\)\.textContent\s*=\s*offers\.description/);
+  assert.match(js,/٢ · حدد مدينة التوصيل/);
+});
+test('home subscription prompt reflects included delivery',()=>{
+  const js=read('landing.js');
+  assert.match(js,/plan\.delivery_included\?'اختر المدينة للتأكد من التغطية\.':'اختر المدينة لمعرفة تكلفة البوكس مع التوصيل\.'/);
+});

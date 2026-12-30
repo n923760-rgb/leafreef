@@ -23,7 +23,7 @@ function fixture(plans,cities){
   return {node,data};
 }
 const tick=()=>new Promise(r=>setImmediate(r));
-const plan=(extra={})=>({id:'p1',name:'بوكس تجريبي',description:'خضار',cadence:'weekly',deliveries:1,price_halalas:4500,delivery_included:true,enabled:true,...extra});
+const plan=(extra={})=>({id:'p1',name:'بوكس تجريبي',description:'بصل\nطماط\nبطاطس',cadence:'weekly',deliveries:1,price_halalas:4500,delivery_included:true,enabled:true,...extra});
 const cities=[{id:'c1',city:'أبها',fee_halalas:1000},{id:'c2',city:'خميس مشيط',fee_halalas:1500}];
 
 test('included-delivery box copy does not contradict the price and shows included delivery',async()=>{
@@ -58,4 +58,27 @@ test('non-included plan keeps calculated delivery wording and adds city fee',asy
   node('citySelect').on_change();
   assert.equal(node('estShip').textContent,'١٥.٠٠ ر.س');
   assert.match(node('estTotal').textContent,/٦٠\.٠٠/);
+});
+
+test('single weekly box without choices does not promise ingredient selection',async()=>{
+  const {node}=fixture([plan({delivery_included:true})],cities);
+  await tick();
+  assert.equal(node('choicesTitle').textContent,'٢ · حدد مدينة التوصيل');
+  assert.doesNotMatch(node('builderNote').textContent,/اختياراتك/);
+  assert.equal(node('pickStatus').hidden,true);
+  assert.equal(node('infoCadenceText').textContent,'باقات أسبوعية');
+  assert.equal(node('subsCadenceBadge').textContent,'أسبوعي');
+  assert.equal(node('infoChoicesText').textContent,'مكونات كل بوكس موضحة في بطاقته');
+  assert.equal(node('infoDeliveryText').textContent,'شامل التوصيل ضمن المدن المتاحة');
+  assert.deepEqual(node('contentsList').children.map(row=>row.children[0]?.textContent||row.textContent),['بصل','طماط','بطاطس']);
+});
+
+test('box with customer choices keeps selection wording and shows pick status',async()=>{
+  const selection={pick_count:1,choices:[{product_id:'p1',name:'طماطم',weight:100,unit:'جم',quantity:1}]};
+  const {node}=fixture([plan({selection})],cities);
+  await tick();
+  assert.equal(node('choicesTitle').textContent,'٢ · اختر مكوناتك');
+  assert.match(node('builderNote').textContent,/اختياراتك/);
+  assert.equal(node('pickStatus').hidden,false);
+  assert.match(node('infoChoicesText').textContent,/تختار المكونات/);
 });

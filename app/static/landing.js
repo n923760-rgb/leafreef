@@ -207,7 +207,7 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
     const amounts=destination?subscriptionInquiryEstimate(plan,destination):null;
     estimateNote.hidden=Boolean(amounts);
     breakdown.hidden=!amounts;
-    const message=!destination?'اختر المدينة لمعرفة تكلفة البوكس مع التوصيل.':
+    const message=!destination?(plan.delivery_included?'اختر المدينة للتأكد من التغطية.':'اختر المدينة لمعرفة تكلفة البوكس مع التوصيل.'):
       'رسوم التوصيل والإجمالي يحتاجان إلى تأكيد عند التواصل.';
     if(!amounts&&estimateNote.textContent!==message)estimateNote.textContent=message;
     const costLines=amounts?costFields.map(({label,key,amount})=>{
