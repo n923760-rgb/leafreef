@@ -159,6 +159,7 @@ compose الأساسية معًا. خطواته عند اعتماد محمد: (1
 - [توصيل حسب المدينة](../CITY_DELIVERY_AR.md)
 - [جدول التوصيل والسعة لكل مدينة](../DELIVERY_SCHEDULE_AR.md)
 - [استرداد مدفوعات Moyasar المعلقة](../PAYMENT_RECOVERY_AR.md)
+- [حسابات الإدارة والأدوار والتقارير وبوابة الإطلاق](../ADMIN_ACCOUNTS_AR.md)
 - [انتهاء الحجوزات وحدود الجوال](../RESERVATION_LIMITS_AR.md)
 - [وضوح التوصيل وجاهزية المحتوى](../EARLY_DELIVERY_CONTENT_AR.md)
 - [تواصل الطلب وشريط الإعلان](../STORE_CONTACT_AR.md)

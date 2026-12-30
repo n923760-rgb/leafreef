@@ -30,29 +30,33 @@ DEFAULT_PORTS = {"http": 80, "https": 443}
 UNSAFE_SITE_VALUES = frozenset({"cross-site", "same-site"})
 
 
-def _secret(password: str) -> bytes:
-    return hmac.new(b"leafreef-csrf-v1", password.encode("utf-8"), hashlib.sha256).digest()
+def _secret(password: str, subject: str = "") -> bytes:
+    # ``subject`` binds a token to one admin session id; empty keeps the
+    # legacy bootstrap/Basic token. A token from another session never
+    # validates, so a leaked token cannot be replayed across sessions.
+    return hmac.new(b"leafreef-csrf-v1", (password + "\x00" + subject).encode("utf-8"),
+                    hashlib.sha256).digest()
 
 
 def _expected(secret: bytes, bucket: int) -> str:
     return hmac.new(secret, str(bucket).encode("ascii"), hashlib.sha256).hexdigest()
 
 
-def issue(password: str, now: float | None = None) -> tuple[str, int]:
+def issue(password: str, now: float | None = None, subject: str = "") -> tuple[str, int]:
     """Return ``(token, expires_in_seconds)`` for the current bucket."""
     moment = time.time() if now is None else now
     bucket = int(moment // WINDOW_SECONDS)
     expires_in = (bucket + 1 + RETIRED_WINDOWS) * WINDOW_SECONDS - int(moment)
-    return _expected(_secret(password), bucket), max(expires_in, 1)
+    return _expected(_secret(password, subject), bucket), max(expires_in, 1)
 
 
-def validate(password: str, token: object, now: float | None = None) -> bool:
+def validate(password: str, token: object, now: float | None = None, subject: str = "") -> bool:
     """Constant-time validation of a token, including shape and expiry checks."""
     if not isinstance(token, str) or not TOKEN_RE.match(token):
         return False
     moment = time.time() if now is None else now
     bucket = int(moment // WINDOW_SECONDS)
-    secret = _secret(password)
+    secret = _secret(password, subject)
     for candidate in range(bucket - RETIRED_WINDOWS, bucket + 1):
         if hmac.compare_digest(token, _expected(secret, candidate)):
             return True

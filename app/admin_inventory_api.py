@@ -11,6 +11,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
+from . import admin_auth
 from . import database
 from . import options as product_options
 from . import storefront_appearance
@@ -31,11 +32,15 @@ class StockAdjustment(BaseModel):
 
 
 def _audit(conn, action, target, before, after):
+    actor, ip = admin_auth.current_actor()
+    if isinstance(after, dict):
+        after = {**after, '_actor': actor, '_ip': ip}
     conn.execute(
-        'INSERT INTO audit_log (created,action,target,before_json,after_json) VALUES (?,?,?,?,?)',
+        'INSERT INTO audit_log (created,action,target,before_json,after_json,actor,ip) VALUES (?,?,?,?,?,?,?)',
         (datetime.now(timezone.utc).isoformat(), action, target,
          json.dumps(before, ensure_ascii=False) if before is not None else None,
-         json.dumps(after, ensure_ascii=False) if after is not None else None),
+         json.dumps(after, ensure_ascii=False) if after is not None else None,
+         actor, ip),
     )
 
 

@@ -15,6 +15,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from . import config_documents
+from . import admin_auth
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 KEY = 'discount_codes_v1'
@@ -165,9 +166,10 @@ def record(conn, oid, values):
         return
     snapshot = {**item, **{k: values[k] for k in
                 ('discount_halalas', 'shipping_discount_halalas', 'original_shipping')}}
-    conn.execute('''INSERT INTO order_events(order_id,created,event_type,previous,current,note)
-                    VALUES (?,?,?,?,?,?)''', (oid, datetime.now(timezone.utc).isoformat(),
-                    EVENT, '', item['id'], json.dumps(snapshot, separators=(',', ':'))))
+    actor, ip = admin_auth.current_actor()
+    conn.execute('''INSERT INTO order_events(order_id,created,event_type,previous,current,note,actor,ip)
+                    VALUES (?,?,?,?,?,?,?,?)''', (oid, datetime.now(timezone.utc).isoformat(),
+                    EVENT, '', item['id'], json.dumps(snapshot, separators=(',', ':')), actor, ip))
 
 
 def order_discount(conn, oid):
@@ -203,8 +205,9 @@ def release(conn, oid):
         (oid, RELEASE_EVENT, cid)).fetchone()
     if already:
         return False
+    actor, ip = admin_auth.current_actor()
     conn.execute(
-        'INSERT INTO order_events(order_id,created,event_type,previous,current,note) VALUES (?,?,?,?,?,?)',
+        'INSERT INTO order_events(order_id,created,event_type,previous,current,note,actor,ip) VALUES (?,?,?,?,?,?,?,?)',
         (oid, datetime.now(timezone.utc).isoformat(), RELEASE_EVENT, EVENT, cid,
-         'أُعيد استخدام الكود بعد إلغاء الطلب أو انتهاء حجزه دون دفع مؤكد'))
+         'أُعيد استخدام الكود بعد إلغاء الطلب أو انتهاء حجزه دون دفع مؤكد', actor, ip))
     return True

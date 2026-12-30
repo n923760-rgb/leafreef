@@ -204,7 +204,7 @@ def test_legacy_product_options_migration_is_repeatable(client):
     with sqlite3.connect(m.DB_PATH) as conn:
         conn.execute('ALTER TABLE products DROP COLUMN options_json')
     m.start_db();m.start_db()
-    assert options(client)=={'revision':0,'stock':None,'variants':[],'modifiers':[]}
+    assert options(client)=={'revision':0,'stock':None,'cost_halalas':None,'variants':[],'modifiers':[]}
     assert len(client.get('/api/admin/data',auth=AUTH).json()['products'])==34
 
 

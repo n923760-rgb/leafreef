@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import uuid
 
 import httpx
+from . import admin_auth
 from . import database
 
 EVENT = 'owner_whatsapp_notification'
@@ -58,9 +59,10 @@ class Settings:
 
 
 def append(conn, oid, state, meta, previous=''):
-    conn.execute('INSERT INTO order_events(order_id,created,event_type,previous,current,note) VALUES (?,?,?,?,?,?)',
+    actor, ip = admin_auth.current_actor()
+    conn.execute('INSERT INTO order_events(order_id,created,event_type,previous,current,note,actor,ip) VALUES (?,?,?,?,?,?,?,?)',
                  (oid, datetime.now(timezone.utc).isoformat(), EVENT, previous, state,
-                  json.dumps(meta, separators=(',', ':'))))
+                  json.dumps(meta, separators=(',', ':')), actor, ip))
 
 
 def enqueue(conn, oid):

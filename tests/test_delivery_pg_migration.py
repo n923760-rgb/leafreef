@@ -25,6 +25,7 @@ def test_004_is_numbered_after_003():
         "004_delivery_schedule_columns",
         "005_refund_columns",
         "006_subscription_completion",
+        "007_admin_accounts",
     ]
     assert SQL_MIGRATION.verify_columns == pg_migrations.DELIVERY_ORDER_COLUMNS
     assert set(pg_migrations.CRITICAL_ORDER_COLUMNS) == (

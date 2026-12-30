@@ -16,7 +16,7 @@ from urllib.parse import unquote, urlsplit
 import uuid
 
 TABLES = ('categories','products','zones','config','orders','order_events','audit_log',
-          'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
+          'stock_reservations','transfer_accounts','product_create_requests','checkout_requests','admin_users')
 SUBSCRIPTION_TABLES = ('subscription_customers','subscription_contracts','subscription_cycles',
                        'subscription_deliveries','subscription_payments','subscription_events',
                        'subscription_contract_details','subscription_delivery_details',

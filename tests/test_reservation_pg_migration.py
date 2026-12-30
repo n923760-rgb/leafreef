@@ -110,6 +110,11 @@ class SchemaConn:
     def fetchall(self):
         if "table_name='orders'" in self.last:
             return [{"column_name": c} for c in self.order_columns]
+        if "table_name='admin_users'" in self.last:
+            return [{"column_name": c}
+                    for c in pg_migrations.ADMIN_USER_COLUMNS]
+        if "table_name='audit_log'" in self.last:
+            return [{"column_name": c} for c in ("actor", "ip")]
         return []
 
     def fetchone(self):
