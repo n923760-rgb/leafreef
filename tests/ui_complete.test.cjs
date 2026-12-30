@@ -59,10 +59,9 @@ test('admin heavy scripts are lazy, core stays upfront', () => {
   assert.equal(GROUPS.settings.length, 4);
 });
 
-test('share image is lazy/desktop-only and fees summary line exists', () => {
-  assert.doesNotMatch(read('pages.js'), /loading = 'eager'/);
-  assert.match(read('pages.js'), /min-width: 761px/);
-  assert.doesNotMatch(read('offers.html'), /loading="eager"/);
+test('share hero image removed and fees summary line exists', () => {
+  assert.doesNotMatch(read('pages.js'), /storefront-share/);
+  assert.doesNotMatch(read('offers.html'), /storefront-share/);
   assert.match(read('index.html'), /catalogDeliverySummary/);
   assert.match(read('shop.js'), /رسوم التوصيل: /);
   assert.doesNotMatch(read('shop.js'), /كاش/);
