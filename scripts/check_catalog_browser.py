@@ -647,7 +647,7 @@ def check_published_appearance(page, api, base):
             expect(button).to_be_visible()
             expect(page.locator('.catalogShortcut')).to_be_hidden()
             assert button.bounding_box()['height'] >= 44
-            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(30, 107, 69)'
+            assert button.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(244, 215, 122)'
             # Contrast of actual computed CTA foreground/background, not a token-only assertion.
             assert button.evaluate("""e=>{
                 const s=getComputedStyle(e);

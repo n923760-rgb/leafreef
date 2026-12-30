@@ -7952,7 +7952,8 @@ body.storePage.kitchen .landingHero.cHero {
   padding: 34px 38px !important;
   border-radius: 30px !important;
   border: 1px solid rgba(255,255,255,.14) !important;
-  background:
+  background-color: #123B2A !important;
+  background-image:
     radial-gradient(circle at 18% 86%, rgba(244,215,122,.13), transparent 30%),
     radial-gradient(circle at 82% 88%, rgba(120,190,140,.17), transparent 35%),
     linear-gradient(135deg, #123B2A 0%, #184B35 55%, #1F5A3F 100%) !important;
