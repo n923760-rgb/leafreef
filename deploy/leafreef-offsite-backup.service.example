@@ -1,0 +1,25 @@
+# TEMPLATE ONLY — not installed, not enabled. Copy to
+# /etc/systemd/system/leafreef-offsite-backup.service, replace every
+# REPLACE_WITH_* value, and enable only after the owner gates in
+# docs/OFFSITE_BACKUP.md are approved (destination, key custody, schedule,
+# restore drill). The job itself also refuses to run while
+# LEAFREEF_BACKUP_ENABLED is not 1 in the env file.
+[Unit]
+Description=Leaf reef encrypted offsite backup (bundle, encrypt, verify, retain)
+After=network-online.target
+# Optional owner alert unit, e.g. a mail/webhook notifier you create:
+# OnFailure=leafreef-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+User=REPLACE_WITH_BACKUP_USER
+WorkingDirectory=REPLACE_WITH_LEAFREEF_CHECKOUT
+EnvironmentFile=/etc/leafreef/offsite-backup.env
+ExecStart=/usr/bin/python3 -m scripts.offsite_backup_job
+TimeoutStartSec=3600
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+# Tighten after verifying paths on the host (output dir must stay writable):
+# ProtectSystem=strict
+# ReadWritePaths=REPLACE_WITH_BACKUP_OUTPUT_DIR

@@ -14,6 +14,15 @@ services:
       - no-new-privileges:true
     mem_limit: 320m
     cpus: 0.5
+    # Bounded container logs: 3 x 10 MiB per service, then rotation.
+    # Without this, json-file logs grow until the disk fills (see
+    # docs/OPERATIONS_AR.md). Same pattern in every base compose file;
+    # overlays inherit it from the base they extend.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
       interval: 15s

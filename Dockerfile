@@ -1,8 +1,11 @@
-# Base image identity is an explicit build argument so the release manifest can
-# record exactly what the image was built from. The default keeps the historical
-# reference; pinning a digest is a release gate tracked in release/blockers.json
-# (BLK-DIGEST-BASE), never invented here.
-ARG PYTHON_BASE_IMAGE=python:3.12-slim
+# LEGACY / LOCAL-SQLITE path only — NOT the qualified production image.
+# The single qualified path is Dockerfile.postgres-preview (digest-pinned
+# base + hash-locked runtime + CI container qualification). This file keeps
+# requirements.txt ranges without hashes, so its builds are not reproducible
+# and must not be promoted. See docs/OPERATIONS_AR.md (Docker paths) for the
+# unification gate. Base is pinned to the same digest as the qualified image
+# so at least the interpreter layer cannot drift silently.
+ARG PYTHON_BASE_IMAGE=docker.io/library/python:3.12-slim@sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217
 FROM ${PYTHON_BASE_IMAGE}
 ARG PYTHON_BASE_IMAGE
 ARG SOURCE_COMMIT=unknown
