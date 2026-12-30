@@ -7246,7 +7246,7 @@ body.storePage.kitchen .simpleTools .searchGlyph { color: var(--asir-primary); o
     max-width: none !important;
     min-height: 0 !important;
     height: auto !important;
-    aspect-ratio: 4 / 3 !important;
+    aspect-ratio: 16 / 10 !important;
     margin-top: 16px !important;
     border-radius: 24px !important;
     border: 1px solid var(--asir-line) !important;
@@ -7907,18 +7907,6 @@ body.storePage.kitchen .modernBottomNav a[aria-current="page"] {
   font-weight: 700 !important;
   box-shadow: inset 0 0 0 1px #D3E3CE !important;
 }
-body.storePage.kitchen .modernBottomNav a.is-active::before,
-body.storePage.kitchen .modernBottomNav a[aria-current="page"]::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 18px;
-  height: 3px;
-  border-radius: 99px;
-  background: var(--asir-primary);
-}
 body.storePage.kitchen .modernBottomNav a:focus-visible,
 body.storePage.kitchen .modernBottomNav button:focus-visible {
   outline: 3px solid #9FCCA2 !important;
@@ -7946,3 +7934,261 @@ body.productPage .productStickyBar .btnPrimary { min-height: 48px !important; fo
 }
 .subsStickyInfo small { color: #4E5E54 !important; }
 .subsStickyInfo b { font-size: 19px !important; color: #123B2A !important; }
+
+
+/* ===== Hero banner redesign + 4-tab bottom nav 2026-12-30 ===== */
+body.storePage.kitchen .modernBottomNav {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+body.storePage.kitchen .landingHero.cHero {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) !important;
+  gap: 24px !important;
+  align-items: center !important;
+  max-width: 1200px !important;
+  margin: 16px auto 0 !important;
+  padding: 34px 38px !important;
+  border-radius: 30px !important;
+  border: 1px solid rgba(255,255,255,.14) !important;
+  background:
+    radial-gradient(circle at 18% 86%, rgba(244,215,122,.13), transparent 30%),
+    radial-gradient(circle at 82% 88%, rgba(120,190,140,.17), transparent 35%),
+    linear-gradient(135deg, #123B2A 0%, #184B35 55%, #1F5A3F 100%) !important;
+  color: #FFF8EC !important;
+  box-shadow: 0 18px 42px rgba(18,59,42,.22) !important;
+  overflow: hidden !important;
+}
+body.storePage.kitchen .landingHero.cHero::before {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+  background-image: radial-gradient(rgba(255,255,255,.075) 1px, transparent 1.2px) !important;
+  background-size: 18px 18px !important;
+  opacity: .35 !important;
+}
+body.storePage.kitchen .landingHero.cHero::after { display: none !important; content: none !important; }
+body.storePage.kitchen .cHeroCopy, body.storePage.kitchen .cHeroVisual { position: relative !important; z-index: 1 !important; }
+body.storePage.kitchen .cHero .cHeroChips,
+body.storePage.kitchen .cHero .landingTagline,
+body.storePage.kitchen .cHero .landingProof { display: none !important; }
+body.storePage.kitchen .cHero h1 {
+  color: #FFF8EC !important;
+  letter-spacing: -.01em !important;
+  text-wrap: balance;
+}
+body.storePage.kitchen .cHero .landingSubtitle {
+  display: block !important;
+  color: #D9E7DA !important;
+  font-weight: 500 !important;
+}
+body.storePage.kitchen .cHero .storeQuickLinks { display: flex !important; flex-wrap: wrap !important; gap: 9px !important; margin: 0 !important; }
+body.storePage.kitchen .cHero .catalogShortcut,
+body.storePage.kitchen .cHero #heroShopButton {
+  min-height: 48px !important;
+  padding: 0 20px !important;
+  border-radius: 14px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  background: #F4D77A !important;
+  color: #123B2A !important;
+  border: 1px solid #F4D77A !important;
+  box-shadow: 0 6px 16px rgba(0,0,0,.14) !important;
+}
+body.storePage.kitchen .cHero .crateShortcut {
+  min-height: 48px !important;
+  padding: 0 16px !important;
+  border-radius: 14px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  background: rgba(255,255,255,.08) !important;
+  color: #FFF8EC !important;
+  border: 1px solid rgba(255,255,255,.42) !important;
+}
+body.storePage.kitchen .cHeroVisual .cSmallPlate {
+  display: block !important;
+  position: absolute !important;
+  width: 82px !important;
+  height: 82px !important;
+  inset: auto auto 12px 12px !important;
+  border-radius: 50% !important;
+  border: 3px solid #FFF9EC !important;
+  background: #FFF9EC !important;
+  box-shadow: 0 10px 22px rgba(15,40,27,.22) !important;
+  overflow: hidden !important;
+  z-index: 3 !important;
+}
+body.storePage.kitchen .cHeroVisual .cSmallPlate img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  mix-blend-mode: normal !important;
+  transform: scale(1.12) !important;
+}
+body.storePage.kitchen .cHeroVisual .cHeroNote {
+  display: flex !important;
+  position: absolute !important;
+  top: 12px !important;
+  right: 12px !important;
+  left: auto !important;
+  bottom: auto !important;
+  padding: 8px 12px !important;
+  border-radius: 12px !important;
+  background: rgba(255,253,247,.93) !important;
+  color: #123B2A !important;
+  box-shadow: 0 8px 18px rgba(15,40,27,.16) !important;
+  flex-direction: column !important;
+  gap: 1px !important;
+  z-index: 3 !important;
+}
+body.storePage.kitchen .cHeroVisual .cHeroNote span { font-size: 10px !important; color: #4E5E54 !important; }
+body.storePage.kitchen .cHeroVisual .cHeroNote strong { font-size: 13px !important; color: #123B2A !important; }
+body.storePage.kitchen .cHeroVisual .cRecipeBanner { display: none !important; }
+
+@media (max-width: 920px) {
+  body.storePage.kitchen .landingHero.cHero {
+    display: block !important;
+    padding: 22px 18px 18px !important;
+    margin: 10px 12px 0 !important;
+    border-radius: 26px !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  body.storePage.kitchen .cHeroCopy { width: 100% !important; max-width: none !important; padding: 0 !important; }
+  body.storePage.kitchen .cHero h1 {
+    font-size: clamp(34px, 9vw, 42px) !important;
+    line-height: 1.16 !important;
+    margin: 0 0 10px !important;
+  }
+  body.storePage.kitchen .cHero .landingSubtitle {
+    font-size: 15px !important;
+    line-height: 1.7 !important;
+    margin: 0 0 16px !important;
+    max-width: 32ch;
+  }
+  body.storePage.kitchen .cHeroVisual {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    aspect-ratio: 16 / 10 !important;
+    margin-top: 16px !important;
+    border-radius: 22px !important;
+    border: 1px solid rgba(255,255,255,.35) !important;
+    background: linear-gradient(145deg, #FFF9EC 0%, #EDF5E8 100%) !important;
+    overflow: hidden !important;
+  }
+  body.storePage.kitchen .cHeroVisual #landingMedia {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  body.storePage.kitchen .cHeroVisual #landingMedia picture,
+  body.storePage.kitchen .cHeroVisual #landingMedia img,
+  body.storePage.kitchen .cHeroVisual .landingPhoto {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    object-fit: cover !important;
+    object-position: center 52% !important;
+    padding: 0 !important;
+    mix-blend-mode: multiply !important;
+    transform: none !important;
+  }
+  body.storePage.kitchen .cHeroVisual .cHeroNote { top: 10px !important; right: 10px !important; }
+  body.storePage.kitchen .cHeroVisual .cSmallPlate { width: 66px !important; height: 66px !important; bottom: 10px !important; left: 10px !important; }
+}
+@media (min-width: 921px) {
+  body.storePage.kitchen .landingHero.cHero {
+    min-height: 420px !important;
+    padding: 36px 44px !important;
+  }
+  body.storePage.kitchen .cHeroCopy { max-width: 460px !important; justify-self: start; }
+  body.storePage.kitchen .cHero h1 {
+    font-size: clamp(44px, 4.2vw, 58px) !important;
+    line-height: 1.12 !important;
+    margin: 0 0 12px !important;
+  }
+  body.storePage.kitchen .cHero .landingSubtitle {
+    font-size: 16px !important;
+    line-height: 1.8 !important;
+    margin: 0 0 22px !important;
+    max-width: 36ch;
+  }
+  body.storePage.kitchen .cHeroVisual {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 310px !important;
+    min-height: 310px !important;
+    margin: 0 !important;
+    border-radius: 24px !important;
+    border: 1px solid rgba(255,255,255,.35) !important;
+    background: linear-gradient(145deg, #FFF9EC 0%, #EDF5E8 100%) !important;
+    overflow: hidden !important;
+  }
+  body.storePage.kitchen .cHeroVisual #landingMedia {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  body.storePage.kitchen .cHeroVisual #landingMedia img,
+  body.storePage.kitchen .cHeroVisual .landingPhoto {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center 52% !important;
+    padding: 0 !important;
+    mix-blend-mode: multiply !important;
+    transform: none !important;
+  }
+  body.storePage.kitchen .cHeroVisual .cSmallPlate { width: 96px !important; height: 96px !important; }
+}
+
+
+/* Final hero image fill override (higher specificity than legacy slide rule) */
+body.storePage.kitchen .cHeroVisual #landingMedia img.landingPhoto,
+body.storePage.kitchen .cHeroVisual #landingMedia img.heroSlide {
+  object-fit: cover !important;
+  object-position: center 52% !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  padding: 0 !important;
+  mix-blend-mode: multiply !important;
+  transform: none !important;
+}
+
+
+/* Hero final polish: keep floating accents minimal */
+body.storePage.kitchen .cHeroVisual .cSmallPlate { display: none !important; }
+
+
+body.storePage.kitchen .landingHero.cHero::before {
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0 !important;
+}
+body.storePage.kitchen .cHeroVisual::before { display: none !important; }
+body.storePage.kitchen .cHeroVisual #landingMedia,
+body.storePage.kitchen .cHeroVisual #landingMedia .landingPhoto { background: transparent !important; }

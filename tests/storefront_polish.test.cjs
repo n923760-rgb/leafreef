@@ -98,5 +98,14 @@ test('bottom navigation has clear active state and accessible cart label',()=>{
   assert.match(js,/السلة فارغة/);
   const css=read('design-system.css');
   assert.match(css,/Bottom bar polish 2026-12-30/);
-  assert.match(css,/modernBottomNav a\.is-active::before/);
+});
+test('bottom navigation omits duplicate contact tab and hero uses editorial redesign',()=>{
+  const html=read('index.html');
+  const nav=html.slice(html.indexOf('<nav class="modernBottomNav"'), html.indexOf('</nav>', html.indexOf('<nav class="modernBottomNav"')));
+  assert.doesNotMatch(nav,/href="\/contact"/);
+  assert.doesNotMatch(nav,/تواصل/);
+  const css=read('design-system.css');
+  assert.match(css,/Hero banner redesign \+ 4-tab bottom nav 2026-12-30/);
+  assert.match(css,/grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) !important/);
+  assert.match(css,/landingHero\.cHero \{[\s\S]*linear-gradient\(135deg, #123B2A/);
 });
