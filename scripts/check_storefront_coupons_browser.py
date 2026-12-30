@@ -331,13 +331,17 @@ def main(webkit=False):
                     except httpx.RequestError:pass
                     assert server.poll() is None;time.sleep(.1)
                 else:raise AssertionError('Synthetic server unavailable')
-                assert api.put('/api/admin/products/BAS-ONI-150',json={'enabled':True,'price_halalas':2500 if webkit else 550}).status_code==200
+                # Description + policies below complete the launch content
+                # the shop-opening gate requires.
+                assert api.put('/api/admin/products/BAS-ONI-150',json={'enabled':True,'price_halalas':2500 if webkit else 550,'description':'بصل مقطع جاهز للطبخ'}).status_code==200
                 zones=[]
                 for city,fee in [('أبها',1000),('خميس مشيط',1500)]:
                     response=api.post('/api/admin/cities',json={'city':city,'district':'','fee_halalas':fee,'enabled':True})
                     assert response.status_code==200;zones.append(response.json()['id'])
                 config={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,
                         'moyasar_active':False,'minimum_halalas':5000 if webkit else 0,'storefront_about':'خضار مجهّزة لوصفاتك',
+                        'storefront_delivery_policy':'التوصيل في الموعد المختار',
+                        'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام',
                         'storefront_featured_ids':['BAS-ONI-150']}
                 if webkit:
                     coupon_revision = api.get('/api/admin/coupons').json()['revision']

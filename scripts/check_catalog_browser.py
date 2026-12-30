@@ -1593,8 +1593,22 @@ def main():
                     cities=api.get('/api/catalog').json()['cities']
                     assert len(cities)==1
                     settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
-                              'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000'}
-                    api.put('/api/admin/config',json=settings).raise_for_status()
+                              'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000',
+                              'storefront_delivery_policy':'التوصيل في الموعد المختار',
+                              'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام'}
+                    opening=api.put('/api/admin/config',json=settings)
+                    if opening.status_code==409:
+                        # UI-created QA products may still lack launch content;
+                        # the gate must say so, then the audited owner override
+                        # (synthetic data only) lets the journey continue.
+                        detail=opening.json()['detail']
+                        assert detail['code']=='launch_blocked' and detail['blockers'], detail
+                        print('PASS: launch gate blocks incomplete QA content:',
+                              [b['code'] for b in detail['blockers']])
+                        settings['launch_override_reason']='فتح متجر اصطناعي لاختبار المتصفح فقط'
+                        api.put('/api/admin/config',json=settings).raise_for_status()
+                    else:
+                        opening.raise_for_status()
                     second_city={'city':'مدينة اشتراكات ثانية','fee_halalas':1200,'enabled':True}
                     created=api.post('/api/admin/cities',json=second_city)
                     created.raise_for_status()
