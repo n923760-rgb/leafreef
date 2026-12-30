@@ -7760,3 +7760,51 @@ body.storePage.kitchen .topCategories .categoryChip {
   text-align: center !important; white-space: normal !important;
 }
 body.storePage.kitchen .categoryChipLabel { display: none !important; }
+
+
+/* ===== Usability polish 2026-12-30 ===== */
+/* hidden sections must stay hidden even when a later rule sets display:flex/grid */
+body.productPage .productChoices[hidden] { display: none !important; }
+
+/* Product page: missing-photo fallback looks intentional and centered */
+body.productPage .productGallery:has(.productEmoji) {
+  aspect-ratio: 4 / 3 !important;
+  min-height: 230px;
+  background: linear-gradient(145deg, #EAF3E6 0%, #F7EEDC 100%) !important;
+  border: 1px dashed #C9D8C4 !important;
+}
+body.productPage .productGallery .productPhoto.productEmoji {
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 220px;
+  font-size: clamp(76px, 13vw, 120px) !important;
+  line-height: 1 !important;
+  filter: saturate(.92);
+  background: radial-gradient(circle at 50% 45%, rgba(255,255,255,.92) 0 33%, transparent 34%) !important;
+  border-radius: 18px !important;
+}
+
+/* Offers page fallback tile */
+body.offersPage .offerLetter { font-size: 58px !important; line-height: 1; }
+
+/* Inner pages on phones: show the existing header navigation as a compact row */
+@media (max-width: 700px) {
+  body:not(.storePage) .cHeader { flex-wrap: wrap; row-gap: 4px; padding-block: 8px; }
+  body:not(.storePage) .cHeader .headerArea { display: none; }
+  body:not(.storePage) .cHeader .cBrand img { width: 56px; height: 38px; }
+  body:not(.storePage) .cHeader .brandWord { font-size: 17px; }
+  body:not(.storePage) .cHeader .headerContact { font-size: 12px; }
+  body:not(.storePage) .cHeader .cCartHeader { min-height: 44px; padding: 0 12px; font-size: 12px; }
+  body:not(.storePage) .cHeader .cNav {
+    display: flex; order: 10; width: 100%; margin: 0;
+    gap: 2px 14px; overflow-x: auto; padding: 0;
+    font-size: 12px; white-space: nowrap; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; border-top: 1px solid rgba(41,73,54,.12);
+  }
+  body:not(.storePage) .cHeader .cNav::-webkit-scrollbar { display: none; }
+  body:not(.storePage) .cHeader .cNav a {
+    min-height: 36px; display: inline-flex; align-items: center; padding: 0 1px; flex: none;
+  }
+}

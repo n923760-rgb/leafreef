@@ -47,3 +47,22 @@ test('home subscription prompt reflects included delivery',()=>{
   const js=read('landing.js');
   assert.match(js,/plan\.delivery_included\?'اختر المدينة للتأكد من التغطية\.':'اختر المدينة لمعرفة تكلفة البوكس مع التوصيل\.'/);
 });
+test('product page hides empty preparation section and centers photo fallback',()=>{
+  const css=read('design-system.css');
+  assert.match(css,/body\.productPage \.productChoices\[hidden\] \{ display: none !important; \}/);
+  assert.match(css,/body\.productPage \.productGallery:has\(\.productEmoji\)/);
+  assert.match(css,/body\.productPage \.productGallery \.productPhoto\.productEmoji/);
+  const js=read('product.js');
+  assert.match(js,/fallback\.setAttribute\('aria-hidden', 'true'\)/);
+});
+test('mobile inner pages expose header navigation and hide city chip',()=>{
+  const css=read('design-system.css');
+  assert.match(css,/body:not\(\.storePage\) \.cHeader \.cNav \{/);
+  assert.match(css,/body:not\(\.storePage\) \.cHeader \.headerArea \{ display: none; \}/);
+});
+test('boxes sticky bar waits for scroll and offers fallback uses box icon',()=>{
+  const js=read('boxes.js');
+  assert.match(js,/const syncSticky = \(\) => \{/);
+  assert.match(js,/actions\.getBoundingClientRect\(\)\.bottom > 0/);
+  assert.match(read('offers.js'),/el\('span', 'offerLetter', '📦'\)/);
+});
