@@ -310,7 +310,7 @@ def test_review_deadline_is_optional_and_saved_per_order(client):
     assert client.put('/api/admin/config',auth=AUTH,json={**payload,'pending_review_minutes':-1}).status_code==422
 
 
-def test_admin_payment_check_does_not_release_stock_until_cancel(client,monkeypatch):
+def test_admin_payment_check_terminal_state_closes_and_releases_stock(client,monkeypatch):
     zone=enable(client,method='moyasar')
     client.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'options':{'revision':0,'stock':3,'variants':[],'modifiers':[]}})
     remote={'id':'inv-check','url':'https://checkout.moyasar.com/invoices/inv-check','currency':'SAR','amount':1,'status':'paid'}
@@ -327,9 +327,10 @@ def test_admin_payment_check_does_not_release_stock_until_cancel(client,monkeypa
     expired=client.post(url,auth=AUTH).json()
     assert expired['payment_status']=='expired'
     assert 'الحالة المسجلة: فاتورة منتهية' in expired['message']
-    products=client.get('/api/admin/data',auth=AUTH).json()['products']
-    assert next(p for p in products if p['id']=='BAS-ONI-150')['options']['stock']==1
-    assert client.put('/api/admin/orders/'+oid,auth=AUTH,json={'fulfilment':'canceled'}).status_code==200
+    # Terminal provider state closes the order and releases stock in the
+    # same transaction; no separate manual cancel is needed or possible.
+    saved=next(o for o in client.get('/api/admin/data',auth=AUTH).json()['orders'] if o['id']==oid)
+    assert saved['fulfilment_status']=='canceled'
     products=client.get('/api/admin/data',auth=AUTH).json()['products']
     assert next(p for p in products if p['id']=='BAS-ONI-150')['options']['stock']==3
     assert client.post('/api/admin/orders/missing/check-payment',auth=AUTH).status_code==404

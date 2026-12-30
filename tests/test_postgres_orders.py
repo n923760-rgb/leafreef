@@ -90,7 +90,7 @@ PAYMENT_CASES=[
     checkout_cases.test_moyasar_not_credited_until_verified,
     checkout_cases.test_invoice_amount_mismatch_never_marks_paid,
     checkout_cases.test_uncertain_invoice_retry_never_calls_provider_twice,
-    checkout_cases.test_admin_payment_check_does_not_release_stock_until_cancel,
+    checkout_cases.test_admin_payment_check_terminal_state_closes_and_releases_stock,
     option_cases.test_unknown_invoice_creation_keeps_stock_for_review,
 ]
 

@@ -135,14 +135,14 @@ def db(*, read_only=False):
     # read_only is a PostgreSQL rollback-instead-of-commit hint for pure
     # read sweeps; SQLite simply commits the (write-free) transaction.
     database.validate_preview(DB_BACKEND,DATABASE_URL,PG_SCHEMA,ALLOW_CHECKOUT,ALLOW_LIVE_PAYMENTS,PAYMENT_KEY)
-    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA,read_only=read_only) if DB_BACKEND in ('postgres-preview','postgres-manual') else database.sqlite_database(DB_PATH)
+    connection = database.postgres_database(DATABASE_URL,PG_SCHEMA,read_only=read_only) if DB_BACKEND in database.POSTGRES_BACKENDS else database.sqlite_database(DB_PATH)
     with connection as conn:
         yield conn
 
 
 def start_db():
-    if DB_BACKEND in ('postgres-preview','postgres-manual'):
-        with db() as conn:database.verify_preview_schema(conn,require_closed=DB_BACKEND=='postgres-preview')
+    if DB_BACKEND in database.POSTGRES_BACKENDS:
+        with db() as conn:database.verify_preview_schema(conn,backend=DB_BACKEND)
         return
     with db() as conn:
         conn.execute('PRAGMA journal_mode=WAL')
@@ -175,7 +175,7 @@ def start_db():
             if col not in existing_cols:
                 conn.execute(f'ALTER TABLE products ADD COLUMN {col} {decl}')
         order_cols = {row['name'] for row in conn.execute('PRAGMA table_info(orders)')}
-        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT'), ('payment_mode', 'TEXT'), ('reservation_expires_at', 'TEXT'), ('reservation_expiry_retry_at', 'TEXT'), ('phone_normalized', 'TEXT'), ('delivery_date', 'TEXT'), ('delivery_window_start', 'TEXT'), ('delivery_window_end', 'TEXT'), ('delivery_city', 'TEXT')):
+        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT'), ('payment_mode', 'TEXT'), ('reservation_expires_at', 'TEXT'), ('reservation_expiry_retry_at', 'TEXT'), ('phone_normalized', 'TEXT'), ('delivery_date', 'TEXT'), ('delivery_window_start', 'TEXT'), ('delivery_window_end', 'TEXT'), ('delivery_city', 'TEXT'), ('payment_id', 'TEXT'), ('refund_status', 'TEXT'), ('refunded_halalas', 'INTEGER NOT NULL DEFAULT 0'), ('refund_pending_halalas', 'INTEGER NOT NULL DEFAULT 0'), ('refund_claimed_at', 'TEXT')):
             if col not in order_cols:
                 conn.execute(f'ALTER TABLE orders ADD COLUMN {col} {decl}')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_phone_created ON orders(phone_normalized, created DESC)')
@@ -357,7 +357,7 @@ async def auth(request: Request):
 
 # Explicit opt-in, independent of storefront offers, checkout and payment gates.
 app.include_router(make_subscription_admin_router(db, auth, lambda: (
-    DB_BACKEND in ('postgres-preview', 'postgres-manual')
+    DB_BACKEND in database.POSTGRES_BACKENDS
     and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
 )))
 
@@ -826,7 +826,7 @@ def catalog():
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
             'transfer_accounts':accounts if active and cfg['bank_active']=='1' else [],
-            'moyasar_active':DB_BACKEND!='postgres-manual' and cfg['moyasar_active']=='1' and bool(PAYMENT_KEY) and bool(PUBLIC_URL) and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS),
+            'moyasar_active':DB_BACKEND not in database.NO_ELECTRONIC_PAYMENT_BACKENDS and cfg['moyasar_active']=='1' and bool(PAYMENT_KEY) and bool(PUBLIC_URL) and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS),
             'moyasar_test_mode':PAYMENT_KEY.startswith('sk_test_'),
             'bank_details':{'name':accounts[0]['name'],'iban':accounts[0]['reference'],'owner':accounts[0]['owner']} if active and cfg['bank_active']=='1' and accounts and accounts[0]['kind']=='bank' else None,
             'shipping_note':'رسوم التوصيل حسب المدينة' if cfg['shipping_note']=='رسوم التوصيل حسب الحي' else cfg['shipping_note'],
@@ -955,7 +955,7 @@ def order_payload(row):
 
 
 async def moyasar_call(method, path, data=None):
-    if DB_BACKEND=='postgres-manual':raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية')
+    if DB_BACKEND in database.NO_ELECTRONIC_PAYMENT_BACKENDS:raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع التشغيل الحالي')
     if not PAYMENT_KEY:
         raise HTTPException(503, 'بوابة الدفع غير مهيأة')
     try:
@@ -1153,8 +1153,8 @@ def coupon_update(cid:str,payload:coupons.Edit,_:bool=Depends(auth)):
 @app.post('/api/checkout')
 async def checkout(request: Request, order: Checkout):
     throttle(request)
-    if DB_BACKEND=='postgres-manual' and order.method=='moyasar':
-        raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية')
+    if DB_BACKEND in database.NO_ELECTRONIC_PAYMENT_BACKENDS and order.method=='moyasar':
+        raise HTTPException(409,'الدفع الإلكتروني غير متاح في وضع التشغيل الحالي')
     reject_duplicate_cart_lines(order.items)
     # Free this customer's due reservations first so expiry, not the
     # per-phone caps, decides whether they may order again.
@@ -1196,7 +1196,7 @@ async def checkout(request: Request, order: Checkout):
         accounts=transfer_accounts.available(conn,cfg) if order.method=='bank' and cfg['bank_active']=='1' else []
         if order.method=='bank' and not accounts: raise HTTPException(409,'التحويل غير مفعّل')
         if order.method=='whatsapp' and not (cfg['whatsapp_active']=='1' and cfg['whatsapp']): raise HTTPException(409,'واتساب غير مفعّل')
-        if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
+        if order.method=='moyasar' and not (cfg['moyasar_active']=='1' and PAYMENT_KEY and PUBLIC_URL and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS)): raise HTTPException(409,'الدفع الإلكتروني غير مفعّل')
         destination=transfer_accounts.select(conn,cfg,order.transfer_account_id,accounts=accounts) if order.method=='bank' else {}
         # Delivery day/window/cutoff/capacity, counted in this same
         # serialized transaction so the last slot cannot be sold twice.
@@ -1332,13 +1332,99 @@ def _reconcile_public_allowed(invoice_id):
     return True
 
 
+TERMINAL_PAYMENT_STATUSES = ('refunded', 'expired', 'canceled')
+
+
+def _record_waste(conn, live, terminal_state):
+    """Explicit waste record for prepared goods on a terminal payment.
+
+    Quantities come from the frozen items_json snapshot. Idempotent: a
+    second closure attempt finds the waste_recorded event and writes
+    nothing. Stock itself is not touched here — reservations were already
+    deducted and are consumed, never restored, by the caller.
+    """
+    oid = live['id']
+    if conn.execute("SELECT 1 FROM order_events WHERE order_id=? AND event_type='waste_recorded'",
+                    (oid,)).fetchone():
+        return False
+    try:
+        items = json.loads(live['items_json'])
+    except (TypeError, ValueError):
+        items = []
+    lines = [{'id': x.get('id'), 'name': x.get('name'),
+              'variant_id': x.get('variant_id', 'default'),
+              'quantity': x.get('quantity')}
+             for x in items if isinstance(x, dict)
+             and type(x.get('quantity')) is int and x['quantity'] > 0]
+    # Direct insert: order_event truncates notes, waste quantities must not.
+    conn.execute('INSERT INTO order_events (order_id,created,event_type,previous,current,note) '
+                 'VALUES (?,?,?,?,?,?)',
+                 (oid, utc_now(), 'waste_recorded', live['fulfilment_status'],
+                  'canceled' if live['fulfilment_status'] != 'delivered' else 'delivered',
+                  json.dumps({'reason': 'waste', 'source': 'payment_terminal',
+                              'terminal_payment_status': terminal_state,
+                              'items': lines}, ensure_ascii=False)))
+    for line in lines:
+        if isinstance(line['id'], str):
+            audit(conn, 'inventory_adjusted', line['id'],
+                  {'order_id': oid},
+                  {'reason': 'waste', 'source': 'payment_terminal',
+                   'order_id': oid, 'terminal_payment_status': terminal_state,
+                   'variant_id': line['variant_id'],
+                   'quantity': line['quantity'], 'delta': -line['quantity']})
+    return True
+
+
+def _close_terminal_order(conn, oid, terminal_state, note):
+    """Close an order whose payment reached a terminal provider state.
+
+    Runs inside the caller's transaction. Before preparation
+    (new/accepted) held stock and the coupon are released; once
+    preparation/delivery started (or the order was delivered) prepared
+    stock is consumed with an explicit waste record instead of being
+    restored. Already-cancelled orders and repeated calls release
+    nothing twice: reservations only move while 'held', the coupon
+    release and the waste record are each idempotent.
+    """
+    live = conn.execute('SELECT * FROM orders WHERE id=?', (oid,)).fetchone()
+    if not live or live['fulfilment_status'] == 'canceled':
+        return False
+    old_fulfilment = live['fulfilment_status']
+    if old_fulfilment == 'delivered':
+        # Delivered is already closed and monotonic; only the waste and
+        # coupon settlement remain, once.
+        if conn.execute("SELECT 1 FROM order_events WHERE order_id=? AND event_type='waste_recorded'",
+                        (oid,)).fetchone():
+            return False
+        product_options.finish_reservations(conn, oid, restore=False)
+        coupons.release(conn, oid)
+        _record_waste(conn, live, terminal_state)
+        return True
+    prepared = old_fulfilment in ('preparing', 'delivering')
+    product_options.finish_reservations(conn, oid, restore=not prepared)
+    coupons.release(conn, oid)
+    if prepared:
+        _record_waste(conn, live, terminal_state)
+    conn.execute("UPDATE orders SET fulfilment_status='canceled',"
+                 'reservation_expiry_retry_at=NULL WHERE id=?', (oid,))
+    order_event(conn, oid, 'fulfilment_changed', old_fulfilment, 'canceled', note)
+    return True
+
+
 async def reconcile_invoice(row, *, force=False):
+    # A locally terminal payment never calls the provider again, but an
+    # order left open by older manual handling is still closed now.
+    if row['payment_status'] in TERMINAL_PAYMENT_STATUSES:
+        if _row_value(row, 'fulfilment_status') != 'canceled':
+            with db() as conn:
+                database.begin_write(conn)
+                _close_terminal_order(
+                    conn, row['id'], row['payment_status'],
+                    'أُغلق الطلب تلقائيًا بعد حالة دفع نهائية لدى مزود الدفع')
+        return row['payment_status']
     if not valid_invoice_id(row['invoice_id']): return row['payment_status']
-    # Terminal states have no outgoing transition; never call the provider.
     # payment_setup_failed is NOT terminal: a recovered orphan invoice may
     # still prove payment (see recover_order_payment).
-    if row['payment_status'] in ('refunded','expired','canceled'):
-        return row['payment_status']
     if not force and not _reconcile_public_allowed(row['invoice_id']):
         return row['payment_status']
     invoice = await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
@@ -1359,13 +1445,15 @@ async def reconcile_invoice(row, *, force=False):
         if mode not in ('test', 'live'):
             return row['payment_status']
         new_state = 'test_paid' if mode == 'test' else 'paid'
-    elif remote in ('refunded', 'expired', 'canceled'):
+    elif remote in TERMINAL_PAYMENT_STATUSES:
+        # Preserve the provider's own terminal state: expired stays
+        # expired, it is not rewritten as canceled.
         new_state = remote
     else:
         return row['payment_status']
     with db() as conn:
         database.begin_write(conn)
-        live = conn.execute('SELECT payment_status,invoice_id,total FROM orders WHERE id=?', (row['id'],)).fetchone()
+        live = conn.execute('SELECT payment_status,invoice_id,total,refunded_halalas FROM orders WHERE id=?', (row['id'],)).fetchone()
         if not live: return row['payment_status']
         old = live['payment_status']
         if live['invoice_id'] != row['invoice_id'] or live['total'] != row['total']:
@@ -1378,12 +1466,30 @@ async def reconcile_invoice(row, *, force=False):
         }
         if new_state == old or new_state not in allowed.get(old, set()):
             return old
-        updated = conn.execute('UPDATE orders SET payment_status=? WHERE id=? AND payment_status=? AND invoice_id=? AND total=?',
-                               (new_state, row['id'], old, row['invoice_id'], row['total']))
+        payment = _paid_provider_payment(invoice, row)
+        provider_refunded = (_payment_refunded_halalas(payment, row['total'])
+                             if payment else 0)
+        if new_state == 'refunded':
+            provider_refunded = row['total']
+        refunded = max(live['refunded_halalas'] or 0, provider_refunded)
+        updated = conn.execute('UPDATE orders SET payment_status=?,'
+                               'payment_id=COALESCE(?,payment_id),refunded_halalas=?,'
+                               'refund_status=CASE WHEN ? >= total THEN \'refunded\' '
+                               'WHEN ? > 0 THEN \'partial\' ELSE refund_status END '
+                               'WHERE id=? AND payment_status=? AND invoice_id=? AND total=?',
+                               (new_state, payment['id'] if payment else None,
+                                refunded, refunded, refunded,
+                                row['id'], old, row['invoice_id'], row['total']))
         if updated.rowcount != 1:
             current = conn.execute('SELECT payment_status FROM orders WHERE id=?', (row['id'],)).fetchone()
             return current['payment_status'] if current else old
         order_event(conn, row['id'], 'provider_payment', old, new_state)
+        if new_state in TERMINAL_PAYMENT_STATUSES:
+            # Same transaction: stock/coupon release or waste settlement
+            # can never diverge from the recorded terminal state.
+            _close_terminal_order(
+                conn, row['id'], new_state,
+                'أُغلق الطلب تلقائيًا بعد حالة دفع نهائية لدى مزود الدفع')
         if new_state=='paid':
             # Owner must learn about a paid Moyasar order, not only
             # WhatsApp/bank ones. Same durable queue; no new live sending.
@@ -1421,7 +1527,7 @@ async def public_order(oid: str, token: str):
     else:
         status = row['payment_status']
     result=order_payload(row); result['status']=status
-    if status in ('paid','test_paid','refunded'): result['reservation_expires_at']=None
+    if status in ('paid','test_paid') or status in TERMINAL_PAYMENT_STATUSES: result['reservation_expires_at']=None
     with db() as conn:
         result['whatsapp_url']=order_whatsapp_url(config(conn), row['id'])
         result['discount']=coupons.order_discount(conn,row['id'])
@@ -1448,7 +1554,8 @@ async def check_order_payment(oid:str,_:bool=Depends(auth)):
         'payment_setup_failed': 'تعذر إعداد الفاتورة',
     }
     label = labels.get(status, 'تحتاج مراجعة')
-    return {'payment_status':status,'message':f'الحالة المسجلة: {label}؛ لم يُلغ الطلب أو يُحرر الحجز تلقائيًا'}
+    closed='؛ وأُغلق الطلب وسُوّي الحجز تلقائيًا' if status in TERMINAL_PAYMENT_STATUSES else ''
+    return {'payment_status':status,'message':f'الحالة المسجلة: {label}{closed}'}
 
 
 class PaymentRecovery(BaseModel):
@@ -1479,11 +1586,18 @@ async def recover_order_payment(oid:str, payload:PaymentRecovery, _:bool=Depends
     if row['method']!='moyasar':raise HTTPException(400,'الاسترداد متاح لطلبات الدفع الإلكتروني فقط')
     if row['fulfilment_status']=='canceled':
         return {'ok':True,'already_canceled':True,'payment_status':row['payment_status']}
+    if row['payment_status']=='refunded':
+        # Settlement path: close with stock release or a waste record,
+        # exactly as a provider-reported refund does in reconcile.
+        with db() as conn:
+            database.begin_write(conn)
+            _close_terminal_order(conn,oid,'refunded',
+                                  payload.note.strip() or 'أُغلق الطلب بعد تسوية الدفع المسترد')
+        return {'ok':True,'payment_status':'refunded','fulfilment':'canceled',
+                'message':'سُوّي الدفع المسترد وأُغلق الطلب'}
     if row['fulfilment_status']=='delivered':raise HTTPException(409,'طلب مسلّم لا يُلغى من مسار الاسترداد')
     if row['payment_status'] in ('paid','test_paid'):
-        raise HTTPException(409,'الطلب مدفوع؛ راجع الاسترداد لدى مزود الدفع قبل الإلغاء')
-    if row['payment_status']=='refunded':
-        raise HTTPException(409,'الدفع مسترد؛ راجع حالة التجهيز والمخزون يدويًا قبل إغلاق الطلب')
+        raise HTTPException(409,'الطلب مدفوع؛ استخدم استرداد الدفع قبل الإلغاء')
     if row['payment_status'] not in ('awaiting_payment','payment_setup_failed','expired','canceled'):
         raise HTTPException(409,'حالة الدفع الحالية لا تسمح بالاسترداد')
     invoices=[]
@@ -1537,10 +1651,205 @@ async def recover_order_payment(oid:str, payload:PaymentRecovery, _:bool=Depends
             return {'ok':True,'already_canceled':True,'payment_status':live['payment_status']}
         if invoices and not valid_invoice_id(live['invoice_id']):
             conn.execute('UPDATE orders SET invoice_id=? WHERE id=?',(invoices[0]['id'],oid))
-        coupon_released=_cancel_unpaid_order(conn,oid,note,'payment_recovery_canceled')
+        terminal='expired' if invoices and all(inv.get('status')=='expired' for inv in invoices) else 'canceled'
+        coupon_released=_cancel_unpaid_order(conn,oid,note,'payment_recovery_canceled',
+                                             payment_status=terminal)
     return {'ok':True,'payment_status':'canceled','fulfilment':'canceled',
             'coupon_released':coupon_released,
             'message':'أُلغي الطلب وحُرّر حجز المخزون'+(' وأُعيد استخدام الكود' if coupon_released else '')}
+
+
+class RefundRequest(BaseModel):
+    # Omitted amount refunds everything still refundable. Amounts are
+    # integer halalas and are always re-validated against the server-side
+    # order total and the provider's own refunded figure.
+    amount_halalas: int | None = Field(default=None, ge=1, strict=True)
+    note: str = Field(default='', max_length=250)
+
+
+# A refund claim younger than this is treated as in flight: a second
+# request must not clear it and race the first provider call. The
+# provider timeout is 15s, so a claim older than this whose refund the
+# provider proves absent may safely be retried.
+REFUND_CLAIM_STALE_SECONDS = 120
+
+
+def _provider_payments(invoice):
+    payments = invoice.get('payments') if isinstance(invoice, dict) else None
+    return [p for p in payments if isinstance(p, dict)] if isinstance(payments, list) else []
+
+
+def _payment_refunded_halalas(payment, total):
+    for key in ('refunded', 'refunded_amount', 'amount_refunded'):
+        value = payment.get(key)
+        if type(value) is int and value >= 0:
+            return min(value, total)
+    return total if payment.get('status') == 'refunded' else 0
+
+
+def _paid_provider_payment(invoice, row):
+    """The provider payment that actually paid this invoice, if provable."""
+    for payment in _provider_payments(invoice):
+        if (valid_invoice_id(payment.get('id'))
+                and payment.get('status') in ('paid', 'refunded')
+                and type(payment.get('amount')) is int
+                and payment['amount'] == row['total']):
+            return payment
+    return None
+
+
+def _finalize_refund(conn, oid, amount, payment_id, note):
+    """Record a provider-confirmed refund inside the caller's transaction.
+
+    Only the holder of the matching pending claim finalizes, so a retry
+    after a lost response records the refund exactly once. A full refund
+    settles and closes the order through the terminal-state path.
+    """
+    live = conn.execute('SELECT * FROM orders WHERE id=?', (oid,)).fetchone()
+    if not live:
+        raise HTTPException(404)
+    if live['refund_status'] != 'processing' or live['refund_pending_halalas'] != amount:
+        if live['payment_status'] == 'refunded' and live['refunded_halalas'] >= live['total']:
+            return {'ok': True, 'already_refunded': True,
+                    'payment_status': 'refunded',
+                    'refunded_halalas': live['refunded_halalas']}
+        raise HTTPException(409, 'تغيرت حالة الاسترداد؛ راجع الطلب قبل إعادة المحاولة')
+    refunded = min(live['total'], live['refunded_halalas'] + amount)
+    full = refunded >= live['total']
+    conn.execute(
+        'UPDATE orders SET payment_id=?,refunded_halalas=?,refund_pending_halalas=0,'
+        'refund_claimed_at=NULL,refund_status=?,payment_status=? WHERE id=?',
+        (payment_id, refunded, 'refunded' if full else 'partial',
+         'refunded' if full else live['payment_status'], oid))
+    order_event(conn, oid, 'payment_refunded' if full else 'payment_partially_refunded',
+                live['payment_status'], 'refunded' if full else 'paid',
+                note or f'استرداد {amount} هللة عبر مزود الدفع')
+    audit(conn, 'payment_refunded', oid, None,
+          {'amount_halalas': amount, 'refunded_halalas': refunded,
+           'payment_id': payment_id, 'full': full})
+    if full:
+        _close_terminal_order(conn, oid, 'refunded',
+                              'أُغلق الطلب بعد استرداد كامل عبر مزود الدفع')
+    return {'ok': True, 'already_refunded': False,
+            'payment_status': 'refunded' if full else 'paid',
+            'refund_status': 'refunded' if full else 'partial',
+            'amount_halalas': amount, 'refunded_halalas': refunded,
+            'remaining_halalas': live['total'] - refunded,
+            'message': 'تم الاسترداد الكامل وإغلاق الطلب' if full
+                       else 'تم الاسترداد الجزئي'}
+
+
+@app.post('/api/admin/orders/{oid}/refund')
+async def refund_order_payment(oid: str, payload: RefundRequest, _: bool = Depends(auth)):
+    """Refund a genuinely paid Moyasar order through the provider.
+
+    The paid payment is discovered from the provider invoice (never from
+    the browser), claimed in the database before the provider call, and
+    finalized only on provider confirmation. A lost provider response
+    leaves the claim in place; a later retry first proves from the
+    provider whether the refund landed, so it can never refund twice.
+    test_paid is not genuine payment and is always refused.
+    """
+    with db() as conn:
+        row = conn.execute('SELECT * FROM orders WHERE id=?', (oid,)).fetchone()
+    if not row:
+        raise HTTPException(404)
+    if row['method'] != 'moyasar':
+        raise HTTPException(400, 'الاسترداد عبر المزود متاح لطلبات الدفع الإلكتروني فقط')
+    if row['payment_status'] == 'test_paid' or _row_value(row, 'payment_mode') == 'test':
+        raise HTTPException(409, 'دفع الاختبار ليس تحصيلًا حقيقيًا ولا يُسترد')
+    if row['payment_status'] == 'refunded' and row['refunded_halalas'] >= row['total']:
+        return {'ok': True, 'already_refunded': True, 'payment_status': 'refunded',
+                'refunded_halalas': row['refunded_halalas'],
+                'message': 'المبلغ مسترد بالكامل من قبل'}
+    if row['payment_status'] != 'paid':
+        raise HTTPException(409, 'الاسترداد متاح للطلبات المدفوعة حقيقيًا فقط')
+    if not valid_invoice_id(row['invoice_id']):
+        raise HTTPException(409, 'لا توجد فاتورة مرتبطة يمكن الاسترداد منها؛ راجع مزود الدفع')
+    invoice = await moyasar_call('GET', f"/invoices/{row['invoice_id']}")
+    if not _provider_invoice_matches(invoice, row) or invoice['id'] != row['invoice_id']:
+        raise HTTPException(409, 'بيانات الفاتورة لدى المزود لا تطابق الطلب؛ لم يتغير شيء')
+    payment = _paid_provider_payment(invoice, row)
+    if payment is None:
+        raise HTTPException(409, 'لم تُوجد دفعة مدفوعة مطابقة داخل فاتورة المزود؛ لم يتغير شيء')
+    payment_id = payment['id']
+    provider_refunded = _payment_refunded_halalas(payment, row['total'])
+    note = payload.note.strip()
+    with db() as conn:
+        database.begin_write(conn)
+        live = conn.execute('SELECT * FROM orders WHERE id=?', (oid,)).fetchone()
+        if live['payment_status'] != 'paid':
+            raise HTTPException(409, 'تغيرت حالة الدفع؛ راجع الطلب قبل الاسترداد')
+        if live['refund_status'] == 'processing' and live['refund_pending_halalas'] > 0:
+            pending = live['refund_pending_halalas']
+            if provider_refunded >= live['refunded_halalas'] + pending:
+                # The earlier attempt landed but its response was lost.
+                return _finalize_refund(conn, oid, pending, payment_id, note)
+            claimed_at = None
+            if live['refund_claimed_at']:
+                try:
+                    claimed_at = datetime.fromisoformat(live['refund_claimed_at'])
+                except ValueError:
+                    claimed_at = None
+            fresh = (claimed_at is not None
+                     and datetime.now(timezone.utc) - claimed_at
+                     < timedelta(seconds=REFUND_CLAIM_STALE_SECONDS))
+            if fresh:
+                raise HTTPException(409, 'يوجد استرداد جارٍ لهذا الطلب؛ انتظر ثم راجع الحالة')
+            # Stale claim and the provider proves the refund never
+            # landed: clear it and fall through to a fresh claim.
+            conn.execute("UPDATE orders SET refund_status=NULL,refund_pending_halalas=0,"
+                         'refund_claimed_at=NULL WHERE id=?', (oid,))
+            live = conn.execute('SELECT * FROM orders WHERE id=?', (oid,)).fetchone()
+        if provider_refunded > live['refunded_halalas']:
+            # A refund made outside the system: adopt the provider truth
+            # before deciding what remains refundable.
+            discovered = provider_refunded - live['refunded_halalas']
+            full = provider_refunded >= live['total']
+            conn.execute(
+                'UPDATE orders SET payment_id=?,refunded_halalas=?,refund_status=?,'
+                'payment_status=? WHERE id=?',
+                (payment_id, provider_refunded, 'refunded' if full else 'partial',
+                 'refunded' if full else 'paid', oid))
+            order_event(conn, oid,
+                        'payment_refunded' if full else 'payment_partially_refunded',
+                        'paid', 'refunded' if full else 'paid',
+                        f'اكتُشف استرداد {discovered} هللة لدى مزود الدفع')
+            if full:
+                _close_terminal_order(conn, oid, 'refunded',
+                                      'أُغلق الطلب بعد اكتشاف استرداد كامل لدى المزود')
+                return {'ok': True, 'already_refunded': True,
+                        'payment_status': 'refunded',
+                        'refunded_halalas': provider_refunded,
+                        'message': 'المبلغ مسترد بالكامل لدى المزود وسُوّي الطلب'}
+            live = conn.execute('SELECT * FROM orders WHERE id=?', (oid,)).fetchone()
+        remaining = live['total'] - live['refunded_halalas']
+        amount = payload.amount_halalas if payload.amount_halalas is not None else remaining
+        if amount < 1 or amount > remaining:
+            raise HTTPException(409, 'مبلغ الاسترداد يتجاوز المتبقي القابل للاسترداد')
+        claimed = conn.execute(
+            "UPDATE orders SET payment_id=?,refund_status='processing',"
+            'refund_pending_halalas=?,refund_claimed_at=? WHERE id=? '
+            "AND payment_status='paid' AND (refund_status IS NULL OR refund_status='partial')",
+            (payment_id, amount, utc_now(), oid))
+        if claimed.rowcount != 1:
+            raise HTTPException(409, 'يوجد استرداد جارٍ لهذا الطلب؛ انتظر ثم راجع الحالة')
+    try:
+        result = await moyasar_call('POST', f'/payments/{payment_id}/refund',
+                                    {'amount': amount})
+    except HTTPException:
+        # Ambiguous: the refund may have landed. Keep the claim; a retry
+        # reconciles against the provider before ever refunding again.
+        raise HTTPException(502, 'تعذر تأكيد الاسترداد لدى المزود؛ لم تُسجل نتيجة بعد، أعد المحاولة لاحقًا للتحقق دون استرداد مكرر')
+    confirmed = (isinstance(result, dict) and result.get('id') == payment_id
+                 and (result.get('status') == 'refunded'
+                      or _payment_refunded_halalas(result, row['total'])
+                      >= provider_refunded + amount))
+    if not confirmed:
+        raise HTTPException(502, 'رد مزود الدفع لا يؤكد الاسترداد؛ أعد المحاولة لاحقًا للتحقق دون استرداد مكرر')
+    with db() as conn:
+        database.begin_write(conn)
+        return _finalize_refund(conn, oid, amount, payment_id, note)
 
 
 class ReservationExtension(BaseModel):
@@ -1577,7 +1886,7 @@ def extend_order_reservation(oid:str, payload:ReservationExtension, _:bool=Depen
     return {'ok':True,'reservation_expires_at':expires_at,'message':'تم تمديد حجز الطلب'}
 
 
-def _cancel_unpaid_order(conn, oid, note, event_type):
+def _cancel_unpaid_order(conn, oid, note, event_type, payment_status='canceled'):
     """Cancel an unpaid order in the caller's transaction.
 
     Releases held stock reservations and the coupon use, and records both
@@ -1591,11 +1900,17 @@ def _cancel_unpaid_order(conn, oid, note, event_type):
     if live['payment_status'] in ('paid','test_paid','refunded') or live['fulfilment_status']=='delivered':
         raise HTTPException(409,'تغيرت حالة الطلب؛ لم يُلغ')
     old_payment,old_fulfilment=live['payment_status'],live['fulfilment_status']
-    conn.execute("UPDATE orders SET payment_status='canceled',fulfilment_status='canceled',"
-                 'reservation_expiry_retry_at=NULL WHERE id=?',(oid,))
+    # The provider's own terminal state wins: an expired invoice is not
+    # rewritten as canceled, here or by a later sweep.
+    final_payment=old_payment if old_payment in ('expired','canceled') else payment_status
+    conn.execute("UPDATE orders SET payment_status=?,fulfilment_status='canceled',"
+                 'reservation_expiry_retry_at=NULL WHERE id=?',(final_payment,oid))
+    prepared=old_fulfilment in ('preparing','delivering')
     product_options.finish_reservations(conn,oid,restore=old_fulfilment in ('new','accepted'))
     coupon_released=coupons.release(conn,oid)
-    order_event(conn,oid,event_type,old_payment,'canceled',note)
+    if prepared:
+        _record_waste(conn,live,final_payment)
+    order_event(conn,oid,event_type,old_payment,final_payment,note)
     order_event(conn,oid,'fulfilment_changed',old_fulfilment,'canceled',note)
     return coupon_released
 
@@ -1682,8 +1997,9 @@ async def _expire_moyasar_order(row, now):
             return 'deferred'
         if not valid_invoice_id(live['invoice_id']):
             conn.execute('UPDATE orders SET invoice_id=? WHERE id=?',(invoices[0]['id'],oid))
+        terminal='expired' if all(inv.get('status')=='expired' for inv in invoices) else 'canceled'
         _cancel_unpaid_order(conn,oid,'انتهت مهلة حجز الطلب بعد ثبوت عدم الدفع لدى مزود الدفع',
-                             'reservation_expired')
+                             'reservation_expired',payment_status=terminal)
     return 'expired'
 
 
@@ -1752,6 +2068,8 @@ def electronic_payment_readiness():
     """Configuration status only; never expose credentials or imply provider qualification."""
     if DB_BACKEND == 'postgres-manual':
         return 'manual_backend'
+    if DB_BACKEND == 'postgres-preview':
+        return 'preview_backend'
     if not PAYMENT_KEY or not PUBLIC_URL:
         return 'missing_configuration'
     if PAYMENT_KEY.startswith('sk_live_'):
@@ -1788,7 +2106,7 @@ def launch_review(conn, cfg, archived, zones):
     subscription_cities_active = [z for z in zones if z['enabled'] and not z['district']]
     offers = subscriptions.public(conn, subscription_products, subscription_cities_active)
     subscription_plans = offers['plans'] if offers else []
-    subscription_read = DB_BACKEND in ('postgres-preview','postgres-manual') and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ','0')=='1'
+    subscription_read = DB_BACKEND in database.POSTGRES_BACKENDS and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ','0')=='1'
     subscription_write = subscription_read and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE','0')=='1'
     delivery_document=delivery.parse_document(cfg.get(delivery.KEY))
     enabled_cities={delivery.normalize_city(z['city']) for z in zones if z['enabled']}
@@ -1818,7 +2136,7 @@ def admin_data(_: bool=Depends(auth)):
         from app.operations import order_summary
         operations_summary = order_summary(conn)
         archived=archived_category_ids(conn)
-        orders=[dict(r) for r in conn.execute("SELECT o.id,o.created,o.customer,o.phone,o.zone_id,o.district,o.address,o.notes,o.items_json,o.subtotal,o.shipping,o.total,o.method,o.payment_status,o.fulfilment_status,o.review_due_at,o.admin_note,o.delivered_at,o.transfer_account_json,o.delivery_date,o.delivery_window_start,o.delivery_window_end,o.delivery_city,o.reservation_expires_at,o.payment_mode,(o.invoice_id IS NOT NULL) AS has_invoice, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id WHERE o.fulfilment_status IN ('new','accepted','preparing','delivering') OR o.id IN (SELECT id FROM orders ORDER BY created DESC,id DESC LIMIT 250) ORDER BY o.created DESC,o.id DESC")]
+        orders=[dict(r) for r in conn.execute("SELECT o.id,o.created,o.customer,o.phone,o.zone_id,o.district,o.address,o.notes,o.items_json,o.subtotal,o.shipping,o.total,o.method,o.payment_status,o.fulfilment_status,o.review_due_at,o.admin_note,o.delivered_at,o.transfer_account_json,o.delivery_date,o.delivery_window_start,o.delivery_window_end,o.delivery_city,o.reservation_expires_at,o.payment_mode,o.refund_status,o.refunded_halalas,o.refund_pending_halalas,(o.invoice_id IS NOT NULL) AS has_invoice, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id WHERE o.fulfilment_status IN ('new','accepted','preparing','delivering') OR (o.fulfilment_status='delivered' AND o.payment_status IN ('awaiting_payment','awaiting_transfer','awaiting_confirmation','payment_setup_failed','expired','canceled')) OR o.id IN (SELECT id FROM orders ORDER BY created DESC,id DESC LIMIT 250) ORDER BY o.created DESC,o.id DESC")]
         discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
         for saved in orders:saved['discount']=discounts.get(saved['id'])
         zones=[dict(r) for r in conn.execute('SELECT * FROM zones ORDER BY city,district')]
@@ -1906,8 +2224,8 @@ def _transfer_snapshot(row):
 
 @app.put('/api/admin/config')
 def save_config(payload: AdminConfig, request: Request, _: bool=Depends(auth)):
-    if DB_BACKEND=='postgres-manual' and payload.moyasar_active:
-        raise HTTPException(409,'وضع الطلبات اليدوية لا يتيح الدفع الإلكتروني')
+    if DB_BACKEND in database.NO_ELECTRONIC_PAYMENT_BACKENDS and payload.moyasar_active:
+        raise HTTPException(409,'وضع التشغيل الحالي لا يتيح الدفع الإلكتروني')
     phone=re.sub(r'\D','',payload.whatsapp)
     if phone and not re.fullmatch(r'9665\d{8}',phone): raise HTTPException(400,'رقم واتساب يجب أن يبدأ بـ 9665')
     if payload.shop_active and not ALLOW_CHECKOUT:
@@ -1920,7 +2238,7 @@ def save_config(payload: AdminConfig, request: Request, _: bool=Depends(auth)):
     if payload.bank_active and not bank_iban:
         with db() as conn:
             if not conn.execute('SELECT 1 FROM transfer_accounts WHERE enabled=1').fetchone():raise HTTPException(400,'أضف حساب تحويل مفعّلًا أولًا')
-    if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم')
+    if payload.moyasar_active and not (PAYMENT_KEY and PUBLIC_URL and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS)): raise HTTPException(409,'أضف مفتاح ميسر وPUBLIC_URL في إعدادات الخادم وافتح بوابة الدفع الحي عند استخدام مفتاح حي')
     values={**payload.model_dump(), 'whatsapp':phone,'bank_iban':bank_iban}
     if values.get('shipping_note') is None:values.pop('shipping_note',None)
     if 'pending_review_minutes' not in payload.model_fields_set:values.pop('pending_review_minutes',None)
@@ -2478,7 +2796,9 @@ def manage_order(oid:str, payload:OrderUpdate, _:bool=Depends(auth)):
             kind='bank_transfer_verified' if payload.verify_bank_transfer else 'manual_collection_verified'
             order_event(conn,oid,kind,row['payment_status'],new_pay,note or 'تم التحقق يدويًا من وصول المبلغ')
         if payload.fulfilment=='canceled':
-            product_options.finish_reservations(conn, oid, restore=old_fulfilment in ('new','accepted') and row['payment_status']!='refunded')
+            product_options.finish_reservations(conn, oid, restore=old_fulfilment in ('new','accepted'))
+            if old_fulfilment in ('preparing','delivering') and row['payment_status'] in TERMINAL_PAYMENT_STATUSES:
+                _record_waste(conn, row, row['payment_status'])
             # A cancelled unpaid order returns its coupon use (auditable
             # coupon_released event); paid orders cannot reach this branch.
             coupons.release(conn, oid)
@@ -2547,6 +2867,17 @@ def complete_manual_order(oid: str, _: bool=Depends(auth)):
         conn.execute("UPDATE orders SET fulfilment_status='delivered',delivered_at=? WHERE id=?",(utc_now(),oid))
         order_event(conn,oid,'fulfilment_changed',previous,'delivered','إنهاء الطلب بعد التواصل المباشر؛ دون تغيير حالة الدفع')
     return {'ok':True}
+
+
+@app.get('/api/admin/orders/delivered-unpaid')
+def delivered_unpaid_orders(_: bool=Depends(auth)):
+    """All delivered-unpaid claims, oldest first, beyond the 250 window."""
+    from app.operations import delivered_unpaid_summary
+    with db() as conn:
+        orders=[dict(r) for r in conn.execute("SELECT o.id,o.created,o.customer,o.phone,o.zone_id,o.district,o.address,o.notes,o.items_json,o.subtotal,o.shipping,o.total,o.method,o.payment_status,o.fulfilment_status,o.review_due_at,o.admin_note,o.delivered_at,o.transfer_account_json,o.delivery_date,o.delivery_window_start,o.delivery_window_end,o.delivery_city,o.reservation_expires_at,o.payment_mode,o.refund_status,o.refunded_halalas,o.refund_pending_halalas,(o.invoice_id IS NOT NULL) AS has_invoice, CASE WHEN z.district='' THEN o.district ELSE z.city END AS city FROM orders o LEFT JOIN zones z ON z.id=o.zone_id WHERE o.fulfilment_status='delivered' AND o.payment_status IN ('awaiting_payment','awaiting_transfer','awaiting_confirmation','payment_setup_failed','expired','canceled') ORDER BY COALESCE(o.delivered_at,o.created) ASC,o.id ASC")]
+        discounts=coupons.order_discounts(conn,[o['id'] for o in orders])
+        for saved in orders:saved['discount']=discounts.get(saved['id'])
+        return {'delivered_unpaid':delivered_unpaid_summary(conn),'orders':orders}
 
 
 @app.get('/api/admin/orders/{oid}/history')
@@ -2723,7 +3054,7 @@ def subscription_enrollment_cities(conn):
 # A separate mutation gate; the existing admin prefix protects POST with CSRF.
 app.include_router(make_subscription_enrollment_router(
     db, auth, lambda: (
-        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        DB_BACKEND in database.POSTGRES_BACKENDS
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
     ), lambda: ADMIN_PASS, subscription_eligible_products, subscription_enrollment_cities
@@ -2732,7 +3063,7 @@ app.include_router(make_subscription_enrollment_router(
 
 app.include_router(make_subscription_activation_router(
     db, auth, lambda: (
-        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        DB_BACKEND in database.POSTGRES_BACKENDS
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ACTIVATION', '0') == '1'
@@ -2742,7 +3073,7 @@ app.include_router(make_subscription_activation_router(
 
 app.include_router(make_subscription_collection_router(
     db, auth, lambda: (
-        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        DB_BACKEND in database.POSTGRES_BACKENDS
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_COLLECTION', '0') == '1'
@@ -2752,7 +3083,7 @@ app.include_router(make_subscription_collection_router(
 
 app.include_router(make_subscription_renewal_router(
     db, auth, lambda: (
-        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        DB_BACKEND in database.POSTGRES_BACKENDS
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_RENEWAL', '0') == '1'
@@ -2762,7 +3093,7 @@ app.include_router(make_subscription_renewal_router(
 
 app.include_router(make_subscription_status_router(
     db, auth, lambda: (
-        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        DB_BACKEND in database.POSTGRES_BACKENDS
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_STATUS', '0') == '1'
@@ -2772,7 +3103,7 @@ app.include_router(make_subscription_status_router(
 
 app.include_router(make_subscription_delivery_router(
     db, auth, lambda: (
-        DB_BACKEND in ('postgres-preview', 'postgres-manual')
+        DB_BACKEND in database.POSTGRES_BACKENDS
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_DELIVERY_OPERATIONS', '0') == '1'

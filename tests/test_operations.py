@@ -9,7 +9,7 @@ class OperationsTests(unittest.TestCase):
     def setUp(self):
         self.conn = sqlite3.connect(":memory:")
         self.conn.row_factory = sqlite3.Row
-        self.conn.execute("CREATE TABLE orders (created TEXT, fulfilment_status TEXT, payment_status TEXT)")
+        self.conn.execute("CREATE TABLE orders (created TEXT, fulfilment_status TEXT, payment_status TEXT, total INTEGER NOT NULL DEFAULT 0, delivered_at TEXT)")
         self.addCleanup(self.conn.close)
 
     def test_all_orders_and_saudi_day(self):
@@ -23,18 +23,25 @@ class OperationsTests(unittest.TestCase):
         rows += [("2026-12-01T00:00:00+00:00", "delivered", "paid")] * 300
         rows += [("2026-12-01T00:00:00+00:00", "new", state) for state in ("payment_setup_failed", "expired", "canceled", "refunded")]
         rows += [("2026-12-01T00:00:00+00:00", "canceled", "expired")]
-        self.conn.executemany("INSERT INTO orders VALUES (?,?,?)", rows)
+        self.conn.executemany("INSERT INTO orders (created,fulfilment_status,payment_status) VALUES (?,?,?)", rows)
         result = order_summary(self.conn, datetime(2026,12,5,12,tzinfo=timezone.utc))
         expected = dict(total_orders=310, open_orders=6, delivered_orders=301,
                         preparing_orders=1, new_orders=5, pending_collection_orders=1,
                         electronic_payment_review_orders=4,
                         paid_orders=301, today_orders=2, invalid_created_count=1,
-                        local_date="2026-12-05")
+                        local_date="2026-12-05",
+                        delivered_unpaid=dict(count=0, total_halalas=0,
+                                              oldest_delivered_at=None,
+                                              over_48h_count=0))
         self.assertEqual(result, expected)
 
     def test_empty(self):
         result = order_summary(self.conn, datetime(2026,12,5,tzinfo=timezone.utc))
-        self.assertTrue(all(value == 0 for key,value in result.items() if key != "local_date"))
+        self.assertTrue(all(value == 0 for key,value in result.items()
+                            if key not in ("local_date", "delivered_unpaid")))
+        self.assertEqual(result["delivered_unpaid"],
+                         dict(count=0, total_halalas=0,
+                              oldest_delivered_at=None, over_48h_count=0))
 
     def test_naive_clock_rejected(self):
         with self.assertRaises(ValueError):
@@ -56,11 +63,12 @@ class OperationsTests(unittest.TestCase):
         # Explicit admin column list (M8): synthetic schema carries every
         # column the query selects, and none of the token columns.
         for column in ("id","zone_id","district","customer","phone","address",
-                       "notes","items_json","subtotal","shipping","total","method",
-                       "review_due_at","admin_note","delivered_at",
+                       "notes","items_json","subtotal","shipping","method",
+                       "review_due_at","admin_note",
                        "transfer_account_json","invoice_id","delivery_date",
                        "delivery_window_start","delivery_window_end","delivery_city",
-                       "reservation_expires_at","payment_mode"):
+                       "reservation_expires_at","payment_mode","refund_status",
+                       "refunded_halalas","refund_pending_halalas"):
             self.conn.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
         self.conn.execute("CREATE TABLE zones (id TEXT, district TEXT, city TEXT)")
         self.conn.executemany(
@@ -70,9 +78,15 @@ class OperationsTests(unittest.TestCase):
             [("old-open", "2026-11-01T12:00:00+00:00", "preparing", "paid"),
              ("old-closed", "2026-11-01T12:00:00+00:00", "delivered", "paid"),
              ("recent-open", "2026-12-05T13:00:00+00:00", "new", "awaiting_transfer")])
+        self.conn.execute(
+            "INSERT INTO orders (id,created,fulfilment_status,payment_status) "
+            "VALUES (?,?,?,?)",
+            ("old-claim", "2026-10-01T12:00:00+00:00", "delivered",
+             "awaiting_confirmation"))
         ids = [row["id"] for row in self.conn.execute(queries[0])]
-        self.assertEqual(len(ids), 251)
+        self.assertEqual(len(ids), 252)
         self.assertEqual(len(set(ids)), len(ids))
         self.assertIn("old-open", ids)
+        self.assertIn("old-claim", ids)  # delivered-unpaid ignores the window
         self.assertNotIn("old-closed", ids)
         self.assertEqual(ids[0], "recent-open")

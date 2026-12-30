@@ -76,18 +76,36 @@ class PostgresConnection:
         return Cursor(self.connection.execute(parameter_sql(query,len(parameters)),parameters))
 
 
+# The three explicit PostgreSQL modes. Only postgres-live may carry a
+# payment key or live payments, and even there every other gate still
+# applies (LEAFREEF_ALLOW_CHECKOUT, LEAFREEF_ALLOW_LIVE_PAYMENTS for a
+# live key, the saved moyasar_active/shop_active config and PUBLIC_URL);
+# naming the mode never opens a gate by itself. Preview stays a closed
+# rehearsal and manual stays electronic-payment-free.
+POSTGRES_BACKENDS = ('postgres-preview', 'postgres-manual', 'postgres-live')
+# Modes in which electronic payment is structurally unavailable.
+NO_ELECTRONIC_PAYMENT_BACKENDS = ('postgres-preview', 'postgres-manual')
+
+
 def validate_preview(backend, url, schema, checkout, live_payments, payment_key):
-    if backend not in ('sqlite','postgres-preview','postgres-manual'):
+    if backend not in ('sqlite',) + POSTGRES_BACKENDS:
         raise RuntimeError('Unsupported LEAFREEF_DB_BACKEND')
     if backend=='sqlite':
-        if url:raise RuntimeError('PostgreSQL URL requires explicit postgres-preview backend')
+        if url:raise RuntimeError('PostgreSQL URL requires an explicit postgres backend')
         return
     if not url.startswith(('postgresql://','postgres://')):
         raise RuntimeError('Set a PostgreSQL connection URL for the preview')
     if not re.fullmatch(r'leafreef_[a-z][a-z0-9_]{0,53}',schema):
         raise RuntimeError('Use a dedicated lowercase leafreef_ preview schema')
-    if live_payments or payment_key or (backend=='postgres-preview' and checkout):
-        raise RuntimeError('PostgreSQL preview requires checkout and payments disabled; manual mode forbids payment keys')
+    if backend=='postgres-preview' and (checkout or live_payments or payment_key):
+        raise RuntimeError('PostgreSQL preview requires checkout and payments disabled')
+    if backend=='postgres-manual' and (live_payments or payment_key):
+        raise RuntimeError('Manual PostgreSQL mode forbids payment keys and live payments')
+    # postgres-live: keys/checkout are permitted here; the checkout,
+    # live-payment, shop and provider-config gates decide at runtime.
+
+
+validate_backend = validate_preview
 
 
 def connect_postgres(url):
@@ -210,7 +228,7 @@ def account_order(conn):
     return 'legacy_rowid' if isinstance(conn,PostgresConnection) else 'rowid'
 
 
-def verify_preview_schema(conn, *, require_closed=True):
+def verify_preview_schema(conn, *, require_closed=True, backend=None):
     # Imported schema only: no automatic creation, migration or sample reseeding.
     for table in ('categories','products','zones','config','orders','order_events','audit_log',
                   'stock_reservations','transfer_accounts','product_create_requests','checkout_requests'):
@@ -231,11 +249,19 @@ def verify_preview_schema(conn, *, require_closed=True):
     identity=conn.execute("SELECT is_identity FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='transfer_accounts' AND column_name='legacy_rowid'").fetchone()
     if not identity or identity['is_identity']!='YES':
         raise RuntimeError('Re-export with the current migration tool before PostgreSQL preview')
+    if backend is not None:
+        # Explicit mode wins: preview must be closed, manual must keep
+        # electronic payments off, live may open either behind its gates.
+        require_closed = backend == 'postgres-preview'
+        forbid_electronic = backend == 'postgres-manual'
+    else:
+        # Legacy callers: require_closed=False meant the manual runtime.
+        forbid_electronic = not require_closed
     active=conn.execute("SELECT value FROM config WHERE key='shop_active'").fetchone()
     if not active or active['value'] not in ('0','1') or (require_closed and active['value']!='0'):
         raise RuntimeError('PostgreSQL preview requires a closed imported store')
 
-    if not require_closed:
+    if forbid_electronic:
         electronic=conn.execute("SELECT value FROM config WHERE key='moyasar_active'").fetchone()
         if not electronic or electronic['value']!='0':
             raise RuntimeError('Manual PostgreSQL mode requires electronic payments disabled')

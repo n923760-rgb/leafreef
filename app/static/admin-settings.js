@@ -38,6 +38,7 @@ function drawPaymentReadiness(reason){
   const configured=['test_configured','live_configured'].includes(reason);
   const messages={
     manual_backend:'الدفع الإلكتروني غير متاح في وضع الطلبات اليدوية الحالي.',
+    preview_backend:'الدفع الإلكتروني غير متاح في وضع المعاينة الحالي.',
     missing_configuration:'إعدادات مزود الدفع غير مكتملة على الخادم.',
     live_blocked:'الدفع الحقيقي مقفل من إعدادات الخادم.',
     test_configured:'إعدادات الدفع التجريبي موجودة؛ لا تعني نجاح اختبار المزود.',

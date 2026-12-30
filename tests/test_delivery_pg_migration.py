@@ -23,11 +23,13 @@ def test_004_is_numbered_after_003():
     assert [m.name for m in pg_migrations.SQL_MIGRATIONS] == [
         "003_reservation_payment_columns",
         "004_delivery_schedule_columns",
+        "005_refund_columns",
     ]
     assert SQL_MIGRATION.verify_columns == pg_migrations.DELIVERY_ORDER_COLUMNS
     assert set(pg_migrations.CRITICAL_ORDER_COLUMNS) == (
         set(pg_migrations.RESERVATION_ORDER_COLUMNS)
-        | set(pg_migrations.DELIVERY_ORDER_COLUMNS))
+        | set(pg_migrations.DELIVERY_ORDER_COLUMNS)
+        | set(pg_migrations.REFUND_ORDER_COLUMNS))
 
 
 def test_004_template_is_idempotent_and_schema_scoped():
