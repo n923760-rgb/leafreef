@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#123B2A">
   <title>متابعة الطلب | ليف ريف</title>
-  <link rel="stylesheet" href="/static/design-system.css?v=asir-1"><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/design-system.css?v=delivery-1"><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body class="storePage trackingPage">
   <header class="simpleHeader">
@@ -34,7 +34,7 @@
         </ol>
         <h2 id="paymentHeading" hidden>الدفع</h2>
         <div id="status" role="status" hidden></div>
-        <p id="reservationDeadline" class="micro" hidden></p>
+        <p id="deliverySlot" class="micro" hidden></p><p id="reservationDeadline" class="micro" hidden></p>
       </div>
       <section id="priceSummary" class="orderPriceSummary" hidden aria-label="ملخص المبلغ">
         <div><span>قيمة المنتجات</span><strong id="orderSubtotal"></strong></div>
@@ -63,6 +63,6 @@
     </section>
   </main>
   <script src="/static/shared-ui.js?v=3" defer></script>
-  <script src="/static/status.js?v=reservation-deadline-1" defer></script>
+  <script src="/static/status.js?v=delivery-1" defer></script>
 </body>
 </html>

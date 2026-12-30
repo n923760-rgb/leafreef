@@ -5,14 +5,14 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../app/static',name),'utf8
 test('settings controller loads without DOM or network side effects',()=>{
  const ctx=vm.createContext({});
  vm.runInContext(read('admin-settings.js'),ctx);
- for(const name of ['drawConfig','previewStorefrontCopy','saveSettings'])assert.equal(vm.runInContext('typeof '+name,ctx),'function');
+ for(const name of ['drawConfig','previewStorefrontCopy','saveSettings','drawDeliverySchedule'])assert.equal(vm.runInContext('typeof '+name,ctx),'function');
 });
 test('settings controller loads once before admin startup and owns its functions',()=>{
  const html=read('admin.html'),src='/static/admin-settings.js';
  assert.equal(html.split(src).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
  assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
- assert.ok(html.includes('src="'+src+'?v=reservation-limits-1" defer'));
+ assert.ok(html.includes('src="'+src+'?v=delivery-1" defer'));
  for(const name of ['drawConfig','previewStorefrontCopy','saveSettings']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-settings.js'),re);

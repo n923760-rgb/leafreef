@@ -7,6 +7,7 @@ os.environ.setdefault('ADMIN_PASSWORD', 'TEST_STRONG_PASSWORD_32_CHARACTERS')
 os.environ.setdefault('PUBLIC_URL', 'https://store.example.test')
 os.environ.setdefault('MOYASAR_SECRET_KEY', 'sk_test_NOT_REAL_DO_NOT_USE')
 from app import main as m
+from app import delivery as delivery_model
 
 AUTH=('leafreef-admin','TEST_STRONG_PASSWORD_32_CHARACTERS')
 
@@ -31,9 +32,18 @@ def enable(client, method='bank'):
     return zone.json()['id']
 
 
+def delivery_slot():
+    # First bookable slot under the conservative default schedule, so
+    # fixtures stay valid whenever the suite runs.
+    slot=delivery_model.first_available_slot(delivery_model.DEFAULT_SETTINGS)
+    assert slot, 'default schedule must always offer a slot within 7 days'
+    return {'delivery_date':slot[0],'delivery_window_start':slot[1],
+            'delivery_window_end':slot[2]}
+
+
 def order(zone,method='bank',quantity=2):
     import uuid
-    return {'customer':'اختبار عميل','phone':'0500000000','zone_id':zone,'address':'شارع تجريبي قرب المعلم','notes':'اختبار فقط','method':method,'request_key':uuid.uuid4().hex,'items':[{'id':'BAS-ONI-150','quantity':quantity}]}
+    return {'customer':'اختبار عميل','phone':'0500000000','zone_id':zone,'address':'شارع تجريبي قرب المعلم','notes':'اختبار فقط','method':method,'request_key':uuid.uuid4().hex,'items':[{'id':'BAS-ONI-150','quantity':quantity}],**delivery_slot()}
 
 
 def test_new_store_is_off_and_admin_needs_auth(client):

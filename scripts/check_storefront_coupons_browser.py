@@ -32,6 +32,24 @@ def expect_layout(page, selector):
     assert panel.evaluate('e => e.scrollWidth <= e.clientWidth'), selector
 
 
+def choose_delivery_slot(page):
+    """Confirm a bookable slot in the picker, as a customer would.
+
+    Selecting a city loads delivery options asynchronously and pre-selects
+    the first available window; submitting before that load finishes (or
+    while the coupon requote it triggers is still busy) is rejected, so
+    wait for the pressed window chip, click it, and let any coupon quote
+    settle before the caller submits.
+    """
+    window = page.locator(
+        '#deliverySlotOptions button[data-delivery-window][aria-pressed="true"]')
+    expect(window).to_have_count(1)
+    window.click()
+    expect(page.locator('#deliverySlotMessage')).to_contain_text('موعدك:')
+    expect(page.locator('#deliverySlotSummary')).not_to_have_text('يُختار قبل الدفع')
+    expect(page.locator('#applyCoupon')).to_be_enabled()
+
+
 def configure_family_package(api, unit_price):
     product = next(p for p in api.get('/api/admin/data').json()['products'] if p['id'] == PRODUCT_ID)
     options = {
@@ -188,6 +206,7 @@ def check_desktop_journey(browser, base, api, zone):
         page.locator('#continueCheckout').press('Enter')
         expect_layout(page, '#checkoutDetails')
         expect(page.locator('#customer')).to_be_focused()
+        choose_delivery_slot(page)
         page.locator('#customer').fill('عميل اختبار الكمبيوتر')
         page.locator('#phone').fill('0500000001')
         page.locator('#submitOrder').press('Enter')
@@ -251,6 +270,7 @@ def check_webkit_checkout(pw, base, api, zones):
         expect(store.locator('#basketGrandTotal')).to_have_text(re.compile(r'[٦6][٠0]'))
         store.locator('#continueCheckout').tap()
         expect_layout(store, '#checkoutDetails')
+        choose_delivery_slot(store)
         store.locator('#customer').fill('عميل اصطناعي')
         store.locator('#phone').fill('0500000000')
 
@@ -269,6 +289,8 @@ def check_webkit_checkout(pw, base, api, zones):
         assert len(first_requests) == 1 and first_requests[0]['request_key']
         orders = api.get('/api/admin/data').json()['orders']
         assert len(orders) == 1 and orders[0]['total'] == 6000
+        assert orders[0]['delivery_date'] and orders[0]['delivery_city'] == 'خميس مشيط'
+        assert first_requests[0]['delivery_date'] == orders[0]['delivery_date']
         expect_saved_package(orders[0], 2, 2500)
 
         with store.expect_request(lambda request: request.url == checkout_url
@@ -447,13 +469,14 @@ def main(webkit=False):
                     store.locator('#couponInput').fill('LEAF10');store.locator('#applyCoupon').click()
                     expect(store.locator('#couponMessage')).to_contain_text('تم تطبيق خصم')
                     store.screenshot(path=str(out/'coupon-cart-mobile.png'),full_page=True)
-                    store.locator('#continueCheckout').click();store.locator('#customer').fill('عميل اصطناعي');store.locator('#phone').fill('0500000000')
+                    store.locator('#continueCheckout').click();choose_delivery_slot(store);store.locator('#customer').fill('عميل اصطناعي');store.locator('#phone').fill('0500000000')
                     store.locator('#submitOrder').click();store.wait_for_url('**/status?**')
                     expect(store.locator('#orderDiscountRow')).to_be_visible()
                     expect(store.locator('#orderDiscountLabel')).to_contain_text('LEAF10')
                     expect(store.locator('#statusError')).to_be_hidden()
                     orders=api.get('/api/admin/data').json()['orders'];assert len(orders)==1
                     assert orders[0]['total']==2490 and orders[0]['discount']['discount_halalas']==110
+                    assert orders[0]['delivery_date'] and orders[0]['delivery_city']=='خميس مشيط'
                     assert orders[0]['payment_status']=='awaiting_confirmation'
                     page.locator('[data-settings-target=designSettingsHeading]').click()
                     page.locator('#storefrontContentSettings > summary').click()

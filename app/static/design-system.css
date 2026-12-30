@@ -8193,3 +8193,15 @@ body.storePage.kitchen .landingHero.cHero::before {
 body.storePage.kitchen .cHeroVisual::before { display: none !important; }
 body.storePage.kitchen .cHeroVisual #landingMedia,
 body.storePage.kitchen .cHeroVisual #landingMedia .landingPhoto { background: transparent !important; }
+
+/* Delivery slot chips (customer) and schedule editor (admin). */
+.deliveryChips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.deliveryChip{min-height:48px;min-width:64px;padding:8px 12px;border:1px solid var(--line,#d8e2d8);border-radius:14px;background:#fff;color:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;cursor:pointer}
+.deliveryChip small{color:var(--muted,#647067);font-size:11px}
+.deliveryChip[aria-pressed="true"]{background:#294936;border-color:#294936;color:#fff}
+.deliveryChip[aria-pressed="true"] small{color:#d7e5d2}
+.deliveryChip:disabled{opacity:.45;cursor:not-allowed}
+.deliveryCitySchedule{border:1px solid var(--line,#d8e2d8);border-radius:14px;padding:14px;margin:12px 0}
+.deliveryWeekdays{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0}
+.deliveryWindowRow{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}
+.deliveryWindowRow label{display:flex;flex-direction:column;gap:4px}

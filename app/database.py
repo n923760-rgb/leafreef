@@ -216,8 +216,8 @@ def verify_preview_schema(conn, *, require_closed=True):
                   'stock_reservations','transfer_accounts','product_create_requests','checkout_requests'):
         conn.execute('SELECT * FROM '+table+' LIMIT 0')
     # Fail loudly at startup, before the first request, when the schema has
-    # not run the numbered migration that adds the reservation/payment
-    # columns this code writes on every order (migration 003).
+    # not run the numbered migrations that add the reservation/payment and
+    # delivery-schedule columns this code writes on every order (003/004).
     from .pg_migrations import CRITICAL_ORDER_COLUMNS
     present={row['column_name'] for row in conn.execute(
         "SELECT column_name FROM information_schema.columns "

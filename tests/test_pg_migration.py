@@ -167,17 +167,24 @@ def test_apply_is_idempotent_across_repeated_runs():
     assert first[1]["migration"] == "003_reservation_payment_columns"
     assert first[1]["action"] == pg_migrations.CREATE
     assert first[1]["applied"] is True
-    assert len(conn.executed) == 2, "001 index DDL plus 003 column DDL"
+    assert first[2]["migration"] == "004_delivery_schedule_columns"
+    assert first[2]["action"] == pg_migrations.CREATE
+    assert first[2]["applied"] is True
+    assert len(conn.executed) == 3, "001 index DDL plus 003/004 column DDL"
     assert set(conn.registry) == {"001_coupon_composite_index",
-                                  "003_reservation_payment_columns"}
+                                  "003_reservation_payment_columns",
+                                  "004_delivery_schedule_columns"}
     second = pg_migrations.apply(conn, SCHEMA)
     assert second[0]["action"] == pg_migrations.SKIP_EQUIVALENT
     assert second[0]["applied"] is False
     assert second[1]["action"] == pg_migrations.SKIP_RECORDED
     assert second[1]["applied"] is False
-    assert len(conn.executed) == 2, "repeated execution must not run the DDL twice"
+    assert second[2]["action"] == pg_migrations.SKIP_RECORDED
+    assert second[2]["applied"] is False
+    assert len(conn.executed) == 3, "repeated execution must not run the DDL twice"
     assert conn.locks == [
         f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE',
+        f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE',
     ]
@@ -190,6 +197,9 @@ def test_apply_dry_run_never_executes_ddl():
     assert result[0]["applied"] is False
     assert result[1]["action"] == pg_migrations.CREATE
     assert result[1]["applied"] is False
+    assert result[2]["migration"] == "004_delivery_schedule_columns"
+    assert result[2]["action"] == pg_migrations.CREATE
+    assert result[2]["applied"] is False
     assert conn.executed == []
     assert conn.locks == []
     assert conn.registry_exists is False, "dry run must not create the registry"
