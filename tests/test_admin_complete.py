@@ -337,7 +337,8 @@ def test_launch_gate_blocks_opening_and_override_is_audited(client):
     detail = blocked.json()['detail']
     codes = {b['code'] for b in detail['blockers']}
     assert {'no_saleable_products', 'no_delivery_zones',
-            'missing_delivery_policy', 'missing_returns_policy'} <= codes
+            'missing_delivery_policy', 'missing_returns_policy',
+            'missing_privacy_policy', 'missing_terms'} <= codes
     # Closing is never blocked.
     assert client.put('/api/admin/config', auth=AUTH,
                       json={**payload, 'shop_active': False}).status_code == 200

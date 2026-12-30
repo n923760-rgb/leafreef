@@ -5,7 +5,7 @@
   const money = halalas => arDigits((Number(halalas) / 100).toFixed(2).replace('.', '٫')) + ' ر.س';
   const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
   const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
-  const cartEligible = plan => Boolean(plan && plan.cart_enabled && plan.cadence === 'daily' && !plan.selection);
+  const cartEligible = plan => Boolean(plan && plan.cart_enabled && plan.cadence === 'daily');
   const cadenceAdverb = c => c === 'daily' ? 'يومياً' : c === 'weekly' ? 'أسبوعياً' : 'شهرياً';
   const cadenceName = c => c === 'daily' ? 'يومية' : c === 'weekly' ? 'أسبوعية' : 'شهرية';
   const cadenceUnit = c => c === 'daily' ? ' / يوم' : c === 'weekly' ? ' / أسبوع' : ' / شهر';
@@ -92,7 +92,7 @@
     if (title) title.textContent = choices.length ? '٢ · اختر مكوناتك' : '٢ · حدد مدينة التوصيل';
     const note = $('builderNote');
     if (note) note.textContent = choices.length
-      ? 'اختياراتك ضمن سعر البوكس وتُضاف إلى محتويات البوكس الأساسية. هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.'
+      ? cartEligible(plan) ? 'اختياراتك ضمن سعر البوكس وتُضاف إلى محتوياته الأساسية. أضفه إلى السلة لإتمام الطلب، أو استفسر عبر واتساب.' : 'اختياراتك ضمن سعر البوكس وتُضاف إلى محتويات البوكس الأساسية. هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.'
       : 'هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.';
     selected = new Set();
     if (!choices.length) { wrap.append(text('p', 'هذا البوكس لا يتطلب اختيارات إضافية.', 'mutedLine')); return; }
@@ -157,6 +157,12 @@
     $('estShip').textContent = amounts ? money(amounts.shipping) : (plan.delivery_included ? 'مشمول' : 'يُحدد بالمدينة');
     $('estTotal').textContent = amounts ? money(amounts.total) : 'بانتظار المدينة';
     const ready = Boolean(city) && selected.size === pick;
+    const cartBtn = $('addBoxToCart');
+    if (cartBtn && cartEligible(plan)) {
+      cartBtn.disabled = selected.size !== pick;
+      cartBtn.textContent = pick && selected.size !== pick
+        ? `اختر ${arDigits(pick - selected.size)} مكونات للإضافة إلى السلة` : 'أضف إلى السلة';
+    }
     const needMore = Math.max(0, pick - selected.size);
     const link = $('inquiryLink'), stickyLink = $('inquiryLinkSticky');
     const cityNote = plan.delivery_included ? 'اختر المدينة للتأكد من التغطية.' : 'اختر المدينة لحساب التوصيل.';
@@ -476,12 +482,18 @@
     }));
     $('addBoxToCart')?.addEventListener('click', () => {
       if (!cartEligible(current)) return;
+      const pick = Number(current.selection?.pick_count) || 0;
+      if (selected.size !== pick) return;
       let cart = {};
       try {
         const raw = JSON.parse(localStorage.getItem('leafreef_cart_v3') || '{}');
         if (raw && typeof raw === 'object' && !Array.isArray(raw)) cart = raw;
       } catch {}
-      const key = 'box-' + current.id;
+      const chosen = Array.from(selected).map(value => {
+        const [product_id, variant_id = 'default', modifier_id = ''] = value.split('|');
+        return [product_id, variant_id, modifier_id].join('~');
+      }).sort();
+      const key = 'box-' + current.id + (chosen.length ? '#' + chosen.join(',') : '');
       const previous = cart[key];
       const previousQty = typeof previous === 'object' && previous ? (Number(previous.qty) || 0) : (Number(previous) || 0);
       const qty = Math.min(5, Math.max(0, previousQty) + 1);

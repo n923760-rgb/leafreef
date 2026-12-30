@@ -432,9 +432,9 @@ app.include_router(make_subscription_admin_router(db, auth, lambda: (
 
 def apply_security_headers(req: Request, resp):
     path = req.url.path
-    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/subscription', '/static/status.html', '/static/subscription.html', '/static/admin.html'}
+    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/admin.html', '/static/my-orders.html'}
     resp.headers['X-Content-Type-Options'] = 'nosniff'
-    resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/subscription', '/static/status.html', '/static/subscription.html'} else 'strict-origin-when-cross-origin'
+    resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/my-orders.html'} else 'strict-origin-when-cross-origin'
     resp.headers['X-Frame-Options'] = 'DENY'
     resp.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     resp.headers['Content-Security-Policy-Report-Only'] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
@@ -734,7 +734,7 @@ def sitemap():
     url = storefront_url()
     if not url or not ALLOW_CHECKOUT:
         raise HTTPException(404)
-    base_paths = ['', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies']
+    base_paths = ['', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies', 'privacy', 'terms']
     paths = list(base_paths)
     try:
         with db() as conn:
@@ -1199,8 +1199,8 @@ def catalog():
     active = cfg['shop_active']=='1' and ALLOW_CHECKOUT
     # Public storefront copy is owner-editable; defaults retain the prior display.
     storefront = {
-        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، بطزاجة يومية.',
-        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'نغسل ونجهّز خضارك بعناية، ونقطّعه طازجًا ليكون جاهزًا لمطبخك.',
+        'headline':cfg.get('storefront_headline', '').strip() or 'خضار مقطّعة، جاهزة للطبخ.',
+        'subtitle':cfg.get('storefront_subtitle', '').strip() or 'نجهّز خضارك حسب اختيارك لتكون جاهزة لمطبخك.',
         'footnote':cfg.get('storefront_footnote', '').strip() or 'الصور توضيحية · تعليمات الحفظ على العبوة',
         'promo_title':cfg.get('storefront_promo_title', '').strip(),
         'promo_text':cfg.get('storefront_promo_text', '').strip(),
@@ -1219,6 +1219,8 @@ def catalog():
         },
         'delivery_policy':cfg.get('storefront_delivery_policy','').strip(),
         'returns_policy':cfg.get('storefront_returns_policy','').strip(),
+        'privacy_policy':cfg.get('storefront_privacy_policy','').strip(),
+        'terms':cfg.get('storefront_terms','').strip(),
         'featured_ids':[pid for pid in json.loads(cfg.get('storefront_featured_ids','[]')) if pid in visible_product_ids],
     }
     storefront.update(appearance)
@@ -1236,8 +1238,15 @@ def catalog():
             'contact_url':'https://wa.me/'+cfg['whatsapp'] if cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']) else None}
 
 
+class BoxChoice(BaseModel):
+    product_id: str = Field(min_length=3, max_length=40)
+    variant_id: str = Field(default='default', pattern=r'^[A-Za-z0-9_-]{1,40}$')
+    modifier_id: str = Field(default='', pattern=r'^[A-Za-z0-9_-]{0,40}$')
+
+
 class Line(BaseModel):
     id: str = Field(min_length=3, max_length=40)
+    box_choices: list[BoxChoice] = Field(default_factory=list, max_length=6)
     quantity: int = Field(ge=1, le=30)
     variant_id: str = Field(default='default', pattern=r'^[A-Za-z0-9_-]{1,40}$')
     modifier_ids: list[str] = Field(default_factory=list, max_length=1)
@@ -1390,7 +1399,7 @@ class CartQuote(DeliverySlotFields):
 
 def reject_duplicate_cart_lines(items):
     """Keep checkout and quote on exactly the same duplicate-line rule."""
-    identities={(x.id,x.variant_id,tuple(x.modifier_ids)) for x in items}
+    identities={(x.id,x.variant_id,tuple(x.modifier_ids),tuple(sorted((c.product_id,c.variant_id,c.modifier_id) for c in getattr(x,'box_choices',[]) or []))) for x in items}
     if len(identities) != len(items):
         raise HTTPException(400, 'يوجد منتج مكرر في السلة')
 
@@ -1407,7 +1416,7 @@ def box_available_in_zone(conn, zone, plan):
     return bool(city_id and city_id in plan['city_ids'])
 
 
-def resolve_cart_box(conn, line, zone):
+def resolve_cart_box(conn, line, zone, archived=None):
     plan = subscriptions.cart_box(conn, subscriptions.box_line_plan_id(line.id))
     if plan is None:
         raise HTTPException(409, 'هذا البوكس غير متاح للطلب عبر السلة حالياً')
@@ -1420,31 +1429,43 @@ def resolve_cart_box(conn, line, zone):
     unit = plan['price_halalas']
     if line.expected_unit_halalas is not None and line.expected_unit_halalas != unit:
         raise HTTPException(409, {'code': 'price_changed', 'message': 'تغير سعر البوكس؛ راجع السلة واعتمد السعر الجديد قبل الطلب'})
-    if not plan.get('contents'):
-        # A box with no defined contents cannot be verified against stock or
-        # preparation capacity, so it is not sellable through the cart.
+    selection = plan.get('selection')
+    chosen = []
+    if not selection:
+        if line.box_choices:
+            raise HTTPException(400, 'هذا البوكس لا يقبل تخصيص مكونات')
+    else:
+        pick = selection['pick_count']
+        keys = [(c.product_id, c.variant_id, c.modifier_id) for c in line.box_choices]
+        if len(keys) != len(set(keys)):
+            raise HTTPException(400, 'لا تكرر المكون نفسه في البوكس')
+        if len(keys) != pick:
+            raise HTTPException(400, f'اختر {pick} مكونات لهذا البوكس')
+        allowed = {(c['product_id'], c['variant_id'], c.get('modifier_id', '')): c
+                   for c in selection['choices']}
+        for key in keys:
+            choice = allowed.get(key)
+            if choice is None:
+                raise HTTPException(409, 'أحد مكونات البوكس المختارة غير متاح')
+            chosen.append(dict(choice))
+    if not plan.get('contents') and not chosen:
         raise HTTPException(409, 'هذا البوكس غير متاح للطلب عبر السلة حالياً')
-    return plan, unit
+    return plan, unit, chosen
 
 
-def box_content_demand(plan, box_quantity):
-    """Aggregate a box's contents into per-variant demand lines."""
+def box_content_demand(plan, box_quantity, chosen=()):
+    """Aggregate base contents plus customer-chosen components per variant."""
     demand = {}
-    for content in plan.get('contents') or []:
+    for content in [*(plan.get('contents') or []), *chosen]:
         modifier_ids = [content['modifier_id']] if content.get('modifier_id') else []
         key = (content['product_id'], content['variant_id'], tuple(modifier_ids))
         demand[key] = demand.get(key, 0) + content['quantity'] * box_quantity
     return [(pid, vid, list(mids), qty) for (pid, vid, mids), qty in demand.items()]
 
 
-def check_box_contents(conn, plan, box_quantity, archived, demand):
-    """Read-only quote check: contents must exist and tracked stock suffice.
-
-    Demand is aggregated with direct cart lines through the shared demand
-    dict, so a box plus the same product bought directly cannot oversell.
-    Untracked variants stay unlimited, matching direct-sale semantics.
-    """
-    for pid, vid, mids, qty in box_content_demand(plan, box_quantity):
+def check_box_contents(conn, plan, box_quantity, archived, demand, chosen=()):
+    """Read-only quote check: contents must exist and tracked stock suffice."""
+    for pid, vid, mids, qty in box_content_demand(plan, box_quantity, chosen):
         product = checkout_rules.purchasable_product(conn, pid, archived)
         _, variant, _mods = product_options.resolve(product, vid, mids)
         key = (pid, vid)
@@ -1453,21 +1474,25 @@ def check_box_contents(conn, plan, box_quantity, archived, demand):
             raise product_options.availability_changed('مكونات البوكس غير متوفرة بالكمية المطلوبة')
 
 
-def reserve_box_contents(conn, plan, box_quantity, archived):
-    """Reserve tracked box contents against the order being created.
-
-    Returns reservation lines for save_reservations; they are deliberately
-    not part of the customer-facing items snapshot, which shows the box.
-    Cancelling the order releases them through finish_reservations.
-    """
+def reserve_box_contents(conn, plan, box_quantity, archived, chosen=()):
+    """Reserve tracked base + chosen contents; cancellation releases them."""
     from types import SimpleNamespace
     reserved = []
-    for pid, vid, mids, qty in box_content_demand(plan, box_quantity):
+    for pid, vid, mids, qty in box_content_demand(plan, box_quantity, chosen):
         product = checkout_rules.purchasable_product(conn, pid, archived)
         line = SimpleNamespace(variant_id=vid, modifier_ids=mids, quantity=qty,
                                expected_unit_halalas=None)
         reserved.append(product_options.reserve(conn, product, line))
     return reserved
+
+
+def box_snapshot(conn, lines, archived):
+    """Frozen component names for the order/admin, resolved server-side."""
+    snapshot = []
+    for content in lines:
+        product = checkout_rules.purchasable_product(conn, content['product_id'], archived)
+        snapshot.append(subscriptions.resolve_line(content, {content['product_id']: dict(product)}))
+    return snapshot
 
 
 @app.get('/api/delivery-options')
@@ -1497,9 +1522,11 @@ def checkout_quote(request: Request, payload: CartQuote):
         archived=archived_category_ids(conn);subtotal=0;demand={};free_delivery=False
         products={}
         for line in payload.items:
+            if line.box_choices and not subscriptions.box_line_plan_id(line.id):
+                raise HTTPException(400, 'تخصيص المكونات للبوكسات فقط')
             if subscriptions.box_line_plan_id(line.id):
-                plan,unit=resolve_cart_box(conn,line,zone)
-                check_box_contents(conn,plan,line.quantity,archived,demand)
+                plan,unit,chosen=resolve_cart_box(conn,line,zone)
+                check_box_contents(conn,plan,line.quantity,archived,demand,chosen)
                 subtotal+=unit*line.quantity
                 if plan.get('delivery_included'): free_delivery=True
                 continue
@@ -1573,6 +1600,9 @@ async def checkout(request: Request, order: Checkout):
         # already created an order must recover it (and its payment link)
         # even if the shop closed in the meantime.
         fingerprint_data=order.model_dump(exclude={'request_key'})
+        for _item in fingerprint_data.get('items', []):
+            if not _item.get('box_choices'):
+                _item.pop('box_choices', None)
         if not order.coupon_code:fingerprint_data.pop('coupon_code')
         if order.expected_total_halalas is None:fingerprint_data.pop('expected_total_halalas')
         if not order.location_url:fingerprint_data.pop('location_url')  # Preserve old retry fingerprints.
@@ -1619,13 +1649,17 @@ async def checkout(request: Request, order: Checkout):
         archived_categories=archived_category_ids(conn)
         free_delivery=False
         for line in order.items:
+            if line.box_choices and not subscriptions.box_line_plan_id(line.id):
+                raise HTTPException(400, 'تخصيص المكونات للبوكسات فقط')
             if subscriptions.box_line_plan_id(line.id):
-                plan,unit=resolve_cart_box(conn,line,z)
-                box_reservations.extend(reserve_box_contents(conn,plan,line.quantity,archived_categories))
+                plan,unit,chosen=resolve_cart_box(conn,line,z)
+                box_reservations.extend(reserve_box_contents(conn,plan,line.quantity,archived_categories,chosen))
                 lines.append({'id':line.id,'name':plan['name'],'weight':1,'unit':'بوكس',
                               'variant_id':'default','variant_name':'بوكس يومي','base_halalas':unit,
                               'modifiers':[],'quantity':line.quantity,'unit_halalas':unit,
-                              'line_halalas':unit*line.quantity,'cost_halalas':None,'stock_tracked':False,'is_box':True})
+                              'line_halalas':unit*line.quantity,'cost_halalas':None,'stock_tracked':False,'is_box':True,
+                              'box_contents':box_snapshot(conn,plan.get('contents') or [],archived_categories),
+                              'box_choices':box_snapshot(conn,chosen,archived_categories)})
                 if plan.get('delivery_included'): free_delivery=True
                 continue
             p=checkout_rules.purchasable_product(conn, line.id, archived_categories)
@@ -2567,6 +2601,10 @@ def launch_blockers(conn, cfg, archived, zones):
          not cfg.get('storefront_delivery_policy', '').strip(), 0),
         ('missing_returns_policy', 'سياسة الاسترجاع غير محفوظة',
          not cfg.get('storefront_returns_policy', '').strip(), 0),
+        ('missing_privacy_policy', 'سياسة الخصوصية غير محفوظة',
+         not cfg.get('storefront_privacy_policy', '').strip(), 0),
+        ('missing_terms', 'الشروط والأحكام غير محفوظة',
+         not cfg.get('storefront_terms', '').strip(), 0),
         ('missing_description', 'منتجات قابلة للبيع بلا وصف',
          counts['missing_description'] > 0, counts['missing_description']),
         ('missing_image', 'منتجات قابلة للبيع بلا صورة',
@@ -2615,6 +2653,8 @@ def launch_review(conn, cfg, archived, zones):
             'configured_methods':methods,
             'delivery_policy_saved':bool(cfg.get('storefront_delivery_policy','').strip()),
             'returns_policy_saved':bool(cfg.get('storefront_returns_policy','').strip()),
+            'privacy_policy_saved':bool(cfg.get('storefront_privacy_policy','').strip()),
+            'terms_saved':bool(cfg.get('storefront_terms','').strip()),
             'checkout_gate_open':ALLOW_CHECKOUT,'shop_active_saved':cfg['shop_active']=='1'}
 
 
@@ -2739,6 +2779,8 @@ class AdminConfig(BaseModel):
     storefront_snapchat_url: str = Field(default='', max_length=500)
     storefront_delivery_policy: str = Field(default='', max_length=1000)
     storefront_returns_policy: str = Field(default='', max_length=1000)
+    storefront_privacy_policy: str = Field(default='', max_length=4000)
+    storefront_terms: str = Field(default='', max_length=4000)
     shipping_note: str | None = Field(default=None, max_length=160)
     storefront_featured_ids: list[str] = Field(default_factory=list, max_length=6)
     shop_active: bool
@@ -2796,6 +2838,7 @@ def save_config(payload: AdminConfig, request: Request, _: bool=Depends(auth)):
         'storefront_headline', 'storefront_subtitle', 'storefront_footnote',
         'storefront_promo_title', 'storefront_promo_text', 'storefront_promo_enabled',
         'storefront_about', 'storefront_featured_ids', 'storefront_delivery_policy', 'storefront_returns_policy',
+        'storefront_privacy_policy', 'storefront_terms',
         'storefront_about_title', 'storefront_order_title', 'storefront_order_steps',
         'storefront_hero_photo_mode',
         'storefront_journey_title', 'storefront_journey_steps', 'storefront_journey_enabled',
@@ -2804,7 +2847,7 @@ def save_config(payload: AdminConfig, request: Request, _: bool=Depends(auth)):
     for key in storefront_keys:
         if key not in payload.model_fields_set: values.pop(key,None)
     for key in ('announcement_text','storefront_headline','storefront_subtitle',
-                'storefront_footnote','storefront_promo_title','storefront_promo_text','storefront_about','storefront_delivery_policy','storefront_returns_policy','shipping_note'):
+                'storefront_footnote','storefront_promo_title','storefront_promo_text','storefront_about','storefront_delivery_policy','storefront_returns_policy','storefront_privacy_policy','storefront_terms','shipping_note'):
         if key in values: values[key]=values[key].strip()
     for key in ('storefront_about_title', 'storefront_order_title', 'storefront_journey_title'):
         if key in values:
@@ -4018,6 +4061,8 @@ STORE_PAGES = {
     'delivery': ('التوصيل والمدن | ليف ريف', 'مدن التوصيل ورسومه وسياسة التجهيز والتوصيل في ليف ريف.'),
     'contact': ('التواصل والدعم | ليف ريف', 'تواصل مع ليف ريف عبر واتساب أو قنوات التواصل الاجتماعية للاستفسار عن الطلبات والبوكسات.'),
     'policies': ('سياسات المتجر | ليف ريف', 'سياسات التجهيز والتوصيل والملاحظات على الطلب والاسترجاع والأسعار والدفع في ليف ريف.'),
+    'privacy': ('سياسة الخصوصية | ليف ريف', 'سياسة خصوصية ليف ريف كما يعتمدها صاحب المتجر.'),
+    'terms': ('الشروط والأحكام | ليف ريف', 'شروط وأحكام الشراء من ليف ريف كما يعتمدها صاحب المتجر.'),
 }
 
 
@@ -4070,6 +4115,21 @@ def store_contact_page():
 @app.get('/policies')
 def store_policies_page():
     return store_page_response('policies')
+
+
+@app.get('/privacy')
+def store_privacy_page():
+    return store_page_response('privacy')
+
+
+@app.get('/terms')
+def store_terms_page():
+    return store_page_response('terms')
+
+
+@app.get('/my-orders')
+def my_orders_page():
+    return FileResponse(ROOT/'static/my-orders.html')
 
 
 @app.get('/offers')

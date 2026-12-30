@@ -51,6 +51,7 @@ def test_retry_without_location_keeps_pre_update_fingerprint(client):
     zone=enable(client);payload={**order(zone),'request_key':'c'*32}
     saved=client.post('/api/checkout',json=payload).json()
     old=m.Checkout(**payload).model_dump(exclude={'request_key','location_url','coupon_code','expected_total_halalas'})
+    for _i in old['items']: _i.pop('box_choices', None)  # pre-box-choices payload
     expected=hashlib.sha256(json.dumps(old,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     with m.db() as conn:
         assert conn.execute('SELECT fingerprint FROM checkout_requests WHERE request_key=?',('c'*32,)).fetchone()['fingerprint']==expected

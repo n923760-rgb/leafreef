@@ -186,7 +186,9 @@ def test_closed_postgres_compose_stack(client, tmp_path):
             assert zone.status_code == 200
             manual = {**settings, 'shop_active':True,'whatsapp_active':True,'whatsapp':'966500000000','minimum_halalas':0,
                       'storefront_delivery_policy':'التوصيل في الموعد المختار',
-                      'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام'}
+                      'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام',
+                      'storefront_privacy_policy':'خصوصية بيانات العميل محفوظة',
+                      'storefront_terms':'شروط الشراء المعتمدة'}
             assert api.put('/api/admin/config',auth=AUTH,json=manual).status_code == 200
             body = {**order(zone.json()['id'],'whatsapp'), 'address':'', 'request_key':'4'*32,'location_url':'https://maps.app.goo.gl/synthetic'}
             first = api.post('/api/checkout',json=body)

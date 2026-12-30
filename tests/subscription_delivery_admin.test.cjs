@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('app/static/subscription-delivery-admin.js','utf8');
 const daily=fs.readFileSync('app/static/subscription-daily-admin.js','utf8');
-const html=fs.readFileSync('app/static/admin.html','utf8');
+const html=fs.readFileSync('app/static/admin.html','utf8')+fs.readFileSync('app/static/admin-lazy.js','utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
 const row={id:'d',contract_id:'c',cycle_id:'cy',date:'2027-01-06',status:'scheduled',requires_review:false,overdue:false};
 const detail={...row,customer_name:'<img src=x>',customer_phone:'0500000000',city_id:'abha',address:'Synthetic private address',next_status:'preparing'};

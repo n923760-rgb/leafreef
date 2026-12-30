@@ -1204,7 +1204,7 @@ def main():
                         ) == (4 if width >= 921 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
-                        expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
+                        expect(journey.get_by_role('heading')).to_have_text('من التجهيز إلى مطبخك')
                         expect(journey.locator('.journeyTiles li')).to_have_count(6)
                         expect(journey.locator('.journeyTiles svg')).to_have_count(6)
                         expect(journey.get_by_role('listitem')).to_have_count(6)
@@ -1595,7 +1595,9 @@ def main():
                     settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
                               'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000',
                               'storefront_delivery_policy':'التوصيل في الموعد المختار',
-                              'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام'}
+                              'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام',
+                              'storefront_privacy_policy':'خصوصية بيانات العميل محفوظة',
+                              'storefront_terms':'شروط الشراء المعتمدة'}
                     opening=api.put('/api/admin/config',json=settings)
                     if opening.status_code==409:
                         # UI-created QA products may still lack launch content;

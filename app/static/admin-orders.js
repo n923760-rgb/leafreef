@@ -21,7 +21,8 @@ function orderItemsMarkup(raw){
   if(!Array.isArray(lines)||!lines.length)return '<small class="stockWarning">أصناف الطلب غير مكتملة؛ راجع بياناته قبل التجهيز.</small>';
   return lines.map(x=>{
     if(!x||typeof x.name!=='string'||!Number.isInteger(x.weight)||x.weight<1||!Number.isInteger(x.quantity)||x.quantity<1||!Array.isArray(x.modifiers??[])||(x.modifiers??[]).some(m=>!m||typeof m.name!=='string'))return '<small class="stockWarning">صنف ببيانات غير مكتملة؛ راجع الطلب قبل التجهيز.</small>';
-    return `${esc(x.name)} · ${esc(formatWeight(x.weight,x.unit))}${x.variant_id&&x.variant_id!=='default'?' · '+esc(x.variant_name):''}${x.modifiers?.length?' · '+x.modifiers.map(m=>esc(m.name)).join('، '):''} × ${x.quantity}`;
+    const componentLine=(label,items)=>Array.isArray(items)&&items.length?`<br><small>${label}: ${items.map(c=>esc(c.name)+' × '+esc(c.quantity)).join('، ')}</small>`:'';
+    return `${esc(x.name)} · ${esc(formatWeight(x.weight,x.unit))}${x.variant_id&&x.variant_id!=='default'?' · '+esc(x.variant_name):''}${x.modifiers?.length?' · '+x.modifiers.map(m=>esc(m.name)).join('، '):''} × ${x.quantity}${componentLine('مكونات أساسية',x.box_contents)}${componentLine('مكونات مختارة',x.box_choices)}`;
   }).join('<br>');
 }
 function orderTransferMarkup(raw){

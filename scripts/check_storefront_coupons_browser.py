@@ -342,6 +342,8 @@ def main(webkit=False):
                         'moyasar_active':False,'minimum_halalas':5000 if webkit else 0,'storefront_about':'خضار مجهّزة لوصفاتك',
                         'storefront_delivery_policy':'التوصيل في الموعد المختار',
                         'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام',
+                        'storefront_privacy_policy':'خصوصية بيانات العميل محفوظة',
+                        'storefront_terms':'شروط الشراء المعتمدة',
                         'storefront_featured_ids':['BAS-ONI-150']}
                 if webkit:
                     coupon_revision = api.get('/api/admin/coupons').json()['revision']
