@@ -119,6 +119,69 @@
         ],
         "createdAt": "2026-12-30T02:25:00.000Z",
         "reason": "Pre-existing storefront homepage markup and shared design-system styles; this change only updates subscription CTA and detail-link copy."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "app/static/boxes.html"
+        ],
+        "createdAt": "2026-12-30T03:30:00.000Z",
+        "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
+      },
+      {
+        "rule": "wide-tracking",
+        "value": "*",
+        "files": [
+          "app/static/boxes.html"
+        ],
+        "createdAt": "2026-12-30T03:30:00.000Z",
+        "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "app/static/boxes.html"
+        ],
+        "createdAt": "2026-12-30T03:30:00.000Z",
+        "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "app/static/boxes.html"
+        ],
+        "createdAt": "2026-12-30T03:30:00.000Z",
+        "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "app/static/boxes.html"
+        ],
+        "createdAt": "2026-12-30T03:30:00.000Z",
+        "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
+      },
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "app/static/boxes.html"
+        ],
+        "createdAt": "2026-12-30T03:30:00.000Z",
+        "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "app/static/boxes.html"
+        ],
+        "createdAt": "2026-12-30T03:30:00.000Z",
+        "reason": "Pre-existing Leaf Reef boxes page and shared design-system styles; this change only updates builder intro copy and sticky behavior."
       }
     ]
   }

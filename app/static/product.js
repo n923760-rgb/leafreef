@@ -43,7 +43,11 @@
 
   function imageNode(className) {
     const image = safeImage(product.image);
-    if (!image) return el('span', className + ' productEmoji', product.emoji || '🌿');
+    if (!image) {
+      const fallback = el('span', className + ' productEmoji', product.emoji || '🌿');
+      fallback.setAttribute('aria-hidden', 'true');
+      return fallback;
+    }
     const img = el('img', className);
     img.width = 400; img.height = 400;
     img.src = image;

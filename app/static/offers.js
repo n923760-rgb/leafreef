@@ -49,7 +49,7 @@
       const media = el('a', 'offerMedia'); media.href = '/boxes/' + encodeURIComponent(plan.id); media.setAttribute('aria-label', plan.name);
       const image = safeImage(plan.image);
       if (image) { const img = el('img'); img.src = image; img.alt = plan.name; img.loading = 'lazy'; media.append(img); }
-      else media.append(el('span', 'offerLetter', String(plan.name || 'ب').trim().charAt(0)));
+      else media.append(el('span', 'offerLetter', '📦'));
       card.append(media);
       if (plan.badge) card.append(el('span', 'offerBadge', plan.badge));
       card.append(el('h3', '', plan.name));

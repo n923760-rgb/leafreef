@@ -268,7 +268,21 @@
     $('subsEmpty').hidden = true;
     $('builder').hidden = false;
     document.body.classList.add('hasBuilder');
-    $('subsSticky').hidden = false;
+    const stickyBar = $('subsSticky');
+    if (stickyBar) {
+      stickyBar.hidden = false;
+      if (typeof document.querySelector === 'function') {
+        const syncSticky = () => {
+          const actions = document.querySelector('.builderActions');
+          stickyBar.hidden = !actions || actions.getBoundingClientRect().bottom > 0;
+        };
+        syncSticky();
+        if (window && typeof window.addEventListener === 'function') {
+          window.addEventListener('scroll', syncSticky, {passive: true});
+          window.addEventListener('resize', syncSticky);
+        }
+      }
+    }
     renderPlans(offers.plans);
     const pathMatch = location.pathname.match(/^\/boxes\/([A-Za-z0-9_-]{1,40})\/?$/);
     const requestedId = pathMatch ? pathMatch[1] : '';
