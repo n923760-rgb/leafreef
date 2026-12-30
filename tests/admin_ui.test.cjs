@@ -217,7 +217,7 @@ test('manual collection suppresses duplicate clicks and preserves financial draf
 });
 test('manual order displays payment and history with collection available after delivery only when pending',()=>{
  const {ctx,run}=orderContext();ctx.o={id:'o',customer:'عميل',method:'bank',payment_status:'awaiting_transfer',fulfilment_status:'delivered',total:1500,items_json:'[]'};
- let html=run('manualOrderMarkup(o)');assert.match(html,/لم يُؤكد التحصيل/);assert.match(html,/confirmManualCollection/);assert.match(html,/orderHistory/);
+ let html=run('manualOrderMarkup(o)');assert.match(html,/مسلّم بانتظار التحصيل/);assert.match(html,/confirmManualCollection/);assert.match(html,/orderHistory/);
  run('orderNoteDrafts.set("o",\'<script>نص</script>\')');html=run('manualOrderMarkup(o)');assert.match(html,/manualCollectionDetails" open/);assert.match(html,/&lt;script&gt;/);
  for(const state of ['paid','refunded','test_paid']){ctx.o.payment_status=state;html=run('manualOrderMarkup(o)');assert.doesNotMatch(html,/confirmManualCollection/);}
  ctx.o.payment_status='paid';assert.match(run('manualOrderMarkup(o)'),/مدفوع/);

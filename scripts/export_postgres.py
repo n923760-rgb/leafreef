@@ -11,13 +11,15 @@ import tempfile
 TABLES = ('categories','products','zones','config','orders','order_events','audit_log',
           'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
 # Keep in sync with app.pg_migrations.CRITICAL_ORDER_COLUMNS (migrations
-# 003+004): an export without these columns imports a schema the
+# 003+004+005): an export without these columns imports a schema the
 # application refuses to start on, so refuse here instead of publishing
 # an unusable rehearsal.
 CRITICAL_ORDER_COLUMNS = ('payment_mode','reservation_expires_at',
                           'reservation_expiry_retry_at','phone_normalized',
                           'delivery_date','delivery_window_start',
-                          'delivery_window_end','delivery_city')
+                          'delivery_window_end','delivery_city',
+                          'payment_id','refund_status','refunded_halalas',
+                          'refund_pending_halalas','refund_claimed_at')
 
 
 def identifier(value):

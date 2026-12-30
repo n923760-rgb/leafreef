@@ -25,7 +25,7 @@ CONFLICT = "conflict"
 
 # Orders columns the application requires on PostgreSQL. Startup verifies
 # these loudly (database.verify_preview_schema) so a schema that has not run
-# migrations 003/004 fails before the first request, not during it.
+# migrations 003/004/005 fails before the first request, not during it.
 RESERVATION_ORDER_COLUMNS = (
     "payment_mode",
     "reservation_expires_at",
@@ -38,7 +38,15 @@ DELIVERY_ORDER_COLUMNS = (
     "delivery_window_end",
     "delivery_city",
 )
-CRITICAL_ORDER_COLUMNS = RESERVATION_ORDER_COLUMNS + DELIVERY_ORDER_COLUMNS
+REFUND_ORDER_COLUMNS = (
+    "payment_id",
+    "refund_status",
+    "refunded_halalas",
+    "refund_pending_halalas",
+    "refund_claimed_at",
+)
+CRITICAL_ORDER_COLUMNS = (RESERVATION_ORDER_COLUMNS + DELIVERY_ORDER_COLUMNS
+                          + REFUND_ORDER_COLUMNS)
 
 
 class MigrationError(RuntimeError):
@@ -114,6 +122,12 @@ SQL_MIGRATIONS: tuple[SqlMigration, ...] = (
         table="orders",
         template="app/migrations/004_delivery_schedule_columns.sql",
         verify_columns=DELIVERY_ORDER_COLUMNS,
+    ),
+    SqlMigration(
+        name="005_refund_columns",
+        table="orders",
+        template="app/migrations/005_refund_columns.sql",
+        verify_columns=REFUND_ORDER_COLUMNS,
     ),
 )
 

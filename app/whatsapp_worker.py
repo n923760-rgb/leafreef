@@ -14,8 +14,8 @@ def check():
     if store.DB_BACKEND=='sqlite' and (not store.DB_PATH.is_file() or store.DB_PATH.is_symlink()):
         raise ValueError('Expected an existing test database')
     with store.db() as conn:
-        if store.DB_BACKEND in ('postgres-preview','postgres-manual'):
-            store.database.verify_preview_schema(conn,require_closed=store.DB_BACKEND=='postgres-preview')
+        if store.DB_BACKEND in store.database.POSTGRES_BACKENDS:
+            store.database.verify_preview_schema(conn,backend=store.DB_BACKEND)
         for table in ('orders','order_events','config'):
             conn.execute('SELECT * FROM '+table+' LIMIT 0')
         recent=notifications.summary(conn)

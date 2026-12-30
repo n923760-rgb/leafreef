@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import database, media_paths, media_reconcile  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-BACKENDS = ('sqlite', 'postgres-preview', 'postgres-manual')
+BACKENDS = ('sqlite',) + database.POSTGRES_BACKENDS
 SCHEMA_RE = re.compile(r'leafreef_[a-z][a-z0-9_]{0,53}\Z')
 
 

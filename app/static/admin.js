@@ -116,9 +116,9 @@ function openOperationShortcut(action){
     if(!goPanel('products'))return;
     $('productSearch').value='';$('categoryFilter').value='all';$('productFilter').value='low';$('productFilters').open=true;drawProducts();return;
   }
-  if(!['new','pending','electronic-review','preparation'].includes(action)||!goPanel('orders'))return;
-  $('orderSearch').value='';$('orderFilter').value=action==='new'?'new':'all';
-  $('orderPaymentFilter').value=action==='electronic-review'?'electronic-review':action==='pending'?'pending':'all';drawOrders();
+  if(!['new','pending','electronic-review','preparation','delivered-unpaid'].includes(action)||!goPanel('orders'))return;
+  $('orderSearch').value='';$('orderFilter').value=action==='new'?'new':action==='delivered-unpaid'?'delivered':'all';
+  $('orderPaymentFilter').value=action==='electronic-review'?'electronic-review':action==='pending'?'pending':action==='delivered-unpaid'?'delivered-unpaid':'all';drawOrders();
   if(action==='preparation'){
     const target=$('preparationSummary').closest('details');target.open=true;target.scrollIntoView({block:'start'});target.querySelector('summary')?.focus();
   }else $('orderFilter').closest('details').open=true;
@@ -139,6 +139,7 @@ function drawHome(){
   if(summary?.new_orders>0)attention.push(['طلبات جديدة','new']);
   if(summary?.electronic_payment_review_orders>0)attention.push(['مدفوعات تحتاج مراجعة','electronic-review']);
   if(summary?.pending_collection_orders>0)attention.push(['بانتظار التحصيل','pending']);
+  if(summary?.delivered_unpaid?.count>0)attention.push(['مسلّم بانتظار التحصيل','delivered-unpaid']);
   if(lowStock>0)attention.push(['مخزون منخفض','stock']);
   const attentionHtml=attention.length
     ? `<div id="adminAttention"><span class="attentionCopy"><strong>يحتاج انتباهك الآن</strong><small>${attention.map(x=>x[0]).join(' · ')}</small></span><span class="attentionActions">${attention.slice(0,3).map(x=>`<button type="button" class="button outline" data-operation-action="${x[1]}">${x[0]}</button>`).join('')}</span></div>`
@@ -150,7 +151,11 @@ function drawHome(){
     return `<button type="button" class="metricCard" data-metric="${key}" ${attrs} aria-label="عرض ${label}"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></button>`;
   }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
   (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
-  $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard quickActionsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="electronic-review">مراجعة الدفع الإلكتروني</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
+  const claims=summary?.delivered_unpaid;
+  if(claims&&Number.isSafeInteger(claims.count)){
+    $('operationSummary').insertAdjacentHTML('beforeend',`<button type="button" class="metricCard" data-metric="delivered_unpaid" data-operation-action="delivered-unpaid" aria-label="عرض المسلّم بانتظار التحصيل"><span>مسلّم بانتظار التحصيل</span><strong>${claims.count}</strong><small>${money(claims.total_halalas||0)} ر.س${claims.over_48h_count?` · ${claims.over_48h_count} أقدم من 48 ساعة`:''}</small></button>`);
+  }
+  $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard quickActionsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة والمسلّمة غير المحصّلة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="electronic-review">مراجعة الدفع الإلكتروني</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
   $('recentOrders').innerHTML=recentOrdersMarkup(data.orders);
 }
 $('recentOrders').addEventListener('click',e=>{const b=e.target.closest('[data-home-order]');if(!b)return;$('orderSearch').value=b.dataset.homeOrder;$('orderFilter').value='all';$('orderPaymentFilter').value='all';drawOrders();$('ordersRows').querySelector('.orderCard')?.setAttribute('open','');goPanel('orders');});
@@ -199,6 +204,7 @@ $('ordersRows').addEventListener('click',async e=>{
   try{
     if(e.target.closest('.checkOrderPayment')){await checkOrderPayment(tr);return;}
     if(e.target.closest('.recoverOrderPayment')){await recoverOrderPayment(tr);return;}
+    if(e.target.closest('.refundOrderPayment')){await refundOrderPayment(tr);return;}
     if(e.target.closest('.extendReservation')){await extendOrderReservation(tr);return;}
     if(e.target.closest('.confirmManualCollection')){await confirmManualCollection(tr);return;}
     if(e.target.closest('.completeManualOrder')){await finishManualOrder(tr);return;}

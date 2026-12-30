@@ -191,6 +191,7 @@ def test_owner_notified_once_when_moyasar_order_becomes_paid(client, monkeypatch
     # be in place before placing, switching keys afterwards cannot upgrade a
     # test payment to a genuine one.
     monkeypatch.setattr(m, 'PAYMENT_KEY', 'sk_live_FAKE_NOT_REAL')
+    monkeypatch.setattr(m, 'ALLOW_LIVE_PAYMENTS', True)
     placed2, _ = moyasar_order(client, monkeypatch, remote_status='paid', invoice='inv_live', zone=zone)
     status = client.get(f"/api/orders/{placed2['id']}?token={placed2['token']}").json()
     assert status['status'] == 'paid'
