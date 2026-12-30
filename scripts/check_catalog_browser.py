@@ -1870,7 +1870,7 @@ def main():
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Admin {panel} overflow at {review_width}'
                             if panel=='home':
                                 cards = page.locator('#operationSummary .metricCard')
-                                expect(cards).to_have_count(7)
+                                expect(cards).to_have_count(8)
                                 assert cards.evaluate_all('nodes=>nodes.every(node=>node.tagName==="BUTTON" && node.getAttribute("aria-label"))')
                                 if review_width <= 780:
                                     assert page.evaluate("parseFloat(getComputedStyle(document.body).paddingBottom)>=118"), f'Home bottom navigation clearance at {review_width}'
