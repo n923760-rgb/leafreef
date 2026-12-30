@@ -108,9 +108,12 @@ def scan_for_secrets(manifest, report):
             report.fail("V030", f"forbidden field name {key!r}: manifests must not carry credentials or customer data")
     for path, value in walk_strings(manifest):
         for pattern, label in SECRET_VALUE_PATTERNS:
-            # A source fingerprint is independently recomputed and checked below.
-            # Its hexadecimal digits can coincidentally contain a phone-shaped substring.
-            if label == 'phone number' and path == '/source/fingerprint' and SHA256.fullmatch(value):
+            # Typed hash fields are independently recomputed and checked below.
+            # Their hexadecimal digits can coincidentally contain a phone-shaped substring.
+            leaf = path.rsplit('/', 1)[-1].lower()
+            if label == 'phone number' and leaf in {'fingerprint', 'sha256', 'manifestsaha256'} and (
+                SHA256.fullmatch(value) or DIGEST.fullmatch(value)
+            ):
                 continue
             if pattern.search(value):
                 report.fail("V031", f"{path or '/'} looks like a {label}; refusing to certify a manifest that carries it")
