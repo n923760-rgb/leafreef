@@ -1,4 +1,14 @@
-"""Read-only operational order counts, independent of the admin list limit."""
+"""Read-only operational order counts, independent of the admin list limit.
+
+Counts are computed in SQL over indexed columns. "Today" and delivered-
+unpaid age use the epoch-microsecond columns added by migration 008
+(``created_epoch_us`` / ``delivered_epoch_us``), backfilled from the ISO
+text timestamps with their offsets honoured, so no query scans or parses
+every order row in Python. Rows whose text timestamp is missing an
+offset or unparseable keep a NULL epoch: they count in
+``invalid_created_count`` and never in today's count, exactly as the
+previous parse-every-row implementation treated them.
+"""
 from datetime import datetime, timedelta, timezone
 
 # Delivered but never genuinely paid: a collectible claim. test_paid is
@@ -11,12 +21,36 @@ DELIVERED_UNPAID_PAYMENT_STATUSES = (
 DELIVERED_UNPAID_OVERDUE = timedelta(hours=48)
 
 
-def _parse_time(value):
-    try:
-        parsed = datetime.fromisoformat(value)
-    except (TypeError, ValueError):
+def epoch_us(value):
+    """Epoch microseconds for an aware datetime / ISO text, else None."""
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    if not isinstance(value, datetime) or value.tzinfo is None:
         return None
-    return parsed if parsed.tzinfo is not None else None
+    delta = value.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
+    return (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
+
+
+def backfill_order_epochs(conn):
+    """Fill NULL epoch columns from ISO text (SQLite boot / tests).
+
+    Only rows still missing an epoch are read, so steady-state boots do
+    not scan history. PostgreSQL gets the same backfill in migration 008.
+    """
+    for text_col, epoch_col in (("created", "created_epoch_us"),
+                                ("delivered_at", "delivered_epoch_us")):
+        rows = conn.execute(
+            f"SELECT id, {text_col} AS stamp FROM orders "
+            f"WHERE {epoch_col} IS NULL AND {text_col} IS NOT NULL").fetchall()
+        for row in rows:
+            stamp = epoch_us(row["stamp"])
+            if stamp is not None:
+                conn.execute(
+                    f"UPDATE orders SET {epoch_col}=? WHERE id=?",
+                    (stamp, row["id"]))
 
 
 def delivered_unpaid_summary(conn, now=None):
@@ -30,27 +64,26 @@ def delivered_unpaid_summary(conn, now=None):
     if now.tzinfo is None:
         raise ValueError("timezone-aware datetime required")
     placeholders = ",".join("?" for _ in DELIVERED_UNPAID_PAYMENT_STATUSES)
-    rows = conn.execute(
-        "SELECT total, delivered_at, created FROM orders "
-        "WHERE fulfilment_status='delivered' "
+    effective = "COALESCE(delivered_epoch_us, created_epoch_us)"
+    row = conn.execute(
+        "SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS total_halalas, "
+        f"COUNT(CASE WHEN {effective} IS NOT NULL AND {effective} < ? "
+        "THEN 1 END) AS over_48h_count "
+        "FROM orders WHERE fulfilment_status='delivered' "
         f"AND payment_status IN ({placeholders})",
-        DELIVERED_UNPAID_PAYMENT_STATUSES).fetchall()
-    total_halalas = 0
-    oldest = None
-    oldest_text = None
-    over_48h = 0
-    for row in rows:
-        total_halalas += int(row["total"] or 0)
-        stamp = _parse_time(row["delivered_at"]) or _parse_time(row["created"])
-        if stamp is None:
-            continue
-        if oldest is None or stamp < oldest:
-            oldest = stamp
-            oldest_text = row["delivered_at"] or row["created"]
-        if now - stamp > DELIVERED_UNPAID_OVERDUE:
-            over_48h += 1
-    return {"count": len(rows), "total_halalas": total_halalas,
-            "oldest_delivered_at": oldest_text, "over_48h_count": over_48h}
+        (epoch_us(now - DELIVERED_UNPAID_OVERDUE),
+         *DELIVERED_UNPAID_PAYMENT_STATUSES)).fetchone()
+    oldest = conn.execute(
+        "SELECT delivered_at, created FROM orders "
+        "WHERE fulfilment_status='delivered' "
+        f"AND payment_status IN ({placeholders}) "
+        f"AND {effective} IS NOT NULL "
+        f"ORDER BY {effective} ASC, id ASC LIMIT 1",
+        DELIVERED_UNPAID_PAYMENT_STATUSES).fetchone()
+    return {"count": row["count"], "total_halalas": int(row["total_halalas"]),
+            "oldest_delivered_at": (oldest["delivered_at"] or oldest["created"])
+            if oldest else None,
+            "over_48h_count": row["over_48h_count"]}
 
 
 def order_summary(conn, now=None):
@@ -73,21 +106,12 @@ def order_summary(conn, now=None):
           COUNT(CASE WHEN fulfilment_status='new' THEN 1 END) AS new_orders,
           COUNT(CASE WHEN fulfilment_status<>'canceled' AND payment_status IN ('awaiting_transfer','awaiting_confirmation','awaiting_payment') THEN 1 END) AS pending_collection_orders,
           COUNT(CASE WHEN fulfilment_status IN ('new','accepted','preparing','delivering') AND payment_status IN ('payment_setup_failed','expired','canceled','refunded') THEN 1 END) AS electronic_payment_review_orders,
-          COUNT(CASE WHEN fulfilment_status<>'canceled' AND payment_status='paid' THEN 1 END) AS paid_orders
+          COUNT(CASE WHEN fulfilment_status<>'canceled' AND payment_status='paid' THEN 1 END) AS paid_orders,
+          COUNT(CASE WHEN created_epoch_us>=? AND created_epoch_us<? THEN 1 END) AS today_orders,
+          COUNT(CASE WHEN created_epoch_us IS NULL THEN 1 END) AS invalid_created_count
         FROM orders
-    """).fetchone()
+    """, (epoch_us(start), epoch_us(end))).fetchone()
     result = dict(row)
-    # Parse historical ISO timestamps rather than comparing mixed offset strings.
-    today = invalid = 0
-    for item in conn.execute("SELECT created FROM orders"):
-        try:
-            created = datetime.fromisoformat(item["created"])
-            if created.tzinfo is None:
-                raise ValueError("missing timezone")
-        except (TypeError, ValueError):
-            invalid += 1
-            continue
-        today += int(start <= created < end)
-    return {**result, "today_orders": today, "invalid_created_count": invalid,
+    return {**result,
             "local_date": start.date().isoformat(),
             "delivered_unpaid": delivered_unpaid_summary(conn, now)}

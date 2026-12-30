@@ -155,8 +155,14 @@ def otpauth_url(username: str, secret_b32: str) -> str:
 
 
 def new_recovery_codes(count=8):
-    """Return (plaintext codes shown once, stored SHA-256 hashes)."""
-    codes = ['-'.join(secrets.token_hex(2).upper() for _ in range(2))
+    """Return (plaintext codes shown once, stored SHA-256 hashes).
+
+    Four 16-bit hex groups = 64 bits of entropy per code (was two
+    groups / 32 bits). consume_recovery_code hashes the stripped code,
+    so previously issued two-group codes keep working until used or
+    replaced; only newly issued codes get the longer format.
+    """
+    codes = ['-'.join(secrets.token_hex(2).upper() for _ in range(4))
              for _ in range(count)]
     return codes, [hashlib.sha256(c.replace('-', '').encode()).hexdigest()
                    for c in codes]
@@ -268,11 +274,11 @@ def init_schema(conn):
         password_hash TEXT NOT NULL,
         role TEXT NOT NULL CHECK(role IN ('owner','operator','viewer')),
         totp_secret_enc TEXT,
-        totp_enabled INTEGER NOT NULL DEFAULT 0,
-        totp_last_counter INTEGER NOT NULL DEFAULT -1,
+        totp_enabled INTEGER NOT NULL DEFAULT 0 CHECK(totp_enabled IN (0,1)),
+        totp_last_counter INTEGER NOT NULL DEFAULT -1 CHECK(totp_last_counter>=-1),
         recovery_codes_json TEXT NOT NULL DEFAULT '[]',
-        enabled INTEGER NOT NULL DEFAULT 1,
-        session_version INTEGER NOT NULL DEFAULT 0,
+        enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+        session_version INTEGER NOT NULL DEFAULT 0 CHECK(session_version>=0),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         last_login_at TEXT)''')

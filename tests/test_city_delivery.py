@@ -13,19 +13,29 @@ def add_city(client,name='أبها',fee=1000):
 
 def test_city_management_is_authenticated_unique_and_separate_from_legacy_districts(client):
     assert client.post('/api/admin/cities',json={'city':'أبها','fee_halalas':1000}).status_code==401
+    # A district for an unregistered city is rejected (no more fixed
+    # three-city list, but registration is required first).
     legacy=client.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1200,'enabled':True})
-    assert legacy.status_code==200
+    assert legacy.status_code==400
     zid=add_city(client,'  مدينة   جديدة  ')
     assert client.get('/api/catalog').json()['cities'][0]['city']=='مدينة جديدة'
     assert client.post('/api/admin/cities',auth=AUTH,json={'city':'مدينة جديدة','fee_halalas':1500}).status_code==409
-    assert client.put('/api/admin/cities/'+legacy.json()['id'],auth=AUTH,json={'city':'أبها','fee_halalas':1000}).status_code==404
+    # Any registered, enabled city accepts districts, with normalized
+    # duplicate detection; a city row cannot be edited as a district.
+    district=client.post('/api/admin/zones',auth=AUTH,json={'city':' مدينة  جديدة ','district':'حي النور','fee_halalas':1200,'enabled':True})
+    assert district.status_code==200,district.text
+    assert client.post('/api/admin/zones',auth=AUTH,json={'city':'مدينة جديدة','district':' حي  النور ','fee_halalas':900,'enabled':True}).status_code==409
+    assert client.put('/api/admin/zones/'+zid,auth=AUTH,json={'city':'مدينة جديدة','district':'حي آخر','fee_halalas':900,'enabled':True}).status_code==404
+    assert client.put('/api/admin/cities/'+district.json()['id'],auth=AUTH,json={'city':'أبها','fee_halalas':1000}).status_code==404
     assert client.put('/api/admin/cities/'+zid,auth=AUTH,json={'city':'مدينة جديدة','fee_halalas':1500,'enabled':False}).status_code==200
     assert client.get('/api/catalog').json()['cities']==[]
     assert len(client.get('/api/admin/data',auth=AUTH).json()['cities'])==1
+    # Disabled city no longer accepts new districts.
+    assert client.post('/api/admin/zones',auth=AUTH,json={'city':'مدينة جديدة','district':'حي ثانٍ','fee_halalas':900,'enabled':True}).status_code==400
 
 
 def test_city_checkout_fees_and_name_are_saved_and_location_is_private(client):
-    enable(client);zid=add_city(client)
+    enable(client);zid=client.get('/api/catalog').json()['cities'][0]['id']
     payload={**order(zid,'whatsapp'),'request_key':'a'*32,'location_url':'https://maps.app.goo.gl/example','notes':'قرب الباب'}
     response=client.post('/api/checkout',json=payload)
     assert response.status_code==200,response.text

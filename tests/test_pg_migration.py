@@ -45,6 +45,14 @@ class FakeConnection:
         self.table_columns = {"admin_users": set(), "audit_log": {"id"}}
 
     def execute(self, sql, params=None):
+        if sql.startswith("SELECT conname"):
+            return FakeCursor(
+                [{"conname": name, "convalidated": True,
+                  "definition": "CHECK (" + fragment + ")"}
+                 for name, fragment in pg_migrations.HARDENING_CONSTRAINTS])
+        if sql.startswith("SELECT indexname"):
+            return FakeCursor([{"indexname": name}
+                               for name in pg_migrations.HARDENING_INDEXES])
         if "pg_index" in sql:
             assert params == (SCHEMA, f'"{SCHEMA}"."{MIGRATION.table}"', MIGRATION.index)
             return FakeCursor([dict(row) for row in self.rows])
@@ -72,6 +80,8 @@ class FakeConnection:
                        else self.table_columns.get(table, set()))
             return FakeCursor([{"column_name": c} for c in sorted(columns)])
         self.executed.append(sql)
+        if "ck_orders_amounts_nonneg" in sql:
+            self.orders_columns.update(pg_migrations.CRITICAL_ORDER_COLUMNS)
         if "admin_users" in sql:
             self.tables.add("admin_users")
             self.table_columns["admin_users"].update(
@@ -191,13 +201,17 @@ def test_apply_is_idempotent_across_repeated_runs():
     assert first[5]["migration"] == "007_admin_accounts"
     assert first[5]["action"] == pg_migrations.CREATE
     assert first[5]["applied"] is True
-    assert len(conn.executed) == 6, "001 index DDL plus 003/004/005/006/007 DDL"
+    assert first[6]["migration"] == "008_hardening_constraints"
+    assert first[6]["action"] == pg_migrations.CREATE
+    assert first[6]["applied"] is True
+    assert len(conn.executed) == 7, "001 index DDL plus 003/004/005/006/007/008 DDL"
     assert set(conn.registry) == {"001_coupon_composite_index",
                                   "003_reservation_payment_columns",
                                   "004_delivery_schedule_columns",
                                   "005_refund_columns",
                                   "006_subscription_completion",
-                                  "007_admin_accounts"}
+                                  "007_admin_accounts",
+                                  "008_hardening_constraints"}
     second = pg_migrations.apply(conn, SCHEMA)
     assert second[0]["action"] == pg_migrations.SKIP_EQUIVALENT
     assert second[0]["applied"] is False
@@ -211,9 +225,12 @@ def test_apply_is_idempotent_across_repeated_runs():
     assert second[4]["applied"] is False
     assert second[5]["action"] == pg_migrations.SKIP_RECORDED
     assert second[5]["applied"] is False
-    assert len(conn.executed) == 6, "repeated execution must not run the DDL twice"
+    assert second[6]["action"] == pg_migrations.SKIP_RECORDED
+    assert second[6]["applied"] is False
+    assert len(conn.executed) == 7, "repeated execution must not run the DDL twice"
     assert conn.locks == [
         f'LOCK TABLE "{SCHEMA}"."{MIGRATION.table}" IN SHARE UPDATE EXCLUSIVE MODE',
+        f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',
         f'LOCK TABLE "{SCHEMA}"."orders" IN SHARE UPDATE EXCLUSIVE MODE',

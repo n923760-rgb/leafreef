@@ -39,7 +39,8 @@ def test_closed_postgres_compose_stack(client, tmp_path):
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(('COMPOSE_', 'LEAFREEF_', 'POSTGRES_', 'ADMIN_', 'PUBLIC_URL', 'MOYASAR_'))}
     pg_image = os.environ.get(
-        'LEAFREEF_PG_TEST_POSTGRES_IMAGE', 'postgres:17'
+        'LEAFREEF_PG_TEST_POSTGRES_IMAGE',
+        'postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7'
     )
     env['LEAFREEF_PG_TEST_POSTGRES_IMAGE'] = pg_image
     command = ['docker', 'compose', '--env-file', str(envfile), '-p', project,

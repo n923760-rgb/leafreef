@@ -176,8 +176,13 @@ def test_early_csrf_rejections_have_security_headers(client, headers):
 
 
 def test_private_static_shells_are_not_cached(client):
-    for path in ('/static/admin.html', '/static/status.html'):
+    # Admin shells are no longer public static files (hardening): only
+    # /admin (authenticated) and /admin/login serve them.
+    for path in ('/static/admin.html', '/static/admin-login.html'):
         response = client.get(path)
-        assert response.status_code == 200
+        assert response.status_code == 404
         assert response.headers['cache-control'] == 'no-store'
-    assert client.get('/static/status.html').headers['referrer-policy'] == 'no-referrer'
+    response = client.get('/static/status.html')
+    assert response.status_code == 200
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['referrer-policy'] == 'no-referrer'

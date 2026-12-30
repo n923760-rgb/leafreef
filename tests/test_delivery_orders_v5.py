@@ -22,6 +22,7 @@ def client(tmp_path, monkeypatch):
 def activate(c,method='bank'):
     p=c.put('/api/admin/products/BAS-ONI-150',auth=AUTH,json={'price_halalas':700,'enabled':True,'description':'بصل مقطع جاهز'})
     assert p.status_code==200,p.text
+    assert c.post('/api/admin/cities',auth=AUTH,json={'city':'أبها','fee_halalas':1000,'enabled':True}).status_code==200
     zone=c.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1100,'enabled':True})
     assert zone.status_code==200,zone.text
     cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,

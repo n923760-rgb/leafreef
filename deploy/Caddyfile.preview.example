@@ -6,6 +6,23 @@ shop.example.invalid {
 	request_body {
 		max_size 4MB
 	}
+	# Defense in depth: admin HTML shells are only served via /admin
+	# (authenticated) and /admin/login. The app's static handler already
+	# 404s these paths; block them at the edge too.
+	@adminShells path /static/admin.html /static/admin-login.html
+	respond @adminShells 404
+
+	# Rate limiting needs the caddy-ratelimit plugin (not in stock Caddy),
+	# so it is documented, not enabled: with that plugin built in, cap
+	# login attempts per client IP, e.g.
+	# rate_limit {
+	# 	zone login { key {remote_host} events 20 window 1m }
+	# 	match { path /api/admin/login }
+	# }
+	# The app already throttles admin logins per source IP; this is only
+	# an extra edge layer. Do not add the directive to a stock binary:
+	# `caddy validate` would fail and the site would not start.
+
 	header {
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server

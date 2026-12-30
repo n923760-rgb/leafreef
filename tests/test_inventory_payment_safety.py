@@ -136,6 +136,9 @@ def test_zero_total_is_never_sent_to_moyasar(client, monkeypatch):
 
     monkeypatch.setattr(m, 'moyasar_call', provider)
     # 100% coupon + free-shipping zone fee is still charged, so use a zero-fee zone.
+    assert client.post('/api/admin/cities', auth=AUTH,
+                       json={'city': 'خميس مشيط', 'fee_halalas': 1000,
+                             'enabled': True}).status_code == 200
     zone2 = client.post('/api/admin/zones', auth=AUTH,
                         json={'city': 'خميس مشيط', 'district': 'الراقي',
                               'fee_halalas': 0, 'enabled': True}).json()['id']

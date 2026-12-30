@@ -439,11 +439,13 @@ def test_refund_discovers_external_partial_refund(client, monkeypatch):
 def test_delivered_unpaid_summary_counts_amount_and_age():
     import sqlite3
     from datetime import datetime, timezone
-    from app.operations import delivered_unpaid_summary
+    from app.operations import backfill_order_epochs, delivered_unpaid_summary
     conn = sqlite3.connect(':memory:')
     conn.row_factory = sqlite3.Row
-    conn.execute('CREATE TABLE orders (created TEXT, fulfilment_status TEXT, '
-                 'payment_status TEXT, total INTEGER, delivered_at TEXT)')
+    conn.execute('CREATE TABLE orders (id TEXT PRIMARY KEY, created TEXT, '
+                 'fulfilment_status TEXT, payment_status TEXT, '
+                 'total INTEGER, delivered_at TEXT, '
+                 'created_epoch_us INTEGER, delivered_epoch_us INTEGER)')
     rows = [
         ('2026-12-01T00:00:00+00:00', 'delivered', 'awaiting_confirmation',
          2300, '2026-12-02T00:00:00+00:00'),   # >48h old claim
@@ -458,7 +460,10 @@ def test_delivered_unpaid_summary_counts_amount_and_age():
         ('2026-12-01T00:00:00+00:00', 'preparing', 'awaiting_confirmation',
          9999, None),
     ]
-    conn.executemany('INSERT INTO orders VALUES (?,?,?,?,?)', rows)
+    conn.executemany('INSERT INTO orders (id,created,fulfilment_status,'
+                     'payment_status,total,delivered_at) VALUES (?,?,?,?,?,?)',
+                     [(str(i), *row) for i, row in enumerate(rows)])
+    backfill_order_epochs(conn)
     summary = delivered_unpaid_summary(
         conn, datetime(2026, 12, 5, 12, tzinfo=timezone.utc))
     assert summary == {'count': 2, 'total_halalas': 4050,
@@ -476,8 +481,10 @@ def test_old_delivered_unpaid_survives_250_window_until_collected(client):
     from datetime import datetime, timedelta, timezone
     old = (datetime.now(timezone.utc) - timedelta(hours=72)).isoformat()
     with m.db() as conn:
-        conn.execute('UPDATE orders SET delivered_at=?,created=? WHERE id=?',
-                     (old, old, oid))
+        from app.operations import epoch_us
+        conn.execute('UPDATE orders SET delivered_at=?,created=?,'
+                     'delivered_epoch_us=?,created_epoch_us=? WHERE id=?',
+                     (old, old, epoch_us(old), epoch_us(old), oid))
         template = dict(conn.execute('SELECT * FROM orders WHERE id=?',
                                      (oid,)).fetchone())
         columns = list(template)

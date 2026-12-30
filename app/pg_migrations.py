@@ -45,8 +45,42 @@ REFUND_ORDER_COLUMNS = (
     "refund_pending_halalas",
     "refund_claimed_at",
 )
+# Migration 008 (hardening): epoch columns the operations summary reads.
+EPOCH_ORDER_COLUMNS = (
+    "created_epoch_us",
+    "delivered_epoch_us",
+)
 CRITICAL_ORDER_COLUMNS = (RESERVATION_ORDER_COLUMNS + DELIVERY_ORDER_COLUMNS
-                          + REFUND_ORDER_COLUMNS)
+                          + REFUND_ORDER_COLUMNS + EPOCH_ORDER_COLUMNS)
+# Named constraints migration 008 must leave validated, with a definition
+# fragment each pg_get_constraintdef must contain (a same-named constraint
+# with a different definition is a conflict, not a pass).
+HARDENING_CONSTRAINTS = (
+    ("ck_orders_amounts_nonneg", "subtotal"),
+    ("ck_orders_refunded_bounds", "refunded_halalas"),
+    ("ck_orders_method", "method"),
+    ("ck_orders_payment_status", "payment_status"),
+    ("ck_orders_fulfilment_status", "fulfilment_status"),
+    ("ck_orders_refund_status", "refund_status"),
+    ("ck_products_weight_price", "weight"),
+    ("ck_products_flags", "archived"),
+    ("ck_categories_enabled", "enabled"),
+    ("ck_zones_fee_enabled", "fee_halalas"),
+    ("ck_transfer_accounts_kind_enabled", "kind"),
+    ("ck_admin_users_role", "role"),
+    ("ck_admin_users_flags", "totp_enabled"),
+    ("ck_stock_reservations_quantity_state", "quantity"),
+    ("fk_orders_zone", "FOREIGN KEY"),
+)
+HARDENING_INDEXES = (
+    "idx_zones_city_district_unique",
+    "idx_orders_created_epoch",
+    "idx_orders_status_created",
+    "idx_products_cat_enabled",
+    "idx_audit_log_action_created",
+    "idx_order_events_type_created",
+    "idx_stock_reservations_product",
+)
 # Migration 007 (admin accounts). 006 is reserved for the parallel
 # subscriptions package expected to merge first; 007 is independent of it.
 ADMIN_USER_COLUMNS = (
@@ -116,6 +150,8 @@ class SqlMigration:
     table: str
     template: str
     verify_columns: tuple[str, ...] = ()
+    verify_constraints: tuple = ()
+    verify_indexes: tuple[str, ...] = ()
 
 
 SQL_MIGRATIONS: tuple[SqlMigration, ...] = (
@@ -153,6 +189,17 @@ SQL_MIGRATIONS: tuple[SqlMigration, ...] = (
         template="app/migrations/007_admin_accounts.sql",
         verify_columns=ADMIN_USER_COLUMNS,
     ),
+    # 008 hardening: CHECK/FK constraints (NOT VALID + VALIDATE, so
+    # violating historical rows fail the whole migration safely), the
+    # zones unique index, query-confirmed indexes and epoch columns.
+    SqlMigration(
+        name="008_hardening_constraints",
+        table="orders",
+        template="app/migrations/008_hardening_constraints.sql",
+        verify_columns=EPOCH_ORDER_COLUMNS,
+        verify_constraints=HARDENING_CONSTRAINTS,
+        verify_indexes=HARDENING_INDEXES,
+    ),
 )
 
 
@@ -175,7 +222,8 @@ def render_template(template: str, schema: str) -> str:
     text = (ROOT / template).read_text(encoding="utf-8")
     if "{schema}" not in text:
         raise MigrationError(f"{template} is not a schema-scoped template")
-    rendered = text.replace("{schema}", quote_identifier(schema))
+    rendered = text.replace("{schema_name}", schema)
+    rendered = rendered.replace("{schema}", quote_identifier(schema))
     # Regex quantifiers such as {8} are legitimate SQL; only named
     # placeholders ({schema} and friends) must all be resolved.
     if re.search(r"\{[a-z_]+\}", rendered):
@@ -365,6 +413,36 @@ def _apply_sql_migration(conn, schema: str, migration: SqlMigration,
                 f"{migration.name}: columns still missing after applying: "
                 + ", ".join(missing)
             )
+    if migration.verify_constraints:
+        rows = conn.execute(
+            "SELECT conname, convalidated, pg_get_constraintdef(oid) AS definition "
+            "FROM pg_catalog.pg_constraint WHERE connamespace = "
+            "(SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = %s)",
+            (schema,),
+        ).fetchall()
+        found = {row["conname"]: row for row in rows}
+        problems = [
+            name for name, fragment in migration.verify_constraints
+            if name not in found or not found[name]["convalidated"]
+            or fragment not in (found[name]["definition"] or "")
+        ]
+        if problems:
+            raise MigrationError(
+                f"{migration.name}: constraints missing, unvalidated or "
+                "with unexpected definitions: " + ", ".join(problems))
+    if migration.verify_indexes:
+        rows = conn.execute(
+            "SELECT indexname FROM pg_catalog.pg_indexes "
+            "WHERE schemaname = %s",
+            (schema,),
+        ).fetchall()
+        present = {row["indexname"] for row in rows}
+        missing = [name for name in migration.verify_indexes
+                   if name not in present]
+        if missing:
+            raise MigrationError(
+                f"{migration.name}: indexes still missing after applying: "
+                + ", ".join(missing))
     _record(conn, schema, migration.name, migration.template)
     return {"migration": migration.name, "index": None, "action": CREATE,
             "reason": "applied and recorded in schema_migrations",

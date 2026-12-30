@@ -49,13 +49,6 @@
     if (kicker) header.append(el('span', 'pageKicker', kicker));
     header.append(el('h1', '', title));
     if (intro) header.append(el('p', 'pageLead', intro));
-    // Decorative share image: never fetched on mobile (CSS hides it there).
-    if (typeof matchMedia === 'function' && matchMedia('(min-width: 761px)').matches) {
-      const visual = el('img', 'pageHeroVisual');
-      visual.src = '/static/assets/storefront-share.jpg'; visual.alt = ''; visual.width = 1200; visual.height = 628;
-      visual.loading = 'lazy'; visual.decoding = 'async'; visual.fetchPriority = 'low';
-      header.append(visual);
-    }
     return header;
   }
 

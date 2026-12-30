@@ -27,6 +27,9 @@ def enable(client, method='bank'):
     # Complete launch content: the shop-opening gate requires a described,
     # pictured saleable product plus saved policies.
     assert client.put('/api/admin/products/BAS-ONI-150', auth=AUTH,json={'enabled':True,'price_halalas':550,'description':'بصل مقطع جاهز للطبخ'}).status_code==200
+    # Districts belong to a registered, enabled city (hardening).
+    city=client.post('/api/admin/cities',auth=AUTH,json={'city':'أبها','fee_halalas':1000,'enabled':True})
+    assert city.status_code==200
     zone=client.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1200,'enabled':True})
     assert zone.status_code==200
     cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,'bank_name':'تجريبي','bank_iban':'SA0380000000608010167519','bank_owner':'Leaf reef','moyasar_active':method=='moyasar','minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد المختار','storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام','storefront_privacy_policy':'خصوصية بيانات العميل محفوظة','storefront_terms':'شروط الشراء المعتمدة'}
@@ -672,7 +675,7 @@ def test_admin_launch_review_reflects_saved_config_without_exposing_it_publicly(
     zone=enable(client,'moyasar')
     review=client.get('/api/admin/data',auth=AUTH).json()['launch_review']
     assert review['saleable_products']==1
-    assert review['enabled_delivery_zones']==1
+    assert review['enabled_delivery_zones']==2  # city row + its district
     assert 'whatsapp' in review['configured_methods']
     assert 'bank' in review['configured_methods']
     assert 'moyasar' not in review['configured_methods']  # test key is not live readiness

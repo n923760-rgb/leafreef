@@ -26,12 +26,14 @@ def test_004_is_numbered_after_003():
         "005_refund_columns",
         "006_subscription_completion",
         "007_admin_accounts",
+        "008_hardening_constraints",
     ]
     assert SQL_MIGRATION.verify_columns == pg_migrations.DELIVERY_ORDER_COLUMNS
     assert set(pg_migrations.CRITICAL_ORDER_COLUMNS) == (
         set(pg_migrations.RESERVATION_ORDER_COLUMNS)
         | set(pg_migrations.DELIVERY_ORDER_COLUMNS)
-        | set(pg_migrations.REFUND_ORDER_COLUMNS))
+        | set(pg_migrations.REFUND_ORDER_COLUMNS)
+        | set(pg_migrations.EPOCH_ORDER_COLUMNS))
 
 
 def test_004_template_is_idempotent_and_schema_scoped():

@@ -2,14 +2,14 @@ import sqlite3
 from datetime import datetime, timezone
 import unittest
 
-from app.operations import order_summary
+from app.operations import backfill_order_epochs, order_summary
 
 
 class OperationsTests(unittest.TestCase):
     def setUp(self):
         self.conn = sqlite3.connect(":memory:")
         self.conn.row_factory = sqlite3.Row
-        self.conn.execute("CREATE TABLE orders (created TEXT, fulfilment_status TEXT, payment_status TEXT, total INTEGER NOT NULL DEFAULT 0, delivered_at TEXT)")
+        self.conn.execute("CREATE TABLE orders (id TEXT PRIMARY KEY, created TEXT, fulfilment_status TEXT, payment_status TEXT, total INTEGER NOT NULL DEFAULT 0, delivered_at TEXT, created_epoch_us INTEGER, delivered_epoch_us INTEGER)")
         self.addCleanup(self.conn.close)
 
     def test_all_orders_and_saudi_day(self):
@@ -23,7 +23,9 @@ class OperationsTests(unittest.TestCase):
         rows += [("2026-12-01T00:00:00+00:00", "delivered", "paid")] * 300
         rows += [("2026-12-01T00:00:00+00:00", "new", state) for state in ("payment_setup_failed", "expired", "canceled", "refunded")]
         rows += [("2026-12-01T00:00:00+00:00", "canceled", "expired")]
-        self.conn.executemany("INSERT INTO orders (created,fulfilment_status,payment_status) VALUES (?,?,?)", rows)
+        self.conn.executemany("INSERT INTO orders (id,created,fulfilment_status,payment_status) VALUES (?,?,?,?)",
+                              [(str(i), *row) for i, row in enumerate(rows)])
+        backfill_order_epochs(self.conn)  # mixed offsets honoured, invalid stays NULL
         result = order_summary(self.conn, datetime(2026,12,5,12,tzinfo=timezone.utc))
         expected = dict(total_orders=310, open_orders=6, delivered_orders=301,
                         preparing_orders=1, new_orders=5, pending_collection_orders=1,
@@ -69,7 +71,8 @@ class OperationsTests(unittest.TestCase):
                        "delivery_window_start","delivery_window_end","delivery_city",
                        "reservation_expires_at","payment_mode","refund_status",
                        "refunded_halalas","refund_pending_halalas"):
-            self.conn.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
+            if column != "id":
+                self.conn.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
         self.conn.execute("CREATE TABLE zones (id TEXT, district TEXT, city TEXT)")
         self.conn.executemany(
             "INSERT INTO orders (id,created,fulfilment_status,payment_status) VALUES (?,?,?,?)",

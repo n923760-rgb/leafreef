@@ -33,11 +33,11 @@ updates:
         patterns:
           - "*"
 
-  # Covers /Dockerfile (legacy path). Coverage of the suffixed
-  # Dockerfile.postgres-preview (qualified path) is not relied upon: its
-  # pinned digest is also checked manually on the same weekly cadence —
-  # procedure in docs/OPERATIONS_AR.md. When the two Dockerfiles are
-  # unified, this entry covers the survivor.
+  # Covers /Dockerfile. Both Dockerfiles pin the same base digest and
+  # install the same hash-locked runtime; coverage of the suffixed
+  # Dockerfile.postgres-preview is not relied upon, so its digest is
+  # also checked manually on the same weekly cadence — procedure in
+  # docs/OPERATIONS_AR.md. Update both files together.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

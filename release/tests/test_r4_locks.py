@@ -71,7 +71,7 @@ class LockTests(unittest.TestCase):
             self.assertIn('image: postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7',s)
             self.assertIn('python -m venv',s)
         compose=(support.REPO_ROOT/'compose.postgres.preview.yaml').read_text()
-        self.assertIn('image: ${LEAFREEF_PG_TEST_POSTGRES_IMAGE:-postgres:17}',compose)
+        self.assertIn('image: ${LEAFREEF_PG_TEST_POSTGRES_IMAGE:-postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7}',compose)
 
     def test_metadata_candidate_does_not_claim_complete_install(self):
         doc = json.loads((support.REPO_ROOT/'release/locks/test-lock.json').read_text())

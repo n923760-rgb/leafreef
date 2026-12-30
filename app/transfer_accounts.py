@@ -26,7 +26,7 @@ class Account(BaseModel):
         return self
 
 def init_schema(conn):
-    conn.execute('CREATE TABLE IF NOT EXISTS transfer_accounts(id TEXT PRIMARY KEY,kind TEXT NOT NULL,name TEXT NOT NULL,owner TEXT NOT NULL,reference TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0)')
+    conn.execute("CREATE TABLE IF NOT EXISTS transfer_accounts(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('bank','wallet')),name TEXT NOT NULL,owner TEXT NOT NULL,reference TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)))")
     cols={r['name'] for r in conn.execute('PRAGMA table_info(orders)')}
     if 'transfer_account_json' not in cols:conn.execute("ALTER TABLE orders ADD COLUMN transfer_account_json TEXT NOT NULL DEFAULT '{}'")
 

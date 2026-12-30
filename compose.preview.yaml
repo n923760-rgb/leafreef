@@ -1,7 +1,9 @@
 name: leafreef-preview
 services:
   leafreef:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres-preview
     restart: unless-stopped
     env_file: .env.preview
     volumes:
