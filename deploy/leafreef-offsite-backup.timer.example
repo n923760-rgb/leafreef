@@ -1,0 +1,17 @@
+# TEMPLATE ONLY — not installed, not enabled. Copy to
+# /etc/systemd/system/leafreef-offsite-backup.timer and enable with
+# `systemctl enable --now leafreef-offsite-backup.timer` ONLY after the
+# owner gates in docs/OFFSITE_BACKUP.md are approved. Proposed schedule:
+# daily 03:30 Asia/Riyadh (after close, before morning preparation);
+# the actual time is an owner decision.
+[Unit]
+Description=Run the Leaf reef encrypted offsite backup daily
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Riyadh
+RandomizedDelaySec=15min
+Persistent=true
+Unit=leafreef-offsite-backup.service
+
+[Install]
+WantedBy=timers.target

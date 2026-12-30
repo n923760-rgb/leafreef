@@ -58,7 +58,9 @@ class OperationsTests(unittest.TestCase):
         for column in ("id","zone_id","district","customer","phone","address",
                        "notes","items_json","subtotal","shipping","total","method",
                        "review_due_at","admin_note","delivered_at",
-                       "transfer_account_json","invoice_id"):
+                       "transfer_account_json","invoice_id","delivery_date",
+                       "delivery_window_start","delivery_window_end","delivery_city",
+                       "reservation_expires_at","payment_mode"):
             self.conn.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
         self.conn.execute("CREATE TABLE zones (id TEXT, district TEXT, city TEXT)")
         self.conn.executemany(

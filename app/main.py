@@ -61,6 +61,9 @@ MEDIA_PATH = Path(os.getenv('LEAFREEF_MEDIA', str(DB_PATH.parent / 'media')))
 MAX_UPLOAD_BYTES = 3 * 1024 * 1024
 # A saved WebP is re-encoded from a <=3 MiB source; keep a bounded read.
 MAX_MEDIA_BYTES = MAX_UPLOAD_BYTES * 2
+# JSON payloads are small form/config documents; uploads use multipart with
+# their own 3 MiB cap. 256 KiB is far above any legitimate JSON body.
+MAX_JSON_BODY_BYTES = 256 * 1024
 Image.MAX_IMAGE_PIXELS = 8_000_000
 PUBLIC_URL = os.getenv('PUBLIC_URL', '').rstrip('/')
 PAYMENT_KEY = os.getenv('MOYASAR_SECRET_KEY', '')
@@ -386,6 +389,13 @@ async def storefront_http_error(request: Request, exc: StarletteHTTPException):
 
 @app.middleware('http')
 async def security_headers(req: Request, call_next):
+    # Reject oversized JSON before routing/parsing. Content-Length is what
+    # browsers and API clients send; the reverse-proxy template caps chunked
+    # bodies too (request_body max_size in Caddy.example).
+    if req.method in {'POST', 'PUT', 'PATCH'} and 'application/json' in req.headers.get('content-type', ''):
+        declared = req.headers.get('content-length', '')
+        if declared.isdigit() and int(declared) > MAX_JSON_BODY_BYTES:
+            return apply_security_headers(req, JSONResponse({'detail': 'حجم الطلب أكبر من الحد المسموح'}, status_code=413))
     if req.url.path.startswith('/api/admin/') and req.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
         # Browser fetch metadata is unambiguous: an admin mutation is never
         # legitimate from a cross-site or same-site (subdomain) context.
@@ -2545,7 +2555,24 @@ def order_history(oid:str, _:bool=Depends(auth)):
 
 @app.get('/api/health')
 def health():
+    # Shallow liveness: process is up. Docker healthchecks use this so a
+    # database outage does not restart-loop the app container.
     return {'ok':True,'service':'leafreef'}
+
+
+@app.get('/api/health/deep')
+def health_deep():
+    # Deep readiness for external monitoring: actually touch the database
+    # with a trivial read. Failure detail is deliberately withheld (no DSN,
+    # host, schema or driver text) — only the coarse state is public.
+    try:
+        with db() as conn:
+            row = conn.execute("SELECT value FROM config WHERE key='shop_active'").fetchone()
+        if row is None:
+            raise RuntimeError('config row missing')
+    except Exception:
+        return JSONResponse({'ok':False,'service':'leafreef','database':'unavailable'}, status_code=503)
+    return {'ok':True,'service':'leafreef','database':'ok'}
 
 
 
