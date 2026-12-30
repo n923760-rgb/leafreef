@@ -79,6 +79,29 @@
           <a id="inquiryLink" class="btnPrimary" aria-disabled="true">أكمل الاستفسار عبر واتساب</a>
           <span id="readyNote" class="builderNote">اختر المدينة أولاً.</span>
         </div>
+        <section id="purchaseBox" class="purchaseBox" hidden aria-labelledby="purchaseTitle">
+          <h3 id="purchaseTitle">اشترك الآن</h3>
+          <p class="builderNote">اختر دورة الاشتراك ومواعيد التوصيل، راجع السعر والشروط، ثم ادفع الدورة الأولى فقط. لا يوجد خصم متكرر تلقائي؛ يُفعّل الاشتراك بعد تأكيد سداد الدورة الأولى.</p>
+          <div class="purchaseGrid">
+            <div><label for="purchaseName">الاسم</label><input id="purchaseName" autocomplete="name" maxlength="100"></div>
+            <div><label for="purchasePhone">رقم الجوال</label><input id="purchasePhone" autocomplete="tel" inputmode="tel" dir="ltr" maxlength="13" placeholder="05xxxxxxxx"></div>
+            <div><label for="purchaseAddress">عنوان التوصيل</label><input id="purchaseAddress" autocomplete="street-address" maxlength="500"></div>
+            <div><label for="purchaseAnchor">تاريخ بداية الدورة</label><input id="purchaseAnchor" type="date"></div>
+            <div><label for="purchaseWindow">نافذة التوصيل</label><select id="purchaseWindow"></select></div>
+            <div><label for="purchaseMethod">طريقة دفع الدورة الأولى</label><select id="purchaseMethod"></select></div>
+            <div id="purchaseAccountRow" hidden><label for="purchaseAccount">حساب التحويل</label><select id="purchaseAccount"></select></div>
+          </div>
+          <div id="purchaseDates" class="purchaseDates" role="group" aria-label="مواعيد توصيل الدورة"></div>
+          <button id="purchaseQuote" class="btnPrimary" type="button">احسب السعر وراجع الشروط</button>
+          <div id="purchaseSummary" hidden>
+            <p id="purchaseTotal" role="status"></p>
+            <p id="purchaseTerms" class="purchaseTerms"></p>
+            <label class="inlineOption"><input id="purchaseAccepted" type="checkbox"> أوافق على الشروط وسعر الدورة الأولى الموضحين أعلاه</label>
+            <button id="purchaseAccept" class="btnPrimary" type="button" disabled>تأكيد الاشتراك والدفع</button>
+          </div>
+          <p id="purchaseStatus" role="status" aria-live="polite"></p>
+          <div id="purchaseResult" hidden></div>
+        </section>
       </div>
     </div>
   </div>
@@ -116,6 +139,6 @@
   </div>
   <div class="footerCopy">© ٢٠٢٦ ليف ريف · الصور توضيحية · الأسعار بالريال السعودي</div>
 </footer>
-<script src="/static/boxes.js?v=boxes-2" defer></script>
+<script src="/static/boxes.js?v=boxes-purchase-1" defer></script>
 </body>
 </html>

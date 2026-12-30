@@ -1,5 +1,5 @@
 """Explicit renewal of an active agreement; caller owns transaction."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import re
 from .subscription_cycles import cycle_boundary
@@ -25,7 +25,12 @@ def renewal_terms(conn, contract_id):
         (contract_id,)).fetchone()
     if latest[0] is None or latest[1] != latest[0] + 1:
         raise ValueError("Cycle sequence requires reconciliation")
-    return draft, date.fromisoformat(row[1]), latest[0]
+    from .subscription_complete import get_details, shift_days
+    details = get_details(conn, contract_id)
+    if details and details["cancel_effective_date"]:
+        raise ValueError("Cancellation is scheduled; renewal is closed")
+    anchor = date.fromisoformat(row[1]) + timedelta(days=shift_days(conn, contract_id))
+    return draft, anchor, latest[0]
 
 
 def renewal_preview(conn, contract_id, *, today=None):
@@ -41,7 +46,9 @@ def renewal_preview(conn, contract_id, *, today=None):
             "delivery_count": draft.terms.deliveries, "due_halalas": draft.terms.total_halalas}
 
 
-def renew_cycle(conn, contract_id, index, dates, address, *, confirmed, today=None):
+def renew_cycle(conn, contract_id, index, dates, address, *, confirmed, today=None,
+                require_payment=False, payment_override=False,
+                credit_limit_halalas=0, binding=None):
     if confirmed is not True or type(index) is not int or index < 1:
         raise ValueError("Explicit renewal required")
     draft, anchor, latest = renewal_terms(conn, contract_id)
@@ -58,5 +65,18 @@ def renew_cycle(conn, contract_id, index, dates, address, *, confirmed, today=No
     today = today if today is not None else datetime.now(ZoneInfo("Asia/Riyadh")).date()
     if index == latest + 1 and cycle.start < today:
         raise ValueError("Past cycle requires reconciliation")
-    return schedule_cycle(conn, contract_id, index, dates, None,
-                          {"city_id": draft.city_id, "address": detail.strip()})
+    if require_payment and index == latest + 1:
+        # Renewal only after the previous cycle is paid (or within the
+        # owner's credit limit, or an explicit recorded admin override).
+        previous = conn.execute(
+            "SELECT id FROM subscription_cycles WHERE contract_id=%s AND cycle_index=%s",
+            (contract_id, latest)).fetchone()
+        from .subscription_complete import enforce_payment_gate
+        enforce_payment_gate(conn, contract_id, previous[0],
+                             credit_limit_halalas=credit_limit_halalas,
+                             override=payment_override, scope="renewal")
+    cycle_id = schedule_cycle(conn, contract_id, index, dates, None,
+                              {"city_id": draft.city_id, "address": detail.strip()})
+    if binding is not None:
+        binding(conn, cycle_id)
+    return cycle_id

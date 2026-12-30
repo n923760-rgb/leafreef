@@ -188,19 +188,20 @@ def list_contract_cycles(conn, contract_id, *, after_index=None, limit=25, payme
                (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id),
                (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='delivered'),
                (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='canceled'),
+               (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id AND d.status='skipped'),
                (SELECT COUNT(*) FROM subscription_deliveries d WHERE d.cycle_id=cy.id
                  AND d.status IN ('scheduled','preparing','delivering'))
         FROM selected cy ORDER BY cy.cycle_index""",
         (contract_id, -1 if after_index is None else after_index, limit + 1)).fetchall()
     items = []
-    for cid, index, start, end, due, paid, delivery_count, delivered, canceled, opened in rows[:limit]:
-        if not 0 <= delivery_count <= 28 or delivered + canceled + opened != delivery_count:
+    for cid, index, start, end, due, paid, delivery_count, delivered, canceled, skipped, opened in rows[:limit]:
+        if not 0 <= delivery_count <= 64 or delivered + canceled + skipped + opened != delivery_count:
             raise ValueError("Invalid stored delivery counts")
         items.append({"id": cid, "index": index, "start_date": start, "end_date": end,
                       "due_halalas": due, "collected_halalas": paid,
                       "remaining_halalas": remaining_balance(due, paid),
                       "delivery_count": delivery_count, "delivered_count": delivered,
-                      "canceled_count": canceled, "open_count": opened})
+                      "canceled_count": canceled, "skipped_count": skipped, "open_count": opened})
     return {"items": items, "next_after": items[-1]["index"] if len(rows) > limit else None}
 
 
@@ -211,9 +212,9 @@ def list_cycle_deliveries(conn, contract_id, cycle_id):
     rows = conn.execute(
         """SELECT d.id,d.delivery_date,d.status FROM subscription_deliveries d
            JOIN subscription_cycles cy ON cy.id=d.cycle_id
-           WHERE cy.contract_id=%s AND cy.id=%s ORDER BY d.delivery_date LIMIT 29""",
+           WHERE cy.contract_id=%s AND cy.id=%s ORDER BY d.delivery_date LIMIT 65""",
         (contract_id, cycle_id)).fetchall()
-    if len(rows) > 28:
+    if len(rows) > 64:
         raise ValueError("Invalid stored delivery count")
     return [{"id": cid, "date": day, "status": state} for cid, day, state in rows]
 

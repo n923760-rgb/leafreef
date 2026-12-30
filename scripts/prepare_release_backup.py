@@ -18,7 +18,11 @@ import uuid
 TABLES = ('categories','products','zones','config','orders','order_events','audit_log',
           'stock_reservations','transfer_accounts','product_create_requests','checkout_requests')
 SUBSCRIPTION_TABLES = ('subscription_customers','subscription_contracts','subscription_cycles',
-                       'subscription_deliveries','subscription_payments','subscription_events')
+                       'subscription_deliveries','subscription_payments','subscription_events',
+                       'subscription_contract_details','subscription_delivery_details',
+                       'subscription_customer_tokens','subscription_stock_holds')
+# Schemas installed before migration 006 carry only the first six.
+LEGACY_SUBSCRIPTION_TABLES = SUBSCRIPTION_TABLES[:6]
 # Created by scripts/pg_migrate.py (numbered migrations 001/003+). A schema
 # that has run the migrations carries this registry; it is part of the
 # backed-up state, so a migrated schema must not read as "unexpected".
@@ -28,7 +32,9 @@ OPTIONAL_TABLES = ('schema_migrations',)
 def verified_tables(actual):
     names = set(actual or [])
     for allowed in (TABLES, TABLES + SUBSCRIPTION_TABLES,
+                    TABLES + LEGACY_SUBSCRIPTION_TABLES,
                     TABLES + OPTIONAL_TABLES,
+                    TABLES + LEGACY_SUBSCRIPTION_TABLES + OPTIONAL_TABLES,
                     TABLES + SUBSCRIPTION_TABLES + OPTIONAL_TABLES):
         if names == set(allowed):
             return allowed

@@ -91,6 +91,33 @@
 <p class="micro">لا يغيّر هذا الإجراء المخزون أو التحصيل.</p>
 </dialog>
 </details>
+<details class="settingsCard" id="subscriptionCompleteSettings">
+<summary>شروط الشراء وسياسة التخطي ورابط العميل</summary>
+<p class="micro">لا يُفتح شراء الاشتراكات داخل المتجر حتى تحفظ نص الشروط وتختار سياسة التخطي وتفعّل بوابة البيئة. لا يوجد خصم متكرر تلقائي.</p>
+<label for="subscriptionTermsText">نص شروط الاشتراك المعروض للعميل</label>
+<textarea id="subscriptionTermsText" maxlength="4000" rows="6"></textarea>
+<label for="subscriptionSkipPolicy">سياسة تخطي التوصيلة</label>
+<select id="subscriptionSkipPolicy"><option value="">اختر السياسة</option><option value="credit">رصيد بقيمة التوصيلة</option><option value="extend">تمديد بتوصيلة بديلة</option></select>
+<label for="subscriptionCreditLimit">حد الائتمان قبل اكتمال سداد الدورة (ر.س)</label>
+<input id="subscriptionCreditLimit" type="number" min="0" step="0.01" value="0">
+<button class="button primary full" type="button" id="subscriptionPolicySave">حفظ الشروط والسياسة</button>
+<hr>
+<label for="subscriptionCompleteContract">مرجع العقد</label>
+<input id="subscriptionCompleteContract" dir="ltr" maxlength="100">
+<label for="subscriptionCompleteDelivery">مرجع التوصيلة (للتخطي)</label>
+<input id="subscriptionCompleteDelivery" dir="ltr" maxlength="100">
+<label for="subscriptionPauseMode">طريقة الإيقاف</label>
+<select id="subscriptionPauseMode"><option value="postpone">تأجيل التوصيلات المفتوحة</option><option value="cancel_open">إلغاؤها مع رصيد</option></select>
+<div class="editorActions">
+<button class="button outline" type="button" id="subscriptionTokenRotate">تدوير رابط العميل</button>
+<button class="button outline" type="button" id="subscriptionTokenRevoke">إلغاء رابط العميل</button>
+<button class="button outline" type="button" id="subscriptionAdminSkip">تخطي التوصيلة</button>
+<button class="button outline" type="button" id="subscriptionAdminPause">إيقاف مؤقت</button>
+<button class="button outline" type="button" id="subscriptionAdminResume">استئناف</button>
+<button class="button outline" type="button" id="subscriptionAdminCancel">إلغاء فوري</button>
+</div>
+<p id="subscriptionCompleteStatus" role="status" aria-live="polite"></p>
+</details>
 <details id="subscriptionEnrollmentSettings" hidden class="settingsCard">
 <summary>إضافة مشترك جديد</summary>
 <p class="micro">تسجيل اتفاق العميل فقط، دون تفعيل أو تحصيل.</p>
@@ -120,11 +147,12 @@
 <summary>تفعيل الاشتراك وجدولة التوصيل</summary>
 <p id="activationContract"></p>
 <p id="activationSummary"></p>
-<p class="micro">تأكيد وجدولة التوصيلات فقط؛ لا يتم تحصيل دفعة أو إجراء خصم مخزون تلقائيًا.</p>
+<p class="micro">التفعيل/التجديد بعد سداد الدورة المستحقة (أو حد الائتمان أو تجاوز صريح موثّق)، مع حجز مكونات التوصيلات وفحص سعة التوصيل.</p>
 <form id="activationForm" autocomplete="off"><fieldset id="activationFields" disabled><legend>مواعيد التوصيل</legend>
 <div id="activationDates"></div>
 <label for="activationAddress">عنوان التوصيل في المدينة المتفق عليها</label><textarea id="activationAddress" required minlength="5" maxlength="500"></textarea>
 <label class="inlineOption"><input id="activationConfirmed" type="checkbox"> تم الاتفاق مع العميل على المواعيد والعنوان</label>
+<label class="inlineOption"><input id="activationPaymentOverride" type="checkbox"> تجاوز بوابة السداد صراحة (يُسجَّل في أحداث العقد)</label>
 </fieldset><button id="activationSave" type="submit" class="button primary full" disabled>تفعيل الاشتراك</button></form>
 <p id="activationStatus" role="status" aria-live="polite"></p>
 </details>
@@ -184,6 +212,6 @@
 </section>
 <p id="settingsSaveState" class="micro" role="status"></p><button class="button primary full" id="saveSettings">حفظ الإعدادات</button>
 <dialog id="transferAccountEditor" class="productDialog" aria-labelledby="transferEditorTitle"><form id="transferAccountForm"><div class="dialogHeading"><h2 id="transferEditorTitle">إضافة حساب</h2><button type="button" class="roundClose" id="closeTransferEditor" aria-label="إغلاق">✕</button></div><label for="accountName">اسم البنك أو المحفظة</label><input id="accountName" required minlength="2" maxlength="90"><label for="accountOwner">اسم المستفيد</label><input id="accountOwner" required minlength="2" maxlength="90"><label for="accountReference">الآيبان أو رقم الجوال</label><input id="accountReference" required dir="ltr" minlength="3" maxlength="64" autocomplete="off"><label class="inlineOption"><input id="accountEnabled" type="checkbox"> متاح للعميل</label><p id="transferEditorError" role="alert"></p><button type="submit" class="button primary full" id="addTransferAccount">حفظ الحساب</button></form></dialog></section>
-<section id="panel-audit" class="adminPanel hidden"><button class="textButton" data-go="settings">→ الإعدادات</button><h2>سجل التغييرات</h2><p class="micro">آخر 80 تغييرًا، بما فيها المنتجات والأقسام وأكواد الخصم. يُحفظ السجل في قاعدة البيانات.</p><div class="tableScroll"><table><thead><tr><th>التاريخ</th><th>الإجراء</th><th>العنصر</th><th>تفاصيل التغيير</th></tr></thead><tbody id="auditRows"></tbody></table></div></section></main><script src="/static/shared-ui.js?v=3" defer></script><script src="/static/admin-helpers.js?v=2" defer></script><script src="/static/admin-orders.js?v=delivery-1" defer></script><script src="/static/admin-products.js?v=filter-feedback-1" defer></script><script src="/static/admin-categories.js?v=1" defer></script><script src="/static/admin-settings.js?v=delivery-1" defer></script><script src="/static/admin.js?v=delivery-1" defer></script><script src="/static/banners.js?v=archive-1" defer></script><script src="/static/notifications.js?v=1" defer></script><script src="/static/coupons.js?v=per-phone-limit-1" defer></script><script src="/static/appearance.js?v=storefront-copy-1" defer></script><script src="/static/subscription-offers-admin.js?v=delivery-limit-1" defer></script><script src="/static/subscription-contracts-admin.js?v=completed-state-1" defer></script><script src="/static/subscription-daily-admin.js?v=result-count-1" defer></script><script src="/static/subscription-delivery-admin.js?v=1" defer></script><script src="/static/subscription-enrollment-admin.js?v=operations-terms-3" defer></script><script src="/static/subscription-activation-admin.js?v=schedule-review-terms-4" defer></script><script src="/static/subscription-collection-admin.js?v=collection-terms-2" defer></script></body></html>
+<section id="panel-audit" class="adminPanel hidden"><button class="textButton" data-go="settings">→ الإعدادات</button><h2>سجل التغييرات</h2><p class="micro">آخر 80 تغييرًا، بما فيها المنتجات والأقسام وأكواد الخصم. يُحفظ السجل في قاعدة البيانات.</p><div class="tableScroll"><table><thead><tr><th>التاريخ</th><th>الإجراء</th><th>العنصر</th><th>تفاصيل التغيير</th></tr></thead><tbody id="auditRows"></tbody></table></div></section></main><script src="/static/shared-ui.js?v=3" defer></script><script src="/static/admin-helpers.js?v=2" defer></script><script src="/static/admin-orders.js?v=delivery-1" defer></script><script src="/static/admin-products.js?v=filter-feedback-1" defer></script><script src="/static/admin-categories.js?v=1" defer></script><script src="/static/admin-settings.js?v=delivery-1" defer></script><script src="/static/admin.js?v=delivery-1" defer></script><script src="/static/banners.js?v=archive-1" defer></script><script src="/static/notifications.js?v=1" defer></script><script src="/static/coupons.js?v=per-phone-limit-1" defer></script><script src="/static/appearance.js?v=storefront-copy-1" defer></script><script src="/static/subscription-offers-admin.js?v=delivery-limit-1" defer></script><script src="/static/subscription-contracts-admin.js?v=completed-state-1" defer></script><script src="/static/subscription-daily-admin.js?v=result-count-1" defer></script><script src="/static/subscription-delivery-admin.js?v=1" defer></script><script src="/static/subscription-enrollment-admin.js?v=operations-terms-3" defer></script><script src="/static/subscription-activation-admin.js?v=schedule-review-terms-4" defer></script><script src="/static/subscription-collection-admin.js?v=collection-terms-2" defer></script><script src="/static/subscription-complete-admin.js?v=1" defer></script></body></html>
 
 

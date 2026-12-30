@@ -111,6 +111,11 @@ class DeliveryAPITests(unittest.TestCase):
         self.assertEqual(self.conn.execute("SELECT status FROM subscription_deliveries").fetchone(),("scheduled",))
 
     def test_replay_progress_and_financial_history(self):
+        # Payment gate: preparation is refused until the cycle is paid.
+        self.assertEqual(self.post().status_code, 409)
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO subscription_payments VALUES ('p1','cy','pay1',5000,'now')")
         cycle = self.conn.execute("SELECT * FROM subscription_cycles").fetchall()
         snapshots = self.conn.execute("SELECT contents_json,address_json FROM subscription_deliveries").fetchall()
         for _ in range(2):
@@ -119,7 +124,7 @@ class DeliveryAPITests(unittest.TestCase):
         self.assertEqual(self.post().status_code,409)
         self.assertEqual(self.post({"expected":"delivering","target":"delivered","confirmed":True}).status_code,200)
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM subscription_events").fetchone(),(3,))
-        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM subscription_payments").fetchone(),(0,))
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM subscription_payments").fetchone(),(1,))
         self.assertEqual(self.conn.execute("SELECT * FROM subscription_cycles").fetchall(),cycle)
         self.assertEqual(self.conn.execute("SELECT contents_json,address_json FROM subscription_deliveries").fetchall(),snapshots)
 

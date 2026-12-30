@@ -19,6 +19,7 @@ class DeliveryStatusRequest(BaseModel):
     expected: Literal["scheduled", "preparing", "delivering"]
     target: Literal["preparing", "delivering", "delivered"]
     confirmed: Literal[True]
+    payment_override: bool = False
 
     @field_validator("confirmed", mode="before")
     @classmethod
@@ -60,7 +61,7 @@ def delivery_operation_detail(cursor, contract_id, cycle_id, delivery_id):
     if row is None:
         raise ValueError("Unknown delivery")
     day, state, contract_state, name, phone, raw_address, raw_menu = row
-    if date.fromisoformat(day).isoformat() != day or state not in (*_NEXT, "delivered", "canceled"):
+    if date.fromisoformat(day).isoformat() != day or state not in (*_NEXT, "delivered", "canceled", "skipped"):
         raise ValueError("Stored delivery requires review")
     destination = json.loads(raw_address)
     if not isinstance(destination, dict) or set(destination) != {"city_id", "address"}:
@@ -78,7 +79,7 @@ def delivery_operation_detail(cursor, contract_id, cycle_id, delivery_id):
             "next_status": _NEXT.get(state) if contract_state == "active" else None}
 
 
-def make_subscription_delivery_router(db, auth, enabled):
+def make_subscription_delivery_router(db, auth, enabled, hooks=None):
     router = APIRouter(prefix="/api/admin/subscription-deliveries", dependencies=[Depends(auth)])
 
     def operate(action):
@@ -88,7 +89,7 @@ def make_subscription_delivery_router(db, auth, enabled):
             with db() as conn, subscription_read_cursor(conn) as cursor:
                 if not delivery_operations_ready(cursor):
                     raise HTTPException(503, "إدارة التوصيل غير متاحة")
-                return action(cursor)
+                return action(conn, cursor)
         except (ValueError, TypeError, KeyError):
             raise HTTPException(409, "راجع بيانات الشحنة وحالتها قبل المتابعة") from None
         except RuntimeError:
@@ -97,7 +98,7 @@ def make_subscription_delivery_router(db, auth, enabled):
     @router.get("/availability")
     def availability():
         try:
-            return operate(lambda cursor: {"ready": True})
+            return operate(lambda conn, cursor: {"ready": True})
         except HTTPException:
             return {"ready": False}
 
@@ -105,19 +106,26 @@ def make_subscription_delivery_router(db, auth, enabled):
     def detail(contract_id: DeliveryIdentifier, cycle_id: DeliveryIdentifier,
                delivery_id: DeliveryIdentifier, response: Response):
         response.headers["Cache-Control"] = "no-store"
-        return operate(lambda cursor: delivery_operation_detail(cursor, contract_id, cycle_id, delivery_id))
+        return operate(lambda conn, cursor: delivery_operation_detail(cursor, contract_id, cycle_id, delivery_id))
 
     @router.post("/{contract_id}/{cycle_id}/{delivery_id}")
     def change(request: DeliveryStatusRequest, contract_id: DeliveryIdentifier,
                cycle_id: DeliveryIdentifier, delivery_id: DeliveryIdentifier):
-        def transition(cursor):
+        def transition(conn, cursor):
             # Validate the exact saved shipment under the same lock used by
             # activation, renewal, contract management and advance_delivery.
             cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                            ("leafreef-subscription-contract:" + contract_id,))
             delivery_operation_detail(cursor, contract_id, cycle_id, delivery_id)
+            credit = hooks.credit_limit(conn) if hooks else 0
+            on_transition = (lambda cur, did, target: hooks.on_delivery(
+                conn, cur, contract_id, did, target)) if hooks else None
             state = advance_delivery(cursor, contract_id, cycle_id, delivery_id,
-                                     request.expected, request.target, confirmed=request.confirmed)
+                                     request.expected, request.target, confirmed=request.confirmed,
+                                     require_payment=True,
+                                     payment_override=request.payment_override,
+                                     credit_limit_halalas=credit,
+                                     on_transition=on_transition)
             return {"id": delivery_id, "status": state}
         return operate(transition)
 

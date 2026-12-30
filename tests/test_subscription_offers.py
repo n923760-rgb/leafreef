@@ -62,6 +62,7 @@ def lifecycle(c):
     visible=c.get('/api/catalog').json()['subscription_offers']['plans'][0]
     assert visible['price_halalas']==PLAN['price_halalas']
     assert visible['contents'] == [{
+        'product_id':'BAS-ONI-150', 'variant_id':'family', 'modifier_id':'diced',
         'name':'بصل أحمر مقطع', 'variant_name':'عبوة عائلية', 'weight':750,
         'unit':'جم', 'quantity':2, 'modifiers':['مكعبات'],
     }]

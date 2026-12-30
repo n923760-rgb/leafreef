@@ -45,9 +45,9 @@ class SnapshotTests(unittest.TestCase):
 
     def test_schedule_from_saved_menus(self):
         self.conn.execute.return_value.fetchone.side_effect = [
-            (self.draft.serialize(), self.anchor.isoformat(), "active"), None]
+            (self.draft.serialize(), self.anchor.isoformat(), "active"), (0,), None]
         schedule_cycle(self.conn, "contract", 0, self.days, None, {"city_id": "abha"})
-        rows = [call.args[1] for call in self.conn.execute.call_args_list[4:]]
+        rows = [call.args[1] for call in self.conn.execute.call_args_list[5:]]
         self.assertEqual([(r[2], r[3]) for r in rows],
                          [("2027-01-02", self.menus[0]), ("2027-01-04", self.menus[1])])
 

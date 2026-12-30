@@ -3,7 +3,7 @@
 Caller owns a READ COMMITTED transaction, authorization and trusted search path.
 No automatic renewal, payment or inventory mutation.
 """
-from datetime import date
+from datetime import date, timedelta
 import json
 import re
 from uuid import uuid4
@@ -38,13 +38,22 @@ def schedule_cycle(conn, contract_id: str, index: int, dates: list[date],
             raise ValueError("Approved fulfilment snapshots required")
         terms = agreement
         menus = (json.dumps(contents, sort_keys=True, ensure_ascii=False, allow_nan=False),) * terms.deliveries
-    cycle = build_cycle(terms, date.fromisoformat(row[1]), index, dates, status=row[2])
+    # Validate shape/status before the shift lookup so invalid commands
+    # fail without extra reads; pause/resume shifts the whole future
+    # schedule and new cycle boundaries follow the shifted anchor.
+    if row[2] != "active" or len(dates) != terms.deliveries or \
+            len(set(dates)) != len(dates) or any(type(d) is not date for d in dates):
+        build_cycle(terms, date.fromisoformat(row[1]), index, dates, status=row[2])
+        raise ValueError("Invalid cycle schedule")
+    from .subscription_complete import shift_days
+    anchor = date.fromisoformat(row[1]) + timedelta(days=shift_days(conn, contract_id))
+    cycle = build_cycle(terms, anchor, index, dates, status=row[2])
     existing = conn.execute(
         "SELECT id,start_date,end_date,due_halalas FROM subscription_cycles WHERE contract_id=%s AND cycle_index=%s",
         (contract_id, index)).fetchone()
     if existing:
         saved = conn.execute(
-            "SELECT delivery_date,contents_json,address_json FROM subscription_deliveries WHERE cycle_id=%s ORDER BY delivery_date",
+            "SELECT delivery_date,contents_json,address_json FROM subscription_deliveries WHERE cycle_id=%s AND status NOT IN ('skipped','canceled') ORDER BY delivery_date",
             (existing[0],)).fetchall()
         desired = [(day.isoformat(), items, destination) for day, items in zip(cycle.deliveries, menus)]
         if list(map(tuple, saved)) != desired or tuple(existing[1:]) != (

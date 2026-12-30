@@ -255,8 +255,16 @@ def first_available_slot(settings, now=None):
     return None
 
 
-def booked_counts(conn, city, first_date, last_date):
-    """Active-order counts per day and window inside the caller's transaction."""
+def booked_counts(conn, city, first_date, last_date, *, include_subscriptions=False,
+                  exclude_contract_id=None):
+    """Active-order counts per day and window inside the caller's transaction.
+
+    With ``include_subscriptions`` (PostgreSQL schemas carrying migration
+    006), open subscription deliveries for pending/active contracts count
+    against the same city/day/window capacity, so a subscription slot and a
+    normal order can never both take the last place.  Skipped, canceled and
+    delivered subscription deliveries hold no slot.
+    """
     placeholders = ','.join('?' for _ in RELEASED_PAYMENT_STATUSES)
     rows = conn.execute(
         'SELECT delivery_date, delivery_window_start, delivery_window_end, '
@@ -274,16 +282,40 @@ def booked_counts(conn, city, first_date, last_date):
         key = (row['delivery_date'], row['delivery_window_start'],
                row['delivery_window_end'])
         window_booked[key] = window_booked.get(key, 0) + booked
+    if include_subscriptions:
+        query = (
+            'SELECT d.delivery_date AS delivery_date, '
+            'x.window_start AS delivery_window_start, '
+            'x.window_end AS delivery_window_end, COUNT(*) AS booked '
+            'FROM subscription_deliveries d '
+            'JOIN subscription_cycles cy ON cy.id=d.cycle_id '
+            'JOIN subscription_contracts c ON c.id=cy.contract_id '
+            'JOIN subscription_delivery_details x ON x.delivery_id=d.id '
+            'WHERE x.city_name=? AND d.delivery_date>=? AND d.delivery_date<=? '
+            "AND d.status IN ('scheduled','preparing','delivering') "
+            "AND c.status IN ('pending','active') ")
+        params = [normalize_city(city), first_date.isoformat(), last_date.isoformat()]
+        if exclude_contract_id:
+            query += 'AND c.id<>? '
+            params.append(exclude_contract_id)
+        query += 'GROUP BY d.delivery_date, x.window_start, x.window_end'
+        for row in conn.execute(query, params).fetchall():
+            booked = int(row['booked'])
+            day_booked[row['delivery_date']] = day_booked.get(row['delivery_date'], 0) + booked
+            key = (row['delivery_date'], row['delivery_window_start'],
+                   row['delivery_window_end'])
+            window_booked[key] = window_booked.get(key, 0) + booked
     return day_booked, window_booked
 
 
-def options_for(conn, zone, cfg, now=None):
+def options_for(conn, zone, cfg, now=None, *, include_subscriptions=False):
     now = now or datetime.now(timezone.utc)
     document = parse_document(cfg.get(KEY))
     settings, configured = settings_for(document, zone['city'])
     today = riyadh_today(now)
     day_booked, window_booked = booked_counts(
-        conn, zone['city'], today, today + timedelta(days=HORIZON_DAYS - 1))
+        conn, zone['city'], today, today + timedelta(days=HORIZON_DAYS - 1),
+        include_subscriptions=include_subscriptions)
     result = build_options(zone['city'], settings, configured,
                            day_booked, window_booked, now)
     result['zone_id'] = zone['id']
@@ -321,7 +353,7 @@ def _reject(reason, options, exclude=None):
 
 
 def validate_selection(conn, zone, cfg, delivery_date, window_start, window_end,
-                       now=None):
+                       now=None, *, include_subscriptions=False):
     """Enforce one chosen slot; returns the snapshot stored on the order.
 
     Runs inside the caller's transaction so the capacity count and the
@@ -332,7 +364,8 @@ def validate_selection(conn, zone, cfg, delivery_date, window_start, window_end,
     settings, configured = settings_for(document, zone['city'])
     today = riyadh_today(now)
     day_booked, window_booked = booked_counts(
-        conn, zone['city'], today, today + timedelta(days=HORIZON_DAYS - 1))
+        conn, zone['city'], today, today + timedelta(days=HORIZON_DAYS - 1),
+        include_subscriptions=include_subscriptions)
     options = build_options(zone['city'], settings, configured,
                             day_booked, window_booked, now)
     if not delivery_date or not window_start or not window_end:

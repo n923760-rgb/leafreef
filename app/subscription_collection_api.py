@@ -28,7 +28,7 @@ def collection_ready(cursor):
     ).fetchone() == (True,)
 
 
-def make_subscription_collection_router(db, auth, enabled):
+def make_subscription_collection_router(db, auth, enabled, hooks=None):
     router = APIRouter(prefix="/api/admin/subscription-collection", dependencies=[Depends(auth)])
 
     def operate(action):
@@ -38,7 +38,7 @@ def make_subscription_collection_router(db, auth, enabled):
             with db() as conn, subscription_read_cursor(conn) as cursor:
                 if not collection_ready(cursor):
                     raise HTTPException(503, "تحصيل الاشتراكات غير متاح")
-                return action(cursor)
+                return action(conn, cursor)
         except (ValueError, TypeError, KeyError):
             raise HTTPException(409, "راجع الفترة والمبلغ المستحق ومرجع التحصيل") from None
         except RuntimeError:
@@ -47,14 +47,14 @@ def make_subscription_collection_router(db, auth, enabled):
     @router.get("/availability")
     def availability():
         try:
-            return operate(lambda cursor: {"ready": True})
+            return operate(lambda conn, cursor: {"ready": True})
         except HTTPException:
             return {"ready": False}
 
     @router.get("/{contract_id}/{cycle_id}/payments")
     def payments(contract_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")],
                  cycle_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")]):
-        def action(cursor):
+        def action(conn, cursor):
             if cursor.execute("SELECT id FROM subscription_cycles WHERE id=%s AND contract_id=%s",
                               (cycle_id, contract_id)).fetchone() is None:
                 raise ValueError("Unknown cycle")
@@ -69,13 +69,22 @@ def make_subscription_collection_router(db, auth, enabled):
     def collect(request: CollectionRequest,
                 contract_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")],
                 cycle_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,100}$")]):
-        def action(cursor):
+        def action(conn, cursor):
             if cursor.execute("SELECT id FROM subscription_cycles WHERE id=%s AND contract_id=%s",
                               (cycle_id, contract_id)).fetchone() is None:
                 raise ValueError("Unknown cycle")
             return {"payment_id": record_collection(
                 cursor, cycle_id, request.request_id, request.amount_halalas,
                 receipt_verified=request.receipt_verified)}
-        return operate(action)
+        result = operate(action)
+        if hooks is not None:
+            # Second transaction: a failed activation (stock/capacity) must
+            # never roll back a verified receipt.
+            try:
+                result.update(operate(lambda conn, cursor: hooks.after_collection(
+                    conn, cursor, contract_id, cycle_id)))
+            except HTTPException:
+                result["activation"] = "pending_review"
+        return result
 
     return router

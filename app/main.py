@@ -36,6 +36,8 @@ from .subscription_collection_api import make_subscription_collection_router
 from .subscription_renewal_api import make_subscription_renewal_router
 from .subscription_status_api import make_subscription_status_router
 from .subscription_delivery_api import make_subscription_delivery_router
+from .subscription_purchase_api import make_subscription_purchase_router
+from . import subscription_complete, subscription_policy
 from . import media_upload
 from . import media_paths
 from . import csrf
@@ -364,9 +366,9 @@ app.include_router(make_subscription_admin_router(db, auth, lambda: (
 
 def apply_security_headers(req: Request, resp):
     path = req.url.path
-    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/static/status.html', '/static/admin.html'}
+    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/subscription', '/static/status.html', '/static/subscription.html', '/static/admin.html'}
     resp.headers['X-Content-Type-Options'] = 'nosniff'
-    resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/static/status.html'} else 'strict-origin-when-cross-origin'
+    resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/subscription', '/static/status.html', '/static/subscription.html'} else 'strict-origin-when-cross-origin'
     resp.headers['X-Frame-Options'] = 'DENY'
     resp.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     resp.headers['Content-Security-Policy-Report-Only'] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
@@ -737,6 +739,11 @@ def status_page():
     return FileResponse(ROOT/'static/status.html')
 
 
+@app.get('/subscription')
+def subscription_customer_page():
+    return FileResponse(ROOT/'static/subscription.html')
+
+
 @app.get('/static/{file_path:path}')
 def static(file_path: str):
     # Design prototypes are engineering references, never public storefront files.
@@ -775,6 +782,7 @@ def catalog():
         products = [p for p in products if p['cat'] in visible_ids]
         cities = [z for z in zones if not z['district']]
         offers=subscriptions.public(conn, products, cities)
+        purchase_info=subscription_purchase_catalog(conn, cfg, accounts)
     for p in products:
         cfg_options = product_options.read_options(p)
         packages = product_options.package_options(p, cfg=cfg_options)
@@ -821,7 +829,8 @@ def catalog():
     }
     storefront.update(appearance)
     # Visibility is independent of the shop checkout gate; drafts are admin-only.
-    return {**({'subscription_offers':offers} if offers and active and cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp']) else {}), 'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
+    return {**({'subscription_offers':offers} if offers and active and ((cfg['whatsapp_active']=='1' and re.fullmatch(r'9665[0-9]{8}',cfg['whatsapp'])) or purchase_info['enabled']) else {}),
+            **({'subscription_purchase':purchase_info} if offers and active else {}), 'banners':banner_items, 'storefront':storefront, 'announcement':cfg.get('announcement_text','').strip() if cfg.get('announcement_enabled')=='1' else '', 'shop_active':active, 'categories':categories, 'products':products,
             'zones':zones, 'cities':cities, 'minimum_halalas':int(cfg['minimum_halalas']),
             'whatsapp_active':cfg['whatsapp_active']=='1' and bool(cfg['whatsapp']),
             'bank_active':cfg['bank_active']=='1' and bool(accounts),
@@ -1068,7 +1077,7 @@ def delivery_options(zone_id: str):
     """Next seven Riyadh days for one enabled city/zone; counts only."""
     with db() as conn:
         zone = checkout_rules.delivery_zone(conn, zone_id)
-        result = delivery.options_for(conn, zone, config(conn), delivery_now())
+        result = delivery.options_for(conn, zone, config(conn), delivery_now(), include_subscriptions=subscription_capacity_include(conn))
     return JSONResponse(result, headers={'Cache-Control': 'no-store'})
 
 
@@ -1085,7 +1094,7 @@ def checkout_quote(request: Request, payload: CartQuote):
         slot=(delivery.validate_selection(conn, zone, cfg, payload.delivery_date,
                                           payload.delivery_window_start,
                                           payload.delivery_window_end,
-                                          delivery_now())
+                                         delivery_now(), include_subscriptions=subscription_capacity_include(conn))
               if payload.delivery_date else None)
         archived=archived_category_ids(conn);subtotal=0;demand={};free_delivery=False
         products={}
@@ -1203,7 +1212,7 @@ async def checkout(request: Request, order: Checkout):
         slot=delivery.validate_selection(conn, z, cfg, order.delivery_date,
                                          order.delivery_window_start,
                                          order.delivery_window_end,
-                                         delivery_now())
+                                         delivery_now(), include_subscriptions=subscription_capacity_include(conn))
         # Inside the serialized creation transaction: concurrent submits
         # for one phone cannot both slip past the caps.
         enforce_phone_limits(conn, order.phone, cfg)
@@ -2121,7 +2130,9 @@ def launch_review(conn, cfg, archived, zones):
                                     'activation':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ACTIVATION','0')=='1',
                                     'collection':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_COLLECTION','0')=='1',
                                     'renewal':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_RENEWAL','0')=='1',
-                                    'delivery':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_DELIVERY_OPERATIONS','0')=='1'},
+                                    'delivery':subscription_write and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_DELIVERY_OPERATIONS','0')=='1',
+                                    'purchase':subscription_purchase_gate(),
+                                    'customer_link':subscription_purchase_gate() or subscription_complete_admin_gate()},
             'saleable_products':saleable,'hidden_enabled_products':hidden,
             'unpriced_enabled_products':unpriced,'out_of_stock_enabled_products':out_of_stock,
             'enabled_delivery_zones':sum(1 for z in zones if z['enabled']),
@@ -3051,6 +3062,192 @@ def subscription_enrollment_cities(conn):
     )]
 
 
+
+# --- Subscription completion wiring (purchase, customer link, gates) ---
+# PostgreSQL-only behind closed-by-default environment gates; SQLite and
+# every existing gate keep failing safe.  See docs/SUBSCRIPTIONS_COMPLETE_AR.md.
+def subscription_pg():
+    # All three PostgreSQL modes carry subscriptions; postgres-live is the
+    # only one that may also carry Moyasar (see subscription_methods).
+    return DB_BACKEND in database.POSTGRES_BACKENDS
+
+
+def subscription_purchase_gate():
+    return (subscription_pg() and ALLOW_CHECKOUT
+            and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_PURCHASE', '0') == '1')
+
+
+def subscription_complete_admin_gate():
+    return (subscription_pg()
+            and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
+            and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1')
+
+
+def subscription_capacity_include(conn):
+    """Count subscription deliveries in shared capacity only when the
+    migration-006 tables actually exist in this PostgreSQL schema."""
+    if not subscription_pg():
+        return False
+    try:
+        rows = conn.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema=current_schema() AND table_name IN "
+            "('subscription_deliveries','subscription_delivery_details',"
+            "'subscription_cycles','subscription_contracts')").fetchall()
+    except Exception:
+        return False
+    return len(rows) == 4
+
+
+def subscription_methods(conn, cfg):
+    accounts = transfer_accounts.available(conn, cfg) if cfg.get('bank_active') == '1' else []
+    whatsapp = cfg.get('whatsapp', '') if cfg.get('whatsapp_active') == '1' \
+        and re.fullmatch(r'9665[0-9]{8}', cfg.get('whatsapp', '')) else ''
+    # Moyasar subscriptions run only on postgres-live (preview/manual are
+    # electronic-payment-free), behind the same gates as order payments:
+    # saved moyasar_active, a live key, ALLOW_LIVE_PAYMENTS and PUBLIC_URL.
+    moyasar = (DB_BACKEND == 'postgres-live' and cfg.get('moyasar_active') == '1'
+               and bool(PAYMENT_KEY) and bool(PUBLIC_URL)
+               and (not PAYMENT_KEY.startswith('sk_live_') or ALLOW_LIVE_PAYMENTS)
+               and PAYMENT_KEY.startswith('sk_live_'))
+    return {'bank': bool(accounts), 'bank_accounts': accounts,
+            'whatsapp': whatsapp, 'moyasar': moyasar}
+
+
+def subscription_purchase_catalog(conn, cfg, accounts):
+    disabled = {'enabled': False, 'methods': [], 'terms_text': '', 'skip_policy': ''}
+    if not subscription_purchase_gate():
+        return disabled
+    try:
+        policy = subscription_policy.read(conn)['policy']
+    except Exception:
+        return disabled
+    methods = subscription_methods(conn, cfg)
+    available = [name for name in ('bank', 'whatsapp', 'moyasar') if methods.get(name)]
+    if not policy.purchase_ready or not available:
+        return disabled
+    return {'enabled': True, 'methods': available,
+            'terms_text': policy.terms_text, 'skip_policy': policy.skip_policy}
+
+
+def subscription_context(conn):
+    cfg = config(conn)
+    return {
+        'cfg': cfg,
+        'products': subscription_eligible_products(conn),
+        'cities': [dict(row) for row in conn.execute(
+            "SELECT id,city,district,enabled,fee_halalas FROM zones "
+            "WHERE district='' ORDER BY id")],
+        'methods': subscription_methods(conn, cfg),
+        'shop_active': ALLOW_CHECKOUT and cfg.get('shop_active') == '1',
+    }
+
+
+class _SubscriptionHooks:
+    """Capacity/inventory/payment-gate binding for the admin routers."""
+
+    def credit_limit(self, conn):
+        try:
+            return subscription_policy.read(conn)['policy'].credit_limit_halalas
+        except Exception:
+            return 0
+
+    def binding(self, conn, cursor, contract_id, cycle_id, city_id=None):
+        subscription_complete.prepare_cycle_binding(
+            conn, cursor, contract_id, cycle_id, config(conn), city_id=city_id)
+
+    def on_delivery(self, conn, cursor, contract_id, delivery_id, target):
+        if target == 'preparing':
+            subscription_complete.reserve_delivery(conn, cursor, delivery_id)
+        elif target == 'delivered':
+            subscription_complete.release_delivery(conn, delivery_id, restore=False)
+
+    def after_collection(self, conn, cursor, contract_id, cycle_id):
+        row = cursor.execute(
+            "SELECT status FROM subscription_contracts WHERE id=%s",
+            (contract_id,)).fetchone()
+        if row is None or row[0] != 'pending':
+            return {'activation': 'not_pending'}
+        try:
+            result = subscription_complete.activate_paid_contract(
+                conn, cursor, contract_id, cfg=config(conn))
+            return {'activation': result['status']}
+        except ValueError:
+            subscription_complete.event(
+                cursor, contract_id, 'activation_pending_after_payment')
+            return {'activation': 'pending_review'}
+
+    def status_action(self, conn, cursor, contract_id, expected, target, mode):
+        cfg = config(conn)
+        if (expected, target) == ('active', 'paused'):
+            result = subscription_complete.pause_contract(
+                conn, cursor, contract_id, mode=mode, actor='admin')
+            return {'status': result['status'], **result}
+        if (expected, target) == ('paused', 'active'):
+            result = subscription_complete.resume_contract(
+                conn, cursor, contract_id, cfg=cfg, actor='admin')
+            return {'status': result['status'], **result}
+        if target == 'canceled' and expected in ('pending', 'active', 'paused'):
+            result = subscription_complete.cancel_contract(
+                conn, cursor, contract_id, actor='admin', immediate=True)
+            return {'status': result['status'], **result}
+        return None
+
+
+subscription_hooks = _SubscriptionHooks()
+
+
+class _SubscriptionMoyasar:
+    """First-cycle hosted invoice; credentials and gates stay in main.
+
+    Only a live-mode paid invoice counts as subscription payment; a test
+    invoice never activates a contract (mirrors test_paid for orders).
+    """
+
+    async def create_invoice(self, *, contract_id, cycle_id, total_halalas,
+                             customer_token, callback_token):
+        if (DB_BACKEND != 'postgres-live'
+                or not PAYMENT_KEY.startswith('sk_live_') or not ALLOW_LIVE_PAYMENTS):
+            raise HTTPException(409, 'الدفع الإلكتروني غير مفعّل')
+        invoice = await moyasar_call('POST', '/invoices', {
+            'amount': total_halalas, 'currency': 'SAR',
+            'description': f'Leaf reef subscription {contract_id}',
+            'success_url': f'{PUBLIC_URL}/subscription?token={quote(customer_token or "")}',
+            'back_url': f'{PUBLIC_URL}/subscription?token={quote(customer_token or "")}',
+            'callback_url': f'{PUBLIC_URL}/api/subscription/moyasar/callback/{quote(callback_token)}',
+            'metadata': {'subscription_contract_id': contract_id,
+                         'subscription_cycle_id': cycle_id}})
+        invoice_id = invoice.get('id') if isinstance(invoice, dict) else None
+        url = invoice.get('url') if isinstance(invoice, dict) else None
+        if not valid_invoice_id(invoice_id) or not trusted_invoice_url(url):
+            raise HTTPException(502, 'تعذر تجهيز الفاتورة الإلكترونية')
+        return {'id': invoice_id, 'url': url, 'mode': 'live'}
+
+    async def verify_invoice(self, invoice_id, total_halalas):
+        if (DB_BACKEND != 'postgres-live'
+                or not PAYMENT_KEY.startswith('sk_live_') or not ALLOW_LIVE_PAYMENTS):
+            return False
+        try:
+            invoice = await moyasar_call('GET', f'/invoices/{invoice_id}')
+        except HTTPException:
+            return False
+        return (isinstance(invoice, dict) and invoice.get('id') == invoice_id
+                and invoice.get('currency') == 'SAR'
+                and type(invoice.get('amount')) is int
+                and invoice['amount'] == total_halalas
+                and invoice.get('status') == 'paid')
+
+
+app.include_router(make_subscription_purchase_router(
+    db, auth,
+    purchase_enabled=subscription_purchase_gate,
+    admin_enabled=subscription_complete_admin_gate,
+    secret=lambda: ADMIN_PASS,
+    context=subscription_context,
+    moyasar=_SubscriptionMoyasar(),
+))
+
+
 # A separate mutation gate; the existing admin prefix protects POST with CSRF.
 app.include_router(make_subscription_enrollment_router(
     db, auth, lambda: (
@@ -3067,8 +3264,7 @@ app.include_router(make_subscription_activation_router(
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ACTIVATION', '0') == '1'
-    )
-))
+    ), subscription_hooks))
 
 
 app.include_router(make_subscription_collection_router(
@@ -3077,8 +3273,7 @@ app.include_router(make_subscription_collection_router(
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_COLLECTION', '0') == '1'
-    )
-))
+    ), subscription_hooks))
 
 
 app.include_router(make_subscription_renewal_router(
@@ -3087,8 +3282,7 @@ app.include_router(make_subscription_renewal_router(
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_RENEWAL', '0') == '1'
-    )
-))
+    ), subscription_hooks))
 
 
 app.include_router(make_subscription_status_router(
@@ -3097,8 +3291,7 @@ app.include_router(make_subscription_status_router(
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_STATUS', '0') == '1'
-    )
-))
+    ), subscription_hooks))
 
 
 app.include_router(make_subscription_delivery_router(
@@ -3107,8 +3300,7 @@ app.include_router(make_subscription_delivery_router(
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_READ', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_ADMIN_WRITE', '0') == '1'
         and os.getenv('LEAFREEF_ALLOW_SUBSCRIPTION_DELIVERY_OPERATIONS', '0') == '1'
-    )
-))
+    ), subscription_hooks))
 
 
 @app.get('/api/admin/subscription-offers/cities')
