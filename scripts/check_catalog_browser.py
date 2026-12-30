@@ -935,7 +935,7 @@ def check_subscription_offers(page, api, base):
             expect(page.locator('.subscriptionPlan')).to_have_count(1)
             expect(page.locator('.subscriptionPlan h3')).to_have_text('باقة اختبار أسبوعية')
             expect(page.locator('.subscriptionPlanPrice')).to_contain_text('أسبوع')
-            expect(page.locator('.subscriptionPlanSummary')).to_contain_text('عدد التوصيلات: 2')
+            expect(page.locator('.subscriptionPlanSummary')).to_contain_text('عدد التوصيلات: ٢')
             expect(page.locator('.subscriptionEstimate dl')).to_be_hidden()
             expect(page.locator('.subscriptionPlan > ul li')).to_contain_text('× 2')
             menus=page.locator('.subscriptionDeliveryMenus details')
@@ -958,7 +958,7 @@ def check_subscription_offers(page, api, base):
             message = parse_qs(inquiry.query)['text'][0]
             assert 'مدينة التوصيل: مدينة اختبار' in message
             assert page.locator('.subscriptionPlan strong').inner_text() in message
-            assert 'عدد التوصيلات: 2 · التوصيل يُحسب حسب المدينة' in message
+            assert 'عدد التوصيلات: ٢ · التوصيل يُحسب حسب المدينة' in message
             fee = first_city['fee_halalas']
             format_money = lambda amount: page.evaluate('amount => formatCustomerMoney(amount)', amount)
             for label, amount in (

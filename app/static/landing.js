@@ -1,4 +1,5 @@
 'use strict';
+const arDigits = value => String(value).replace(/\d/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
 function renderLanding(catalog){
   const node=id=>document.getElementById(id),copy=catalog.storefront||{};
   if(document.body?.dataset)document.body.dataset.palette=copy.palette==='olive'?'olive':'fresh';
@@ -227,7 +228,7 @@ function renderSubscriptionInquiry(card, plan, cities, contact, price, deliveryT
       'مرحبًا، أرغب بالاستفسار عن باقة '+plan.name+' ('+plan.id+')',
       'مدينة التوصيل: '+destination.city,
       'سعر الباقة المعروض: '+price,
-      'عدد التوصيلات: '+plan.deliveries+' · '+deliveryTerms,
+      'عدد التوصيلات: '+arDigits(plan.deliveries)+' · '+deliveryTerms,
     ];
     if(amounts)lines.push(...costLines);
     else lines.push('رسوم التوصيل والإجمالي يحتاجان إلى تأكيد.');
@@ -268,7 +269,7 @@ function renderSubscriptionOffers(catalog){
     price.textContent=formatCustomerMoney(plan.price_halalas)+(plan.cadence==='daily'?' / يوم':plan.cadence==='weekly'?' / أسبوع':' / شهر');
     const summary=document.createElement('div');summary.className='subscriptionPlanSummary';
     const deliveries=document.createElement('p');
-    deliveries.textContent='عدد التوصيلات: '+plan.deliveries;
+    deliveries.textContent='عدد التوصيلات: '+arDigits(plan.deliveries);
     const deliveryTerms=plan.delivery_included?'شامل التوصيل':'التوصيل يُحسب حسب المدينة';
     const terms=document.createElement('p');terms.textContent=deliveryTerms;
     summary.append(price,deliveries,terms);

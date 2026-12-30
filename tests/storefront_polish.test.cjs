@@ -66,3 +66,16 @@ test('boxes sticky bar waits for scroll and offers fallback uses box icon',()=>{
   assert.match(js,/actions\.getBoundingClientRect\(\)\.bottom > 0/);
   assert.match(read('offers.js'),/el\('span', 'offerLetter', '📦'\)/);
 });
+test('optional preparation can be deselected and related cards show pack weight',()=>{
+  const js=read('product.js');
+  assert.match(js,/selectedPreparation === prep\.id \? '' : prep\.id/);
+  assert.match(js,/card\.append\(el\('span', 'weightLabel', weights\.join\(' \/ '\)\)\)/);
+});
+test('customer numbers use Arabic digits and decimal separator consistently',()=>{
+  assert.match(read('boxes.js'),/\.replace\('\.', '٫'\)/);
+  assert.match(read('landing.js'),/const arDigits = value =>/);
+  assert.match(read('landing.js'),/عدد التوصيلات: '\+arDigits\(plan\.deliveries\)/);
+  const css=read('design-system.css');
+  assert.match(css,/body\.searchPage \.categoryStatus \{/);
+  assert.match(css,/body\.subsPage \.siteFooter \.footerLinks,/);
+});

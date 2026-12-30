@@ -144,7 +144,7 @@ test('subscription offers are opt-in, use literal text and only a validated What
  assert.equal(title.textContent,plan.name);
  assert.equal(description.textContent,plan.description);
  assert.match(price.textContent,/أسبوع/);
- assert.match(deliveries.textContent,/2/);
+ assert.match(deliveries.textContent,/٢/);
  assert.equal(terms.textContent,'التوصيل يُحسب حسب المدينة');
  assert.equal(link.href,undefined);
  const city=cityLabel.children[1];

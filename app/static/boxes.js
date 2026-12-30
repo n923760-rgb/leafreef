@@ -2,7 +2,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const arDigits = s => String(s).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-  const money = halalas => arDigits((Number(halalas) / 100).toFixed(2)) + ' ر.س';
+  const money = halalas => arDigits((Number(halalas) / 100).toFixed(2).replace('.', '٫')) + ' ر.س';
   const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
   const text = (tag, value, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = value == null ? '' : String(value); return el; };
   const cartEligible = plan => Boolean(plan && plan.cart_enabled && plan.cadence === 'daily' && !plan.selection);
