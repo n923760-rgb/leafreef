@@ -7880,3 +7880,69 @@ body.pagesPage .pageSkeletonText {
 @media (prefers-reduced-motion: reduce) {
   body.pagesPage .pageSkeleton span { animation: none; }
 }
+
+
+/* ===== Bottom bar polish 2026-12-30 ===== */
+body.storePage.kitchen .modernBottomNav {
+  background: #fffdf9 !important;
+  border-top: 1px solid #E2E8DE !important;
+  box-shadow: 0 -8px 24px rgba(18, 59, 42, .09) !important;
+}
+body.storePage.kitchen .modernBottomNav a,
+body.storePage.kitchen .modernBottomNav button {
+  color: #4B5B51 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  gap: 3px !important;
+}
+body.storePage.kitchen .modernBottomNav svg {
+  width: 23px !important;
+  height: 23px !important;
+  stroke-width: 2 !important;
+}
+body.storePage.kitchen .modernBottomNav a.is-active,
+body.storePage.kitchen .modernBottomNav a[aria-current="page"] {
+  background: #E7F1E3 !important;
+  color: #164B30 !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 0 0 1px #D3E3CE !important;
+}
+body.storePage.kitchen .modernBottomNav a.is-active::before,
+body.storePage.kitchen .modernBottomNav a[aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--asir-primary);
+}
+body.storePage.kitchen .modernBottomNav a:focus-visible,
+body.storePage.kitchen .modernBottomNav button:focus-visible {
+  outline: 3px solid #9FCCA2 !important;
+  outline-offset: -3px;
+}
+body.storePage.kitchen .modernBottomNav .modernNavTotal { font-size: 11px !important; color: #164B30 !important; }
+
+/* Sticky action bars: readable, elevated, and safe-area aware */
+body.productPage .productStickyBar.is-visible,
+body.subsPage .productStickyBar.is-visible {
+  background: #FFFDF8 !important;
+  border-top: 1px solid #DDE7DC !important;
+  box-shadow: 0 -10px 28px rgba(18, 59, 42, .12) !important;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+}
+body.productPage .productStickyInfo small { color: #4E5E54 !important; font-weight: 600; }
+body.productPage .productStickyInfo strong { font-size: 20px !important; color: #123B2A !important; }
+body.productPage .productStickyMeta { color: #4E5E54 !important; font-size: 12px !important; max-width: 210px; }
+body.productPage .productStickyBar .btnPrimary { min-height: 48px !important; font-size: 15px !important; padding-inline: 22px !important; }
+.subsSticky {
+  background: #FFFDF8 !important;
+  border-top: 1px solid #DDE7DC !important;
+  box-shadow: 0 -10px 28px rgba(18, 59, 42, .12) !important;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+}
+.subsStickyInfo small { color: #4E5E54 !important; }
+.subsStickyInfo b { font-size: 19px !important; color: #123B2A !important; }

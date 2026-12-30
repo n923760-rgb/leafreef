@@ -89,3 +89,14 @@ test('product quantity is labelled and static pages show a skeleton loader',()=>
   assert.match(css,/@keyframes lrSkeleton/);
   assert.match(css,/prefers-reduced-motion: reduce/);
 });
+test('bottom navigation has clear active state and accessible cart label',()=>{
+  const html=read('index.html');
+  assert.match(html,/modernBottomNav/);
+  assert.match(html,/M20\.5 13\.5 13 21/);
+  const js=read('modern4.js');
+  assert.match(js,/syncCartLabel/);
+  assert.match(js,/السلة فارغة/);
+  const css=read('design-system.css');
+  assert.match(css,/Bottom bar polish 2026-12-30/);
+  assert.match(css,/modernBottomNav a\.is-active::before/);
+});
