@@ -1204,7 +1204,7 @@ def main():
                         ) == (4 if width >= 921 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
-                        expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
+                        expect(journey.get_by_role('heading')).to_have_text('من التجهيز إلى مطبخك')
                         expect(journey.locator('.journeyTiles li')).to_have_count(6)
                         expect(journey.locator('.journeyTiles svg')).to_have_count(6)
                         expect(journey.get_by_role('listitem')).to_have_count(6)
