@@ -27,7 +27,7 @@ def enable(client, method='bank'):
     assert client.put('/api/admin/products/BAS-ONI-150', auth=AUTH,json={'enabled':True,'price_halalas':550}).status_code==200
     zone=client.post('/api/admin/zones',auth=AUTH,json={'city':'أبها','district':'المنسك','fee_halalas':1200,'enabled':True})
     assert zone.status_code==200
-    cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,'bank_name':'تجريبي','bank_iban':'SA'+'0'*22,'bank_owner':'Leaf reef','moyasar_active':method=='moyasar','minimum_halalas':0}
+    cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,'bank_name':'تجريبي','bank_iban':'SA0380000000608010167519','bank_owner':'Leaf reef','moyasar_active':method=='moyasar','minimum_halalas':0}
     assert client.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
     return zone.json()['id']
 
@@ -216,10 +216,10 @@ def test_transfer_account_validation_and_wallet_only_setup(client):
 
 
 def test_unified_transfer_form_detects_reference_and_can_change_it(client):
-    body={'name':'حساب موحد','owner':'المستفيد','reference':'sa'+'0'*22,'enabled':False}
+    body={'name':'حساب موحد','owner':'المستفيد','reference':'sa0380000000608010167519','enabled':False}
     aid=client.post('/api/admin/transfer-accounts',auth=AUTH,json=body).json()['id']
     account=next(a for a in client.get('/api/admin/data',auth=AUTH).json()['transfer_accounts'] if a['id']==aid)
-    assert account['kind']=='bank' and account['reference']=='SA'+'0'*22
+    assert account['kind']=='bank' and account['reference']=='SA0380000000608010167519'
     assert client.put('/api/admin/transfer-accounts/'+aid,auth=AUTH,json={**body,'reference':'0500000000'}).status_code==200
     account=next(a for a in client.get('/api/admin/data',auth=AUTH).json()['transfer_accounts'] if a['id']==aid)
     assert account['kind']=='wallet'

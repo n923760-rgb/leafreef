@@ -51,11 +51,15 @@ class OperationsTests(unittest.TestCase):
                      and n.name == "admin_data")
         queries = [n.value for n in ast.walk(route)
                    if isinstance(n, ast.Constant) and isinstance(n.value, str)
-                   and n.value.startswith("SELECT o.*,")]
+                   and n.value.startswith("SELECT o.id,")]
         self.assertEqual(len(queries), 1)
-        self.conn.execute("ALTER TABLE orders ADD COLUMN id TEXT")
-        self.conn.execute("ALTER TABLE orders ADD COLUMN zone_id TEXT")
-        self.conn.execute("ALTER TABLE orders ADD COLUMN district TEXT")
+        # Explicit admin column list (M8): synthetic schema carries every
+        # column the query selects, and none of the token columns.
+        for column in ("id","zone_id","district","customer","phone","address",
+                       "notes","items_json","subtotal","shipping","total","method",
+                       "review_due_at","admin_note","delivered_at",
+                       "transfer_account_json","invoice_id"):
+            self.conn.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
         self.conn.execute("CREATE TABLE zones (id TEXT, district TEXT, city TEXT)")
         self.conn.executemany(
             "INSERT INTO orders (id,created,fulfilment_status,payment_status) VALUES (?,?,?,?)",
