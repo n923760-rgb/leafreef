@@ -33,7 +33,7 @@ def main():
                 # pictured saleable product plus saved policies.
                 api.put('/api/admin/products/BAS-ONI-150',json={'enabled':True,'price_halalas':550,'description':'بصل مقطع جاهز للطبخ'}).raise_for_status()
                 zone=api.post('/api/admin/cities',json={'city':'أبها','fee_halalas':1000,'enabled':True});zone.raise_for_status()
-                api.put('/api/admin/config',json={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد المختار','storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام'}).raise_for_status()
+                api.put('/api/admin/config',json={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,'moyasar_active':False,'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد المختار','storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام','storefront_privacy_policy':'خصوصية بيانات العميل محفوظة','storefront_terms':'شروط الشراء المعتمدة'}).raise_for_status()
                 # Checkout requires a delivery slot; pick the first bookable
                 # one from the public options API, as a customer would.
                 options=api.get('/api/delivery-options',params={'zone_id':zone.json()['id']});options.raise_for_status()

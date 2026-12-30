@@ -41,8 +41,8 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
     basic = dict(shop_active=False, whatsapp_active=False,
                  bank_active=False, moyasar_active=False, minimum_halalas=0)
     defaults = client.get('/api/catalog').json()['storefront']
-    assert defaults['headline'] == 'خضار مقطّعة، بطزاجة يومية.'
-    assert defaults['subtitle'] == 'نغسل ونجهّز خضارك بعناية، ونقطّعه طازجًا ليكون جاهزًا لمطبخك.'
+    assert defaults['headline'] == 'خضار مقطّعة، جاهزة للطبخ.'
+    assert defaults['subtitle'] == 'نجهّز خضارك حسب اختيارك لتكون جاهزة لمطبخك.'
     assert not defaults['promo_enabled']
 
     content = {
@@ -66,7 +66,7 @@ def test_storefront_copy_is_admin_editable_but_legacy_settings_do_not_wipe_it(cl
         'promo_title': 'خصم <script>اختبار</script>',
         'promo_text': 'عرض هذا الأسبوع',
         'promo_enabled': True,
-        'about': '', 'featured_ids': [], 'delivery_policy': '', 'returns_policy': '',
+        'about': '', 'featured_ids': [], 'delivery_policy': '', 'returns_policy': '', 'privacy_policy': '', 'terms': '',
         'about_title': '', 'order_title': '', 'order_steps': [], 'social': {},
         'hero_photo_mode': 'legacy',
         'journey_title': '', 'journey_steps': [], 'journey_enabled': False,

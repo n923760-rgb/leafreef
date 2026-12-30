@@ -1595,7 +1595,9 @@ def main():
                     settings={'shop_active':True,'whatsapp_active':True,'bank_active':False,
                               'moyasar_active':False,'minimum_halalas':0,'whatsapp':'966500000000',
                               'storefront_delivery_policy':'التوصيل في الموعد المختار',
-                              'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام'}
+                              'storefront_returns_policy':'الاسترجاع خلال يوم من الاستلام',
+                              'storefront_privacy_policy':'خصوصية بيانات العميل محفوظة',
+                              'storefront_terms':'شروط الشراء المعتمدة'}
                     opening=api.put('/api/admin/config',json=settings)
                     if opening.status_code==409:
                         # UI-created QA products may still lack launch content;

@@ -17,9 +17,9 @@
   const safeContact = value => typeof value === 'string' && /^https:\/\/wa\.me\/9665[0-9]{8}$/.test(value) ? value : '';
   const DEFAULTS = {
     aboutTitle: 'عن ليف ريف',
-    about: 'ليف ريف يختار الخضار الطازجة بعناية، يغسلها ويقطّعها في مطبخنا، ثم يجهّزها لتصل إلى مطبخك في أبها وخميس مشيط.\nنؤمن أن الطزاجة في كل تفصيلة: من اختيار الحبة إلى التقطيع والتغليف وحتى وصول الطلب إليك.',
-    journeyTitle: 'من اختيارنا إلى مطبخك.',
-    journeySteps: ['نختار الخضار الطازجة بعناية', 'نغسلها ونقطّعها في مطبخنا', 'نجهّز الطلب ونغلّفه بعناية', 'نوصله إليك في وقته'],
+    about: 'ليف ريف يجهّز الخضار حسب اختيارك لتصل إلى مطبخك في أبها وخميس مشيط.',
+    journeyTitle: 'من التجهيز إلى مطبخك.',
+    journeySteps: ['اختر منتجاتك أو بوكسك', 'نجهّز الطلب حسب اختيارك', 'نغلّف الطلب', 'نوصله في الموعد المختار'],
     orderTitle: 'كيف أطلب؟',
     orderSteps: ['اختر منتجاتك أو بوكسك', 'أضفها إلى السلة وأكمل بياناتك', 'اختر من طرق الدفع المتاحة عند إتمام الطلب', 'نؤكد الطلب والموعد معك عبر واتساب'],
     shippingNote: 'رسوم التوصيل حسب المدينة.',
@@ -49,10 +49,13 @@
     if (kicker) header.append(el('span', 'pageKicker', kicker));
     header.append(el('h1', '', title));
     if (intro) header.append(el('p', 'pageLead', intro));
-    const visual = el('img', 'pageHeroVisual');
-    visual.src = '/static/assets/storefront-share.jpg'; visual.alt = ''; visual.width = 1200; visual.height = 628;
-    visual.loading = 'eager'; visual.decoding = 'async';
-    header.append(visual);
+    // Decorative share image: never fetched on mobile (CSS hides it there).
+    if (typeof matchMedia === 'function' && matchMedia('(min-width: 761px)').matches) {
+      const visual = el('img', 'pageHeroVisual');
+      visual.src = '/static/assets/storefront-share.jpg'; visual.alt = ''; visual.width = 1200; visual.height = 628;
+      visual.loading = 'lazy'; visual.decoding = 'async'; visual.fetchPriority = 'low';
+      header.append(visual);
+    }
     return header;
   }
 
@@ -85,8 +88,8 @@
     article.append(articleHeader('ليف ريف', title));
     article.append(textSection('', body));
     const promise = el('section', 'pageSection pagePromise');
-    promise.append(el('h2', '', 'الطزاجة في كل تفصيلة.'));
-    promise.append(el('p', '', 'خضار تُختار وتُغسل وتُقطّع يومياً في مطبخنا، ثم تُجهّز لتصل إلى مطبخك.'));
+    promise.append(el('h2', '', 'تجهيز حسب اختيارك.'));
+    promise.append(el('p', '', 'اختر المنتج والعبوة وطريقة التجهيز المتاحة، وسنجهّز طلبك بناءً على اختيارك.'));
     article.append(promise);
     article.append(actions(button('/boxes', 'اكتشف بوكسات ليف ريف'), button('/how-we-prepare', 'كيف نجهّز طلبك', true), contactButton()));
     return article;
@@ -97,7 +100,7 @@
     const journey = Array.isArray(c.journey_steps) && c.journey_steps.length ? c.journey_steps.filter(x => typeof x === 'string' && x.trim()) : DEFAULTS.journeySteps;
     const order = Array.isArray(c.order_steps) && c.order_steps.length ? c.order_steps.filter(x => typeof x === 'string' && x.trim()) : DEFAULTS.orderSteps;
     const article = el('article', 'pageArticle');
-    article.append(articleHeader('التجهيز', c.journey_title || DEFAULTS.journeyTitle, 'نعتني بكل خطوة قبل أن يصل الطلب إلى مطبخك.'));
+    article.append(articleHeader('التجهيز', c.journey_title || DEFAULTS.journeyTitle, 'خطوات تجهيز طلبك من الاختيار حتى التوصيل.'));
     article.append(textSection('كيف نجهّز طلبك', journey, true));
     article.append(textSection(c.order_title || DEFAULTS.orderTitle, order, true));
     article.append(actions(button('/boxes', 'اختر بوكسك'), button('/delivery', 'التوصيل والمدن', true), contactButton()));
@@ -108,7 +111,7 @@
     const c = copy();
     const cities = Array.isArray(catalog.cities) ? catalog.cities.filter(city => city && city.enabled !== 0 && city.city) : [];
     const article = el('article', 'pageArticle');
-    article.append(articleHeader('التوصيل', 'نوصل الطزاجة إلى مدننا.', catalog.shipping_note || DEFAULTS.shippingNote));
+    article.append(articleHeader('التوصيل', 'التوصيل إلى مدننا.', catalog.shipping_note || DEFAULTS.shippingNote));
     if (cities.length) {
       const section = el('section', 'pageSection');
       section.append(el('h2', '', 'المدن ورسوم التوصيل'));
@@ -125,7 +128,6 @@
     }
     const policy = paragraphs(c.delivery_policy);
     if (policy.length) article.append(textSection('سياسة التجهيز والتوصيل', policy));
-    else article.append(textSection('سياسة التجهيز والتوصيل', ['تواصل معنا لمعرفة تفاصيل التوصيل والمواعيد المناسبة لمدينتك.']));
     article.append(actions(button('/boxes', 'اكتشف بوكسات ليف ريف'), contactButton('اسألنا عن التوصيل')));
     return article;
   }
@@ -162,10 +164,39 @@
     article.append(articleHeader('السياسات', 'سياسات المتجر بوضوح.', 'نحرص أن تعرف حقوقك والتزاماتك قبل الطلب.'));
     const delivery = paragraphs(c.delivery_policy);
     const returns = paragraphs(c.returns_policy);
-    article.append(textSection('سياسة التجهيز والتوصيل', delivery.length ? delivery : ['تواصل معنا لمعرفة تفاصيل التوصيل والمواعيد المناسبة لمدينتك.']));
-    article.append(textSection('الملاحظات على الطلب والاسترجاع', returns.length ? returns : ['تواصل معنا ضمن ٢٤ ساعة من استلام الطلب إن كانت هناك ملاحظة، وسنراجعها معك.']));
-    article.append(textSection('الأسعار والدفع', ['الأسعار المعروضة بالريال السعودي. طرق الدفع المتاحة تظهر عند إتمام الطلب، ويتم تأكيد الطلب معك عبر واتساب.']));
+    if (delivery.length) article.append(textSection('سياسة التجهيز والتوصيل', delivery));
+    if (returns.length) article.append(textSection('الملاحظات على الطلب والاسترجاع', returns));
+    if (!delivery.length && !returns.length) {
+      article.append(textSection('', ['نصوص السياسات قيد الاعتماد من صاحب المتجر وستظهر هنا عند اعتمادها.']));
+    }
+    article.append(textSection('الأسعار والدفع', ['الأسعار المعروضة بالريال السعودي. طرق الدفع المتاحة تظهر عند إتمام الطلب.']));
+    article.append(actions(button('/privacy', 'سياسة الخصوصية', true), button('/terms', 'الشروط والأحكام', true)));
     article.append(actions(contactButton('لديك استفسار؟ تواصل معنا'), button('/delivery', 'التوصيل والمدن', true)));
+    return article;
+  }
+
+  function renderLegal(kind) {
+    const c = copy();
+    const isPrivacy = kind === 'privacy';
+    const body = paragraphs(isPrivacy ? c.privacy_policy : c.terms);
+    const article = el('article', 'pageArticle');
+    article.append(articleHeader(isPrivacy ? 'الخصوصية' : 'الشروط',
+      isPrivacy ? 'سياسة الخصوصية' : 'الشروط والأحكام'));
+    if (body.length) {
+      article.append(textSection('', body));
+    } else {
+      // Neutral placeholder, explicitly pending owner approval — never
+      // presented as an approved legal text.
+      article.append(textSection('', [
+        'هذا النص افتراضي مؤقت بانتظار اعتماد صاحب المتجر، ولا يُعد سياسة معتمدة بعد.',
+        isPrivacy
+          ? 'عند اعتماد النص النهائي سيوضح هنا ما البيانات التي تُجمع لإتمام الطلب وكيف تُستخدم وتُحفظ.'
+          : 'عند اعتماد النص النهائي ستوضح هنا شروط الشراء والتوصيل والدفع المعتمدة من صاحب المتجر.',
+      ]));
+    }
+    article.append(actions(button('/policies', 'سياسات المتجر', true),
+      button(isPrivacy ? '/terms' : '/privacy', isPrivacy ? 'الشروط والأحكام' : 'سياسة الخصوصية', true),
+      contactButton()));
     return article;
   }
 
@@ -175,6 +206,8 @@
     delivery: renderDelivery,
     contact: renderContact,
     policies: renderPolicies,
+    privacy: () => renderLegal('privacy'),
+    terms: () => renderLegal('terms'),
   };
 
   function showEmpty() {

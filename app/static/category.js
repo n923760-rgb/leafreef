@@ -117,7 +117,7 @@
     products = (catalog.products || []).filter(product => product && product.enabled && product.cat === category.id);
     if (document.title && category.name) document.title = category.name + ' | ليف ريف';
     $('categoryTitle').textContent = category.name;
-    $('categoryDescription').textContent = String(category.description || '').trim() || 'خضار طازجة تُغسل وتُقطّع بعناية، جاهزة لمطبخك.';
+    $('categoryDescription').textContent = String(category.description || '').trim() || 'خضار مجهّزة حسب اختيارك، جاهزة لمطبخك.';
     const hero = typeof document.querySelector === 'function' ? document.querySelector('.categoryHero') : null;
     const visualProduct = products.find(item => safeImage(item.image));
     if (hero && visualProduct && !hero.querySelector('.categoryHeroVisual')) {

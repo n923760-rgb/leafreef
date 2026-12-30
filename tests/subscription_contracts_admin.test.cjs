@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const script=fs.readFileSync('app/static/subscription-contracts-admin.js','utf8');
-const html=fs.readFileSync('app/static/admin.html','utf8');
+const html=fs.readFileSync('app/static/admin.html','utf8')+fs.readFileSync('app/static/admin-lazy.js','utf8');
 function harness(replies, statusReady=false, confirm=false, collection=null){
   const elements=new Map(),calls=[],writes=[];
   function element(tag='div'){

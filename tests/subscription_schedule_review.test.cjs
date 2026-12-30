@@ -64,7 +64,7 @@ test('definitive conflict requires fresh preview; activation uses same validatio
   h.approve();await h.submit();assert.equal(h.writes[1].url,'/api/admin/subscription-activation/pending');assert.equal('index' in h.writes[1].body,false);
 });
 test('admin HTML provides identity and reviewed asset versions',()=>{
-  const html=fs.readFileSync('app/static/admin.html','utf8');
+  const html=fs.readFileSync('app/static/admin.html','utf8')+fs.readFileSync('app/static/admin-lazy.js','utf8');
   assert.match(html,/id="activationContract"/);assert.match(html,/subscription-activation-admin\.js\?v=schedule-review-terms-4/);
   assert.match(html,/subscription-contracts-admin\.js\?v=[a-z0-9-]+/);
 });

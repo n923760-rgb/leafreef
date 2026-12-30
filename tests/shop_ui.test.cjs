@@ -43,7 +43,7 @@ test('catalog delivery lists the same enabled city options and minimum as the ba
     minimum_halalas:5000,
   });
   assert.equal(node('catalogDelivery').hidden,false);
-  assert.equal(node('catalogDeliveryMinimum').textContent,' · الحد الأدنى '+run('money(5000)'));
+  assert.match(node('catalogDeliverySummary').textContent,/رسوم التوصيل: أبها/);assert.ok(node('catalogDeliverySummary').textContent.includes('الحد الأدنى للطلب '+run('money(5000)')));
   for(const [city,fee] of [['أبها',1000],['خميس مشيط',1500]]){
     const price=run('money('+fee+')');
     assert.ok(node('catalogDeliveryCities').innerHTML.includes('<dt>'+city+'</dt><dd>'+price+'</dd>'));
@@ -58,7 +58,7 @@ test('catalog delivery lists the same enabled city options and minimum as the ba
 test('catalog delivery supports legacy zones and stays hidden when the shop is closed',async()=>{
   const {node,run}=await fixture({}, {zones:[{id:'legacy',city:'<مدينة>',fee_halalas:0}]});
   assert.equal(node('catalogDelivery').hidden,false);
-  assert.equal(node('catalogDeliveryMinimum').textContent,'');
+  assert.doesNotMatch(node('catalogDeliverySummary').textContent,/الحد الأدنى/);
   assert.ok(node('catalogDeliveryCities').innerHTML.includes('&lt;مدينة&gt;'));
   run('app.catalog.shop_active=false;renderCatalogDelivery()');
   assert.equal(node('catalogDelivery').hidden,true);
@@ -175,7 +175,7 @@ test('catalog renders all supplied products and distinguishes filtered results',
 test('approved prices remain visible while checkout is closed and product count is hidden',async()=>{const {node,run}=await fixture();run('app.catalog.shop_active=false;productUI();showProduct("onion")');assert.ok(node('productsGrid').innerHTML.includes(run('money(550)')));assert.ok(node('customerProductContent').innerHTML.includes(run('money(550)')));assert.doesNotMatch(node('productsGrid').innerHTML,/data-delta/);assert.equal(node('resultCount').textContent,'');});
 test('city selection controls delivery and submit total without district text',async()=>{const {node,run}=await fixture();run("app.catalog.cities=[{id:'abha',city:'أبها',fee_halalas:1000}];setupForm();updateQty('onion',1)");node('basketCity').value='abha';run('calcUI()');assert.equal(node('shipping').textContent,run('money(1000)'));assert.equal(node('grandTotal').textContent,run('money(1550)'));assert.ok(node('submitOrder').textContent.includes(run('money(1550)')));assert.doesNotMatch(node('basketCity').innerHTML,/undefined|الحي/);});
 
-test('announcement exposes a single accessible copy and brand copy describes prepared produce',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="announcementText"/g)||[]).length,1);assert.match(html,/id="announcementCopy"[^>]+aria-hidden="true"/);assert.match(html,/خضار مقطّعة، بطزاجة يومية\./);assert.match(html,/نغسل ونجهّز خضارك بعناية/);});
+test('announcement exposes a single accessible copy and brand copy describes prepared produce',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.equal((html.match(/id="announcementText"/g)||[]).length,1);assert.match(html,/id="announcementCopy"[^>]+aria-hidden="true"/);assert.match(html,/خضار مقطّعة، جاهزة للطبخ\./);assert.match(html,/نجهّز خضارك حسب اختيارك/);});
 
 
 test('checkout labels required contact and collapses optional delivery details',()=>{const html=fs.readFileSync(require('node:path').join(__dirname,'../app/static/index.html'),'utf8');assert.match(html,/<input required[^>]*id="customer"/);assert.match(html,/<input required[^>]*id="phone"/);assert.match(html,/<select id="basketCity" required/);assert.doesNotMatch(html,/id="zone"/);assert.doesNotMatch(html,/<input required[^>]*id="address"/);assert.match(html,/<details[^>]*id="optionalDelivery"/);assert.doesNotMatch(html,/<details[^>]*id="optionalDelivery"[^>]* open/);});

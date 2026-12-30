@@ -122,11 +122,11 @@ def cart_box(conn, plan_id):
     plan = next((item for item in offers['plans'] if item['id'] == plan_id), None)
     if not plan or not plan['enabled'] or plan['cadence'] != 'daily' or plan['deliveries'] != 1:
         return None
-    if plan.get('purchase_type', 'one_time') != 'one_time' or plan.get('selection'):
+    if plan.get('purchase_type', 'one_time') != 'one_time':
         return None
-    if not plan.get('contents'):
-        # Without defined contents there is nothing to verify or reserve
-        # against stock/capacity, so the box stays inquiry-only.
+    if not plan.get('contents') and not plan.get('selection'):
+        # Without defined contents or customer choices there is nothing to
+        # verify or reserve against stock, so the box stays inquiry-only.
         return None
     return plan
 
@@ -232,8 +232,8 @@ def public(conn, products, cities):
         if not visible.get('image'):
             visible.pop('image', None)
         if (plan['cadence'] == 'daily' and plan['deliveries'] == 1
-                and plan.get('purchase_type', 'one_time') == 'one_time' and not plan.get('selection')
-                and plan.get('contents')):
+                and plan.get('purchase_type', 'one_time') == 'one_time'
+                and (plan.get('contents') or plan.get('selection'))):
             visible['cart_enabled'] = True
         if contents:
             visible['contents'] = contents

@@ -117,7 +117,7 @@ button{cursor:pointer}
 .categoryAllIcon,.categoryFallbackIcon{width:30px;height:30px;border-radius:50%;background:var(--green-soft);color:var(--green);display:inline-flex;align-items:center;justify-content:center;font-size:15px}
 .categoryAllIcon svg{width:16px;height:16px}
 .catalogDelivery{background:var(--green-soft);border-radius:12px;padding:4px 14px;margin:2px 0 6px;font-size:15px}
-.catalogDelivery summary{cursor:pointer;font-weight:700;color:var(--green);min-height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.catalogDelivery summary{cursor:pointer;font-weight:700;color:var(--green);min-height:44px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.6;padding:6px 0;font-size:14.5px}
 .catalogDelivery dl{margin:0 0 10px;display:grid;gap:4px}
 .catalogDelivery dl div{display:flex;justify-content:space-between;gap:12px}
 .catalogDelivery dt,.catalogDelivery dd{margin:0}
@@ -661,3 +661,6 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
 .customerCard{border:1.5px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;background:var(--surface)}
 .customerActions{display:grid;gap:10px;margin-top:14px}
 .deliveryRow{display:flex;justify-content:space-between;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+
+.myOrderHead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.myOrderCard .pageActions{flex-wrap:wrap}

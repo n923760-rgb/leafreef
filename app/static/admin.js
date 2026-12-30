@@ -95,7 +95,9 @@ function goPanel(name,push=true){
   document.querySelectorAll('.adminPanel').forEach(el=>el.classList.toggle('hidden',el.id!=='panel-'+name));
   document.querySelector('#panel-'+name+' h2')?.setAttribute('tabindex','-1');
   document.querySelector('#panel-'+name+' h2')?.focus();
-  activeAdminPanel=name;writePanelLocation(name,push);return true;
+  activeAdminPanel=name;writePanelLocation(name,push);
+  window.LeafreefAdminLazy?.loadGroup(name).catch(()=>{});
+  return true;
 }
 function restoreAdminRoute(){
   if(!data)return;

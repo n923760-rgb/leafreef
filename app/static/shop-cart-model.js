@@ -6,17 +6,47 @@ function toProduct(id){return app.catalog?.products.find(p=>p.id===decodeKey(id)
 function opts(p){return {stock:null,variants:[],modifiers:[],...(p.options||{})};}
 function hasOptions(p){const o=opts(p);return availablePackages(p).length>1||o.modifiers.some(m=>m.enabled);}
 function firstAvailablePackage(p){return availablePackages(p).find(v=>v.stock!==0)||null;}
-function boxPlan(key){
+// Customized box cart key: box-<plan>#<pid~vid~mid>,... (sorted). The plain
+// box-<plan> key stays for boxes without a selection.
+function boxChoiceKey(planId,choices){
+  const parts=(choices||[]).map(c=>[c.product_id,c.variant_id||'default',c.modifier_id||''].join('~')).sort();
+  return 'box-'+planId+(parts.length?'#'+parts.join(','):'');
+}
+function parseBoxKey(key){
   if(typeof key!=='string'||!key.startsWith('box-')||key.includes('|'))return null;
+  const [base,rest]=key.split('#');
+  const choices=rest?rest.split(',').filter(Boolean).map(part=>{
+    const [product_id,variant_id='default',modifier_id='']=part.split('~');
+    return {product_id,variant_id,modifier_id};
+  }):[];
+  return {planId:base.slice(4),choices};
+}
+function boxPlan(key){
+  const parsed=parseBoxKey(key);
+  if(!parsed)return null;
   const plans=app.catalog?.subscription_offers?.plans;
   if(!Array.isArray(plans))return null;
-  const plan=plans.find(item=>'box-'+item.id===key&&item.cart_enabled);
+  const plan=plans.find(item=>item.id===parsed.planId&&item.cart_enabled);
   return plan||null;
+}
+function boxChoicesValid(plan,choices){
+  const selection=plan?.selection;
+  if(!selection)return choices.length===0;
+  if(choices.length!==selection.pick_count)return false;
+  const allowed=new Set((selection.choices||[]).map(c=>[c.product_id,c.variant_id||'default',c.modifier_id||''].join('~')));
+  const keys=choices.map(c=>[c.product_id,c.variant_id||'default',c.modifier_id||''].join('~'));
+  return new Set(keys).size===keys.length&&keys.every(k=>allowed.has(k));
 }
 function resolveChoice(key){
   const box=boxPlan(key);
-  if(box)return {name:box.name,id:key,product_id:key,variant_id:'default',modifier_ids:[],weight:1,unit:'بوكس',stock:null,
-    price_halalas:box.price_halalas,choice_label:box.badge||'بوكس يومي',is_box:true};
+  if(box){
+    const {choices}=parseBoxKey(key);
+    if(!boxChoicesValid(box,choices))return null;
+    const names=choices.map(c=>(box.selection?.choices||[]).find(x=>x.product_id===c.product_id&&(x.variant_id||'default')===c.variant_id&&(x.modifier_id||'')===c.modifier_id)?.name).filter(Boolean);
+    return {name:box.name,id:key,product_id:'box-'+box.id,variant_id:'default',modifier_ids:[],weight:1,unit:'بوكس',stock:null,
+      price_halalas:box.price_halalas,choice_label:names.length?'مكونات مختارة: '+names.join('، '):(box.badge||'بوكس يومي'),
+      is_box:true,box_choices:choices,box_plan:box};
+  }
   const {pid,vid,mid}=decodeKey(key),p=toProduct(pid);if(!p||!p.enabled)return null;
   const o=opts(p),v=availablePackages(p).find(v=>v.id===vid);
   const m=mid?o.modifiers.find(m=>m.id===mid&&m.enabled):null;
@@ -37,6 +67,7 @@ function cartPackageQuantity(key, excluded=[]){
 function quantityLimit(key,selection,increase=1){
   if(!selection||selection.price_halalas<=0)return 'الخيار غير متاح';
   if(selection.stock===0)return 'نفدت الكمية';
+  if(selection.is_box&&storedQty(key)+increase>5)return 'الحد الأقصى ٥ بوكسات من النوع نفسه';
   if(storedQty(key)+increase>30)return 'الحد الأقصى 30 عبوة';
   if(selection.stock!=null&&cartPackageQuantity(key)+increase>selection.stock)return 'وصلت للكمية المتاحة';
   return '';
@@ -69,7 +100,9 @@ function repeatOrderAllocation(items, resolver){
   const lines=[],issues=[],demand=new Map();
   for(const item of items||[]){
     const pid=String(item?.id||''),vid=String(item?.variant_id||'default');
-    const key=choiceKey(pid,vid,String(item?.modifiers?.[0]?.id||''));
+    const key=item?.is_box&&pid.startsWith('box-')
+      ? boxChoiceKey(pid.slice(4),Array.isArray(item.box_choices)?item.box_choices:[])
+      : choiceKey(pid,vid,String(item?.modifiers?.[0]?.id||''));
     const selection=resolver(key),requested=Math.max(0,Math.min(30,Number(item?.quantity)||0));
     if(!selection||!requested){issues.push(`${item?.name||'منتج'} غير متاح حاليًا`);continue;}
     const packageKey=JSON.stringify([pid,vid]),already=demand.get(packageKey)||0;

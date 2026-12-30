@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#294936">
+<title>طلباتي | ليف ريف</title>
+<meta name="description" content="طلباتك المحفوظة على هذا الجهاز دون حساب.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/storefront.css?v=redesign-1"><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<!-- storefront-public-metadata -->
+</head>
+<body class="subsPage pagesPage">
+<noscript><p class="notice">هذا المتجر يحتاج تفعيل JavaScript لعرض المنتجات وإتمام الطلب.</p></noscript>
+<a class="skip" href="#pageMain">تخطَّ إلى المحتوى</a>
+<header class="cHeader">
+  <a href="/" class="cBrand" aria-label="ليف ريف — الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="88" height="58"><span class="brandWord">ليف ريف</span></a>
+  <nav class="cNav" aria-label="التنقل الرئيسي">
+    <a href="/">الرئيسية</a>
+    <a href="/#catalogStart">المنتجات</a>
+    <a href="/boxes">بوكسات ليف ريف</a>
+    <a href="/about">من نحن</a>
+    <a href="/how-we-prepare">كيف نجهّز</a>
+    <a href="/delivery">التوصيل</a>
+  </nav>
+  <span class="headerArea">أبها · خميس مشيط</span>
+  <a class="headerContact" href="/contact">التواصل</a>
+  <a class="cCartHeader" href="/#catalogStart" aria-label="العودة إلى المتجر">المتجر</a>
+</header>
+
+<main class="pageMain" id="pageMain">
+  <article class="pageArticle">
+    <header class="pageHero"><span class="pageKicker">طلباتي</span><h1>طلباتك على هذا الجهاز</h1>
+    <p class="pageLead">نحفظ رقم الطلب ورابط متابعته على متصفحك فقط، دون حساب ودون أي بيانات إضافية. حذف الطلب من هنا لا يلغيه.</p></header>
+    <p id="myOrdersLoading" role="status" hidden>جارٍ جلب حالة طلباتك…</p>
+    <div id="myOrdersList"></div>
+    <section class="pageSection" id="myOrdersEmpty" hidden>
+      <h2>لا توجد طلبات محفوظة بعد</h2>
+      <p>بعد إتمام طلبك سيظهر هنا تلقائيًا لتتابعه أو تعيد طلبه.</p>
+      <div class="pageActions"><a class="btnPrimary" href="/">العودة إلى المتجر</a><a class="btnGhost" href="/boxes">بوكسات ليف ريف</a></div>
+    </section>
+  </article>
+</main>
+<nav class="modernBottomNav" aria-label="تنقل المتجر"><a href="/" class="is-active" aria-current="page"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg>الرئيسية</a><a href="/#catalogStart"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>الأقسام</a><a href="/boxes"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16l-1.5 12h-13z"/><path d="M8 8a4 4 0 0 1 8 0"/></svg>البوكسات</a><a href="/?cart=1"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14l-1 13H6L5 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>السلة</a></nav>
+
+<footer class="siteFooter">
+  <div class="footerInner">
+    <div class="footerBrand"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="78" height="52"><p>ليف ريف · خضار مجهّزة حسب اختيارك، جاهزة لمطبخك.</p></div>
+    <nav class="footerLinks" aria-label="روابط سريعة">
+      <a href="/">الرئيسية</a>
+      <a href="/offers">العروض</a>
+      <a href="/search">البحث</a>
+      <a href="/boxes">بوكسات ليف ريف</a>
+      <a href="/about">من نحن</a>
+      <a href="/how-we-prepare">كيف نجهّز</a>
+      <a href="/delivery">التوصيل</a>
+      <a href="/policies">السياسات</a><a href="/privacy">الخصوصية</a><a href="/terms">الشروط والأحكام</a><a href="/my-orders">طلباتي</a>
+      <a href="/contact">التواصل</a>
+      <a id="footerContact" target="_blank" rel="noopener noreferrer" hidden>واتساب</a>
+    </nav>
+  </div>
+  <div class="footerCopy">© ٢٠٢٦ ليف ريف · الصور توضيحية · الأسعار بالريال السعودي</div>
+</footer>
+<script src="/static/shared-ui.js?v=3" defer></script><script src="/static/orders-history.js?v=1" defer></script><script src="/static/my-orders.js?v=1" defer></script>
+</body>
+</html>

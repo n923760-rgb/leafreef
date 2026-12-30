@@ -174,6 +174,7 @@ def test_existing_retry_fingerprint_remains_valid(client):
     # Recreate the pre-coupon payload fingerprint to represent a stored old order.
     from app.main import Checkout
     previous=Checkout(**body).model_dump(exclude={'request_key','coupon_code','expected_total_halalas','location_url'})
+    for _i in previous['items']: _i.pop('box_choices', None)  # pre-box-choices payload
     fingerprint=hashlib.sha256(json.dumps(previous,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
     with m.db() as conn:conn.execute('UPDATE checkout_requests SET fingerprint=? WHERE request_key=?',(fingerprint,body['request_key']))
     assert client.post('/api/checkout',json=body).json()['id']==saved['id']

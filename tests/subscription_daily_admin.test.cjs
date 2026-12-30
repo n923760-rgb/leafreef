@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('app/static/subscription-daily-admin.js','utf8');
-const html=fs.readFileSync('app/static/admin.html','utf8');
+const html=fs.readFileSync('app/static/admin.html','utf8')+fs.readFileSync('app/static/admin-lazy.js','utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function report(date='2027-01-06',size=1){
   return {date,counts:{scheduled:1,preparing:0,delivering:0},overdue:1,requires_review:0,

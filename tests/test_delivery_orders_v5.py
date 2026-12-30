@@ -26,7 +26,7 @@ def activate(c,method='bank'):
     assert zone.status_code==200,zone.text
     cfg={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':True,
          'bank_name':'test','bank_iban':'SA0380000000608010167519','bank_owner':'Leafreef','moyasar_active':False,
-         'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد','storefront_returns_policy':'الاسترجاع خلال يوم'}
+         'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد','storefront_returns_policy':'الاسترجاع خلال يوم','storefront_privacy_policy':'خصوصية بيانات العميل محفوظة','storefront_terms':'شروط الشراء المعتمدة'}
     assert c.put('/api/admin/config',auth=AUTH,json=cfg).status_code==200
     return zone.json()['id']
 
@@ -118,7 +118,7 @@ def test_shipping_snapshot_and_no_duplicate_districts(client):
 def test_store_activation_requires_explicit_server_gate(client,monkeypatch):
     monkeypatch.setattr(m,'ALLOW_CHECKOUT',False)
     body={'shop_active':True,'whatsapp':'966500000000','whatsapp_active':True,'bank_active':False,
-          'bank_name':'','bank_iban':'','bank_owner':'','moyasar_active':False,'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد','storefront_returns_policy':'الاسترجاع خلال يوم'}
+          'bank_name':'','bank_iban':'','bank_owner':'','moyasar_active':False,'minimum_halalas':0,'storefront_delivery_policy':'التوصيل في الموعد','storefront_returns_policy':'الاسترجاع خلال يوم','storefront_privacy_policy':'خصوصية بيانات العميل محفوظة','storefront_terms':'شروط الشراء المعتمدة'}
     assert client.put('/api/admin/config',auth=AUTH,json=body).status_code==409
     assert client.get('/api/catalog').json()['shop_active'] is False
 
