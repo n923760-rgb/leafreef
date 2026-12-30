@@ -282,7 +282,7 @@ function renderSubscriptionOffers(catalog){
     const share=document.createElement('button');
     share.type='button';share.className='textButton subscriptionShare';
     share.textContent='نسخ رابط البوكس';
-    share.setAttribute('aria-label','نسخ رابط '+plan.name);
+    share.setAttribute('aria-label','نسخ رابط البوكس — '+plan.name);
     share.addEventListener('click',()=>copyStorefrontLink('plan',plan.id,'تم نسخ رابط البوكس'));
     card.append(share);cards.append(card);
     cadences.add(plan.cadence);

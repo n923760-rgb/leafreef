@@ -109,10 +109,6 @@
     const preps = packagePreparations(product, selectedPackage.id);
     section.hidden = !preps.length;
     if (!preps.length) return;
-    const none = el('button', 'productOptionBtn', 'بدون تقطيع إضافي');
-    none.type = 'button'; none.setAttribute('aria-pressed', String(!selectedPreparation));
-    none.addEventListener('click', () => { selectedPreparation = ''; renderPreparations(); updateSummary(); });
-    holder.append(none);
     preps.forEach(prep => {
       const button = el('button', 'productOptionBtn');
       button.type = 'button'; button.setAttribute('aria-pressed', String(selectedPreparation === prep.id));
@@ -237,7 +233,7 @@
 
     const prepSection = el('section', 'productChoices');
     prepSection.id = 'productPreparations';
-    prepSection.append(el('h2', '', 'التجهيز'));
+    prepSection.append(el('h2', '', 'التجهيز (اختياري)'));
     const prepHolder = el('div', 'productOptionGrid'); prepHolder.id = 'productPrepOptions';
     prepSection.append(prepHolder);
     info.append(prepSection);

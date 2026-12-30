@@ -983,7 +983,7 @@ def check_subscription_offers(page, api, base):
         city=page.locator('.subscriptionCity select')
         city.select_option(label='مدينة اختبار')
         page.locator('.subscriptionSelection input').first.check()
-        page.get_by_role('button',name='نسخ رابط باقة اختبار أسبوعية').click()
+        page.get_by_role('button',name='نسخ رابط البوكس — باقة اختبار أسبوعية').click()
         expect(page.locator('#toast')).to_contain_text('تم نسخ رابط البوكس')
         shared=page.evaluate('navigator.clipboard.readText()')
         assert shared==admin_shared
