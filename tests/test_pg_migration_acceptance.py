@@ -75,10 +75,12 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
             '001_coupon_composite_index',
             '003_reservation_payment_columns',
             '004_delivery_schedule_columns',
-            '005_refund_columns']
+            '005_refund_columns',
+            '006_subscription_completion']
         assert [r['action'] for r in results] == [
             pg_migrations.SKIP_EQUIVALENT, pg_migrations.SKIP_RECORDED,
-            pg_migrations.SKIP_RECORDED, pg_migrations.SKIP_RECORDED]
+            pg_migrations.SKIP_RECORDED, pg_migrations.SKIP_RECORDED,
+            pg_migrations.SKIP_RECORDED]
         columns = {row['column_name'] for row in conn.execute(
             'SELECT column_name FROM information_schema.columns '
             'WHERE table_schema=%s AND table_name=%s', (schema, 'orders')).fetchall()}
@@ -101,7 +103,8 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
         assert recorded == {'001_coupon_composite_index',
                             '003_reservation_payment_columns',
                             '004_delivery_schedule_columns',
-                            '005_refund_columns'}
+                            '005_refund_columns',
+                            '006_subscription_completion'}
     with conn.transaction():
         catalog = pg_migrations.fetch_index_states(conn, schema, pg_migrations.MIGRATIONS[0])
         assert [(entry.name, entry.method, entry.usable) for entry in catalog] == [(INDEX, 'btree', True)]
