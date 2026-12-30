@@ -209,6 +209,15 @@
         ],
         "createdAt": "2026-12-30T04:45:00.000Z",
         "reason": "Pre-existing Leaf Reef brand palette / announcement ticker in shared design-system.css; this change only adds a loading skeleton to the page shell."
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "app/static/index.html"
+        ],
+        "createdAt": "2026-12-30T07:35:00.000Z",
+        "reason": "The homepage hero intentionally places one media plate inside the dark hero banner to frame the product photo; it is a single image stage, not nested content cards."
       }
     ]
   }
