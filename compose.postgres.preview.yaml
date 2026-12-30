@@ -13,6 +13,15 @@ services:
       - no-new-privileges:true
     mem_limit: 512m
     cpus: 0.5
+    # Bounded container logs: 3 x 10 MiB per service, then rotation.
+    # Without this, json-file logs grow until the disk fills (see
+    # docs/OPERATIONS_AR.md). Same pattern in every base compose file;
+    # overlays inherit it from the base they extend.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "leafreef_preview", "-d", "leafreef_preview"]
       interval: 5s
@@ -48,6 +57,15 @@ services:
       - no-new-privileges:true
     mem_limit: 320m
     cpus: 0.5
+    # Bounded container logs: 3 x 10 MiB per service, then rotation.
+    # Without this, json-file logs grow until the disk fills (see
+    # docs/OPERATIONS_AR.md). Same pattern in every base compose file;
+    # overlays inherit it from the base they extend.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "python", "-c", "import json,urllib.request; data=json.load(urllib.request.urlopen('http://127.0.0.1:8080/api/catalog',timeout=3)); assert data['shop_active'] is False"]
       interval: 5s

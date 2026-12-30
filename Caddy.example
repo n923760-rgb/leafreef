@@ -1,5 +1,72 @@
-# This is a template only. Replace the domain with the one you own.
+# Leaf reef reverse-proxy TEMPLATE — not a live configuration.
+# Replace the domain with the owner's approved domain, review every value,
+# and validate with `caddy validate` before any use. Nothing here deploys
+# itself; enabling HTTPS/DNS is an owner decision (see docs/OPERATIONS_AR.md).
+#
+# The app already sends HSTS, X-Content-Type-Options, X-Frame-Options,
+# Referrer-Policy and a report-only CSP (app/main.py: apply_security_headers).
+# This template deliberately does NOT re-set those headers or add an
+# enforcing CSP: duplicates/conflicts at the proxy can break media, fonts
+# and the payment redirect. It only adds what the app does not send.
+
+{
+	# Bound slow clients at the edge. Uploads are capped at 3 MiB in the
+	# app, so a 30s body read is generous on mobile networks.
+	servers {
+		timeouts {
+			read_body 30s
+			write 60s
+			idle 2m
+		}
+	}
+}
+
 shop.YOUR-DOMAIN.sa {
-    encode zstd gzip
-    reverse_proxy 127.0.0.1:8088
+	encode zstd gzip
+
+	# Hard body cap at the edge (also covers chunked bodies, which the
+	# app's JSON Content-Length check cannot see). 4MB = 3 MiB image
+	# upload + multipart overhead. JSON APIs are capped far lower (256 KiB)
+	# inside the app.
+	request_body {
+		max_size 4MB
+	}
+
+	header {
+		# Not sent by the app; deny device APIs the store never uses.
+		# `payment` is intentionally left alone for future wallet flows.
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Do not advertise the proxy software/version.
+		-Server
+	}
+
+	# Optional access log with rotation — enable only after creating the
+	# directory with ownership for the Caddy user. Order tokens ride in
+	# /status URLs (the app sends no-referrer/no-store for them); review
+	# what your log format records before enabling.
+	# log {
+	# 	output file /var/log/caddy/leafreef-access.log {
+	# 		roll_size 10MiB
+	# 		roll_keep 5
+	# 		roll_keep_for 720h
+	# 	}
+	# 	format json
+	# }
+
+	reverse_proxy 127.0.0.1:8088 {
+		# Shallow liveness only: a database outage must surface via the
+		# external monitor on /api/health/deep, not by Caddy draining the
+		# only upstream. Remove health_* if another checker owns this.
+		health_uri /api/health
+		health_interval 30s
+		health_timeout 5s
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30s
+		}
+	}
+	# FORWARDED_ALLOW_IPS in the app env must contain exactly the source IP
+	# Caddy connects from (loopback here, or the Docker bridge address when
+	# Caddy runs in a container). Never use * or a CIDR. Do not hand-set
+	# X-Forwarded-For / X-Real-IP headers; Caddy manages them.
 }
