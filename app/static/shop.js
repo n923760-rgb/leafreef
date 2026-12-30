@@ -655,6 +655,7 @@ $('resetCatalogRefinements').addEventListener('click',()=>{
   if(!app.catalog)return;
   app.catalogOrder='default';app.availableOnly=false;productUI();$('catalogSort').focus();
 });
+for(const id of ['customer','phone']){$(id).addEventListener('input',()=>{const e=$(id+'Error');if(e)e.hidden=true;$(id).removeAttribute('aria-invalid');});$(id).addEventListener('blur',()=>{if($(id).value.trim())validateCheckoutField(id);});}
 $('search').addEventListener('input',e=>{if(!app.catalog)return;app.query=e.target.value;productUI();});$('basketCity').addEventListener('change',()=>{if(typeof loadDeliveryOptions==='function')loadDeliveryOptions();calcUI();});
 $('openCart').onclick=showCart;$('mobileOpenCart').onclick=showCart;$('closeCart').onclick=closeCart;$('closeShade').onclick=closeCart;$('submitOrder').onclick=checkout;
 $('retryCatalog').onclick = () => init(true);

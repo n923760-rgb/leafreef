@@ -12,11 +12,11 @@ def test_boxes_page_metadata_and_assets(client, monkeypatch):
     assert f'<link rel="canonical" href="{origin}/boxes">' in response.text
     assert 'noindex' not in response.text
     assert 'untrusted.example' not in response.text
-    assert '/static/design-system.css' in response.text
+    assert '/static/storefront.css' in response.text
     assert '/static/boxes.js' in response.text
     home = client.get('/', headers={'Host': 'untrusted.example'})
     assert 'href="/boxes"' in home.text
-    assert '/static/design-system.css' in home.text
+    assert '/static/storefront.css' in home.text
 
 
 def test_boxes_page_noindex_when_preview(client, monkeypatch):

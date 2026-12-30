@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Leaf Ops — لوحة إدارة ليف ريف</title>
+<meta name="description" content="مفهوم لوحة إدارة ليف ريف: مبنية على المهام.">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="opsPage">
+<aside class="opsRail">
+  <a class="opsBrand" href="#" aria-label="ليف ريف"><img src="assets/leafreef-logo.jpg" alt="ليف ريف" width="180" height="108"><span>Leaf Ops</span></a>
+  <nav class="opsNav" aria-label="أقسام الإدارة">
+    <button class="isActive" type="button" data-panel="home"><span>⌂</span>الرئيسية</button>
+    <button type="button" data-panel="orders"><span>◫</span>الطلبات <b>٣</b></button>
+    <button type="button" data-panel="products"><span>❖</span>المنتجات</button>
+    <button type="button" data-panel="stock"><span>▤</span>المخزون</button>
+    <button type="button" data-panel="boxes"><span>□</span>البوكسات</button>
+    <button type="button" data-panel="subs"><span>↻</span>الاشتراكات</button>
+    <button type="button" data-panel="delivery"><span>⌖</span>التوصيل</button>
+    <button type="button" data-panel="design"><span>✦</span>التصميم</button>
+  </nav>
+  <div class="opsUser"><span>م</span><div><strong>محمد</strong><small>مالك المتجر</small></div><button type="button" aria-label="خروج">↪</button></div>
+</aside>
+<header class="opsTop"><div><p>مساء الخير، محمد</p><h1>ما يحتاج انتباهك الآن</h1></div><div class="opsTopActions"><button type="button" class="opsIcon" aria-label="بحث">⌕</button><button type="button" class="opsIcon" aria-label="إشعارات">◌</button><a href="#" class="opsStore">عرض المتجر ↗</a></div></header>
+<main class="opsMain">
+  <section class="opsPanel" id="panel-home">
+    <article class="opsAttention"><div><span class="opsEyebrow">٣ طلبات اليوم</span><h2>طلبات تنتظر تأكيد التحصيل</h2><p>لا تُجهّز الطلبات قبل مطابقة التحويل. راجع الطلبات الثلاثة، ثم تحقق من صنفين منخفضين في المخزون.</p></div><div class="opsAttentionActions"><button type="button" class="opsButton" data-panel="orders">راجع الطلبات</button><button type="button" class="opsGhost" data-panel="delivery">مواعيد التوصيل</button></div><span class="opsAttentionMark">!</span></article>
+    <div class="opsGrid">
+      <article class="opsCard opsOrders"><div class="opsCardHead"><div><span class="opsEyebrow">اليوم · الثلاثاء ١٤ ديسمبر</span><h2>طلبات اليوم</h2></div><button type="button" class="opsGhost" data-panel="orders">كل الطلبات ←</button></div>
+        <div class="opsOrderList">
+          <button type="button" class="opsOrder"><span class="opsAvatar">ن</span><span class="opsOrderMain"><strong>نورة الشهري</strong><small>#1048 · ٢ أصناف · أبها</small></span><span class="opsStatus opsStatusWarn">بانتظار الدفع</span><span class="opsAmount">٨٤ ر.س</span></button>
+          <button type="button" class="opsOrder"><span class="opsAvatar">ع</span><span class="opsOrderMain"><strong>عبدالله القحطاني</strong><small>#1047 · ٤ أصناف · خميس مشيط</small></span><span class="opsStatus opsStatusNew">طلب جديد</span><span class="opsAmount">١٢٦ ر.س</span></button>
+          <button type="button" class="opsOrder"><span class="opsAvatar">س</span><span class="opsOrderMain"><strong>سارة العسيري</strong><small>#1046 · بوكس الأسبوع · أبها</small></span><span class="opsStatus opsStatusReady">جاهز للتسليم</span><span class="opsAmount">٤٩ ر.س</span></button>
+        </div>
+      </article>
+      <article class="opsCard opsStock"><div class="opsCardHead"><div><span class="opsEyebrow">مخزون</span><h2>أصناف تحتاج إعادة طلب</h2></div></div>
+        <ul><li><img src="assets/tomato-400.webp" alt="" width="40" height="40"><span><strong>طماطم مقطّعة</strong><small>متبقي ٤ عبوات</small></span><b>منخفض</b></li><li><img src="assets/pepper-400.webp" alt="" width="40" height="40"><span><strong>فلفل أخضر</strong><small>متبقي ٦ عبوات</small></span><b>منخفض</b></li></ul>
+        <button type="button" class="opsGhost opsFull" data-panel="stock">فتح المخزون</button>
+      </article>
+    </div>
+    <div class="opsQuick"><span>اختصارات</span><button type="button" data-panel="products">إضافة منتج +</button><button type="button" data-panel="boxes">بوكس جديد +</button><button type="button" data-panel="design">تعديل الواجهة</button><button type="button" data-panel="delivery">مواعيد التوصيل</button></div>
+  </section>
+
+  <section class="opsPanel" id="panel-orders" hidden><div class="opsPanelHead"><div><span class="opsEyebrow">الطلبات</span><h2>٣ طلبات تحتاج إجراء</h2></div><button class="opsButton" type="button">تصدير</button></div><div class="opsTableWrap"><table class="opsTable"><thead><tr><th>الطلب</th><th>العميل</th><th>الحالة</th><th>الإجمالي</th><th></th></tr></thead><tbody><tr><td>#1048</td><td>نورة الشهري<br><small>أبها · ٢ أصناف</small></td><td><span class="opsStatus opsStatusWarn">بانتظار الدفع</span></td><td>٨٤ ر.س</td><td><button class="opsGhost">فتح</button></td></tr><tr><td>#1047</td><td>عبدالله القحطاني<br><small>خميس مشيط · ٤ أصناف</small></td><td><span class="opsStatus opsStatusNew">طلب جديد</span></td><td>١٢٦ ر.س</td><td><button class="opsGhost">فتح</button></td></tr><tr><td>#1046</td><td>سارة العسيري<br><small>أبها · بوكس</small></td><td><span class="opsStatus opsStatusReady">جاهز للتسليم</span></td><td>٤٩ ر.س</td><td><button class="opsGhost">فتح</button></td></tr></tbody></table></div></section>
+  <section class="opsPanel" id="panel-products" hidden><div class="opsPanelHead"><div><span class="opsEyebrow">المنتجات</span><h2>الكتالوج</h2></div><button class="opsButton" type="button">منتج جديد +</button></div><div class="opsMiniGrid"><article><img src="assets/tomato-400.webp" alt=""><strong>طماطم مقطّعة</strong><small>٢٥٠ جم · ١٢٫٠٠ ر.س</small><span class="opsStatus opsStatusReady">منشور</span></article><article><img src="assets/carrot-400.webp" alt=""><strong>جزر مقطّع</strong><small>٣٠٠ جم · ٨٫٠٠ ر.س</small><span class="opsStatus opsStatusReady">منشور</span></article><article><img src="assets/pepper-400.webp" alt=""><strong>فلفل أخضر</strong><small>٢٥٠ جم · ١٤٫٠٠ ر.س</small><span class="opsStatus opsStatusReady">منشور</span></article><article><img src="assets/garlic-400.webp" alt=""><strong>ثوم مقشّر</strong><small>١٠٠ جم · ٩٫٠٠ ر.س</small><span class="opsStatus opsStatusDraft">مسودة</span></article></div></section>
+  <section class="opsPanel" id="panel-stock" hidden><div class="opsPanelHead"><div><span class="opsEyebrow">المخزون</span><h2>حركة اليوم</h2></div><button class="opsButton" type="button">تسجيل دفعة +</button></div><div class="opsNotice">٢ أصناف تحت الحد الأدنى. راجع الكمية قبل نشر أي عرض.</div><ul class="opsStockList"><li><img src="assets/tomato-400.webp" alt=""><span><strong>طماطم مقطّعة</strong><small>دفعة ٢٤ ديسمبر · تنتهي ٢٧ ديسمبر</small></span><b>٤ عبوات</b><button class="opsGhost">تعديل</button></li><li><img src="assets/pepper-400.webp" alt=""><span><strong>فلفل أخضر</strong><small>دفعة ٢٤ ديسمبر · تنتهي ٢٩ ديسمبر</small></span><b>٦ عبوات</b><button class="opsGhost">تعديل</button></li><li><img src="assets/onion-400.webp" alt=""><span><strong>بصل أحمر</strong><small>دفعة ٢٢ ديسمبر · تنتهي ٣ يناير</small></span><b>١٨ عبوة</b><button class="opsGhost">تعديل</button></li></ul></section>
+  <section class="opsPanel" id="panel-boxes" hidden><div class="opsPanelHead"><div><span class="opsEyebrow">البوكسات</span><h2>بوكسات هذا الأسبوع</h2></div><button class="opsButton" type="button">بوكس جديد +</button></div><div class="opsMiniGrid"><article><img src="assets/pepper.webp" alt=""><strong>صندوق الطبخ الخفيف</strong><small>٥ أصناف · ٤٩ ر.س</small><span class="opsStatus opsStatusReady">منشور</span></article><article><img src="assets/tomato.webp" alt=""><strong>صندوق السلطات</strong><small>٦ أصناف · ٥٩ ر.س</small><span class="opsStatus opsStatusDraft">مسودة</span></article></div></section>
+  <section class="opsPanel" id="panel-subs" hidden><div class="opsPanelHead"><div><span class="opsEyebrow">الاشتراكات</span><h2>دورات الأسبوع</h2></div><button class="opsButton" type="button">إدارة الخطط</button></div><div class="opsNotice">١٢ اشتراكًا نشطًا · ٣ تعديلات قبل الثلاثاء.</div><div class="opsTableWrap"><table class="opsTable"><thead><tr><th>المشترك</th><th>الخطة</th><th>الدورة</th><th>الحالة</th></tr></thead><tbody><tr><td>نورة الشهري</td><td>أسبوعي · ٤٩ ر.س</td><td>الثلاثاء ١٦ ديسمبر</td><td><span class="opsStatus opsStatusReady">نشط</span></td></tr><tr><td>سارة العسيري</td><td>شهري · ١٦٩ ر.س</td><td>٢٤ ديسمبر</td><td><span class="opsStatus opsStatusWarn">تعديل</span></td></tr></tbody></table></div></section>
+  <section class="opsPanel" id="panel-delivery" hidden><div class="opsPanelHead"><div><span class="opsEyebrow">التوصيل</span><h2>مواعيد الثلاثاء</h2></div><button class="opsButton" type="button">إضافة نافذة</button></div><div class="opsDelivery"><article><strong>أبها</strong><span>٤:٠٠ م – ٦:٠٠ م</span><small>٩ طلبات · السعة ١٢</small></article><article><strong>خميس مشيط</strong><span>٦:٣٠ م – ٩:٠٠ م</span><small>٦ طلبات · السعة ١٠</small></article></div></section>
+  <section class="opsPanel" id="panel-design" hidden><div class="opsPanelHead"><div><span class="opsEyebrow">التصميم</span><h2>واجهة المتجر</h2></div><button class="opsButton" type="button">نشر المسودة</button></div><div class="opsDesign"><article><span>الاتجاه الحالي</span><strong>Fresh Editorial</strong><small>مسودة · آخر تعديل اليوم ١٠:٢٠ ص</small><div><button class="opsGhost">معاينة</button><button class="opsGhost">استعادة</button></div></article><article><span>الصفحة الرئيسية</span><strong>٦ أقسام</strong><small>الهيرو · الحصاد · البوكس · الاشتراك</small><div><button class="opsGhost">ترتيب الأقسام</button></div></article></div></section>
+</main>
+<nav class="opsMobile" aria-label="تنقل الإدارة"><button class="isActive" type="button" data-panel="home"><span>⌂</span>الرئيسية</button><button type="button" data-panel="orders"><span>◫</span>الطلبات</button><button type="button" data-panel="products"><span>❖</span>المنتجات</button><button type="button" data-panel="stock"><span>▤</span>المخزون</button><button type="button" data-panel="design"><span>✦</span>التصميم</button></nav>
+<script src="admin.js"></script>
+</body>
+</html>
