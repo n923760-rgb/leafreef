@@ -365,6 +365,9 @@ class FingerprintRedactionTests(unittest.TestCase):
         report = Report()
         scan_for_secrets({'source': {'fingerprint': digest}}, report)
         self.assertTrue(report.ok)
+        report = Report()
+        scan_for_secrets({'evidence': {'suites': [{'sha256': digest}]}}, report)
+        self.assertTrue(report.ok)
         for manifest in (
             {'source': {'fingerprint': '0500000000'}},
             {'source': {'note': digest}},
