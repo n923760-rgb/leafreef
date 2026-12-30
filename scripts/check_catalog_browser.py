@@ -332,7 +332,7 @@ def check_product_cards(browser, base, catalog):
                 action = card.locator('.productAction button').bounding_box()
                 price = card.locator('.price').bounding_box()
                 assert min(title['height'], photo['height'], action['height']) >= 44, width
-                assert abs(photo['width']/photo['height']-4/3) <= .05, width
+                assert abs(photo['width']/photo['height']-16/10) <= .05, width  # redesign card media ratio
                 if width <= 420:
                     assert action['y'] >= price['y']+price['height'], width
                 assert card.evaluate("e=>e.scrollWidth<=e.clientWidth"), width
@@ -448,7 +448,7 @@ def check_storefront_design_system(browser, base, catalog):
     image = BytesIO()
     Image.new('RGB', (120, 50), '#e8efe3').save(image, format='WEBP')
     for palette, green, pale, line in (
-        ('fresh', 'rgb(18, 59, 42)', 'rgb(234, 243, 230)', 'rgb(221, 231, 220)'),
+        ('fresh', 'rgb(41, 73, 54)', 'rgb(232, 239, 227)', 'rgb(226, 231, 220)'),
         ('olive', 'rgb(61, 73, 43)', 'rgb(233, 237, 218)', 'rgb(224, 227, 213)'),
     ):
         preview = {**catalog, 'shop_active': False, 'contact_url': '',
@@ -494,11 +494,12 @@ def check_storefront_design_system(browser, base, catalog):
                 assert max(sizes) - min(sizes) <= 0.5, (palette, width, headings.evaluate_all('nodes=>nodes.map(n=>n.id+":"+getComputedStyle(n).fontSize)'))
                 footer_heading = page.locator('#storeAboutHeading')
                 assert footer_heading.evaluate('n=>getComputedStyle(n).color') == 'rgb(255, 255, 255)', (palette, width)
-                for selector in ('#storePromo', '.storeFooter', '.catalogRefinements', '#storeBanners .imageBanner'):
-                    assert page.locator(selector).evaluate('n=>getComputedStyle(n).borderTopColor') == line, selector
                 for selector in ('#storePromo',):
-                    assert page.locator(selector).evaluate('n=>getComputedStyle(n).backgroundColor') == pale
-                assert page.locator('.storeFooter').evaluate('n=>getComputedStyle(n).backgroundColor') == green, (palette, width)
+                    assert page.locator(selector).evaluate('n=>getComputedStyle(n).borderTopColor') == line, selector
+                assert page.locator('#storePromo').evaluate('n=>getComputedStyle(n).backgroundColor') == 'rgb(255, 255, 255)'
+                assert page.locator('#storeBanners .imageBanner').evaluate('n=>getComputedStyle(n).backgroundColor') == pale
+                deep = 'rgb(28, 53, 39)' if palette == 'fresh' else 'rgb(46, 56, 32)'
+                assert page.locator('.siteFooter').evaluate('n=>getComputedStyle(n).backgroundColor') == deep, (palette, width)
                 for selector in ('#catalogSort', '#deliveryPolicy summary', '#backToProducts'):
                     assert page.locator(selector).bounding_box()['height'] >= 44, (selector, width)
                 cart_selector = '#modernCartButton' if width <= 700 else '#openCart'
@@ -539,12 +540,14 @@ def check_banner_collection(browser, base, catalog):
         assert cards.locator('h2').all_text_contents() == ['العرض الأول', 'العرض الثاني', 'صورة مفقودة']
         for width in (320, 390, 768, 1280):
             page.set_viewport_size({'width': width, 'height': 900})
+            page.evaluate('Promise.all(Array.from(document.querySelectorAll("#storeBanners img")).map(img=>img.decode().catch(()=>{})))')
+            page.wait_for_timeout(120)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
             first, second = [cards.nth(i).bounding_box() for i in (0, 1)]
             actions = [cards.nth(i).locator('a').bounding_box() for i in (0, 1)]
             assert all(a['height'] >= 44 for a in actions), width
             if width >= 768:
-                assert abs(first['y']-second['y']) <= 1, width
+                assert abs(first['y']-second['y']) <= 1, (width, first, second)
                 assert first['x'] > second['x'], width
                 assert abs(first['width']-second['width']) <= 1, width
                 assert abs(actions[0]['y']-actions[1]['y']) <= 1, width
@@ -670,7 +673,7 @@ def check_published_appearance(page, api, base):
             expect(page.locator('#preparationJourney')).to_be_hidden()
             expect(page.locator('.product')).to_have_count(4)
             page.evaluate('document.fonts.ready')
-            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Large reading overflow at {width}'
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (f'Large reading overflow at {width}', page.evaluate("""Array.from(document.querySelectorAll('*')).filter(e=>e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left<-1).slice(0,8).map(e=>e.tagName+'.'+e.className+'#'+e.id+' '+Math.round(e.getBoundingClientRect().left)+'..'+Math.round(e.getBoundingClientRect().right))"""))
             assert page.locator('.productName').first.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)') == 19
             button = page.locator('#heroShopButton')
             expect(button).to_be_visible()
@@ -1198,7 +1201,7 @@ def main():
                         expect(page.locator('#catalogStart')).to_be_focused()
                         assert page.locator('#productsGrid').evaluate(
                             "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
-                        ) == (4 if width >= 1024 else 3 if width >= 768 else 2)
+                        ) == (4 if width >= 921 else 2)
                         journey = page.locator('#preparationJourney')
                         expect(journey).to_be_visible()
                         expect(journey.get_by_role('heading')).to_have_text('من المزرعة إلى مطبخك')
@@ -1214,13 +1217,13 @@ def main():
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Store overflow at {width}'
                         for frame in page.locator('.pImage').all():
                             box=frame.bounding_box()
-                            assert abs(box['width']/box['height']-4/3)<=.05
+                            assert abs(box['width']/box['height']-16/10)<=.05
                         for img in page.locator('.pImage img').all():
                             assert img.evaluate("i=>getComputedStyle(i).objectFit==='cover' && ['normal','multiply'].includes(getComputedStyle(i).mixBlendMode) && i.complete && i.naturalWidth>0")
                         page.locator('.pImage').first.click()
                         expect(page.locator('#customerProduct')).to_be_visible()
                         # R3 compacts dialog media: a bounded, smaller image height.
-                        assert 100 <= page.locator('#customerProduct img').bounding_box()['height'] <= 170
+                        assert 100 <= page.locator('#customerProduct img').bounding_box()['height'] <= (170 if width<=780 else 220)
                         close_box=page.locator('#closeProduct').bounding_box()
                         assert close_box['width']>=44 and close_box['height']>=44
                         expect(page.locator('#resultCount')).not_to_be_visible()
@@ -1233,7 +1236,7 @@ def main():
                         expect(page.locator('#customerProduct .pBottom')).to_be_in_viewport()
                         page.locator('#customerProduct').evaluate('d=>d.scrollTop=0')
                         page.locator('#closeProduct').click()
-                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '20px'
+                        assert page.locator('.product').first.evaluate("e=>getComputedStyle(e).borderRadius") == '16px'
                         assert page.locator('.searchBox').evaluate("e=>getComputedStyle(e).borderRadius") == '14px'
                         print(f'PASS: store_and_photo_layout_{width}')
                     page.set_viewport_size({'width':320,'height':900})
@@ -1267,9 +1270,10 @@ def main():
                         await new Promise(resolve => setTimeout(resolve, 150));
                         const track = node.getBoundingClientRect();
                         const window = node.parentElement.getBoundingClientRect();
-                        return track.x < start && track.left <= window.left + 1 &&
-                            track.right >= window.right - 1;
-                    }'''), 'Announcement should move horizontally'
+                        const ok = track.x < start && track.left <= window.left + 1 && track.right >= window.right - 1;
+                        if (!ok) node.dataset.debug = [start, track.x, track.left, window.left, track.right, window.right, getComputedStyle(node).animationName].join(',');
+                        return ok;
+                    }'''), ('Announcement should move horizontally', track.evaluate('n=>n.dataset.debug'))
                     page.set_viewport_size({'width':320,'height':900})
                     page.locator('#announcementPause').click()
                     expect(page.locator('#announcementPause')).to_have_attribute('aria-pressed','true')

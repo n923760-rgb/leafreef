@@ -16,6 +16,7 @@ body[data-palette="olive"]{--green:#3d492b;--green-deep:#2e3820;--green-soft:#e9
 html{scroll-behavior:smooth}
 body{margin:0;font-family:Tajawal,system-ui,Tahoma,Arial,sans-serif;font-size:16px;line-height:1.65;color:var(--ink);background:var(--cream);overflow-x:clip;-webkit-font-smoothing:antialiased}
 body[data-reading="large"]{font-size:18px}
+body[data-reading="large"] .productName{font-size:19px}
 img{max-width:100%}
 a{color:var(--green)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -45,18 +46,24 @@ button{cursor:pointer}
 /* ---------- announcement ---------- */
 .storeAnnouncement{background:var(--green-deep);color:#fff;font-size:14px}
 .announcementInner{display:flex;align-items:center;gap:8px;max-width:1180px;margin:auto;padding:7px 14px}
-.announcementWindow{overflow:hidden;flex:1;text-align:center}
+.announcementWindow{overflow:hidden;flex:1;text-align:center;display:grid;justify-items:end}
 .announcementMessage{white-space:nowrap}
-.announcementCopy{display:none}
+#announcementTrack{direction:ltr;display:flex;inline-size:max-content;min-inline-size:200%;animation:leafreefTicker var(--announcement-duration,16s) linear infinite}
+.announcementMessage{flex:1 0 auto;padding:7px 24px;font-weight:700;text-align:center}
+.announcementPaused #announcementTrack{animation:none;inline-size:100%;min-inline-size:0}
+.announcementPaused #announcementText{flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}
+.announcementPaused #announcementCopy{display:none}
+@keyframes leafreefTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){#announcementTrack{animation:none;inline-size:100%;min-inline-size:0}#announcementText{flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}#announcementCopy,#announcementPause{display:none}}
 .announcementCode{background:rgba(255,255,255,.18);padding:1px 8px;border-radius:6px}
-#announcementPause{width:36px;height:36px;border:0;background:transparent;color:#fff;font-size:15px}
+#announcementPause{width:44px;height:44px;flex:none;border:0;background:transparent;color:#fff;font-size:15px}
 .announcementIcon::before{content:"❚❚"}
 .announcementPaused .announcementIcon::before{content:"▶"}
 
 /* ---------- header ---------- */
 .cHeader,.simpleHeader{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;padding:8px max(14px,4vw);background:rgba(250,247,240,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .cBrand,.simpleBrand{display:inline-flex;align-items:center;gap:9px;text-decoration:none;color:var(--green);font-weight:700;font-size:19px;min-height:44px}
-.cBrand img,.simpleBrand img{width:52px;height:38px;object-fit:cover;border-radius:9px}
+.cBrand img,.simpleBrand img{width:56px;height:42px;object-fit:cover;border-radius:9px}
 .cNav{display:flex;gap:4px;margin-inline-start:auto}
 .cNav a{color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;padding:10px 12px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
 .cNav a:hover,.cNav a[aria-current="page"]{background:var(--green-soft);color:var(--green)}
@@ -73,11 +80,11 @@ button{cursor:pointer}
 .upIcon::before{content:"↑"}
 
 /* ---------- layout ---------- */
-.simpleMain,.pageMain,.subsMain{max-width:1180px;margin:0 auto;padding:0 14px 40px}
+.simpleMain,.pageMain,.subsMain{max-width:1180px;margin:0 auto;padding:0 14px 40px;overflow-x:clip}
 .catalogAnchor{scroll-margin-top:76px}
 
 /* ---------- compact hero: a greeting strip, never a wall ---------- */
-.landingHero{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:center;background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;border-radius:20px;padding:20px 22px;margin:14px 0 14px}
+.landingHero{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:center;background-color:var(--green);background-image:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;border-radius:20px;padding:20px 22px;margin:14px 0 14px}
 .landingHero h1{font-size:29px;line-height:1.35;margin:0 0 6px}
 .landingHero h1 em{font-style:normal;color:#cfe3c2}
 .landingSubtitle{margin:0;color:#e4eee0;font-size:16px;max-width:46ch}
@@ -86,7 +93,8 @@ button{cursor:pointer}
 .storeQuickLinks{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
 .catalogShortcut{background:#fff;color:var(--green);font-weight:700;text-decoration:none;min-height:48px;display:inline-flex;align-items:center;padding:10px 22px;border-radius:12px}
 .crateShortcut{border:1px solid rgba(255,255,255,.55);color:#fff;font-weight:700;text-decoration:none;min-height:48px;display:inline-flex;align-items:center;padding:10px 20px;border-radius:12px}
-#heroActions .button{background:#fff;color:var(--green)}
+#heroActions .button{background:#f4d77a;color:#252d27}
+.landingHero:has(#heroShopButton) .catalogShortcut{display:none}
 .cHeroVisual{position:relative}
 .landingMedia img,.cSmallPlate img{width:150px;height:150px;object-fit:cover;border-radius:16px;display:block}
 .cSmallPlate{display:none}
@@ -101,7 +109,7 @@ button{cursor:pointer}
 .searchBox:focus-within{outline:3px solid var(--green-mid);outline-offset:1px}
 .clearCatalogSearch{border:0;background:var(--green-soft);color:var(--green);font-weight:700;border-radius:9px;min-height:40px;padding:6px 14px}
 .catalogHeading{font-size:17px;margin:14px 0 8px}
-.topCategories,.categoryChips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.topCategories,.categoryChips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(to right,transparent 0,#000 18px);-webkit-mask-image:linear-gradient(to right,transparent 0,#000 18px)}
 .topCategories::-webkit-scrollbar,.categoryChips::-webkit-scrollbar{display:none}
 .categoryChip,.categoryChipLink{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:7px 16px 7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:15px;color:var(--ink);text-decoration:none}
 .categoryChip.active,.categoryChipLink.active{background:var(--green);border-color:var(--green);color:#fff}
@@ -117,16 +125,20 @@ button{cursor:pointer}
 .simpleResults h2{font-size:21px;margin:6px 0}
 #resultCount{color:var(--muted);font-size:14px}
 #categoryNote{width:100%;color:var(--muted);margin:0}
-.catalogRefinements{display:flex;flex-wrap:nowrap;gap:12px;align-items:center;margin:4px 0 10px}
+.catalogRefinements{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 10px}
 .catalogSortField{display:flex;align-items:center;gap:8px}
 .catalogSortField select,.categorySortBox select{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px;font-size:15px}
 .catalogAvailability{display:inline-flex;align-items:center;gap:8px;min-height:46px;font-weight:700}
 .catalogAvailability input{width:20px;height:20px;accent-color:var(--green)}
 .subscriptionBanner{display:flex;justify-content:space-between;gap:12px;background:var(--green);color:#fff;text-decoration:none;font-weight:700;border-radius:14px;padding:15px 18px;margin:10px 0;min-height:52px;align-items:center}
 .storePromo{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:12px 0}
-.storePromo h2{margin:0 0 4px}
+.storePromo h2{margin:0 0 4px;font-size:22px;color:var(--green)}
 .storePromo p{margin:0;color:var(--muted)}
-#storeBanners{margin:12px 0}
+#storeBanners{margin:12px 0;display:grid;gap:12px}
+@media(min-width:768px){#storeBanners:has(.imageBanner:nth-of-type(2):not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.imageBanner{display:flex;flex-direction:column}
+.imageBannerBody{display:flex;flex-direction:column;flex:1}
+.imageBannerActions{margin-top:auto;padding-top:10px}
 .imageBanner{position:relative;border-radius:var(--radius);overflow:hidden;background:var(--green-soft)}
 .imageBanner img{width:100%;height:auto;display:block}
 .imageBannerBody{padding:14px 18px}
@@ -169,7 +181,8 @@ button{cursor:pointer}
 .boxesCard p{margin:0;color:var(--muted)}
 .featuredSection,.kitchenMeals,.subscriptionOffers,.preparationJourney,.cSteps,.infoSection{margin:30px 0}
 .landingSectionHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.landingSectionHeading h2,.featuredSection h2{font-size:22px;margin:0 0 10px}
+.landingSectionHeading a{min-height:44px;display:inline-flex;align-items:center;font-weight:700;text-decoration:none}
+.landingSectionHeading h2,.featuredSection h2,.preparationJourney>h2,.imageBannerBody h2{font-size:22px;margin:0 0 10px;color:var(--green)}
 .kitchenMealChips{display:flex;flex-wrap:wrap;gap:9px}
 .kitchenMealChips button{min-height:48px;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:700}
 .kitchenEyebrow{color:var(--accent);font-weight:700;margin:0}
@@ -240,9 +253,9 @@ button{cursor:pointer}
 .mobileBar small{display:block;color:#cfe3c2;font-size:13px}
 .mobileBar strong{font-size:16px}
 .mobileBar .button{background:#fff;color:var(--green);min-height:50px}
-.floatingContactWrap{position:fixed;inset-inline-end:14px;bottom:calc(var(--nav-h) + 84px);z-index:70}
-.floatingContact{display:inline-flex;align-items:center;gap:7px;background:#1faa55;color:#fff;font-weight:700;text-decoration:none;min-height:48px;padding:10px 18px;border-radius:999px;box-shadow:var(--shadow)}
-.floatingContact.contact-collision{opacity:.35}
+.floatingContactWrap{display:contents}
+.floatingContact{position:fixed;inset-inline-end:14px;bottom:calc(var(--nav-h) + 84px);z-index:70;display:inline-flex;align-items:center;gap:7px;background:#1faa55;color:#fff;font-weight:700;text-decoration:none;min-height:48px;padding:10px 18px;border-radius:999px;box-shadow:var(--shadow)}
+.floatingContact.contact-collision,body.cart-open .floatingContact{visibility:hidden;pointer-events:none}
 
 /* ---------- cart drawer & checkout ---------- */
 .overlay{position:fixed;inset:0;z-index:120}
@@ -301,7 +314,8 @@ button{cursor:pointer}
 .customerProduct::backdrop{background:rgba(24,38,29,.55)}
 .customerProduct .roundClose{position:sticky;top:12px;inset-inline-start:calc(100% - 56px);z-index:2;margin:12px 12px -56px}
 #customerProductContent{padding:0 20px 22px}
-#customerProductContent > img{width:calc(100% + 40px);margin-inline:-20px;aspect-ratio:16/10;object-fit:cover;display:block}
+#customerProductContent > img{width:calc(100% + 40px);margin-inline:-20px;height:170px;object-fit:cover;display:block}
+@media(min-width:921px){#customerProductContent > img{height:200px}}
 .detailEmoji{font-size:76px;text-align:center;background:linear-gradient(150deg,var(--green-soft),#f3ead9);margin-inline:-20px;padding:34px 0}
 #customerProductContent h2{font-size:24px;margin:16px 0 4px}
 .shareProduct{display:inline-flex;gap:7px;align-items:center}
@@ -322,6 +336,7 @@ button{cursor:pointer}
 .choiceMark{width:44px;height:44px;flex:none;border-radius:11px;background:var(--green-soft);color:var(--green);display:inline-flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden}
 .choiceMark img{width:100%;height:100%;object-fit:cover}
 #customerProductContent .pBottom{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:700px) and (min-height:600px){#customerProductContent .pBottom{position:sticky;bottom:0;background:var(--surface);padding-bottom:10px}}
 .priceBlock{display:grid}
 .priceBlock small{color:var(--muted)}
 .lineTotal{color:var(--muted);font-size:14px}
@@ -398,7 +413,7 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
 .offersPromo h2{margin:0 0 5px}
 
 /* product page */
-.productDetail{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:start}
+.productDetail{display:grid;grid-template-columns:1fr 1fr;gap:30px}
 .productGallery{border-radius:20px;overflow:hidden;background:linear-gradient(150deg,var(--green-soft),#f3ead9);aspect-ratio:1}
 .productGallery img,.productPhoto{width:100%;height:100%;object-fit:cover;display:block}
 .productGallery:has(.productEmoji){display:flex;align-items:center;justify-content:center}
@@ -446,7 +461,7 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
 .productStickyMeta{font-size:13px}
 
 /* boxes */
-.subsIntro{display:grid;grid-template-columns:1fr 240px;gap:22px;align-items:center;background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;border-radius:20px;padding:24px;margin:6px 0 18px}
+.subsIntro{display:grid;grid-template-columns:1fr 240px;gap:22px;align-items:center;background-color:var(--green);background-image:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;border-radius:20px;padding:24px;margin:6px 0 18px}
 .subsIntro h1{margin:0 0 6px;font-size:30px}
 .subsIntro p{margin:0;color:#e4eee0;max-width:52ch}
 .subsIntroBadges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -548,7 +563,7 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
   .pImage,.categoryCardMedia{aspect-ratio:16/10}
   .productsGrid,.categoryGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;clear:both}
   .mobileBar{bottom:18px}
-  .floatingContactWrap{bottom:96px}
+  .floatingContact{bottom:96px}
   .productStickyBar,.subsSticky{bottom:18px}
   .toast{bottom:24px}
 }
@@ -571,7 +586,6 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
   .landingMedia img{width:92px;height:112px}
   .storeQuickLinks{margin-top:10px;flex-wrap:nowrap}
   .catalogShortcut,.crateShortcut{min-height:44px;padding:7px 13px;font-size:14.5px;white-space:nowrap}
-  .floatingContactWrap{display:none}
   .catalogHeading{margin:10px 0 6px;font-size:16px}
   .catalogSortField label{display:none}
   .catalogSortField select{max-width:158px;min-height:44px}
@@ -588,7 +602,6 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
   .catalogDelivery summary{min-height:40px}
   .catalogRefinements{margin:2px 0 6px}
   .pImage,.categoryCardMedia{aspect-ratio:16/10}
-  .productName{min-height:0}
   .productsGrid,.categoryGrid{margin-top:6px}
   .simpleTools{top:57px}
   .homeTrust{grid-template-columns:repeat(2,1fr)}
