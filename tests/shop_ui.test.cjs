@@ -151,12 +151,13 @@ test('manual order reaches tracking without storing a duplicate contact message'
  const {node,run}=await fixture({location,crypto:require('node:crypto').webcrypto,TextEncoder,capture:options=>{submitted=JSON.parse(options.body)},localStorage:{getItem:()=>null,setItem(){throw Error('blocked')},removeItem(){throw Error('blocked')}},sessionStorage:{setItem(){sessionWrites++;throw Error('blocked')}}});
  run("document.querySelector=()=>({value:'whatsapp'});updateQty('onion',1)");
  for(const [id,value] of Object.entries({basketCity:'zone',customer:'عميل تجريبي',phone:'0500000000',address:''}))node(id).value=value;
+ run("deliverySelection={zone_id:'zone',date:'2027-01-03',window_start:'09:00',window_end:'12:00',label:'الأحد 3 يناير، 09:00–12:00'}");
  run("fetch=async(url,options)=>{capture(options);return {ok:true,json:async()=>({id:'ORDER-1',token:'tracking-token',total:1550,whatsapp:'966500000000',payment_url:null})}};");
  await run('checkout()');
  assert.equal(new URL(location.href).pathname,'/status');
  assert.equal(new URL(location.href).searchParams.get('ref'),'ORDER-1');
  assert.equal(new URL(location.href).searchParams.get('token'),'tracking-token');
- assert.equal(submitted.address,'');assert.equal(submitted.notes,'');assert.equal(submitted.method,'whatsapp');assert.match(submitted.request_key,/^[a-f0-9]{32}$/);assert.equal(run('count()'),0);
+ assert.equal(submitted.address,'');assert.equal(submitted.notes,'');assert.equal(submitted.method,'whatsapp');assert.equal(submitted.delivery_date,'2027-01-03');assert.equal(submitted.delivery_window_start,'09:00');assert.equal(submitted.delivery_window_end,'12:00');assert.match(submitted.request_key,/^[a-f0-9]{32}$/);assert.equal(run('count()'),0);
  assert.equal(sessionWrites,0);assert.equal(node('submitOrder').disabled,false);
 });
 test('empty catalog has an availability message rather than a misleading search reset',async()=>{
@@ -387,6 +388,7 @@ test('checkout suppresses concurrent submission and reuses request key after los
  const {node,run}=await fixture({location,crypto:require('node:crypto').webcrypto,TextEncoder,requests});
  run("document.querySelector=()=>({value:'whatsapp'});updateQty('onion',1)");
  for(const [id,value] of Object.entries({basketCity:'zone',customer:'عميل تجريبي',phone:'0500000000'}))node(id).value=value;
+ run("deliverySelection={zone_id:'zone',date:'2027-01-03',window_start:'09:00',window_end:'12:00',label:'الأحد 3 يناير، 09:00–12:00'}");
  run("fetch=async(url,options)=>{requests.push(JSON.parse(options.body));throw Error('offline')}");
  const first=run('checkout()');
  await run('checkout()');

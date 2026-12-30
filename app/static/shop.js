@@ -171,7 +171,7 @@ function calcUI(){
   const genericNotes=['رسوم التوصيل حسب الحي','رسوم التوصيل حسب المدينة'];
   deliveryNote.textContent=city&&!genericNotes.includes(note)?note:'';
   deliveryNote.hidden=!deliveryNote.textContent;
-  $('deliverySummary').textContent=city?'التوصيل إلى '+city.city+' — '+money(fee):'اختر مدينة التوصيل من السلة';
+  const slotLabel=typeof deliverySlotSummaryText==='function'?deliverySlotSummaryText():'';$('deliverySummary').textContent=city?'التوصيل إلى '+city.city+' — '+money(fee)+(slotLabel?' · '+slotLabel:''):'اختر مدينة التوصيل من السلة';if($('deliverySlotSummary'))$('deliverySlotSummary').textContent=slotLabel||'يُختار قبل الدفع';
   $('basketSubtotal').textContent=$('subtotal').textContent=money(base);
   $('basketShipping').textContent=fee===null?'يُحدد باختيار المدينة':money(fee);
   $('shipping').textContent=fee===null?'اختر المدينة':money(fee);
@@ -655,7 +655,7 @@ $('resetCatalogRefinements').addEventListener('click',()=>{
   if(!app.catalog)return;
   app.catalogOrder='default';app.availableOnly=false;productUI();$('catalogSort').focus();
 });
-$('search').addEventListener('input',e=>{if(!app.catalog)return;app.query=e.target.value;productUI();});$('basketCity').addEventListener('change',calcUI);
+$('search').addEventListener('input',e=>{if(!app.catalog)return;app.query=e.target.value;productUI();});$('basketCity').addEventListener('change',()=>{if(typeof loadDeliveryOptions==='function')loadDeliveryOptions();calcUI();});
 $('openCart').onclick=showCart;$('mobileOpenCart').onclick=showCart;$('closeCart').onclick=closeCart;$('closeShade').onclick=closeCart;$('submitOrder').onclick=checkout;
 $('retryCatalog').onclick = () => init(true);
 let contactGuardQueued=false;
@@ -690,6 +690,7 @@ function continueToCheckout() {
     return;
   }
   setCheckoutStep(true);
+  if(typeof loadDeliveryOptions==='function')loadDeliveryOptions();
   $('customer').focus();
 }
 $('continueCheckout').onclick=continueToCheckout;

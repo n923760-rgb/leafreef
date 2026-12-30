@@ -62,11 +62,11 @@ async function call(url,method='GET',body){
   if(!r.ok)throw Error(validationMessage(d.detail));
   return d;
 }
-async function reload(){reload.pending=(reload.pending||0)+1;try{const serial=++adminReloadSerial;const next=await call('/api/admin/data');if(serial!==adminReloadSerial)return;data=next;loadCats();drawProducts();drawZones();drawOrders();drawPreparation();if(!editState.settings)drawConfig();drawAudit();drawHome();drawCategories();drawTransferAccounts();}finally{reload.pending--;}}
+async function reload(){reload.pending=(reload.pending||0)+1;try{const serial=++adminReloadSerial;const next=await call('/api/admin/data');if(serial!==adminReloadSerial)return;data=next;loadCats();drawProducts();drawZones();drawOrders();drawPreparation();if(!editState.settings)drawConfig();drawAudit();drawHome();drawCategories();drawTransferAccounts();if(typeof drawDeliverySchedule==='function')drawDeliverySchedule();}finally{reload.pending--;}}
 function drawZones(){const cities=data.cities||data.zones.filter(z=>!z.district);$('zonesRows').innerHTML=cities.length?cities.map(z=>`<tr data-zid="${esc(z.id)}"><td><input class="zoneCity" aria-label="اسم المدينة" maxlength="80" value="${esc(z.city)}"></td><td><input class="zoneFee" aria-label="رسوم توصيل ${esc(z.city)}" type="number" min="0" step="0.01" value="${money(z.fee_halalas)}"></td><td><input class="zoneActive" aria-label="تفعيل ${esc(z.city)}" type="checkbox" ${z.enabled?'checked':''}></td><td><button class="button secondary zoneSave" type="button">حفظ</button></td></tr>`).join(''):'<tr><td colspan="4">لا توجد مدن مضافة. أضف مدينة وحدد رسومها.</td></tr>';}
 
 function drawAudit(){
-  const labels={subscription_offers_updated:'تعديل باقات الاشتراك',coupon_created:'إضافة كود خصم',coupon_updated:'تعديل كود خصم',product_updated:'تعديل منتج',product_created:'إضافة منتج',product_archived:'أرشفة',product_restored:'استعادة',product_image_updated:'تحديث الصورة',category_updated:'تعديل قسم',category_created:'إضافة قسم',inventory_adjusted:'حركة مخزون',category_archived:'حذف قسم',category_restored:'استعادة قسم',transfer_account_created:'إضافة حساب تحويل',transfer_account_updated:'تعديل حساب تحويل'};
+  const labels={subscription_offers_updated:'تعديل باقات الاشتراك',coupon_created:'إضافة كود خصم',coupon_updated:'تعديل كود خصم',product_updated:'تعديل منتج',product_created:'إضافة منتج',product_archived:'أرشفة',product_restored:'استعادة',product_image_updated:'تحديث الصورة',category_updated:'تعديل قسم',category_created:'إضافة قسم',inventory_adjusted:'حركة مخزون',category_archived:'حذف قسم',category_restored:'استعادة قسم',transfer_account_created:'إضافة حساب تحويل',transfer_account_updated:'تعديل حساب تحويل',delivery_schedule_updated:'تعديل جدول التوصيل',city_created:'إضافة مدينة',city_updated:'تعديل مدينة'};
   $('auditRows').innerHTML=(data.audit||[]).map(a=>{
     let before={},after={};try{before=JSON.parse(a.before_json||'{}');after=JSON.parse(a.after_json||'{}')}catch{}
     let change='';if(before.price_halalas!==after.price_halalas&&(before.price_halalas!==undefined||after.price_halalas!==undefined))change=`السعر: ${before.price_halalas==null?'—':money(before.price_halalas)+' ر.س'} ← ${after.price_halalas==null?'—':money(after.price_halalas)+' ر.س'}`;
@@ -272,7 +272,7 @@ $('applyBulkProducts').onclick=async()=>{if(quickProductDrafts.size||quickProduc
 
 function drawPreparation(){
   const report=preparationSummary((data.orders||[]).filter(o=>!preparationExcluded.has(o.id)));
-  $('preparationSummary').textContent=report.orderCount+' طلب مفتوح مختار من إجمالي '+data.orders.length+' طلبًا محمّلًا'+(report.invalid?' — توجد بيانات غير مكتملة؛ راجع تفاصيل الطلبات.':'');
+  $('preparationSummary').textContent=report.orderCount+' طلب مفتوح مختار من إجمالي '+data.orders.length+' طلبًا محمّلًا'+(report.deliverySlots?.length?' · مواعيد التوصيل: '+report.deliverySlots.map(x=>x.slot+' ('+x.count+')').join(' · '):'')+(report.invalid?' — توجد بيانات غير مكتملة؛ راجع تفاصيل الطلبات.':'');
   $('copyPreparationReport').disabled=!report.rows.length||!!report.invalid;
   $('preparationRows').innerHTML=report.rows.length?report.rows.map(x=>`<tr><td>${esc(x.name)}<small class="miniLine">${esc([x.variant,x.modifiers].filter(Boolean).join(' · '))}</small></td><td>${esc(formatWeight(x.weight,x.unit))}</td><td><strong>${x.quantity}</strong></td></tr>`).join(''):'<tr><td colspan="3">لا توجد أصناف للتجهيز حاليًا.</td></tr>';
 }

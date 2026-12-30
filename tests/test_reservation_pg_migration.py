@@ -22,12 +22,12 @@ SQL_MIGRATION = pg_migrations.SQL_MIGRATIONS[0]
 def test_003_is_numbered_after_subscription_schema():
     # 002 is the subscription schema installation name; 003 must not reuse it.
     assert SQL_MIGRATION.name == "003_reservation_payment_columns"
-    assert SQL_MIGRATION.verify_columns == pg_migrations.CRITICAL_ORDER_COLUMNS
+    assert SQL_MIGRATION.verify_columns == pg_migrations.RESERVATION_ORDER_COLUMNS
 
 
 def test_003_template_is_idempotent_and_schema_scoped():
     sql = pg_migrations.render_template(SQL_MIGRATION.template, SCHEMA)
-    for column in pg_migrations.CRITICAL_ORDER_COLUMNS:
+    for column in pg_migrations.RESERVATION_ORDER_COLUMNS:
         assert f'ADD COLUMN IF NOT EXISTS "{column}" TEXT' in sql
     assert sql.count(f'"{SCHEMA}"."orders"') >= 5
     assert "{schema}" not in sql
@@ -53,7 +53,7 @@ def test_apply_records_checksum_and_skips_recorded_003():
     pg_migrations.apply(conn, SCHEMA)
     assert conn.registry["003_reservation_payment_columns"] == (
         pg_migrations.template_checksum(SQL_MIGRATION.template))
-    assert set(pg_migrations.CRITICAL_ORDER_COLUMNS) <= conn.orders_columns
+    assert set(pg_migrations.RESERVATION_ORDER_COLUMNS) <= conn.orders_columns
     executed = list(conn.executed)
     again = pg_migrations.apply(conn, SCHEMA)
     assert again[1]["action"] == pg_migrations.SKIP_RECORDED

@@ -1,7 +1,7 @@
 'use strict';
 // Coupon state and server quotes; event binding remains in shop.js.
 const couponState={code:'',quote:null,key:'',busy:false,sequence:0,timer:null};
-function couponCart(){return {items:checkoutItems(),zone_id:$('basketCity').value};}
+function couponCart(){const cart={items:checkoutItems(),zone_id:$('basketCity').value};const slot=typeof selectedDeliverySlot==='function'?selectedDeliverySlot():null;if(slot){cart.delivery_date=slot.date;cart.delivery_window_start=slot.window_start;cart.delivery_window_end=slot.window_end;}return cart;}
 function couponKey(){return JSON.stringify(couponCart());}
 
 function resetCouponQuote(message=''){
@@ -58,7 +58,7 @@ async function requestCouponQuote(cart,code,sequence){
         const refreshed=await refreshCartCatalog(()=>sequence===couponState.sequence&&couponState.key===couponKey());
         if(refreshed&&!$('cartOverlay').hidden)returnToCartForReview(data.detail.message);
       }else{
-        $('couponMessage').textContent=typeof data.detail==='string'?data.detail:'تعذر تطبيق الكود؛ تحقق من شروطه.';
+        $('couponMessage').textContent=typeof data.detail==='string'?data.detail:(data.detail?.message||'تعذر تطبيق الكود؛ تحقق من شروطه.');if(data.detail?.code==='delivery_unavailable')loadDeliveryOptions(true);
       }
       return;
     }

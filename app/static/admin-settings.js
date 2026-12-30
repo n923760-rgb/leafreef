@@ -11,6 +11,7 @@ function drawLaunchReview(review){
     ['لا توجد منتجات مفعلة بلا سعر معتمد أو خيار صالح',review.unpriced_enabled_products===0,` (${review.unpriced_enabled_products??'—'})`],
     ['لا توجد منتجات مفعلة نفد مخزونها',review.out_of_stock_enabled_products===0,` (${review.out_of_stock_enabled_products??'—'})`],
     ['مناطق توصيل مفعلة',review.enabled_delivery_zones>0,` (${review.enabled_delivery_zones})`],
+    ['جداول توصيل المدن محفوظة',review.delivery_schedule_saved===true,review.cities_using_default_delivery_schedule?` (${review.cities_using_default_delivery_schedule} على الافتراضيات)`:''],
     ['طريقة طلب أو دفع مهيأة',review.configured_methods.length>0,''],
     ['سياسة التوصيل محفوظة',review.delivery_policy_saved,''],
     ['سياسة الاسترجاع محفوظة',review.returns_policy_saved,''],
@@ -70,4 +71,63 @@ async function saveSettings(){const b=$('saveSettings');if(b.disabled)return;if(
     body.storefront_hero_photo_mode=$('cfg-storefront_hero_photo_mode').value||'legacy';
     await call('/api/admin/config','PUT',body);editState.settings=false;$('settingsSaveState').textContent='';await refreshAfterSave('حُفظت الإعدادات');
   }catch(ex){message(ex.message,true)}finally{b.disabled=false;}
+}
+
+// Delivery schedule editor: one form per known city. Values shown for a
+// city without a saved entry are the conservative defaults the server is
+// already enforcing; saving makes them that city's own settings.
+function deliveryWindowRow(win){
+  return `<div class="deliveryWindowRow"><label>من<input type="time" class="deliveryWindowStart" dir="ltr" value="${esc(win.start)}" required></label><label>إلى<input type="time" class="deliveryWindowEnd" dir="ltr" value="${esc(win.end)}" required></label><label>سعة النافذة<input type="number" class="deliveryWindowCapacity" min="1" max="200" step="1" value="${Number(win.capacity)||1}" required></label><button type="button" class="textButton deliveryWindowRemove">حذف النافذة</button></div>`;
+}
+let deliveryScheduleDirty=false;
+function drawDeliverySchedule(){
+  const box=$('deliveryScheduleRows');if(!box||deliveryScheduleDirty)return;
+  const schedule=data.delivery_schedule;
+  if(!schedule||!Array.isArray(schedule.cities)||!schedule.cities.length){
+    box.innerHTML='<p class="micro">أضف مدينة أولًا من «المدن ورسوم التوصيل» ثم اضبط مواعيدها هنا.</p>';return;
+  }
+  const names=schedule.weekday_names||[];
+  box.innerHTML=schedule.cities.map(entry=>{
+    const s=entry.settings;
+    const days=names.map((name,day)=>`<label class="inlineOption"><input type="checkbox" class="deliveryWeekday" value="${day}" ${s.weekdays.includes(day)?'checked':''}> ${esc(name)}</label>`).join('');
+    return `<fieldset class="deliveryCitySchedule" data-city="${esc(entry.city)}"><legend>${esc(entry.city)}${entry.city_enabled===false?' (مدينة غير مفعّلة)':''}</legend>
+    <p class="micro">${entry.configured?'إعداد محفوظ لهذه المدينة.':'يعمل الآن بالافتراضيات المحافظة؛ احفظ بعد مراجعتها.'}</p>
+    <label class="inlineOption"><input type="checkbox" class="deliveryEnabled" ${s.enabled?'checked':''}> استقبال حجوزات التوصيل لهذه المدينة</label>
+    <div class="deliveryWeekdays" role="group" aria-label="أيام توصيل ${esc(entry.city)}">${days}</div>
+    <div class="adminGrid"><div><label>السعة اليومية (طلب)<input type="number" class="deliveryDailyCapacity" min="1" max="500" step="1" value="${Number(s.daily_capacity)||20}" required></label></div>
+    <div><label>وقت القطع مساء اليوم السابق (الرياض)<input type="time" class="deliveryCutoff" dir="ltr" value="${esc(s.cutoff_time)}" required></label></div></div>
+    <div class="deliveryWindows">${s.windows.map(deliveryWindowRow).join('')}</div>
+    <div class="editorActions"><button type="button" class="button outline deliveryWindowAdd">+ إضافة نافذة</button><button type="button" class="button primary deliveryScheduleSave">حفظ جدول ${esc(entry.city)}</button></div></fieldset>`;
+  }).join('');
+  box.oninput=()=>{deliveryScheduleDirty=true;};
+  box.onclick=async event=>{
+    const fieldset=event.target.closest?.('.deliveryCitySchedule');if(!fieldset)return;
+    if(event.target.closest('.deliveryWindowAdd')){
+      const rows=fieldset.querySelector('.deliveryWindows');
+      if(rows.children.length>=4){message('أربع نوافذ كحد أقصى لكل مدينة',true);return;}
+      rows.insertAdjacentHTML('beforeend',deliveryWindowRow({start:'09:00',end:'12:00',capacity:10}));deliveryScheduleDirty=true;return;
+    }
+    if(event.target.closest('.deliveryWindowRemove')){
+      const row=event.target.closest('.deliveryWindowRow');
+      if(fieldset.querySelectorAll('.deliveryWindowRow').length<=1){message('نافذة توصيل واحدة على الأقل',true);return;}
+      row.remove();deliveryScheduleDirty=true;return;
+    }
+    const save=event.target.closest('.deliveryScheduleSave');if(!save||save.disabled)return;
+    const body={revision:data.delivery_schedule.revision,city:fieldset.dataset.city,
+      enabled:fieldset.querySelector('.deliveryEnabled').checked,
+      weekdays:[...fieldset.querySelectorAll('.deliveryWeekday:checked')].map(input=>Number(input.value)),
+      windows:[...fieldset.querySelectorAll('.deliveryWindowRow')].map(row=>({
+        start:row.querySelector('.deliveryWindowStart').value,
+        end:row.querySelector('.deliveryWindowEnd').value,
+        capacity:Number(row.querySelector('.deliveryWindowCapacity').value)})),
+      daily_capacity:Number(fieldset.querySelector('.deliveryDailyCapacity').value),
+      cutoff_time:fieldset.querySelector('.deliveryCutoff').value};
+    save.disabled=true;
+    try{
+      data.delivery_schedule=await call('/api/admin/delivery-schedule','PUT',body);
+      deliveryScheduleDirty=false;drawDeliverySchedule();
+      $('deliveryScheduleMessage').textContent='حُفظ جدول توصيل '+body.city;
+      message('حُفظ جدول توصيل '+body.city);
+    }catch(ex){message(ex.message,true);}finally{save.disabled=false;}
+  };
 }
