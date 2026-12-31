@@ -29,9 +29,9 @@ function renderCatalogDelivery(){
   const cities=deliveryCities();
   const minimum=app.catalog.minimum_halalas||0;
   details.hidden=!app.catalog.shop_active||!cities.length;
-  // Permanent one-line summary before the cart: every city fee + minimum.
-  const fees=cities.map(city=>esc(city.city)+' '+money(city.fee_halalas)).join(' · ');
-  $('catalogDeliverySummary').textContent='رسوم التوصيل: '+fees+(minimum>0?' · الحد الأدنى للطلب '+money(minimum):'');
+  // Compact summary before the cart: lowest city fee + minimum; full city fees stay in details.
+  const minFee=Math.min(...cities.map(city=>Number(city.fee_halalas)||0));
+  $('catalogDeliverySummary').textContent=cities.length?'رسوم التوصيل: من '+money(minFee)+(minimum>0?' · الحد الأدنى للطلب '+money(minimum):''):'';
   $('catalogDeliveryMinimum').textContent='';
   $('catalogDeliveryCities').innerHTML=details.hidden?'':cities.map(city=>
     `<div><dt>${esc(city.city)}</dt><dd>${money(city.fee_halalas)}</dd></div>`
@@ -123,6 +123,7 @@ function categoryUI(){
 }
 
 function productUI(){
+  if(typeof queueContactGuard==='function')queueContactGuard();
   const category=selectedCat(),query=normalizeSearch(app.query);
   const products=app.catalog.products;
   const candidates=category?products.filter(product=>product.cat===category.id):products;
@@ -656,6 +657,10 @@ async function init(retrying = false) {
 
     const restoreFocus = shouldRestoreFocus();
     setCatalogLoadState('ready');
+    if (typeof queueContactGuard === 'function') {
+      queueContactGuard();
+      if (typeof setTimeout === 'function') { setTimeout(queueContactGuard, 150); setTimeout(queueContactGuard, 600); }
+    }
     if (!openSharedSubscription()) {
       const fromBanner = bannerCategory && currentPage.hash === '#catalogStart';
       if (fromBanner) {
@@ -736,8 +741,13 @@ function guardFloatingContact(){
   });
   contact.classList.toggle('contact-collision',hit);
 }
-function queueContactGuard(){if(contactGuardQueued)return;contactGuardQueued=true;requestAnimationFrame(guardFloatingContact);}
-if(typeof window!=='undefined'){window.addEventListener('scroll',queueContactGuard,{passive:true});window.addEventListener('resize',queueContactGuard);}
+function queueContactGuard(){if(contactGuardQueued||typeof requestAnimationFrame!=='function')return;contactGuardQueued=true;requestAnimationFrame(guardFloatingContact);}
+if(typeof window!=='undefined'){
+  window.addEventListener('scroll',queueContactGuard,{passive:true});
+  window.addEventListener('resize',queueContactGuard);
+  window.addEventListener('load',queueContactGuard);
+  if(typeof document!=='undefined'&&document.fonts?.ready){document.fonts.ready.then(queueContactGuard).catch(()=>{});}
+}
 
 init();
 

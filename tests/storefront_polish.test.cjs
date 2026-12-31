@@ -111,3 +111,15 @@ test('bottom navigation omits duplicate contact tab and hero stays compact',()=>
   assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css,/\.landingHero\{[^}]*linear-gradient\(135deg,var\(--green\),var\(--green-deep\)\)/);
 });
+
+test('mobile fold contract keeps product add action visible and home compact',()=>{
+  const css=read('storefront.css');
+  assert.match(css,/\.productInfo > \.productBuyRow\{order:5/);
+  assert.match(css,/\.productInfo > #productPreparations\{order:7/);
+  assert.match(css,/\.productGallery\{aspect-ratio:16\/10\}/);
+  assert.match(css,/#subscriptionBanner\{display:none\}/);
+  assert.match(css,/\.catalogDelivery summary\{min-height:44px;padding:8px 2px\}/);
+  const js=read('shop.js');
+  assert.match(js,/setCatalogLoadState\('ready'\);[\s\S]{0,220}queueContactGuard\(\)/);
+  assert.match(js,/رسوم التوصيل: من/);
+});

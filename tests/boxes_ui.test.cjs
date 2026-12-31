@@ -82,3 +82,13 @@ test('box with customer choices keeps selection wording and shows pick status',a
   assert.equal(node('pickStatus').hidden,false);
   assert.match(node('infoChoicesText').textContent,/تختار المكونات/);
 });
+
+test('box summary separates cadence, delivery count and one-time purchase wording',async()=>{
+  const {node}=fixture([plan({purchase_type:'one_time',delivery_included:true})],cities);
+  await tick();
+  const card=node('planList').children[0];
+  const small=card.children.find(child=>child.tagName==='SMALL');
+  assert.ok(small,'expected plan summary line');
+  assert.equal(small.textContent,'باقة أسبوعية · توصيلة واحدة · طلب لمرة واحدة · شامل التوصيل');
+  assert.doesNotMatch(small.textContent,/أسبوعياً/);
+});

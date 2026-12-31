@@ -4,7 +4,7 @@ const PAGES=['index.html','boxes.html','category.html','product.html','search.ht
 
 test('customer pages load the slim storefront stylesheet, admin keeps its own',()=>{
   for(const page of PAGES){
-    assert.match(read(page),/\/static\/storefront\.css\?v=redesign-1/,page);
+    assert.match(read(page),/\/static\/storefront\.css\?v=redesign-2/,page);
     assert.doesNotMatch(read(page),/design-system\.css/,page);
   }
   assert.match(read('admin.html'),/\/static\/admin\.css\?v=split-1/);
