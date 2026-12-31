@@ -26,8 +26,8 @@ editorial composition. What changed and why:
   `aria-invalid`, instead of a browser bubble alone. Two steps stay:
   basket (city, coupon, totals) then contact + payment method.
 - **Slim storefront CSS.** Customer pages load `app/static/storefront.css`
-  (~49KB, 5 `!important`) instead of the 501KB layered `design-system.css`,
-  which now serves admin only. Asset version bumped to `?v=redesign-1`
+  (~49KB, 5 `!important`) instead of the legacy layered `design-system.css`,
+  replaced by a separate `admin.css` after pruning storefront-only rules
   (review H10). Design prototypes were removed from the repository and
   archived outside it; `/static/prototypes/*` returns 404 (M14).
 - Identity kept: green `#294936`, warm cream, Tajawal, RTL, ≥44px primary
