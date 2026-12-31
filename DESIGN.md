@@ -28,8 +28,8 @@ editorial composition. What changed and why:
 - **Slim storefront CSS.** Customer pages load `app/static/storefront.css`
   (~49KB, 5 `!important`) instead of the 501KB layered `design-system.css`,
   which now serves admin only. Asset version bumped to `?v=redesign-1`
-  (review H10). Design prototypes moved out of public static to
-  `ENGINEERING/PROTOTYPES/` and `/static/prototypes/*` returns 404 (M14).
+  (review H10). Design prototypes were removed from the repository and
+  archived outside it; `/static/prototypes/*` returns 404 (M14).
 - Identity kept: green `#294936`, warm cream, Tajawal, RTL, ≥44px primary
   targets, visible focus, `prefers-reduced-motion`, olive palette and large
   reading size still honored via CSS variables.
