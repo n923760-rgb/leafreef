@@ -1,5 +1,5 @@
 /* Leaf Reef storefront — mobile-first redesign (2026-12-30).
-   One calm system for every customer page. Admin keeps design-system.css.
+   One calm system for every customer page. Admin uses admin.css.
    Rules: product + price in the first mobile screen, one search, one cart,
    primary touch targets >= 44px, reduced motion respected. */
 @font-face{font-family:Tajawal;src:url('/static/fonts/Tajawal-Regular.woff2') format('woff2');font-weight:400;font-display:optional}

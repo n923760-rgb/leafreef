@@ -7,7 +7,10 @@ test('customer pages load the slim storefront stylesheet, admin keeps its own',(
     assert.match(read(page),/\/static\/storefront\.css\?v=redesign-1/,page);
     assert.doesNotMatch(read(page),/design-system\.css/,page);
   }
-  assert.match(read('admin.html'),/\/static\/design-system\.css\?v=delivery-redesign-1/);
+  assert.match(read('admin.html'),/\/static\/admin\.css\?v=split-1/);
+  assert.match(read('admin-login.html'),/\/static\/admin\.css\?v=split-1/);
+  assert.equal(fs.existsSync(path.join(__dirname,'..','app','static','design-system.css')),false);
+  assert.ok(Buffer.byteLength(read('admin.css'))<300000,'admin css stays under 300KB');
   const css=read('storefront.css');
   assert.ok(Buffer.byteLength(css)<60000,'storefront css stays under 60KB');
   assert.ok((css.match(/!important/g)||[]).length<=5,'no important-layer pile-up');

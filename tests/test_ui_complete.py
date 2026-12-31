@@ -165,6 +165,6 @@ def test_admin_lazy_scripts_and_noscript():
     lazy = (STATIC / 'admin-lazy.js').read_text()
     for heavy in ('subscription-offers-admin', 'appearance', 'banners'):
         assert heavy in lazy
-    css = (STATIC / 'design-system.css').read_text()
+    css = (STATIC / 'admin.css').read_text()
     assert 'body.adminPage textarea { font-size: 16px;' in css
     assert '.heroArtwork' not in css  # confirmed orphan rules removed

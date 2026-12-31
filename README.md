@@ -7,7 +7,7 @@ Arabic RTL storefront and mobile-first administration for prepared produce in Ab
 ## Current architecture
 
 - FastAPI application (`app/main.py` plus `app/` service modules) with static HTML/JS/CSS for the storefront and admin.
-- Customer pages load `app/static/storefront.css`; admin pages still load the legacy `app/static/design-system.css` until the admin CSS split is completed.
+- Customer pages load `app/static/storefront.css`; admin pages load `app/static/admin.css` (split from the legacy bundle; customer-only rules removed).
 - Money is integer halalas; totals, reservations and payment states are recomputed server-side.
 - Explicit PostgreSQL modes (`postgres-preview`, `postgres-manual`, `postgres-live`) plus SQLite for local development/tests. Only `postgres-live` permits electronic payment, and every checkout/payment env gate must still be enabled explicitly.
 - PostgreSQL migrations `001`, `003`–`008` live in `app/migrations/`; runtime schema checks fail closed when required columns are missing. Back up and prove restore before migrating an existing database.
