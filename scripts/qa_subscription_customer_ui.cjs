@@ -11,7 +11,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
     const url=new URL(r.request().url());
     if(url.origin!=='https://leafreef.test')return r.abort();
     if(url.pathname==='/')return r.fulfill({contentType:'text/html',body:html});
-    if(['/static/design-system.css'].includes(url.pathname))
+    if(['/static/admin.css'].includes(url.pathname))
      return r.fulfill({contentType:'text/css',body:fs.readFileSync('app'+url.pathname,'utf8')});
     return r.fulfill({status:404,body:''});
    });

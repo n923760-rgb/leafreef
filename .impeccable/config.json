@@ -253,6 +253,24 @@
         ],
         "createdAt": "2026-12-31T15:57:34.439Z",
         "reason": "detector matches storefront-only box-shadow selectors in shared design-system.css; admin route does not use those selectors and has light background #f7f8f4"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "app/static/admin-login.html"
+        ],
+        "createdAt": "2026-12-31T16:41:17.996Z",
+        "reason": "documented Leaf Reef brand cream/green palette in admin.css; admin login surface is intentionally cream"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "app/static/admin-login.html"
+        ],
+        "createdAt": "2026-12-31T16:41:18.022Z",
+        "reason": "detector matches storefront-only box-shadow selectors inherited in admin.css; admin login has a light background and does not use those selectors"
       }
     ]
   }

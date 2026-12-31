@@ -458,7 +458,7 @@ def apply_security_headers(req: Request, resp):
     # Enforcing CSP: no inline script/style anywhere (JSON-LD data blocks
     # are not executable and are not blocked by script-src). blob: covers
     # admin image-upload previews (URL.createObjectURL); data: covers
-    # CSS mask/background SVGs in design-system.css.
+    # CSS mask/background SVGs in admin.css and storefront assets.
     resp.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     if private or path == '/static/index.html':
         resp.headers['X-Robots-Tag'] = 'noindex'

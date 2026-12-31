@@ -10,7 +10,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   await page.route('https://leafreef.test/**',async r=>{
    const path=new URL(r.request().url()).pathname;
    if(path==='/')return r.fulfill({contentType:'text/html',body:html});
-   if(['/static/design-system.css'].includes(path))
+   if(['/static/admin.css'].includes(path))
     return r.fulfill({contentType:'text/css',body:fs.readFileSync('app'+path,'utf8')});
    return r.fulfill({status:404,body:''});
   });
