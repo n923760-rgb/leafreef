@@ -22,7 +22,7 @@ def test_no_inline_script_or_style_in_templates():
     for path in sorted((ROOT / 'app/static').glob('*.html')):
         text = path.read_text(encoding='utf-8')
         assert ' style=' not in text, path.name
-        for tag in re.findall(r'<script[^>]*>', text):
+        for tag in re.findall(r'<script[^>]*>', text, re.I):
             assert 'src=' in tag, (path.name, tag)
     for path in sorted((ROOT / 'app/static').glob('*.js')):
         assert 'style="' not in path.read_text(encoding='utf-8'), path.name
