@@ -7,7 +7,7 @@
 :root{
   --green:#294936;--green-deep:#1c3527;--green-soft:#e8efe3;--green-mid:#82a477;
   --cream:#faf7f0;--paper:#fffdf8;--surface:#fff;--ink:#252d27;--muted:#5c6a5f;
-  --line:#e2e7dc;--accent:#c47b4a;--danger:#b3261e;--danger-bg:#fdf0ef;
+  --line:#e2e7dc;--accent:#9a5a2b;--danger:#b3261e;--danger-bg:#fdf0ef;
   --radius:16px;--shadow:0 6px 24px rgba(41,73,54,.10);--nav-h:66px;
 }
 body[data-palette="olive"]{--green:#3d492b;--green-deep:#2e3820;--green-soft:#e9edda;--line:#e0e3d5}
@@ -25,7 +25,7 @@ button{cursor:pointer}
 .skip,.skipLink{position:absolute;inset-inline-start:12px;top:-60px;z-index:200;background:var(--green);color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;transition:top .2s}
 .skip:focus,.skipLink:focus{top:10px}
 .micro{font-size:13px;color:var(--muted);line-height:1.7}
-.eyebrow,.cKicker,.pageKicker,.landingEyebrow{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.02em;margin:0 0 4px}
+.eyebrow,.cKicker,.pageKicker,.landingEyebrow{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0;margin:0 0 4px}
 .button,.btnPrimary,.btnGhost{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 22px;border-radius:12px;border:1px solid transparent;font-weight:700;text-decoration:none;font-size:16px;background:var(--green);color:#fff}
 .button.primary,.btnPrimary{background:var(--green);color:#fff}
 .button.secondary,.btnGhost{background:var(--surface);color:var(--green);border-color:var(--line)}
