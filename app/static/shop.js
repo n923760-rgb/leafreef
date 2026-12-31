@@ -31,7 +31,7 @@ function renderCatalogDelivery(){
   details.hidden=!app.catalog.shop_active||!cities.length;
   // Compact summary before the cart: lowest city fee + minimum; full city fees stay in details.
   const minFee=Math.min(...cities.map(city=>Number(city.fee_halalas)||0));
-  $('catalogDeliverySummary').textContent=cities.length?'رسوم التوصيل: من '+money(minFee)+(minimum>0?' · الحد الأدنى للطلب '+money(minimum):''):'';
+  $('catalogDeliverySummary').textContent=cities.length?'رسوم التوصيل: من '+money(minFee)+(minimum>0?' · الحد الأدنى '+money(minimum):''):'';
   $('catalogDeliveryMinimum').textContent='';
   $('catalogDeliveryCities').innerHTML=details.hidden?'':cities.map(city=>
     `<div><dt>${esc(city.city)}</dt><dd>${money(city.fee_halalas)}</dd></div>`

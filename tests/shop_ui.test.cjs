@@ -43,7 +43,7 @@ test('catalog delivery lists the same enabled city options and minimum as the ba
     minimum_halalas:5000,
   });
   assert.equal(node('catalogDelivery').hidden,false);
-  assert.match(node('catalogDeliverySummary').textContent,/رسوم التوصيل: من/);assert.ok(node('catalogDeliverySummary').textContent.includes('الحد الأدنى للطلب '+run('money(5000)')));
+  assert.match(node('catalogDeliverySummary').textContent,/رسوم التوصيل: من/);assert.ok(node('catalogDeliverySummary').textContent.includes('الحد الأدنى '+run('money(5000)')));
   for(const [city,fee] of [['أبها',1000],['خميس مشيط',1500]]){
     const price=run('money('+fee+')');
     assert.ok(node('catalogDeliveryCities').innerHTML.includes('<dt>'+city+'</dt><dd>'+price+'</dd>'));
