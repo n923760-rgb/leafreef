@@ -148,7 +148,8 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
                             '008_hardening_constraints'}
     with conn.transaction():
         catalog = pg_migrations.fetch_index_states(conn, schema, pg_migrations.MIGRATIONS[0])
-        assert [(entry.name, entry.method, entry.usable) for entry in catalog] == [(INDEX, 'btree', True)]
+        assert [(entry.name, entry.method, entry.usable) for entry in catalog] == [
+            (INDEX, 'btree', True), ('idx_order_events_type_created', 'btree', True)]
 
 
 def test_real_postgres_detects_equivalent_alias(catalog):
