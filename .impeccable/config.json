@@ -271,6 +271,15 @@
         ],
         "createdAt": "2026-12-31T16:41:18.022Z",
         "reason": "detector matches storefront-only box-shadow selectors inherited in admin.css; admin login has a light background and does not use those selectors"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "app/static/index.html"
+        ],
+        "createdAt": "2026-12-31T16:42:50.359Z",
+        "reason": "intentional storefront announcement ticker; prefers-reduced-motion:reduce disables leafreefTicker animation in storefront.css (same documented exception as the other customer pages)"
       }
     ]
   }
