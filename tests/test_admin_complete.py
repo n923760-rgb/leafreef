@@ -52,6 +52,13 @@ def test_password_scrypt_and_totp_window_replay_and_recovery():
     assert admin_auth.verify_totp(
         secret, code, now=now, last_counter=counter) is None
     codes, hashes = admin_auth.new_recovery_codes()
+    # 64-bit recovery codes: four 4-hex groups.
+    assert all(len(code.split('-')) == 4 and len(code) == 19 for code in codes)
+    # Previously issued 32-bit (two-group) codes still consume.
+    import hashlib as _hashlib
+    legacy = 'AB12-CD34'
+    legacy_hash = _hashlib.sha256(b'AB12CD34').hexdigest()
+    assert admin_auth.consume_recovery_code([legacy_hash], legacy.lower()) == []
     remaining = admin_auth.consume_recovery_code(hashes, codes[0].lower())
     assert remaining is not None and len(remaining) == len(hashes) - 1
     assert admin_auth.consume_recovery_code(remaining, codes[0]) is None
@@ -73,7 +80,8 @@ def test_session_forged_and_expired():
 
 def test_migration_007_numbering_and_template():
     names = [migration.name for migration in pg_migrations.SQL_MIGRATIONS]
-    assert names[-2:] == ['006_subscription_completion', '007_admin_accounts']
+    assert names[-3:] == ['006_subscription_completion', '007_admin_accounts',
+                          '008_hardening_constraints']
     sql = pg_migrations.render_template(
         'app/migrations/007_admin_accounts.sql', 'leafreef_preview')
     assert '"leafreef_preview"."admin_users"' in sql
@@ -235,6 +243,7 @@ def test_owner_totp_enrollment_login_replay_and_recovery(client, monkeypatch):
 def _seed_order(conn, oid, *, payment, fulfilment='delivered', total=2000,
                 refunded=0, method='bank', city='أبها', items=None,
                 created='2026-12-30T10:00:00+00:00'):
+    conn.execute("INSERT OR IGNORE INTO zones VALUES ('z1',?,'',200,1)", (city,))
     conn.execute(
         'INSERT INTO orders (id,token,created,customer,phone,zone_id,district,'
         'address,notes,items_json,subtotal,shipping,total,method,'

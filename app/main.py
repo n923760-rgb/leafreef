@@ -42,6 +42,7 @@ from . import media_upload
 from . import media_paths
 from . import csrf
 from . import admin_auth
+from . import operations
 from . import reports
 from . import database
 from .admin_security import AdminLoginLimiter, CheckoutLimiter, validate_forwarded_allow_ips
@@ -162,10 +163,10 @@ def start_db():
         conn.execute('PRAGMA journal_mode=WAL')
         conn.executescript('''
         CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, emoji TEXT NOT NULL, description TEXT NOT NULL, sort INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS products (id TEXT PRIMARY KEY, cat TEXT NOT NULL REFERENCES categories(id), name TEXT NOT NULL, weight INTEGER NOT NULL, unit TEXT NOT NULL, price_halalas INTEGER, image TEXT, emoji TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS zones (id TEXT PRIMARY KEY, city TEXT NOT NULL, district TEXT NOT NULL, fee_halalas INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS products (id TEXT PRIMARY KEY, cat TEXT NOT NULL REFERENCES categories(id), name TEXT NOT NULL, weight INTEGER NOT NULL CHECK(weight>0), unit TEXT NOT NULL, price_halalas INTEGER CHECK(price_halalas IS NULL OR price_halalas>=0), image TEXT, emoji TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)), sort INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS zones (id TEXT PRIMARY KEY, city TEXT NOT NULL, district TEXT NOT NULL, fee_halalas INTEGER NOT NULL CHECK(fee_halalas>=0), enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)), UNIQUE(city,district));
         CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, created TEXT NOT NULL, customer TEXT NOT NULL, phone TEXT NOT NULL, zone_id TEXT NOT NULL, district TEXT NOT NULL, address TEXT NOT NULL, notes TEXT NOT NULL, items_json TEXT NOT NULL, subtotal INTEGER NOT NULL, shipping INTEGER NOT NULL, total INTEGER NOT NULL, method TEXT NOT NULL, payment_status TEXT NOT NULL, fulfilment_status TEXT NOT NULL DEFAULT 'new', invoice_id TEXT, invoice_url TEXT, invoice_token TEXT UNIQUE);
+        CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, created TEXT NOT NULL, customer TEXT NOT NULL, phone TEXT NOT NULL, zone_id TEXT NOT NULL REFERENCES zones(id), district TEXT NOT NULL, address TEXT NOT NULL, notes TEXT NOT NULL, items_json TEXT NOT NULL, subtotal INTEGER NOT NULL CHECK(subtotal>=0), shipping INTEGER NOT NULL CHECK(shipping>=0), total INTEGER NOT NULL CHECK(total>=0), method TEXT NOT NULL CHECK(method IN ('whatsapp','bank','moyasar')), payment_status TEXT NOT NULL CHECK(payment_status IN ('awaiting_payment','payment_setup_failed','awaiting_transfer','awaiting_confirmation','paid','test_paid','refunded','expired','canceled')), fulfilment_status TEXT NOT NULL DEFAULT 'new' CHECK(fulfilment_status IN ('new','accepted','preparing','delivering','delivered','canceled')), invoice_id TEXT, invoice_url TEXT, invoice_token TEXT UNIQUE);
         CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created DESC);
         CREATE TABLE IF NOT EXISTS order_events (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -182,26 +183,43 @@ def start_db():
         ''')
         category_cols = {row['name'] for row in conn.execute('PRAGMA table_info(categories)')}
         if 'enabled' not in category_cols:
-            conn.execute('ALTER TABLE categories ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1')
+            conn.execute('ALTER TABLE categories ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))')
         # Non-destructive additive migration for databases created by V3.
         existing_cols = {row['name'] for row in conn.execute('PRAGMA table_info(products)')}
-        for col, decl in (('description', "TEXT NOT NULL DEFAULT ''"), ('archived', 'INTEGER NOT NULL DEFAULT 0'), ('price_approved', 'INTEGER NOT NULL DEFAULT 0'), ('updated_at', "TEXT NOT NULL DEFAULT ''")):
+        for col, decl in (('description', "TEXT NOT NULL DEFAULT ''"), ('archived', 'INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1))'), ('price_approved', 'INTEGER NOT NULL DEFAULT 0 CHECK(price_approved IN (0,1))'), ('updated_at', "TEXT NOT NULL DEFAULT ''")):
             if col not in existing_cols:
                 conn.execute(f'ALTER TABLE products ADD COLUMN {col} {decl}')
         order_cols = {row['name'] for row in conn.execute('PRAGMA table_info(orders)')}
-        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT'), ('payment_mode', 'TEXT'), ('reservation_expires_at', 'TEXT'), ('reservation_expiry_retry_at', 'TEXT'), ('phone_normalized', 'TEXT'), ('delivery_date', 'TEXT'), ('delivery_window_start', 'TEXT'), ('delivery_window_end', 'TEXT'), ('delivery_city', 'TEXT'), ('payment_id', 'TEXT'), ('refund_status', 'TEXT'), ('refunded_halalas', 'INTEGER NOT NULL DEFAULT 0'), ('refund_pending_halalas', 'INTEGER NOT NULL DEFAULT 0'), ('refund_claimed_at', 'TEXT')):
+        for col, decl in (('review_due_at', 'TEXT'), ('admin_note', "TEXT NOT NULL DEFAULT ''"), ('delivered_at', 'TEXT'), ('payment_mode', 'TEXT'), ('reservation_expires_at', 'TEXT'), ('reservation_expiry_retry_at', 'TEXT'), ('phone_normalized', 'TEXT'), ('delivery_date', 'TEXT'), ('delivery_window_start', 'TEXT'), ('delivery_window_end', 'TEXT'), ('delivery_city', 'TEXT'), ('payment_id', 'TEXT'), ('refund_status', "TEXT CHECK(refund_status IS NULL OR refund_status IN ('partial','processing','refunded'))"), ('refunded_halalas', 'INTEGER NOT NULL DEFAULT 0 CHECK(refunded_halalas>=0 AND refunded_halalas<=total)'), ('refund_pending_halalas', 'INTEGER NOT NULL DEFAULT 0 CHECK(refund_pending_halalas>=0 AND refund_pending_halalas<=total)'), ('refund_claimed_at', 'TEXT'), ('created_epoch_us', 'INTEGER'), ('delivered_epoch_us', 'INTEGER')):
             if col not in order_cols:
                 conn.execute(f'ALTER TABLE orders ADD COLUMN {col} {decl}')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_phone_created ON orders(phone_normalized, created DESC)')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_reservation_expiry ON orders(reservation_expires_at)')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_delivery_slot ON orders(delivery_city, delivery_date)')
+        # Migration-008 indexes (query-confirmed): operations summary by
+        # epoch/status, catalog by category, reports by action/event time.
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_created_epoch ON orders(created_epoch_us)')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(fulfilment_status, payment_status, created DESC)')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_products_cat_enabled ON products(cat, enabled, archived, sort)')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_audit_log_action_created ON audit_log(action, created)')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_order_events_type_created ON order_events(event_type, created)')
+        # UNIQUE(city,district) for existing databases, without breaking
+        # boot on legacy duplicates: fall back to a plain index and let
+        # the app-level duplicate guard keep rejecting new duplicates
+        # until an operator dedupes (PostgreSQL 008 fails safe instead).
+        try:
+            conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_zones_city_district_unique ON zones(city, district)')
+        except sqlite3.IntegrityError:
+            conn.execute('CREATE INDEX IF NOT EXISTS idx_zones_city_district ON zones(city, district)')
         # Backfill the canonical phone for orders saved before it existed;
         # unparseable legacy values stay NULL and simply miss phone limits.
         for row in conn.execute("SELECT id, phone FROM orders WHERE phone_normalized IS NULL OR phone_normalized=''").fetchall():
             normalized = normalize_phone(row['phone'])
             if normalized:
                 conn.execute('UPDATE orders SET phone_normalized=? WHERE id=?', (normalized, row['id']))
+        operations.backfill_order_epochs(conn)
         product_options.init_schema(conn)
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_stock_reservations_product ON stock_reservations(product_id, variant_id, state)')
         admin_auth.init_schema(conn)
         transfer_accounts.init_schema(conn)
         conn.execute('CREATE TABLE IF NOT EXISTS product_create_requests (request_key TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id))')
@@ -432,12 +450,16 @@ app.include_router(make_subscription_admin_router(db, auth, lambda: (
 
 def apply_security_headers(req: Request, resp):
     path = req.url.path
-    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/admin.html', '/static/my-orders.html'}
+    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/admin.html', '/static/admin-login.html', '/static/my-orders.html'}
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/my-orders.html'} else 'strict-origin-when-cross-origin'
     resp.headers['X-Frame-Options'] = 'DENY'
     resp.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
-    resp.headers['Content-Security-Policy-Report-Only'] = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    # Enforcing CSP: no inline script/style anywhere (JSON-LD data blocks
+    # are not executable and are not blocked by script-src). blob: covers
+    # admin image-upload previews (URL.createObjectURL); data: covers
+    # CSS mask/background SVGs in design-system.css.
+    resp.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     if private or path == '/static/index.html':
         resp.headers['X-Robots-Tag'] = 'noindex'
     resp.headers['Cache-Control'] = 'no-store' if private else (
@@ -457,15 +479,64 @@ async def storefront_http_error(request: Request, exc: StarletteHTTPException):
     return JSONResponse({'detail': exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
 
+class JsonBodyLimitMiddleware:
+    """Streaming 256 KiB cap on JSON request bodies (pure ASGI).
+
+    Counts bytes as they arrive, so a chunked body without Content-Length
+    cannot bypass the cap the way a header-only check allowed. Reading
+    stops as soon as the cap is exceeded and the client gets 413 before
+    routing/parsing; bodies within the cap are replayed downstream
+    unchanged. Multipart uploads are not JSON and keep their own 3 MiB
+    cap in the upload handler. Added after the http middleware below, so
+    it wraps it (last added = outermost).
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get('type') != 'http' or scope.get('method') not in {'POST', 'PUT', 'PATCH'}:
+            await self.app(scope, receive, send)
+            return
+        headers = {k.decode('latin-1').lower(): v.decode('latin-1')
+                   for k, v in scope.get('headers', [])}
+        if 'application/json' not in headers.get('content-type', '').lower():
+            await self.app(scope, receive, send)
+            return
+        buffered = []
+        total = 0
+        while True:
+            message = await receive()
+            if message['type'] == 'http.disconnect':
+                return
+            if message['type'] != 'http.request':
+                buffered.append(message)
+                continue
+            total += len(message.get('body', b''))
+            if total > MAX_JSON_BODY_BYTES:
+                response = apply_security_headers(
+                    Request(scope),
+                    JSONResponse({'detail': 'حجم الطلب أكبر من الحد المسموح'},
+                                 status_code=413))
+                await response(scope, receive, send)
+                return
+            buffered.append(message)
+            if not message.get('more_body'):
+                break
+        replay = iter(buffered)
+
+        async def replay_receive():
+            try:
+                return next(replay)
+            except StopIteration:
+                return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+
 @app.middleware('http')
 async def security_headers(req: Request, call_next):
-    # Reject oversized JSON before routing/parsing. Content-Length is what
-    # browsers and API clients send; the reverse-proxy template caps chunked
-    # bodies too (request_body max_size in Caddy.example).
-    if req.method in {'POST', 'PUT', 'PATCH'} and 'application/json' in req.headers.get('content-type', ''):
-        declared = req.headers.get('content-length', '')
-        if declared.isdigit() and int(declared) > MAX_JSON_BODY_BYTES:
-            return apply_security_headers(req, JSONResponse({'detail': 'حجم الطلب أكبر من الحد المسموح'}, status_code=413))
+    # Oversized JSON is rejected by JsonBodyLimitMiddleware (streaming).
     if req.url.path.startswith('/api/admin/') and req.method in {'POST', 'PUT', 'PATCH', 'DELETE'}:
         # Browser fetch metadata is unambiguous: an admin mutation is never
         # legitimate from a cross-site or same-site (subdomain) context.
@@ -506,6 +577,9 @@ async def security_headers(req: Request, call_next):
         headers = {k: v for k, v in resp.headers.items() if k.lower() not in {'content-length', 'content-encoding'}}
         return apply_security_headers(req, Response(status_code=resp.status_code, headers=headers))
     return apply_security_headers(req, await call_next(req))
+
+
+app.add_middleware(JsonBodyLimitMiddleware)
 
 
 ANNOUNCEMENT_CODE = re.compile(
@@ -559,11 +633,11 @@ def home(product: str | None = None):
             start = match.start(1)
             markup = (escape(announcement[:start]) + f'<bdi class="announcementCode" dir="ltr">{escape(code)}</bdi>'
                       + escape(announcement[start + len(code):]))
-        duration = round(16 + len(announcement) / 5)
         html = html.replace('<aside id="storeAnnouncement" class="storeAnnouncement" hidden aria-label="إعلان">',
                             '<aside id="storeAnnouncement" class="storeAnnouncement" aria-label="إعلان">', 1)
-        html = html.replace('<div id="announcementTrack">',
-                            f'<div id="announcementTrack" style="--announcement-duration:{duration}s">', 1)
+        # No inline style for the ticker duration (enforcing CSP): the CSS
+        # default applies until shop.js sets --announcement-duration via
+        # CSSOM once the catalog loads.
         html = html.replace('<span id="announcementText" class="announcementMessage" dir="rtl"></span>',
                             f'<span id="announcementText" class="announcementMessage" dir="rtl">{markup}</span>', 1)
         html = html.replace('<span id="announcementCopy" class="announcementMessage" dir="rtl" aria-hidden="true"></span>',
@@ -821,7 +895,7 @@ def admin_csrf(request: Request, identity=Depends(auth)):
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=60)
     password: str = Field(min_length=1, max_length=200)
-    code: str = Field(default='', max_length=20)
+    code: str = Field(default='', max_length=40)  # TOTP or recovery code
 
 
 def _set_session_cookie(response, request, *, user_id, username, role,
@@ -1137,6 +1211,12 @@ def subscription_customer_page():
 def static(file_path: str):
     # Design prototypes are engineering references, never public storefront files.
     if file_path == 'prototypes' or file_path.startswith('prototypes/'):
+        raise HTTPException(404)
+    # Admin HTML shells are served only through /admin (authenticated) and
+    # /admin/login; the static handler must not bypass that gate. Admin JS/CSS
+    # stay public (no secrets in them, and /admin/login needs its script).
+    name = file_path.rsplit('/', 1)[-1].lower()
+    if name.startswith('admin') and name.endswith('.html'):
         raise HTTPException(404)
     # Explicitly confine public files to static directory (path traversal protection).
     resolved = (ROOT/'static'/file_path).resolve()
@@ -1683,9 +1763,9 @@ async def checkout(request: Request, order: Checkout):
                       'live' if PAYMENT_KEY.startswith('sk_live_') else 'unknown') if order.method=='moyasar' else None
         created_at=datetime.now(timezone.utc)
         expires_at=reservation_deadline(order.method,cfg,created_at)
-        conn.execute('''INSERT INTO orders (id,token,created,customer,phone,phone_normalized,reservation_expires_at,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token,payment_mode,delivery_date,delivery_window_start,delivery_window_end,delivery_city)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                     (oid,token,created_at.isoformat(),order.customer.strip(),order.phone,order.phone,expires_at,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,amounts['shipping'],total,order.method,status,invtoken,payment_mode,slot['date'],slot['window_start'],slot['window_end'],slot['city']))
+        conn.execute('''INSERT INTO orders (id,token,created,customer,phone,phone_normalized,reservation_expires_at,zone_id,district,address,notes,items_json,subtotal,shipping,total,method,payment_status,invoice_token,payment_mode,delivery_date,delivery_window_start,delivery_window_end,delivery_city,created_epoch_us)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                     (oid,token,created_at.isoformat(),order.customer.strip(),order.phone,order.phone,expires_at,z['id'],z['district'] or z['city'],order.address.strip(),(order.notes.strip()+('\nرابط الموقع: '+order.location_url if order.location_url else '')).strip(),json.dumps(lines,ensure_ascii=False),subtotal,amounts['shipping'],total,order.method,status,invtoken,payment_mode,slot['date'],slot['window_start'],slot['window_end'],slot['city'],operations.epoch_us(created_at)))
         review_minutes=int(cfg.get('pending_review_minutes','0'))
         if review_minutes:
             due=(datetime.now(timezone.utc)+timedelta(minutes=review_minutes)).isoformat()
@@ -3323,20 +3403,49 @@ def delivery_schedule_save(payload:delivery.Edit,_:bool=Depends(auth)):
 
 
 class ZoneInput(BaseModel):
-    city: Literal['أبها','خميس مشيط','أحد رفيدة']
+    # Any registered, enabled city (a district='' zone row) may gain
+    # districts; the old three-city Literal contradicted CityInput, which
+    # already allowed registering new cities. Membership is checked
+    # against the database in resolve_district_city below.
+    city: str = Field(min_length=2,max_length=80)
     district: str = Field(min_length=2,max_length=90)
     fee_halalas: int = Field(ge=0,le=1000000)
     enabled: bool = True
+
+    @field_validator('city')
+    @classmethod
+    def city_name(cls,value):
+        value=' '.join(value.split())
+        if len(value)<2:raise ValueError('أدخل اسم المدينة')
+        return value
 
 
 def normalized_district(district: str):
     return ' '.join(district.strip().split())
 
 
+def resolve_district_city(conn, city: str) -> str:
+    """Canonical name of a registered, enabled city, else 400.
+
+    Matching is whitespace/case-normalized like check_city_name, and the
+    stored city spelling wins so district rows always join their city row
+    exactly (delivery rename, box city lookup).
+    """
+    for row in conn.execute("SELECT city FROM zones WHERE district='' AND enabled=1"):
+        if ' '.join(row['city'].split()).casefold() == city.casefold():
+            return row['city']
+    raise HTTPException(400,'المدينة غير مسجلة أو غير مفعّلة؛ سجّلها وفعّلها أولًا ثم أضف أحياءها')
+
+
 def reject_duplicate_zone(conn, city: str, district: str, exclude: str = ''):
-    # Strict app-level guard for legacy databases that may contain duplicate zones.
-    found = conn.execute('SELECT id,district FROM zones WHERE city=? AND id!=?', (city,exclude))
-    if any(normalized_district(r['district']).casefold() == district.casefold() for r in found):
+    # Strict app-level guard for legacy databases that may contain duplicate
+    # zones; normalized on both city and district so spacing/case variants
+    # of an existing district cannot slip past (UNIQUE(city,district) in
+    # migration 008 is the database-level backstop for exact spellings).
+    found = conn.execute('SELECT id,city,district FROM zones WHERE id!=?', (exclude,))
+    if any(' '.join(r['city'].split()).casefold() == city.casefold()
+           and normalized_district(r['district']).casefold() == district.casefold()
+           for r in found):
         raise HTTPException(409,'الحي مسجل بالفعل في المدينة؛ عدّل سعره بدل إضافته مرتين')
 
 
@@ -3346,9 +3455,11 @@ def save_zone(zone:ZoneInput, _:bool=Depends(auth)):
     if len(district)<2: raise HTTPException(400,'أدخل اسم حي صحيح')
     zid=uuid.uuid4().hex[:12]
     with db() as conn:
-        reject_duplicate_zone(conn,zone.city,district)
-        conn.execute('INSERT INTO zones VALUES(?,?,?,?,?)',(zid,zone.city,district,zone.fee_halalas,int(zone.enabled)))
-        audit(conn, 'zone_created', zid, None, {'city':zone.city,'district':district,'fee_halalas':zone.fee_halalas,'enabled':zone.enabled})
+        database.begin_write(conn)
+        city=resolve_district_city(conn,zone.city)
+        reject_duplicate_zone(conn,city,district)
+        conn.execute('INSERT INTO zones VALUES(?,?,?,?,?)',(zid,city,district,zone.fee_halalas,int(zone.enabled)))
+        audit(conn, 'zone_created', zid, None, {'city':city,'district':district,'fee_halalas':zone.fee_halalas,'enabled':zone.enabled})
     return {'id':zid}
 
 
@@ -3357,11 +3468,15 @@ def update_zone(zid:str, zone:ZoneInput, _:bool=Depends(auth)):
     district=normalized_district(zone.district)
     if len(district)<2: raise HTTPException(400,'أدخل اسم حي صحيح')
     with db() as conn:
+        database.begin_write(conn)
         old=conn.execute('SELECT * FROM zones WHERE id=?',(zid,)).fetchone()
-        if not old: raise HTTPException(404)
-        reject_duplicate_zone(conn,zone.city,district,zid)
+        # City rows are edited through /api/admin/cities, never converted
+        # into a district by this endpoint.
+        if not old or not old['district']: raise HTTPException(404)
+        city=resolve_district_city(conn,zone.city)
+        reject_duplicate_zone(conn,city,district,zid)
         conn.execute('UPDATE zones SET city=?,district=?,fee_halalas=?,enabled=? WHERE id=?',
-                     (zone.city,district,zone.fee_halalas,int(zone.enabled),zid))
+                     (city,district,zone.fee_halalas,int(zone.enabled),zid))
         audit(conn,'zone_updated',zid,dict(old),dict(conn.execute('SELECT * FROM zones WHERE id=?',(zid,)).fetchone()))
     return {'ok':True}
 
@@ -3433,8 +3548,9 @@ def manage_order(oid:str, payload:OrderUpdate, _:bool=Depends(auth)):
             product_options.finish_reservations(conn, oid)
         changed=(payload.fulfilment!=old_fulfilment)
         if changed:
-            conn.execute("UPDATE orders SET fulfilment_status=?,delivered_at=CASE WHEN ?='delivered' THEN ? ELSE delivered_at END WHERE id=?",
-                         (payload.fulfilment,payload.fulfilment,utc_now(),oid))
+            stamp=datetime.now(timezone.utc)
+            conn.execute("UPDATE orders SET fulfilment_status=?,delivered_at=CASE WHEN ?='delivered' THEN ? ELSE delivered_at END,delivered_epoch_us=CASE WHEN ?='delivered' THEN ? ELSE delivered_epoch_us END WHERE id=?",
+                         (payload.fulfilment,payload.fulfilment,stamp.isoformat(),payload.fulfilment,operations.epoch_us(stamp),oid))
             order_event(conn,oid,'fulfilment_changed',old_fulfilment,payload.fulfilment,note)
         elif note and new_pay==row['payment_status']:
             order_event(conn,oid,'admin_note',old_fulfilment,old_fulfilment,note)
@@ -3491,7 +3607,8 @@ def complete_manual_order(oid: str, _: bool=Depends(auth)):
         if previous not in ('new','accepted','preparing','delivering'):
             raise HTTPException(409,'حالة الطلب غير صالحة للإغلاق')
         product_options.finish_reservations(conn,oid)
-        conn.execute("UPDATE orders SET fulfilment_status='delivered',delivered_at=? WHERE id=?",(utc_now(),oid))
+        stamp=datetime.now(timezone.utc)
+        conn.execute("UPDATE orders SET fulfilment_status='delivered',delivered_at=?,delivered_epoch_us=? WHERE id=?",(stamp.isoformat(),operations.epoch_us(stamp),oid))
         order_event(conn,oid,'fulfilment_changed',previous,'delivered','إنهاء الطلب بعد التواصل المباشر؛ دون تغيير حالة الدفع')
     return {'ok':True}
 

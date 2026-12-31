@@ -33,6 +33,9 @@ def test_caddy_template_caps_body_without_duplicating_app_headers():
     for name in ('Caddy.example', 'deploy/Caddyfile.preview.example'):
         text = read(name)
         assert 'max_size 4MB' in text, name
+        # Edge defense for admin shells (app static handler also 404s).
+        assert '@adminShells path /static/admin.html /static/admin-login.html' in text, name
+        assert 'respond @adminShells 404' in text, name
         assert 'Permissions-Policy' in text, name
         assert 'health_uri /api/health' in text, name
         # App owns these; no active (non-comment) proxy line may re-set
@@ -54,8 +57,22 @@ def test_both_dockerfiles_pin_the_same_base_digest():
     assert digests[0] == digests[1]
 
 
-def test_legacy_dockerfile_is_labelled_non_qualified():
-    assert 'NOT the qualified production image' in read('Dockerfile')
+def test_both_dockerfiles_install_the_hash_locked_runtime():
+    # One qualified path: no image may install unpinned requirements.
+    for name in ('Dockerfile', 'Dockerfile.postgres-preview'):
+        text = read(name)
+        assert '--require-hashes' in text, name
+        assert 'runtime-postgres-linux-amd64.txt' in text, name
+        assert 'requirements.txt' not in text.split('runtime-lock.txt')[1], name
+    for name in ('compose.yaml', 'compose.preview.yaml',
+                 'compose.postgres.preview.yaml'):
+        assert 'dockerfile: Dockerfile.postgres-preview' in read(name), name
+
+
+def test_compose_postgres_image_is_digest_pinned():
+    text = read('compose.postgres.preview.yaml')
+    assert 'postgres:17@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7' in text
+    assert ':-postgres:17}' not in text
 
 
 def test_backup_automation_ships_disabled():

@@ -44,10 +44,26 @@ def catalog(engine):
 
     with connect(row_factory=dict_row) as conn:
         with conn.transaction():
-            conn.execute(f'CREATE TABLE "{schema}".order_events (event_type text, "current" text, note text)')
+            conn.execute(f'CREATE TABLE "{schema}".order_events (event_type text, "current" text, note text, created text)')
             conn.execute(f'CREATE TABLE "{schema}".other_events (event_type text, "current" text)')
-            conn.execute(f'CREATE TABLE "{schema}".orders (id text, phone text, created text)')
-            conn.execute(f'CREATE TABLE "{schema}".audit_log (id bigint)')
+            # Full-enough app schema for migration 008 (constraints/FK/
+            # indexes/epoch): a pre-003 import with valid legacy values.
+            conn.execute(f'CREATE TABLE "{schema}".categories (id text PRIMARY KEY, name text, emoji text, description text, sort bigint, enabled bigint DEFAULT 1)')
+            conn.execute(f'CREATE TABLE "{schema}".products (id text PRIMARY KEY, cat text, name text, weight bigint, unit text, price_halalas bigint, image text, emoji text, enabled bigint DEFAULT 0, sort bigint, archived bigint DEFAULT 0, price_approved bigint DEFAULT 0)')
+            conn.execute(f'CREATE TABLE "{schema}".zones (id text PRIMARY KEY, city text, district text, fee_halalas bigint, enabled bigint DEFAULT 0)')
+            conn.execute(f'CREATE TABLE "{schema}".config (key text PRIMARY KEY, value text)')
+            conn.execute(f'''CREATE TABLE "{schema}".orders (
+                id text PRIMARY KEY, token text, created text, customer text,
+                phone text, zone_id text, district text, address text,
+                notes text, items_json text, subtotal bigint, shipping bigint,
+                total bigint, method text, payment_status text,
+                fulfilment_status text DEFAULT 'new', invoice_id text,
+                invoice_url text, invoice_token text, delivered_at text)''')
+            conn.execute(f'CREATE TABLE "{schema}".audit_log (id bigint, created text, action text, target text)')
+            conn.execute(f'CREATE TABLE "{schema}".stock_reservations (order_id text, product_id text, variant_id text, quantity bigint, state text)')
+            conn.execute(f'CREATE TABLE "{schema}".transfer_accounts (id text PRIMARY KEY, kind text, name text, owner text, reference text, enabled bigint DEFAULT 0)')
+            conn.execute(f'CREATE TABLE "{schema}".product_create_requests (request_key text PRIMARY KEY, product_id text)')
+            conn.execute(f'CREATE TABLE "{schema}".checkout_requests (request_key text PRIMARY KEY, fingerprint text, order_id text)')
         yield conn, schema, connect
 
 
@@ -63,8 +79,16 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
     # A pre-003/004 imported schema: orders has none of the critical
     # columns yet, and a legacy order waits for the phone backfill.
     with conn.transaction():
-        conn.execute(f'INSERT INTO "{schema}".orders VALUES (%s, %s, %s)',
-                     ('legacy-1', '0500000000', '2026-01-01T00:00:00+00:00'))
+        conn.execute(f'INSERT INTO "{schema}".zones VALUES (%s,%s,%s,%s,%s)',
+                     ('zone-1', 'أبها', '', 1000, 1))
+        conn.execute(
+            f'INSERT INTO "{schema}".orders (id, token, created, customer, '
+            'phone, zone_id, district, address, notes, items_json, subtotal, '
+            'shipping, total, method, payment_status, fulfilment_status) '
+            'VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+            ('legacy-1', 'tok', '2026-01-01T00:00:00+00:00', 'legacy',
+             '0500000000', 'zone-1', 'أبها', 'addr', '', '[]', 1000, 1000,
+             2000, 'bank', 'awaiting_transfer', 'new'))
     assert run_migration(conn, schema, dry_run=True)['action'] == pg_migrations.CREATE
     # Use the harness-owned local connection, never an arbitrary DSN.
     monkeypatch.setattr(pg_migrate, 'connect', lambda _: connect(row_factory=dict_row))
@@ -78,11 +102,13 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
             '004_delivery_schedule_columns',
             '005_refund_columns',
             '006_subscription_completion',
-            '007_admin_accounts']
+            '007_admin_accounts',
+            '008_hardening_constraints']
         assert [r['action'] for r in results] == [
             pg_migrations.SKIP_EQUIVALENT, pg_migrations.SKIP_RECORDED,
             pg_migrations.SKIP_RECORDED, pg_migrations.SKIP_RECORDED,
-            pg_migrations.SKIP_RECORDED, pg_migrations.SKIP_RECORDED]
+            pg_migrations.SKIP_RECORDED, pg_migrations.SKIP_RECORDED,
+            pg_migrations.SKIP_RECORDED]
         columns = {row['column_name'] for row in conn.execute(
             'SELECT column_name FROM information_schema.columns '
             'WHERE table_schema=%s AND table_name=%s', (schema, 'orders')).fetchall()}
@@ -100,6 +126,17 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
         assert legacy['delivery_window_start'] is None
         assert legacy['delivery_window_end'] is None
         assert legacy['delivery_city'] is None
+        # 008: epoch backfilled from the offset-aware text, constraints
+        # validated, and the zones unique index present.
+        epoch = conn.execute(
+            f'SELECT created_epoch_us FROM "{schema}".orders WHERE id=%s',
+            ('legacy-1',)).fetchone()
+        assert epoch['created_epoch_us'] == 1767225600000000
+        validated = {row['conname'] for row in conn.execute(
+            'SELECT conname FROM pg_catalog.pg_constraint '
+            'WHERE connamespace=(SELECT oid FROM pg_catalog.pg_namespace '
+            'WHERE nspname=%s) AND convalidated', (schema,)).fetchall()}
+        assert {name for name, _ in pg_migrations.HARDENING_CONSTRAINTS} <= validated
         recorded = {row['name'] for row in conn.execute(
             f'SELECT name FROM "{schema}".schema_migrations').fetchall()}
         assert recorded == {'001_coupon_composite_index',
@@ -107,10 +144,12 @@ def test_real_postgres_cli_commits_and_repeat_is_idempotent(catalog, monkeypatch
                             '004_delivery_schedule_columns',
                             '005_refund_columns',
                             '006_subscription_completion',
-                            '007_admin_accounts'}
+                            '007_admin_accounts',
+                            '008_hardening_constraints'}
     with conn.transaction():
         catalog = pg_migrations.fetch_index_states(conn, schema, pg_migrations.MIGRATIONS[0])
-        assert [(entry.name, entry.method, entry.usable) for entry in catalog] == [(INDEX, 'btree', True)]
+        assert [(entry.name, entry.method, entry.usable) for entry in catalog] == [
+            (INDEX, 'btree', True), ('idx_order_events_type_created', 'btree', True)]
 
 
 def test_real_postgres_detects_equivalent_alias(catalog):

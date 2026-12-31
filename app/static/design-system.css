@@ -8206,3 +8206,10 @@ body.storePage.kitchen .cHeroVisual #landingMedia .landingPhoto { background: tr
 
 /* Admin touch targets: summaries are tap targets too. */
 body.adminPage summary{min-height:44px}
+/* CSP hardening: former inline styles as classes. */
+.adminLoginShell{max-width:420px!important;margin:auto;padding-top:48px!important}
+.productEmoji{font-size:23px}
+.preWrap{white-space:pre-wrap}
+.preWrapInherit{white-space:pre-wrap;font-family:inherit}
+.reportPre{white-space:pre-wrap;max-height:480px;overflow:auto}
+.appearancePreviewImg{max-width:100%;height:auto}

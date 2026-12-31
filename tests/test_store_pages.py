@@ -77,7 +77,9 @@ def test_home_renders_enabled_announcement_server_side(client):
     html = client.get('/').text
     assert 'class="storeAnnouncement" hidden' not in html
     assert '<bdi class="announcementCode" dir="ltr">LEAF10</bdi>' in html
-    assert 'announcement-duration' in html
+    # Enforcing CSP: no inline style; shop.js sets the ticker duration
+    # via CSSOM after the catalog loads.
+    assert 'style=' not in html
     payload['announcement_text'] = '<script>alert(1)</script>'
     assert client.put('/api/admin/config', auth=AUTH, json=payload).status_code == 200
     html = client.get('/').text

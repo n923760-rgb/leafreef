@@ -284,8 +284,8 @@ def test_admin_schedule_save_audit_revision_and_launch_review(client):
 
 def test_city_rename_moves_schedule_and_future_orders(client):
     enable(client)
-    city_id = client.post('/api/admin/cities', auth=AUTH, json={
-        'city': 'أبها', 'fee_halalas': 1000, 'enabled': True}).json()['id']
+    # enable() registers أبها (districts require a registered city).
+    city_id = client.get('/api/catalog').json()['cities'][0]['id']
     save_schedule(client, daily_capacity=7)
     saved = client.post('/api/checkout', json=body(city_id)).json()
     renamed = client.put('/api/admin/cities/' + city_id, auth=AUTH, json={

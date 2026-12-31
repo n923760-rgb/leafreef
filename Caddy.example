@@ -4,7 +4,7 @@
 # itself; enabling HTTPS/DNS is an owner decision (see docs/OPERATIONS_AR.md).
 #
 # The app already sends HSTS, X-Content-Type-Options, X-Frame-Options,
-# Referrer-Policy and a report-only CSP (app/main.py: apply_security_headers).
+# Referrer-Policy and an enforcing CSP (app/main.py: apply_security_headers).
 # This template deliberately does NOT re-set those headers or add an
 # enforcing CSP: duplicates/conflicts at the proxy can break media, fonts
 # and the payment redirect. It only adds what the app does not send.
@@ -24,13 +24,29 @@
 shop.YOUR-DOMAIN.sa {
 	encode zstd gzip
 
-	# Hard body cap at the edge (also covers chunked bodies, which the
-	# app's JSON Content-Length check cannot see). 4MB = 3 MiB image
-	# upload + multipart overhead. JSON APIs are capped far lower (256 KiB)
-	# inside the app.
+	# Hard body cap at the edge. 4MB = 3 MiB image upload + multipart
+	# overhead. JSON APIs are capped far lower (256 KiB, streaming, so
+	# chunked bodies are covered) inside the app.
 	request_body {
 		max_size 4MB
 	}
+
+	# Defense in depth: admin HTML shells are only served via /admin
+	# (authenticated) and /admin/login. The app's static handler already
+	# 404s these paths; block them at the edge too.
+	@adminShells path /static/admin.html /static/admin-login.html
+	respond @adminShells 404
+
+	# Rate limiting needs the caddy-ratelimit plugin (not in stock Caddy),
+	# so it is documented, not enabled: with that plugin built in, cap
+	# login attempts per client IP, e.g.
+	# rate_limit {
+	# 	zone login { key {remote_host} events 20 window 1m }
+	# 	match { path /api/admin/login }
+	# }
+	# The app already throttles admin logins per source IP; this is only
+	# an extra edge layer. Do not add the directive to a stock binary:
+	# `caddy validate` would fail and the site would not start.
 
 	header {
 		# Not sent by the app; deny device APIs the store never uses.
