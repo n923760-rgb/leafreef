@@ -6504,7 +6504,7 @@ body.adminPage textarea {
 }
 body.storePage.kitchen input::placeholder,
 body.subsPage input::placeholder,
-body.adminPage input::placeholder { color: #7A887F; }
+body.adminPage input::placeholder { color: #637268; opacity: 1; }
 
 /* Page gutters and 1200px canvas */
 :where(.simpleHeader, .storeHeader) > .headerInner,

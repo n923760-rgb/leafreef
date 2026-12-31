@@ -218,6 +218,41 @@
         ],
         "createdAt": "2026-12-30T07:35:00.000Z",
         "reason": "The homepage hero intentionally places one media plate inside the dark hero banner to frame the product photo; it is a single image stage, not nested content cards."
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "app/static/category.html",
+          "app/static/offers.html",
+          "app/static/product.html",
+          "app/static/search.html",
+          "app/static/status.html"
+        ],
+        "createdAt": "2026-12-31T15:57:34.372Z",
+        "reason": "documented Leaf Reef brand cream/green palette in DESIGN.md and storefront.css; customer pages intentionally use #faf7f0"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "app/static/category.html",
+          "app/static/offers.html",
+          "app/static/product.html",
+          "app/static/search.html",
+          "app/static/status.html"
+        ],
+        "createdAt": "2026-12-31T15:57:34.408Z",
+        "reason": "intentional storefront announcement ticker; prefers-reduced-motion:reduce disables leafreefTicker animation in storefront.css"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "app/static/admin.html"
+        ],
+        "createdAt": "2026-12-31T15:57:34.439Z",
+        "reason": "detector matches storefront-only box-shadow selectors in shared design-system.css; admin route does not use those selectors and has light background #f7f8f4"
       }
     ]
   }
