@@ -322,6 +322,7 @@ button{cursor:pointer}
 .productChoiceGroup legend{font-weight:700;font-size:17px;margin-bottom:9px}
 .productChoiceGroup legend small{color:var(--muted);font-weight:400;font-size:14px}
 .productChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.productOptionGrid:has(> :only-child){grid-template-columns:minmax(0,1fr)}
 .choiceCard{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:13px;padding:11px;min-height:60px;cursor:pointer;background:var(--surface)}
 .choiceCard:has(input:checked),.choiceCard.isSelected{border-color:var(--green);background:#f2f7ee}
 .choiceCard.isLimit{opacity:.5}
@@ -568,7 +569,7 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
 @media(max-width:920px){
   body{padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
   .cNav,.headerArea,.headerContact,.kitchenHeaderSearch{display:none}
-  .cHeader,.simpleHeader{padding:6px 14px}
+  .cHeader,.simpleHeader{padding:4px 14px}
   .modernBottomNav{position:fixed;inset-inline:0;bottom:0;z-index:90;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(255,253,248,.97);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .modernBottomNav a,.modernBottomNav button{border:0;background:none;text-decoration:none;color:var(--muted);font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;position:relative;padding:6px 2px}
   .modernBottomNav a.is-active{color:var(--green)}
@@ -600,7 +601,7 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
   .catalogDelivery summary{min-height:40px}
   .catalogRefinements{margin:2px 0 6px}
   .pImage,.categoryCardMedia{aspect-ratio:16/10}
-  .productsGrid,.categoryGrid{margin-top:6px}
+  .productsGrid,.categoryGrid{margin-top:4px}
   .simpleTools{top:57px}
   .homeTrust{grid-template-columns:repeat(2,1fr)}
   .journeyTiles{grid-template-columns:repeat(3,1fr)}
@@ -616,9 +617,37 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
   .categoryToolbar{grid-template-columns:minmax(0,1fr) 138px;gap:9px}
   .categorySearchBox span,.categorySortBox span{display:none}
   .productRelatedGrid{grid-template-columns:repeat(2,1fr)}
-  .productGallery{aspect-ratio:4/3}
-  .productInfo h1{font-size:26px}
+  .productGallery{aspect-ratio:16/10}
+  .productInfo{display:flex;flex-direction:column}
+  .productInfo h1{font-size:23px;margin:2px 0 4px}
+  .productInfo > .productCatKicker{order:0}
+  .productInfo > h1{order:1}
+  .productInfo > .productDescription{order:2}
+  .productInfo > .productPriceRow{order:3;margin:8px 0}
+  .productInfo > .productChoices:not(#productPreparations){order:4;margin:10px 0}
+  .productInfo > .productBuyRow{order:5;margin:8px 0 10px}
+  .productInfo > .productCartStatus{order:6}
+  .productInfo > #productPreparations{order:7;margin:12px 0}
+  .productInfo > .productGuarantees{order:8;margin:12px 0}
   .productBreadcrumb,.categoryBreadcrumb{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+  .storeAnnouncement{font-size:13px}
+  .storeAnnouncement .announcementInner{padding:0 10px}
+  .landingHero{grid-template-columns:minmax(0,1fr) 64px;padding:7px 12px;margin:4px 0;gap:4px}
+  .landingHero h1{font-size:19px;line-height:1.2}
+  .landingMedia img{width:64px;height:76px}
+  .storeQuickLinks{margin-top:4px}
+  .simpleTools{padding-top:0}
+  .searchBox input{min-height:44px}
+  .topCategories{padding-bottom:0}
+  .categoryChip{min-height:44px}
+  .catalogDelivery{margin:2px 0 0;padding:2px 10px}
+  .catalogDelivery summary{min-height:44px;padding:6px 0;font-size:13px;line-height:1.35;flex-wrap:nowrap}
+  #catalogDeliverySummary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .subscriptionBanner{padding:5px 12px;margin:4px 0;min-height:44px;border-radius:12px;font-size:14px}
+  .simpleResults{margin-top:2px;gap:6px}
+  .simpleResults h2{font-size:17px;margin:1px 0}
+  .catalogRefinements{margin:2px 0 4px;gap:4px 8px}
+  .catalogAvailability{min-height:44px}
 }
 @media(max-width:560px){
   .simpleMain,.pageMain,.subsMain{padding-inline:12px}

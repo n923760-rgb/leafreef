@@ -31,10 +31,10 @@
       }
       const head = document.createElement('span'); head.className = 'planBtnHead';
       head.append(text('b', plan.name), text('strong', money(plan.price_halalas) + cadenceUnit(plan.cadence)));
-      const deliveryWord = plan.deliveries === 1 ? 'توصيلة' : plan.deliveries === 2 ? 'توصيلتان' : 'توصيلات';
-      const deliveryCount = `${arDigits(plan.deliveries)} ${deliveryWord}`;
-      const purchase = plan.purchase_type === 'recurring' ? 'متكرر — استفسار عبر واتساب' : 'مرة واحدة';
-      const details = [cadenceAdverb(plan.cadence), deliveryCount, purchase, plan.delivery_included ? 'شامل التوصيل' : null].filter(Boolean).join(' · ');
+      const cadenceLabel = plan.cadence === 'daily' ? 'باقة يومية' : plan.cadence === 'weekly' ? 'باقة أسبوعية' : 'باقة شهرية';
+      const deliveryCount = plan.deliveries === 1 ? 'توصيلة واحدة' : plan.deliveries === 2 ? 'توصيلتان' : `${arDigits(plan.deliveries)} توصيلات`;
+      const purchase = plan.purchase_type === 'recurring' ? 'متكرر — استفسار عبر واتساب' : 'طلب لمرة واحدة';
+      const details = [cadenceLabel, deliveryCount, purchase, plan.delivery_included ? 'شامل التوصيل' : null].filter(Boolean).join(' · ');
       if (plan.badge) btn.append(text('span', plan.badge, 'planBadge'));
       if (plan.description) btn.append(head, text('span', plan.description, 'planDesc'), text('small', details));
       else btn.append(head, text('small', details));
@@ -178,7 +178,7 @@
       `مرحبًا، أرغب بالاستفسار عن ${plan.name} (${plan.id})`,
       `مدينة التوصيل: ${city.city}`,
       `سعر البوكس المعروض: ${money(plan.price_halalas)}${cadenceUnit(plan.cadence)}`,
-      `نوع الشراء: ${plan.purchase_type === 'recurring' ? 'متكرر (استفسار عبر واتساب)' : 'مرة واحدة'}`,
+      `نوع الشراء: ${plan.purchase_type === 'recurring' ? 'متكرر (استفسار عبر واتساب)' : 'طلب لمرة واحدة'}`,
       `عدد التوصيلات: ${arDigits(plan.deliveries)} · ${plan.delivery_included ? 'شامل التوصيل' : 'التوصيل يُحسب حسب المدينة'}`,
     ];
     if (amounts) lines.push(`التوصيل: ${money(amounts.shipping)}`, `الإجمالي التقديري: ${money(amounts.total)}`);
