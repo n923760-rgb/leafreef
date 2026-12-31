@@ -732,7 +732,7 @@ function guardFloatingContact(){
   if(!contact||contact.hidden||!document.body.classList.contains('storePage'))return;
   const r=contact.getBoundingClientRect();
   if(!r.width||!r.height){contact.classList.remove('contact-collision');return;}
-  const hit=[...document.querySelectorAll('a[href],button,input,select')].some(el=>{
+  const hit=[...document.querySelectorAll('a[href],button,input,select,.product,.subscriptionPlan,#boxesCard')].some(el=>{
     if(el===contact||contact.contains(el)||el.closest('#storeContact'))return false;
     if(el.disabled||el.offsetParent===null)return false;
     const b=el.getBoundingClientRect();

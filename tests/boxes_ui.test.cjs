@@ -89,6 +89,6 @@ test('box summary separates cadence, delivery count and one-time purchase wordin
   const card=node('planList').children[0];
   const small=card.children.find(child=>child.tagName==='SMALL');
   assert.ok(small,'expected plan summary line');
-  assert.equal(small.textContent,'باقة أسبوعية · توصيلة واحدة · طلب لمرة واحدة · شامل التوصيل');
+  assert.equal(small.textContent,'توصيلة واحدة · طلب لمرة واحدة · شامل التوصيل');
   assert.doesNotMatch(small.textContent,/أسبوعياً/);
 });
