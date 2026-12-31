@@ -229,11 +229,9 @@ def test_no_cod_promise_in_customer_copy():
     for name in ('pages.js', 'product.js'):
         text = (STATIC / name).read_text(encoding='utf-8')
         assert 'عند الاستلام' not in text, name
-    # Design prototypes moved out of public static (M14); they must not
-    # reappear there, and their archived copies carry no COD promise either.
+    # Design prototypes were removed from the repository and archived
+    # externally (M14); they must not reappear in public static or in git.
     assert not (STATIC / 'prototypes').exists()
-    archived = STATIC.parents[1] / 'ENGINEERING' / 'PROTOTYPES' / 'reimagined'
-    for name in ('concept-b-market.html', 'flows.html'):
-        assert 'عند الاستلام' not in (archived / name).read_text(encoding='utf-8'), name
+    assert not (STATIC.parents[1] / 'ENGINEERING' / 'PROTOTYPES').exists()
     assert 'طرق الدفع المتاحة تظهر عند إتمام الطلب' in \
         (STATIC / 'pages.js').read_text(encoding='utf-8')

@@ -178,8 +178,8 @@ df -P / | awk 'NR==2 {gsub("%","",$5); exit ($5>=90)}' || echo "disk critical"
 - [عرض المنتج وشريط الإعلان](../PRODUCT_PRESENTATION_AR.md)
 - [روابط مشاركة المنتجات](../PRODUCT_SHARING_AR.md)
 - [نسخ كشف التجهيز](../PREPARATION_COPY_AR.md)
-- [تدقيق منع التكرار](../DEDUPLICATION_AUDIT_AR.md)
+- [تدقيق منع التكرار](archive/DEDUPLICATION_AUDIT_AR.md)
 - [جرد مخزون الكتالوج](CATALOG_INVENTORY.md)
 
 **سجل تغييرات**
-- [تغييرات V5](../CHANGELOG_V5_AR.md) · [تغييرات V4](../CHANGELOG_V4_AR.md)
+- [تغييرات V5](archive/CHANGELOG_V5_AR.md) · [تغييرات V4](archive/CHANGELOG_V4_AR.md)
