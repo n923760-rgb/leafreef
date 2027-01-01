@@ -128,6 +128,7 @@ test('mobile fold contract keeps product add action visible and home compact',()
   assert.match(css,/body\.has-basket-bar \.floatingContact\{bottom:calc\(var\(--nav-h\) \+ 96px/);
   assert.match(js,/classList\.toggle\('has-basket-bar'/);
   assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)/);
+  assert.match(css,/content-visibility:auto/);
   assert.match(js,/setAttribute\('fetchpriority','high'\)/);
   assert.match(read('category.js'),/firstImage\.setAttribute\('fetchpriority', 'high'\)/);
   assert.match(read('search.js'),/firstImage\.setAttribute\('fetchpriority', 'high'\)/);

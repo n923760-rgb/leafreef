@@ -720,3 +720,6 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
 .myOrderCard .pageActions{flex-wrap:wrap}
 /* CSP hardening: former inline style as a class. */
 .paymentOptNote{display:block;color:#829384;font-weight:500}
+
+/* Defer rendering of off-screen home sections to keep the first screen responsive. */
+.boxesCard,.homeTrust,.featuredSection,.kitchenMeals,.subscriptionOffers,.preparationJourney,.cSteps,.infoSection,.siteFooter{content-visibility:auto;contain-intrinsic-size:auto 360px}
