@@ -28,6 +28,8 @@ from . import coupons
 from . import delivery
 from . import banners
 from . import storefront_appearance, storefront_share, storefront_search, storefront_pages, launch_readiness
+from .security_headers import apply_security_headers
+from .http_limits import JsonBodyLimitMiddleware, MAX_JSON_BODY_BYTES
 from . import subscriptions
 from .subscription_admin_api import make_subscription_admin_router
 from .subscription_enrollment_api import make_subscription_enrollment_router
@@ -68,7 +70,6 @@ MAX_UPLOAD_BYTES = 3 * 1024 * 1024
 MAX_MEDIA_BYTES = MAX_UPLOAD_BYTES * 2
 # JSON payloads are small form/config documents; uploads use multipart with
 # their own 3 MiB cap. 256 KiB is far above any legitimate JSON body.
-MAX_JSON_BODY_BYTES = 256 * 1024
 Image.MAX_IMAGE_PIXELS = 8_000_000
 PUBLIC_URL = os.getenv('PUBLIC_URL', '').rstrip('/')
 PAYMENT_KEY = os.getenv('MOYASAR_SECRET_KEY', '')
@@ -448,37 +449,6 @@ app.include_router(make_subscription_admin_router(db, auth, lambda: (
 )))
 
 
-def apply_security_headers(req: Request, resp):
-    path = req.url.path
-    private = (path.startswith(('/admin', '/api/'))
-               or (path.startswith('/static/') and path.endswith('.html'))
-               or path in {'/status', '/subscription', '/my-orders'})
-    resp.headers['X-Content-Type-Options'] = 'nosniff'
-    resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/my-orders.html'} else 'strict-origin-when-cross-origin'
-    resp.headers['X-Frame-Options'] = 'DENY'
-    resp.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
-    # Enforcing CSP: no inline script/style anywhere (JSON-LD data blocks
-    # are not executable and are not blocked by script-src). blob: covers
-    # admin image-upload previews (URL.createObjectURL); data: covers
-    # CSS mask/background SVGs in admin.css and storefront assets.
-    resp.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
-    if private or path == '/static/index.html':
-        resp.headers['X-Robots-Tag'] = 'noindex'
-    if private:
-        cache_control = 'no-store'
-    elif path.startswith('/static/') and not path.endswith('.html'):
-        if re.search(r'(?:^|&)v=[A-Za-z0-9_.-]+(?:&|$)', req.url.query):
-            cache_control = 'public, max-age=31536000, immutable'
-        elif path.startswith('/static/fonts/'):
-            cache_control = 'public, max-age=2592000'
-        else:
-            cache_control = 'public, max-age=604800'
-    else:
-        cache_control = 'public, max-age=300'
-    resp.headers['Cache-Control'] = cache_control
-    return resp
-
-
 @app.exception_handler(StarletteHTTPException)
 async def storefront_http_error(request: Request, exc: StarletteHTTPException):
     path = request.url.path
@@ -488,61 +458,6 @@ async def storefront_http_error(request: Request, exc: StarletteHTTPException):
         html = (ROOT / 'static/not-found.html').read_text(encoding='utf-8')
         return HTMLResponse(html, status_code=404)
     return JSONResponse({'detail': exc.detail}, status_code=exc.status_code, headers=exc.headers)
-
-
-class JsonBodyLimitMiddleware:
-    """Streaming 256 KiB cap on JSON request bodies (pure ASGI).
-
-    Counts bytes as they arrive, so a chunked body without Content-Length
-    cannot bypass the cap the way a header-only check allowed. Reading
-    stops as soon as the cap is exceeded and the client gets 413 before
-    routing/parsing; bodies within the cap are replayed downstream
-    unchanged. Multipart uploads are not JSON and keep their own 3 MiB
-    cap in the upload handler. Added after the http middleware below, so
-    it wraps it (last added = outermost).
-    """
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        if scope.get('type') != 'http' or scope.get('method') not in {'POST', 'PUT', 'PATCH'}:
-            await self.app(scope, receive, send)
-            return
-        headers = {k.decode('latin-1').lower(): v.decode('latin-1')
-                   for k, v in scope.get('headers', [])}
-        if 'application/json' not in headers.get('content-type', '').lower():
-            await self.app(scope, receive, send)
-            return
-        buffered = []
-        total = 0
-        while True:
-            message = await receive()
-            if message['type'] == 'http.disconnect':
-                return
-            if message['type'] != 'http.request':
-                buffered.append(message)
-                continue
-            total += len(message.get('body', b''))
-            if total > MAX_JSON_BODY_BYTES:
-                response = apply_security_headers(
-                    Request(scope),
-                    JSONResponse({'detail': 'حجم الطلب أكبر من الحد المسموح'},
-                                 status_code=413))
-                await response(scope, receive, send)
-                return
-            buffered.append(message)
-            if not message.get('more_body'):
-                break
-        replay = iter(buffered)
-
-        async def replay_receive():
-            try:
-                return next(replay)
-            except StopIteration:
-                return await receive()
-
-        await self.app(scope, replay_receive, send)
 
 
 @app.middleware('http')
