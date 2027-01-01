@@ -229,6 +229,7 @@
     showEmpty();
     return;
   }
+  if ($('pageState')) $('pageState').hidden = false;
   fetch('/api/catalog', {headers: {Accept: 'application/json'}, credentials: 'same-origin'})
     .then(response => { if (!response.ok) throw new Error('catalog'); return response.json(); })
     .then(init)
