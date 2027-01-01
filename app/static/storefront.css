@@ -81,6 +81,8 @@ button{cursor:pointer}
 
 /* ---------- layout ---------- */
 .simpleMain,.pageMain,.subsMain{max-width:1180px;margin:0 auto;padding:0 14px 40px;overflow-x:clip}
+#categoryMain,#boxMain{min-height:calc(100vh - 40px)}
+body:not(.hasBuilder) .subsInfo{display:none}
 .catalogAnchor{scroll-margin-top:76px}
 
 /* ---------- compact hero: a greeting strip, never a wall ---------- */
@@ -166,10 +168,13 @@ button{cursor:pointer}
 .categoryCardMeta{margin-top:auto;padding-top:8px;display:flex;flex-direction:column;gap:8px}
 .categoryCardMeta b{color:var(--green);font-size:18px}
 .categoryCardLink{display:inline-flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:var(--green);color:#fff;font-weight:700;text-decoration:none}
-.productSkeleton{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;display:grid;gap:10px}
-.productSkeleton span,.productSkeleton i,.productSkeleton b{display:block;border-radius:10px;background:linear-gradient(100deg,#edf1e8 40%,#f7f9f3 50%,#edf1e8 60%);background-size:200% 100%;animation:lrSkeleton 1.4s infinite}
-.productSkeleton span{aspect-ratio:4/3}
-.productSkeleton i{height:16px}.productSkeleton b{height:44px}
+.productSkeleton{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:0;display:flex;flex-direction:column;overflow:hidden}
+.productSkeleton span,.productSkeleton i,.productSkeleton b,.productSkeleton::before,.productSkeleton::after{display:block;border-radius:10px;background:linear-gradient(100deg,#edf1e8 40%,#f7f9f3 50%,#edf1e8 60%);background-size:200% 100%;animation:lrSkeleton 1.4s infinite}
+.productSkeleton span{order:0;aspect-ratio:16/10;border-radius:0;flex:none}
+.productSkeleton i{order:1;height:44px;margin:14px 14px 0;flex:none}
+.productSkeleton::before{content:"";order:2;height:14px;margin:8px 14px 0;border-radius:8px}
+.productSkeleton::after{content:"";order:3;height:22px;width:55%;margin:10px 14px 0;border-radius:8px}
+.productSkeleton b{order:4;height:48px;margin:10px 14px 20px;flex:none}
 @keyframes lrSkeleton{to{background-position:-200% 0}}
 .catalogLoad{text-align:center;padding:8px 0}
 

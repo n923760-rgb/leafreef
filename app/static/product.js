@@ -277,19 +277,26 @@
     sticky.append(stickyInfo, stickyAdd);
     article.append(sticky);
     if (typeof window !== 'undefined' && add) {
+      // Appear only after the primary add button has scrolled past the viewport,
+      // so the fixed bar never covers package/preparation options on first screen.
       const syncSticky = () => {
+        if (typeof IntersectionObserver === 'function') {
+          const observer = new IntersectionObserver(entries => {
+            const entry = entries[0];
+            sticky.classList.toggle('is-visible', !entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+          }, {threshold: 0});
+          observer.observe(add);
+          return;
+        }
         const rect = add.getBoundingClientRect();
-        // Appear only after the primary add button has scrolled past the viewport,
-        // so the fixed bar never covers package/preparation options on first screen.
         sticky.classList.toggle('is-visible', rect.bottom <= 0);
       };
-      window.addEventListener('scroll', syncSticky, {passive: true});
-      window.addEventListener('resize', syncSticky);
-      syncSticky();
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(syncSticky);
-        setTimeout(syncSticky, 300);
+      if (typeof IntersectionObserver !== 'function') {
+        window.addEventListener('scroll', syncSticky, {passive: true});
+        window.addEventListener('resize', syncSticky);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncSticky);
       }
+      syncSticky();
     } else {
       sticky.classList.add('is-visible');
     }

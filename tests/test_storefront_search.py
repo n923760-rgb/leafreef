@@ -111,3 +111,13 @@ def test_category_title_with_backslash_is_literal(client, monkeypatch):
     assert page.status_code == 200
     assert f'<title>{name} | ليف ريف</title>' in page.text
     assert 'content="وصف \\g&lt;0&gt; تجريبي"' in page.text
+
+
+def test_raw_static_html_templates_are_noindex_and_not_cached(client):
+    for path in ('/static/index.html', '/static/product.html', '/static/category.html',
+                 '/static/boxes.html', '/static/offers.html', '/static/page.html',
+                 '/static/search.html'):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert response.headers.get('x-robots-tag') == 'noindex', path
+        assert response.headers.get('cache-control') == 'no-store', path
