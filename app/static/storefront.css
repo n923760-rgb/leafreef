@@ -258,7 +258,7 @@ body:not(.hasBuilder) .subsInfo{display:none}
 .mobileBar .button{background:#fff;color:var(--green);min-height:50px}
 .floatingContactWrap{display:contents}
 .floatingContact{position:fixed;inset-inline-end:14px;bottom:calc(var(--nav-h) + 84px);z-index:70;display:inline-flex;align-items:center;gap:7px;background:#1faa55;color:#fff;font-weight:700;text-decoration:none;min-height:48px;padding:10px 18px;border-radius:999px;box-shadow:var(--shadow)}
-.floatingContact.contact-collision,body.cart-open .floatingContact{visibility:hidden;pointer-events:none}
+body.cart-open .floatingContact{visibility:hidden;pointer-events:none}
 
 /* ---------- cart drawer & checkout ---------- */
 .overlay{position:fixed;inset:0;z-index:120}

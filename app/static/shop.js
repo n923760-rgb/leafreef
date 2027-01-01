@@ -123,7 +123,6 @@ function categoryUI(){
 }
 
 function productUI(){
-  if(typeof queueContactGuard==='function')queueContactGuard();
   const category=selectedCat(),query=normalizeSearch(app.query);
   const products=app.catalog.products;
   const candidates=category?products.filter(product=>product.cat===category.id):products;
@@ -657,10 +656,6 @@ async function init(retrying = false) {
 
     const restoreFocus = shouldRestoreFocus();
     setCatalogLoadState('ready');
-    if (typeof queueContactGuard === 'function') {
-      queueContactGuard();
-      if (typeof setTimeout === 'function') { setTimeout(queueContactGuard, 150); setTimeout(queueContactGuard, 600); }
-    }
     if (!openSharedSubscription()) {
       const fromBanner = bannerCategory && currentPage.hash === '#catalogStart';
       if (fromBanner) {
@@ -725,30 +720,6 @@ for(const id of ['customer','phone']){$(id).addEventListener('input',()=>{const 
 $('search').addEventListener('input',e=>{if(!app.catalog)return;app.query=e.target.value;productUI();});$('basketCity').addEventListener('change',()=>{if(typeof loadDeliveryOptions==='function')loadDeliveryOptions();calcUI();});
 $('openCart').onclick=showCart;$('mobileOpenCart').onclick=showCart;$('closeCart').onclick=closeCart;$('closeShade').onclick=closeCart;$('submitOrder').onclick=checkout;
 $('retryCatalog').onclick = () => init(true);
-let contactGuardQueued=false;
-function guardFloatingContact(){
-  contactGuardQueued=false;
-  const contact=$('storeContact');
-  if(!contact||contact.hidden||!document.body.classList.contains('storePage'))return;
-  const r=contact.getBoundingClientRect();
-  if(!r.width||!r.height){contact.classList.remove('contact-collision');return;}
-  const targets='a[href],button,input,select,.product,.subscriptionPlan,#boxesCard';
-  const points=[[r.left+r.width/2,r.top+r.height/2],[r.left+4,r.top+4],[r.right-4,r.top+4],[r.left+4,r.bottom-4],[r.right-4,r.bottom-4]];
-  const hit=typeof document.elementsFromPoint==='function'&&points.some(([x,y])=>document.elementsFromPoint(x,y).some(el=>{
-    if(el===contact||contact.contains(el)||el.closest('#storeContact'))return false;
-    const target=el.closest(targets);
-    return !!target&&!target.disabled&&target!==contact&&!contact.contains(target);
-  }));
-  contact.classList.toggle('contact-collision',hit);
-}
-function queueContactGuard(){if(contactGuardQueued||typeof requestAnimationFrame!=='function')return;contactGuardQueued=true;requestAnimationFrame(guardFloatingContact);}
-if(typeof window!=='undefined'){
-  window.addEventListener('scroll',queueContactGuard,{passive:true});
-  window.addEventListener('resize',queueContactGuard);
-  window.addEventListener('load',queueContactGuard);
-  if(typeof document!=='undefined'&&document.fonts?.ready){document.fonts.ready.then(queueContactGuard).catch(()=>{});}
-}
-
 init();
 
 function continueToCheckout() {
