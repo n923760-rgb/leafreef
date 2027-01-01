@@ -16,7 +16,9 @@ editorial composition. What changed and why:
 - **One navigation everywhere.** Bottom tabs on mobile for every customer page:
   الرئيسية / الأقسام / البوكسات / السلة (boxes replace offers, matching the
   owner's boxes/subscriptions focus). One search box, one cart entry; the
-  floating WhatsApp pill is desktop-only so it never covers products.
+  floating WhatsApp pill stays fixed above the bottom navigation on mobile
+  (and shifts above the basket bar when visible) so it remains stable without
+  hiding while scrolling.
 - **Delivery facts early.** Fees per city and the order minimum render under
   the category chips, not only inside the cart (review M13).
 - **Boxes get a calm card** after the product grid and a bottom-nav tab,
