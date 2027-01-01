@@ -66,7 +66,9 @@ test('boxes sticky bar waits for scroll and offers fallback uses box icon',()=>{
   const js=read('boxes.js');
   assert.match(js,/const syncSticky = \(\) => \{/);
   assert.match(js,/actions\.getBoundingClientRect\(\)\.bottom > 0/);
-  assert.match(read('offers.js'),/el\('span', 'offerLetter', '📦'\)/);
+  assert.match(read('offers.js'),/offerLetter', Array\.from\(String\(plan\.name/);
+  assert.doesNotMatch(read('offers.js'),/📦/);
+  assert.doesNotMatch(read('product.js'),/product\.emoji/);
 });
 test('optional preparation can be deselected and related cards show pack weight',()=>{
   const js=read('product.js');
