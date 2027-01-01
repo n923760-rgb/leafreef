@@ -71,7 +71,11 @@ def site_jsonld(url):
             {'@type': 'Organization', '@id': url + '#organization', 'name': 'ليف ريف', 'url': url,
              'logo': url + 'static/assets/leafreef-logo.jpg'},
             {'@type': 'WebSite', '@id': url + '#website', 'name': 'ليف ريف', 'url': url,
-             'inLanguage': 'ar-SA', 'publisher': {'@id': url + '#organization'}},
+             'inLanguage': 'ar-SA', 'publisher': {'@id': url + '#organization'},
+             'potentialAction': {
+                 '@type': 'SearchAction',
+                 'target': {'@type': 'EntryPoint', 'urlTemplate': url + 'search?q={search_term_string}'},
+                 'query-input': 'required name=search_term_string'}},
         ],
     })
 

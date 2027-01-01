@@ -53,6 +53,7 @@
     img.width = 400; img.height = 400;
     img.src = image;
     img.alt = product.name;
+    if (className === 'productPhoto') img.setAttribute('fetchpriority', 'high');
     if (image.startsWith('/static/assets/') && image.endsWith('.webp')) {
       img.srcset = image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + image + ' 720w';
       img.sizes = '(max-width:700px) 90vw, 460px';

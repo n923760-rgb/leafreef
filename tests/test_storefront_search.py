@@ -23,6 +23,12 @@ def test_public_storefront_metadata_and_sitemap(client, monkeypatch):
     assert share_image.content.startswith(b'\xff\xd8\xff')
 
     assert f'Sitemap: {origin}/sitemap.xml' in client.get('/robots.txt').text
+    home_html = client.get('/').text
+    assert 'SearchAction' in home_html and origin + '/search?q={search_term_string}' in home_html
+    llms = client.get('/llms.txt')
+    assert llms.status_code == 200 and origin + '/boxes' in llms.text
+    favicon = client.get('/favicon.ico')
+    assert favicon.status_code == 200 and favicon.content[:4] == b'\x00\x00\x01\x00'
     sitemap = client.get('/sitemap.xml')
     assert sitemap.headers['content-type'].startswith('application/xml')
     urls = ElementTree.fromstring(sitemap.content).findall('.//{*}loc')
