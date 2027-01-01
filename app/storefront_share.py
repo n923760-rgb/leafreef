@@ -26,6 +26,23 @@ def published_product(conn, product_id, archived_categories):
     return {key: row[key] for key in keys if key in available}
 
 
+def preload_image(conn, archived_categories):
+    """Return the first visible saleable product image for the home LCP preload."""
+    rows = conn.execute(
+        'SELECT p.* FROM products p JOIN categories c ON c.id=p.cat '
+        'WHERE p.enabled=1 AND p.archived=0 AND c.enabled=1 ORDER BY p.sort, p.id'
+    ).fetchall()
+    for row in rows:
+        if row['cat'] in archived_categories or not options.package_options(row):
+            continue
+        image = row['image'] or ''
+        if re.fullmatch(r'/static/assets/[A-Za-z0-9_-]+\.webp', image):
+            return image[:-5] + '-400.webp'
+        if re.fullmatch(r'/media/[a-f0-9]{32}\.webp', image):
+            return image
+    return ''
+
+
 def metadata(url, *, indexable, product=None, canonical_url=None):
     """Use the homepage canonical and a stable product URL for its share preview."""
     title, description = DEFAULT_TITLE, DEFAULT_DESCRIPTION
