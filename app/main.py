@@ -660,9 +660,18 @@ def product_detail_page(product_id: str):
         raise HTTPException(404, 'المنتج غير متاح')
     url = storefront_url()
     product = None
+    contact_url = None
     try:
         with db() as conn:
             product = storefront_share.published_product(conn, product_id, archived_category_ids(conn))
+            if product is not None:
+                try:
+                    wa = conn.execute("SELECT value FROM config WHERE key='whatsapp'").fetchone()
+                    active = conn.execute("SELECT value FROM config WHERE key='whatsapp_active'").fetchone()
+                    if wa and active and str(active[0]) == '1' and re.fullmatch(r'9665[0-9]{8}', str(wa[0])):
+                        contact_url = 'https://wa.me/' + str(wa[0])
+                except (sqlite3.Error, RuntimeError):
+                    contact_url = None
     except (sqlite3.Error, RuntimeError):
         product = None
     if product is None:
@@ -680,6 +689,8 @@ def product_detail_page(product_id: str):
     html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description" content="[^"]*">',
                   lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    fallback = storefront_share.product_noscript(product, contact_url=contact_url)
+    html = html.replace('<!-- product-ssr -->', f'<noscript>{fallback}</noscript>' if fallback else '', 1)
     return HTMLResponse(html.replace('<!-- storefront-public-metadata -->', metadata, 1))
 
 

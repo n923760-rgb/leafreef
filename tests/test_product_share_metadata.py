@@ -113,3 +113,15 @@ class ProductShareMetadataTests(unittest.TestCase):
         self.assertEqual(tags['og:url'], ['https://leafreef.example/'])
         # One config read renders the announcement bar server-side; no product read.
         self.assertEqual(self.db_calls, 2)
+
+
+    def test_no_js_product_page_renders_facts_prices_and_contact_fallback(self):
+        response = self.client.get('/product/ONION', headers={'host': 'unexpected.example'})
+        self.assertEqual(response.status_code, 200)
+        page = response.text
+        self.assertNotIn('unexpected.example', page)
+        self.assertIn('<noscript><article class="notice noscriptProduct"', page)
+        self.assertIn('بصل &quot;مجهّز&quot;', page)
+        self.assertIn('5.00 ر.س', page)
+        self.assertIn('href="/contact"', page)
+        self.assertIn('id="productState" role="status" hidden', page)
