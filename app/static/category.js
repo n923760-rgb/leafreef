@@ -78,8 +78,6 @@
       card.append(body);
       grid.append(card);
     });
-    const firstImage = typeof grid.querySelector === 'function' ? grid.querySelector('.categoryCardMedia img') : null;
-    if (firstImage) { firstImage.loading = 'eager'; firstImage.setAttribute('fetchpriority', 'high'); }
   }
 
   function renderChips() {
