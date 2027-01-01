@@ -464,9 +464,18 @@ def apply_security_headers(req: Request, resp):
     resp.headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     if private or path == '/static/index.html':
         resp.headers['X-Robots-Tag'] = 'noindex'
-    resp.headers['Cache-Control'] = 'no-store' if private else (
-        'public, max-age=604800' if path.startswith('/static/') and not path.endswith('.html')
-        else 'public, max-age=300')
+    if private:
+        cache_control = 'no-store'
+    elif path.startswith('/static/') and not path.endswith('.html'):
+        if re.search(r'(?:^|&)v=[A-Za-z0-9_.-]+(?:&|$)', req.url.query):
+            cache_control = 'public, max-age=31536000, immutable'
+        elif path.startswith('/static/fonts/'):
+            cache_control = 'public, max-age=2592000'
+        else:
+            cache_control = 'public, max-age=604800'
+    else:
+        cache_control = 'public, max-age=300'
+    resp.headers['Cache-Control'] = cache_control
     return resp
 
 

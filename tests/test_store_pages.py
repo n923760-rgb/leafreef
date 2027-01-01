@@ -90,3 +90,12 @@ def test_home_renders_enabled_announcement_server_side(client):
 def test_design_prototypes_are_not_public(client):
     assert client.get('/static/prototypes/reimagined/index.html').status_code == 404
     assert client.get('/static/prototypes').status_code == 404
+
+
+def test_versioned_static_assets_are_immutable_and_fonts_cached(client):
+    css = client.get('/static/storefront.css?v=redesign-5')
+    assert css.headers['cache-control'] == 'public, max-age=31536000, immutable'
+    font = client.get('/static/fonts/Tajawal-Regular.woff2')
+    assert font.headers['cache-control'] == 'public, max-age=2592000'
+    image = client.get('/static/assets/tomato.webp')
+    assert image.headers['cache-control'] == 'public, max-age=604800'

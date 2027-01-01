@@ -39,6 +39,10 @@ jobs:
           npm ci --prefix "$RUNNER_TEMP/leafreef-pg-tests" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
       - name: Prevent duplicate code, routes and merge workflows
         run: python scripts/check_repository_hygiene.py
+      - name: Static syntax checks
+        run: |
+          python -m compileall -q app scripts deploy tests
+          for file in app/static/*.js scripts/*.cjs tests/*.cjs; do node --check "$file"; done
       - name: Backend and embedded PostgreSQL regression
         env:
           LEAFREEF_PGLITE_MODULE: ${{ runner.temp }}/leafreef-pg-tests/node_modules/@electric-sql/pglite/dist/index.js
@@ -284,11 +288,17 @@ jobs:
         run: |
           python release/test_lock.py --root . --require-npm
           python -m venv "$RUNNER_TEMP/leafreef-qa-venv"
-          "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r release/locks/test-linux-amd64.txt
+          timeout 240 "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r release/locks/test-linux-amd64.txt
           "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated check
           echo "$RUNNER_TEMP/leafreef-qa-venv/bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/leafreef-qa-venv/bin:$PATH"
-          python -m playwright install --with-deps chromium webkit
+          ok=0
+          for attempt in 1 2 3; do
+            if timeout 300 python -m playwright install --with-deps chromium webkit; then ok=1; break; fi
+            echo "Playwright dependency install attempt $attempt failed; retrying"
+            sleep 5
+          done
+          test "$ok" = "1"
       - name: Verify mobile catalog, coupons and iPhone checkout in Chromium and WebKit
         run: |
           mkdir -p release/evidence/junit

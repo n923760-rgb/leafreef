@@ -2,7 +2,7 @@
 
 Arabic RTL storefront and mobile-first administration for prepared produce in Abha and Khamis Mushait.
 
-**Status: development preview — production launch is gated.** Checkout, live payments and subscriptions remain closed unless the explicit owner gates are opened. `app/seed.json` is demo data, not an approved launch catalogue; real products, prices, images, delivery schedules and legal texts require owner approval.
+**Status: environment-gated.** Code and CI default to closed checkout/payments/subscriptions for staging; verify the actual environment gates before any operation. The production instance currently runs manual-order checkout (`LEAFREEF_ALLOW_CHECKOUT=1`) with live electronic payments and subscriptions off. `app/seed.json` is demo data, not an approved launch catalogue; real products, prices, images, delivery schedules and legal texts require owner approval.
 
 ## Current architecture
 
@@ -38,6 +38,8 @@ uvicorn app.main:app --host 127.0.0.1 --port 8080
 python -m pytest -q -rs
 node --test tests/*.test.cjs
 python scripts/check_repository_hygiene.py
+python -m compileall -q app scripts deploy tests
+for f in app/static/*.js scripts/*.cjs tests/*.cjs; do node --check "$f"; done
 ```
 
 CI (`.github/workflows/qualification.yml`) runs regression, native PostgreSQL, container preview, browser catalogue, notifications/mobile, CodeQL and hygiene checks on pull requests. Application-level CI green does not replace a tested backup/restore or owner-approved production deployment.

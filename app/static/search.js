@@ -97,6 +97,8 @@
     }
     grid.className = 'categoryGrid' + (results.length === 1 ? ' is-single' : results.length === 2 ? ' is-few' : '');
     results.forEach(product => grid.append(productCard(product)));
+    const firstImage = typeof grid.querySelector === 'function' ? grid.querySelector('.categoryCardMedia img') : null;
+    if (firstImage) { firstImage.loading = 'eager'; firstImage.setAttribute('fetchpriority', 'high'); }
     status.textContent = 'عدد النتائج: ' + arDigits(results.length);
     status.hidden = false;
   }
