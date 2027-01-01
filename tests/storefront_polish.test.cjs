@@ -134,7 +134,7 @@ test('mobile fold contract keeps product add action visible and home compact',()
   assert.match(read('product.js'),/className === 'productPhoto'[^\n]*fetchpriority/);
   assert.doesNotMatch(css,/contact-collision/);
   assert.match(css,/\.productSkeleton span\{order:0;aspect-ratio:16\/10/);
-  assert.match(css,/#categoryMain,#boxMain\{min-height:calc\(100vh - 40px\)\}/);
+  assert.match(css,/#categoryMain,#boxMain,#productMain\{min-height:calc\(100vh - 40px\)\}/);
   assert.match(css,/body:not\(\.hasBuilder\) \.subsInfo\{display:none\}/);
   assert.match(js,/رسوم التوصيل: من/);
 });
