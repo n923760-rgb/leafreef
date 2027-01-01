@@ -13,7 +13,7 @@
 body[data-palette="olive"]{--green:#3d492b;--green-deep:#2e3820;--green-soft:#e9edda;--line:#e0e3d5}
 *{box-sizing:border-box}
 [hidden],.hidden{display:none!important}
-html{scroll-behavior:smooth;scroll-padding-top:76px}
+html{scroll-behavior:smooth}
 body{margin:0;font-family:Tajawal,system-ui,Tahoma,Arial,sans-serif;font-size:16px;line-height:1.65;color:var(--ink);background:var(--cream);overflow-x:clip;-webkit-font-smoothing:antialiased}
 body[data-reading="large"]{font-size:18px}
 body[data-reading="large"] .productName{font-size:19px}
