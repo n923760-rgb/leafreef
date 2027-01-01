@@ -16,6 +16,67 @@ import httpx
 from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 
+ADMIN_A11Y_AUDIT = """() => {
+  const issues = [];
+  const visible = el => {
+    if (!el.getClientRects().length) return false;
+    if (el.closest('[hidden]')) return false;
+    const closedDetails = el.closest('details:not([open])');
+    if (closedDetails && !el.closest('summary')) return false;
+    const style = getComputedStyle(el);
+    return style.visibility !== 'hidden' && style.display !== 'none';
+  };
+  const accessibleText = el => {
+    const aria = (el.getAttribute('aria-label') || '').trim();
+    if (aria) return aria;
+    const labelledBy = (el.getAttribute('aria-labelledby') || '').trim();
+    if (labelledBy) {
+      const text = labelledBy.split(' ').map(id => {
+        const node = document.getElementById(id);
+        return node ? (node.innerText || node.textContent || '') : '';
+      }).join(' ').trim();
+      if (text) return text;
+    }
+    const text = (el.innerText || '').trim();
+    if (text) return text;
+    const title = (el.getAttribute('title') || '').trim();
+    if (title) return title;
+    const img = el.querySelector('img[alt]');
+    return img ? (img.alt || '').trim() : '';
+  };
+  document.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.type === 'hidden' || !visible(el)) return;
+    const labelled = (el.getAttribute('aria-label') || '').trim()
+      || (el.getAttribute('aria-labelledby') || '').trim();
+    const id = el.id;
+    const labelFor = id && Array.from(document.querySelectorAll('label'))
+      .some(label => label.htmlFor === id || label.getAttribute('for') === id);
+    const wrapped = el.closest('label');
+    const title = (el.getAttribute('title') || '').trim();
+    if (!labelled && !labelFor && !wrapped && !title) {
+      issues.push('unlabelled-control:' + (el.id || el.name || el.tagName));
+    }
+  });
+  document.querySelectorAll('button, a[href], [role="button"], [role="tab"]').forEach(el => {
+    if (!visible(el)) return;
+    if (!accessibleText(el)) issues.push('unnamed-interactive:' + el.tagName + ':' + (el.id || el.className || ''));
+  });
+  document.querySelectorAll('img').forEach(img => {
+    if (visible(img) && !img.hasAttribute('alt')) issues.push('img-missing-alt:' + (img.id || img.getAttribute('src') || ''));
+  });
+  const ids = new Map();
+  document.querySelectorAll('[id]').forEach(el => ids.set(el.id, (ids.get(el.id) || 0) + 1));
+  [...ids].filter(([, count]) => count > 1).forEach(([id]) => issues.push('duplicate-id:' + id));
+  if (!Array.from(document.querySelectorAll('h1')).some(visible)) issues.push('no-visible-h1');
+  document.querySelectorAll('[aria-hidden="true"]').forEach(el => {
+    if (visible(el) && el.querySelector('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')) {
+      issues.push('aria-hidden-focusable:' + (el.id || el.className || ''));
+    }
+  });
+  return [...new Set(issues)];
+}"""
+
+
 
 
 def choose_delivery_slot(page):
@@ -1884,6 +1945,8 @@ def main():
                             page.locator('.adminTabs [data-panel="'+panel+'"]').click()
                             expect(page.locator('#panel-'+panel)).to_be_visible()
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Admin {panel} overflow at {review_width}'
+                            a11y_issues = page.evaluate(ADMIN_A11Y_AUDIT)
+                            assert not a11y_issues, f'Admin accessibility {panel} at {review_width}: {a11y_issues[:8]}'
                             if panel=='home':
                                 cards = page.locator('#operationSummary .metricCard')
                                 expect(cards).to_have_count(8)
@@ -1905,6 +1968,7 @@ def main():
                                 page.locator('#panel-settings > h2').scroll_into_view_if_needed()
                             page.screenshot(path=str(shots/f'admin-{panel}-{review_width}.png'))
                     print('PASS: admin_home_products_orders_settings_320_390_768_1440')
+                    print('PASS: admin_accessibility_dom_audit_320_390_768_1440')
                     assert not errors
                     api.put('/api/admin/config',json={**settings,'shop_active':False}).raise_for_status()
                     print('PASS: city_admin_checkout_options_total_location_and_whatsapp')
