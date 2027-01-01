@@ -27,7 +27,7 @@ from . import notifications
 from . import coupons
 from . import delivery
 from . import banners
-from . import storefront_appearance, storefront_share
+from . import storefront_appearance, storefront_share, storefront_search
 from . import subscriptions
 from .subscription_admin_api import make_subscription_admin_router
 from .subscription_enrollment_api import make_subscription_enrollment_router
@@ -4288,6 +4288,15 @@ def store_offers_page():
 
 
 @app.get('/search')
-def store_search_page():
+def store_search_page(q: str = ''):
     html = (ROOT/'static/search.html').read_text(encoding='utf-8')
+    fallback = ''
+    if ' '.join(q.split()):
+        try:
+            with db() as conn:
+                fallback = storefront_search.search_noscript(conn, q, archived_category_ids(conn))
+        except (sqlite3.Error, RuntimeError):
+            fallback = ('<article class="notice noscriptSearch" aria-label="نتائج البحث">'
+                        '<h2>نتائج البحث</h2><p>تعذّر تحميل نتائج البحث حالياً.</p></article>')
+    html = html.replace('<!-- search-ssr -->', f'<noscript>{fallback}</noscript>' if fallback else '', 1)
     return HTMLResponse(html)

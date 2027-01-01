@@ -113,7 +113,7 @@ function categoryUI(){
       const thumb = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(photo) ? photo.replace(/\.webp$/, '-96.webp') : photo;
       return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
     }
-    return `<span class="categoryFallbackIcon" aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
+    return '<svg class="categoryFallbackIcon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 19C5 11 10 6 19 5c-1 9-6 14-14 14Z"/><path d="M5 19c3-5 7-8 11-10"/></svg>';
   };
   categories.innerHTML=cats.map(c=>`<button type="button" data-category="${esc(c.id)}" aria-label="${esc(c.name)}" aria-pressed="${app.category===c.id}" class="categoryChip ${app.category===c.id?'active':''}">${categoryIcon(c)}${esc(c.name)}</button>`).join('');
   if(focusedId){

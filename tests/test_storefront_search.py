@@ -121,3 +121,20 @@ def test_raw_static_html_templates_are_noindex_and_not_cached(client):
         assert response.status_code == 200, path
         assert response.headers.get('x-robots-tag') == 'noindex', path
         assert response.headers.get('cache-control') == 'no-store', path
+
+
+def test_search_page_no_js_fallback_lists_matches_and_escapes_query(client, monkeypatch):
+    monkeypatch.setattr(main, 'ALLOW_CHECKOUT', True)
+    from test_checkout import AUTH, enable
+    enable(client)
+    response = client.get('/search', params={'q': 'بصل'})
+    assert response.status_code == 200
+    assert '<noscript><article class="notice noscriptSearch"' in response.text
+    assert 'BAS-ONI-150' in response.text
+    assert 'ر.س' in response.text
+    hostile = client.get('/search', params={'q': '<script>alert(1)</script>'})
+    assert hostile.status_code == 200
+    assert '<script>alert(1)</script>' not in hostile.text
+    assert 'لا توجد نتائج' in hostile.text
+    empty = client.get('/search')
+    assert '<noscript><article' not in empty.text
