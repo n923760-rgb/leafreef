@@ -31,10 +31,9 @@
       }
       const head = document.createElement('span'); head.className = 'planBtnHead';
       head.append(text('b', plan.name), text('strong', money(plan.price_halalas) + cadenceUnit(plan.cadence)));
-      const cadenceLabel = plan.cadence === 'daily' ? 'باقة يومية' : plan.cadence === 'weekly' ? 'باقة أسبوعية' : 'باقة شهرية';
       const deliveryCount = plan.deliveries === 1 ? 'توصيلة واحدة' : plan.deliveries === 2 ? 'توصيلتان' : `${arDigits(plan.deliveries)} توصيلات`;
       const purchase = plan.purchase_type === 'recurring' ? 'متكرر — استفسار عبر واتساب' : 'طلب لمرة واحدة';
-      const details = [cadenceLabel, deliveryCount, purchase, plan.delivery_included ? 'شامل التوصيل' : null].filter(Boolean).join(' · ');
+      const details = [deliveryCount, purchase, plan.delivery_included ? 'شامل التوصيل' : null].filter(Boolean).join(' · ');
       if (plan.badge) btn.append(text('span', plan.badge, 'planBadge'));
       if (plan.description) btn.append(head, text('span', plan.description, 'planDesc'), text('small', details));
       else btn.append(head, text('small', details));
