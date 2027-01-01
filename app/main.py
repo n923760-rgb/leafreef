@@ -27,7 +27,7 @@ from . import notifications
 from . import coupons
 from . import delivery
 from . import banners
-from . import storefront_appearance, storefront_share, storefront_search
+from . import storefront_appearance, storefront_share, storefront_search, storefront_pages
 from . import subscriptions
 from .subscription_admin_api import make_subscription_admin_router
 from .subscription_enrollment_api import make_subscription_enrollment_router
@@ -4218,6 +4218,23 @@ def store_page_response(slug: str):
     html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
     html = re.sub(r'<meta name="description" content="[^"]*">',
                   lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
+    fallback = ''
+    try:
+        with db() as conn:
+            cfg = config(conn)
+            # City rows are the enabled zones without a district, matching /api/catalog.
+            rows = conn.execute('SELECT city,fee_halalas,district FROM zones WHERE enabled=1 ORDER BY city,district').fetchall()
+            cities = [{'city': row['city'], 'fee_halalas': row['fee_halalas']} for row in rows if not row['district']]
+            shipping_note = ('رسوم التوصيل حسب المدينة' if cfg.get('shipping_note') == 'رسوم التوصيل حسب الحي'
+                             else cfg.get('shipping_note', '')).strip()
+            fallback = storefront_pages.article_html(slug, cfg, cities,
+                                                     int(cfg.get('minimum_halalas') or 0), shipping_note)
+    except (sqlite3.Error, RuntimeError):
+        fallback = ''
+    if fallback:
+        html = html.replace('<!-- page-ssr -->', f'<noscript>{fallback}</noscript>', 1)
+    else:
+        html = html.replace('<!-- page-ssr -->', '', 1)
     html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
     return HTMLResponse(html)
 
