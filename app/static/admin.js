@@ -165,6 +165,11 @@ function drawHome(){
 $('recentOrders').addEventListener('click',e=>{const b=e.target.closest('[data-home-order]');if(!b)return;$('orderSearch').value=b.dataset.homeOrder;$('orderFilter').value='all';$('orderPaymentFilter').value='all';drawOrders();$('ordersRows').querySelector('.orderCard')?.setAttribute('open','');goPanel('orders');});
 
 $('categoryFilter').addEventListener('change',drawProducts);
+$('contentReadinessList')?.addEventListener('click',e=>{
+  const button=e.target.closest('[data-readiness-product]');
+  if(!button)return;
+  if(goPanel('products'))openProduct(button.dataset.readinessProduct);
+});
 $('newProductShortcut').onclick=()=>openProduct();
 $('addCategory').onclick=()=>openCategoryEditor();
 $('productSearch').addEventListener('input',()=>drawProducts());

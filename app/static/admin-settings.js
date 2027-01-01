@@ -39,6 +39,28 @@ function drawLaunchReview(review){
   target.textContent=checks.map(([label,ok,extra])=>`${ok?'✓':'—'} ${label}${extra}`).join('\n')
     +(blockers.length?'\nموانع فتح المتجر: '+blockers.map(b=>b.label+(b.count?` (${b.count})`:'')).join('، '):'\nلا موانع لفتح المتجر.');
 }
+
+function drawContentReadinessList(){
+  const target=$('contentReadinessList');if(!target)return;
+  const categories=(data.categories||[]).filter(c=>!c.archived&&c.enabled!==0);
+  const ids=new Set(categories.map(c=>c.id));
+  const visible=(data.products||[]).filter(p=>!p.archived&&p.enabled&&p.price_approved&&p.price_halalas>0&&ids.has(p.cat));
+  const rows=[];
+  visible.forEach(p=>{
+    const needs=[];
+    if(!String(p.description||'').trim())needs.push('وصفاً');
+    if(!p.image)needs.push('صورة');
+    if(needs.length)rows.push({type:'product',id:p.id,label:p.name+' — يحتاج '+needs.join(' و')});
+  });
+  categories.filter(c=>!visible.some(p=>p.cat===c.id)).forEach(c=>rows.push({type:'category',id:c.id,label:'قسم فارغ: '+c.name}));
+  const shown=rows.slice(0,12);
+  target.innerHTML=shown.map(row=>row.type==='product'
+    ?`<li><button type="button" class="textButton readinessLink" data-readiness-product="${esc(row.id)}">${esc(row.label)}</button></li>`
+    :`<li><span class="micro">${esc(row.label)}</span></li>`).join('')
+    +(rows.length>shown.length?`<li><span class="micro">و${rows.length-shown.length} عناصر أخرى</span></li>`:'')
+    +(!rows.length?'<li><span class="micro">لا توجد عناصر ناقصة حالياً.</span></li>':'');
+}
+
 function drawPaymentReadiness(reason){
   const checkbox=$('cfg-moyasar_active');
   const configured=['test_configured','live_configured'].includes(reason);
@@ -57,6 +79,7 @@ function drawPaymentReadiness(reason){
 function drawConfig(){const review=data.launch_review||{};const content=catalogContentSummary(data.categories||[],data.products||[]);$('contentReadiness').textContent=(review.missing_description_products??content.missingDescriptions)+' منتجات قابلة للبيع تحتاج وصفًا · '+(review.missing_image_products??content.missingPhotos)+' تحتاج صورة · '+(review.empty_visible_categories??content.emptyCategories)+' أقسام ظاهرة فارغة · '+(review.untracked_enabled_products??0)+' مفعّلة بلا تتبع مخزون'+(content.duplicateProducts?' · '+content.duplicateProducts+' نسخ منتجات محتملة التكرار':'');const c=data.config;$('cfg-storefront_hero_photo_mode').value=c.storefront_hero_photo_mode==='none'?'none':'legacy';for(const key of ['storefront_delivery_policy','storefront_returns_policy','storefront_privacy_policy','storefront_terms','shipping_note'])if($('cfg-'+key))$('cfg-'+key).value=c[key]||'';for(const key of footerSettings)$('cfg-'+key).value=c[key]||'';if($('featuredProductChoices')){let selected=[];try{selected=JSON.parse(c.storefront_featured_ids||'[]');}catch{}$('featuredProductChoices').innerHTML=(data.products||[]).filter(p=>!p.archived).map(p=>`<label class="inlineOption"><input type="checkbox" name="featuredProduct" id="cfg-featured-${esc(p.id)}" value="${esc(p.id)}" ${selected.includes(p.id)?'checked':''}> ${esc(p.name)}</label>`).join('');}for(const [key,fallback] of Object.entries({storefront_headline:'العشاء يبدأ من هنا.',storefront_subtitle:'خضار مغسولة ومقطّعة، جاهزة للطبق الذي تفكر فيه الآن.',storefront_footnote:'الصور توضيحية · تعليمات الحفظ على العبوة',storefront_promo_title:'',storefront_promo_text:''}))$('cfg-'+key).value=c[key]||fallback;$('cfg-storefront_promo_enabled').checked=c.storefront_promo_enabled==='1';$('storefrontCopyPreview').hidden=true;$('cfg-announcement_text').value=c.announcement_text||'';$('cfg-announcement_enabled').checked=c.announcement_enabled==='1';$('cfg-reviewMinutes').value=Number(c.pending_review_minutes)||0;$('cfg-reservationMoyasarMinutes').value=Number(c.reservation_expiry_moyasar_minutes)||30;$('cfg-reservationBankMinutes').value=Number(c.reservation_expiry_bank_minutes)||180;$('cfg-reservationWhatsappMinutes').value=Number(c.reservation_expiry_whatsapp_minutes)||120;$('cfg-maxActiveUnpaidPerPhone').value=Number(c.max_active_unpaid_orders_per_phone)||2;$('cfg-maxOrdersPerPhonePerDay').value=Number(c.max_orders_per_phone_per_day)||5;['whatsapp'].forEach(k=>$('cfg-'+k).value=c[k]||'');$('cfg-minimum').value=money(Number(c.minimum_halalas)||0);['shop_active','whatsapp_active','bank_active','moyasar_active'].forEach(k=>$('cfg-'+k).checked=c[k]==='1');
   drawPaymentReadiness(data.electronic_payment_readiness);
   drawLaunchReview(data.launch_review);
+  drawContentReadinessList();
   $('cfg-shop_active').disabled=!data.launch_gate_open;
   $('launchGateNote').textContent=data.launch_gate_open?'بوابة استقبال الطلبات متاحة تقنيًا، لكن لا تفتح المتجر قبل اعتماد الأسعار والتوصيل والدفع.':'استقبال الطلبات مقفل من إعدادات الخادم. تبقى لوحة الإدارة قابلة للتجربة وإدخال الأسعار دون بيع فعلي.';
 }

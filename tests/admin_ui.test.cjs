@@ -384,3 +384,21 @@ test('quick stock updates only the inventory document with its original revision
  assert.equal(calls.length,1);
  assert.equal(run('quickProductDrafts.has("a")'),true);
 });
+
+test('content readiness list links missing products and lists empty visible categories',()=>{
+ const target={innerHTML:''};
+ const ctx=vm.createContext({$:id=>id==='contentReadinessList'?target:null,esc:vm.runInContext('esc',c),data:{
+  categories:[{id:'a',name:'قسم أ',enabled:1},{id:'b',name:'قسم ب',enabled:1},{id:'hidden',name:'مخفي',enabled:0},{id:'old',name:'قديم',enabled:1,archived:1}],
+  products:[
+   {id:'P1',name:'<بصل>',cat:'a',enabled:1,price_approved:1,price_halalas:500,description:'',image:null},
+   {id:'P2',name:'طماطم',cat:'a',enabled:1,price_approved:1,price_halalas:500,description:'وصف',image:'/x.webp'},
+   {id:'P3',name:'قديم',cat:'a',enabled:1,archived:1,price_approved:1,price_halalas:500,description:'',image:null}
+  ]}});
+ vm.runInContext(settingsSource.slice(settingsSource.indexOf('function drawContentReadinessList('),settingsSource.indexOf('function drawPaymentReadiness(')),ctx);
+ vm.runInContext('drawContentReadinessList()',ctx);
+ assert.match(target.innerHTML,/data-readiness-product="P1"/);
+ assert.match(target.innerHTML,/يحتاج وصفاً وصورة/);
+ assert.match(target.innerHTML,/قسم فارغ: قسم ب/);
+ assert.doesNotMatch(target.innerHTML,/P2|P3|hidden|old/);
+ assert.match(target.innerHTML,/&lt;بصل&gt;/);
+});
