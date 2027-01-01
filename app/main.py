@@ -530,13 +530,9 @@ def home(product: str | None = None):
     url = storefront_url()
     share_product = None
     announcement = ''
+    preload_image = ''
     try:
         with db() as conn:
-            if url and ALLOW_CHECKOUT and product and len(product) <= 40:
-                try:
-                    share_product = storefront_share.published_product(conn, product, archived_category_ids(conn))
-                except (sqlite3.Error, RuntimeError):
-                    share_product = None
             # One config read renders the announcement bar server-side so it
             # reserves its space before the catalog fetch finishes (CLS).
             try:
@@ -544,14 +540,37 @@ def home(product: str | None = None):
                 announcement = cfg.get('announcement_text', '').strip() if cfg.get('announcement_enabled') == '1' else ''
             except (sqlite3.Error, RuntimeError):
                 announcement = ''
+            if url and ALLOW_CHECKOUT:
+                try:
+                    archived = archived_category_ids(conn)
+                except (sqlite3.Error, RuntimeError):
+                    archived = None
+                if archived is not None and product and len(product) <= 40:
+                    try:
+                        share_product = storefront_share.published_product(conn, product, archived)
+                    except (sqlite3.Error, RuntimeError):
+                        share_product = None
+                if archived is not None:
+                    try:
+                        preload_image = storefront_share.preload_image(conn, archived)
+                    except (sqlite3.Error, RuntimeError, ValueError, TypeError):
+                        preload_image = ''
     except (sqlite3.Error, RuntimeError):
         # Keep the storefront and its catalog retry available during data outages.
         share_product = None
         announcement = ''
+        preload_image = ''
     metadata = storefront_share.metadata(url, indexable=ALLOW_CHECKOUT, product=share_product)
     if url and ALLOW_CHECKOUT:
         metadata += '\n' + storefront_share.site_jsonld(url)
     html = (ROOT/'static/index.html').read_text(encoding='utf-8')
+    preload_pattern = r'<link rel="preload" as="image" href="/static/assets/[^"]+" fetchpriority="high">'
+    if preload_image:
+        html = re.sub(preload_pattern,
+                      f'<link rel="preload" as="image" href="{escape(preload_image, quote=True)}" fetchpriority="high">',
+                      html, count=1)
+    elif not url or not ALLOW_CHECKOUT:
+        html = re.sub(preload_pattern, '', html, count=1)
     if announcement:
         markup = escape(announcement)
         match = ANNOUNCEMENT_CODE.search(announcement)

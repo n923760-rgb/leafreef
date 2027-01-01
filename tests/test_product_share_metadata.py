@@ -34,7 +34,7 @@ class ProductShareMetadataTests(unittest.TestCase):
             CREATE TABLE products (
                 id TEXT PRIMARY KEY, cat TEXT, name TEXT, description TEXT, image TEXT,
                 enabled INT, archived INT, price_approved INT, price_halalas INT,
-                weight INT, options_json TEXT
+                weight INT, options_json TEXT, sort INT DEFAULT 0
             );
             INSERT INTO categories VALUES ('public', 1), ('disabled', 0), ('archive', 1);
         """)
@@ -50,7 +50,7 @@ class ProductShareMetadataTests(unittest.TestCase):
             ('HIDDEN-CAT', 'disabled', *default, 1, 0, 1, 500, 150, '{}'),
             ('ARCHIVED-CAT', 'archive', *default, 1, 0, 1, 500, 150, '{}'),
         ]
-        conn.executemany('INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
+        conn.executemany('INSERT INTO products (id, cat, name, description, image, enabled, archived, price_approved, price_halalas, weight, options_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
         self.db_calls = 0
 
         @contextmanager
@@ -102,6 +102,16 @@ class ProductShareMetadataTests(unittest.TestCase):
             tags, html = self.tags('/?product=ONION')
         self.assertEqual(tags['og:url'], ['https://leafreef.example/'])
         self.assertIn('id="retryCatalog"', html)
+
+    def test_open_home_preloads_first_saleable_product_image(self):
+        _, html = self.tags('/')
+        self.assertIn('<link rel="preload" as="image" href="/static/assets/onion-400.webp" fetchpriority="high">', html)
+        self.assertNotIn('tomato-400.webp', html)
+
+    def test_closed_preview_drops_home_product_preload(self):
+        with patch.object(main, 'ALLOW_CHECKOUT', False):
+            _, html = self.tags('/')
+        self.assertNotIn('rel="preload" as="image"', html)
 
     def test_plain_homepage_and_closed_preview_avoid_product_reads(self):
         with patch.object(main.storefront_share, 'published_product') as published:
