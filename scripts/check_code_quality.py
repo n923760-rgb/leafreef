@@ -29,6 +29,16 @@ for path in sorted((ROOT / 'app' / 'static').glob('*.html')):
     for match in re.finditer(r'(?:src|href)="(/static/[^"]+\.(?:js|css))"', source):
         errors.append(f'{path.relative_to(ROOT)}: unversioned asset {match.group(1)}')
 
+admin_css = ROOT / 'app' / 'static' / 'admin.css'
+if admin_css.exists():
+    admin_bytes = admin_css.stat().st_size
+    admin_text = admin_css.read_text(encoding='utf-8')
+    if admin_bytes > 120000 or 'body.adminPage' not in admin_text:
+        errors.append(f'app/static/admin.css: bundle grew to {admin_bytes} bytes or lost admin rules')
+    storefront_css = (ROOT / 'app' / 'static' / 'storefront.css').read_text(encoding='utf-8')
+    if '</style>' in storefront_css or '<script' in storefront_css:
+        errors.append('app/static/storefront.css: unexpected markup embedded')
+
 if errors:
     print('\n'.join(errors))
     sys.exit(1)
