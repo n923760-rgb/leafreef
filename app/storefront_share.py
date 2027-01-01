@@ -119,3 +119,48 @@ def breadcrumbs_jsonld(url, crumbs):
               'item': url + path.lstrip('/')}
              for index, (name, path) in enumerate(crumbs, 1)]
     return _jsonld({'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': items})
+
+
+def product_noscript(product, *, contact_url=None):
+    """Render crawlable/no-JS product facts and package prices without inventing copy."""
+    name = ' '.join(str(product.get('name') or '').split())
+    if not name:
+        return ''
+    try:
+        packages = options.package_options(dict(product, enabled=product.get('enabled', 1)))
+    except (KeyError, TypeError, ValueError):
+        packages = []
+    if not packages:
+        return ''
+    description = ' '.join(str(product.get('description') or '').split())
+    unit = str(product.get('unit') or 'جم')
+    image = product.get('image')
+    rows = []
+    for pack in sorted(packages, key=lambda item: int(item.get('price_halalas') or 0)):
+        price = int(pack.get('price_halalas') or 0)
+        if price <= 0:
+            continue
+        variant = ' '.join(str(pack.get('name') or '').split())
+        weight = pack.get('weight')
+        details = ' · '.join(part for part in (variant, f'{weight} {unit}' if weight else '') if part)
+        rows.append(f'<li><span>{escape(details)}</span> <b>{price / 100:.2f} ر.س</b></li>')
+    if not rows:
+        return ''
+    parts = [
+        '<article class="notice noscriptProduct" aria-label="تفاصيل المنتج">',
+        f'<h1>{escape(name)}</h1>',
+    ]
+    if isinstance(image, str) and LOCAL_IMAGE.fullmatch(image):
+        parts.append(f'<img src="{escape(image, quote=True)}" alt="{escape(name, quote=True)}" width="400" height="267" loading="lazy" decoding="async">')
+    if description:
+        parts.append(f'<p>{escape(description)}</p>')
+    parts.append('<p>العبوات المتاحة والأسعار:</p>')
+    parts.append('<ul>' + ''.join(rows) + '</ul>')
+    if isinstance(contact_url, str) and re.fullmatch(r'https://wa\.me/9665[0-9]{8}', contact_url):
+        cta = f'<a class="btnPrimary" href="{escape(contact_url, quote=True)}" target="_blank" rel="noopener noreferrer">اطلب عبر واتساب</a>'
+    else:
+        cta = '<a class="btnPrimary" href="/contact">صفحة التواصل</a>'
+    parts.append('<div class="pageActions">' + cta + '<a class="btnGhost" href="/">تصفّح المنتجات</a></div>')
+    parts.append('<p>عرض المنتج الكامل وإضافته إلى السلة يتطلبان تفعيل JavaScript.</p>')
+    parts.append('</article>')
+    return '\n'.join(parts)
