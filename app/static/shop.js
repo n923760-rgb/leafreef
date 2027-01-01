@@ -190,7 +190,10 @@ function calcUI(){
   $('continueCheckout').disabled=!n||!hasCities||remaining>0||!app.catalog.shop_active||cartBlocked()||couponState.busy;
   $('cartCount').textContent=n;
   if($('cartCount').setAttribute)$('cartCount').setAttribute('data-empty',n?'0':'1');
-  if($('basketBar'))$('basketBar').hidden=!n;
+  if($('basketBar')){
+    $('basketBar').hidden=!n;
+    if(document.body?.classList?.toggle)document.body.classList.toggle('has-basket-bar',!!n);
+  }
   $('mobileSummary').textContent=n+' عبوة';
   $('mobileTotal').textContent=n?money(base):'';
   for(const prefix of ['basket','checkout']){
