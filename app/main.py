@@ -450,7 +450,9 @@ app.include_router(make_subscription_admin_router(db, auth, lambda: (
 
 def apply_security_headers(req: Request, resp):
     path = req.url.path
-    private = path.startswith(('/admin', '/api/')) or path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/admin.html', '/static/admin-login.html', '/static/my-orders.html'}
+    private = (path.startswith(('/admin', '/api/'))
+               or (path.startswith('/static/') and path.endswith('.html'))
+               or path in {'/status', '/subscription', '/my-orders'})
     resp.headers['X-Content-Type-Options'] = 'nosniff'
     resp.headers['Referrer-Policy'] = 'no-referrer' if path in {'/status', '/subscription', '/my-orders', '/static/status.html', '/static/subscription.html', '/static/my-orders.html'} else 'strict-origin-when-cross-origin'
     resp.headers['X-Frame-Options'] = 'DENY'

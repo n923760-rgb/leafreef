@@ -111,7 +111,7 @@ function categoryUI(){
     const photo = categoryPhotos.get(category.id);
     if (photo) {
       const thumb = /^\/static\/assets\/[A-Za-z0-9_.-]+\.webp$/.test(photo) ? photo.replace(/\.webp$/, '-96.webp') : photo;
-      return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="${esc(category.name)}" loading="lazy" decoding="async" fetchpriority="low">`;
+      return `<img class="categoryThumb" src="${esc(thumb)}" width="36" height="36" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
     }
     return `<span class="categoryFallbackIcon" aria-hidden="true">${esc(category.emoji||'🌿')} </span>`;
   };
@@ -732,13 +732,13 @@ function guardFloatingContact(){
   if(!contact||contact.hidden||!document.body.classList.contains('storePage'))return;
   const r=contact.getBoundingClientRect();
   if(!r.width||!r.height){contact.classList.remove('contact-collision');return;}
-  const hit=[...document.querySelectorAll('a[href],button,input,select,.product,.subscriptionPlan,#boxesCard')].some(el=>{
+  const targets='a[href],button,input,select,.product,.subscriptionPlan,#boxesCard';
+  const points=[[r.left+r.width/2,r.top+r.height/2],[r.left+4,r.top+4],[r.right-4,r.top+4],[r.left+4,r.bottom-4],[r.right-4,r.bottom-4]];
+  const hit=typeof document.elementsFromPoint==='function'&&points.some(([x,y])=>document.elementsFromPoint(x,y).some(el=>{
     if(el===contact||contact.contains(el)||el.closest('#storeContact'))return false;
-    if(el.disabled||el.offsetParent===null)return false;
-    const b=el.getBoundingClientRect();
-    if(b.width<1||b.height<1)return false;
-    return !(b.right<=r.left||b.left>=r.right||b.bottom<=r.top||b.top>=r.bottom);
-  });
+    const target=el.closest(targets);
+    return !!target&&!target.disabled&&target!==contact&&!contact.contains(target);
+  }));
   contact.classList.toggle('contact-collision',hit);
 }
 function queueContactGuard(){if(contactGuardQueued||typeof requestAnimationFrame!=='function')return;contactGuardQueued=true;requestAnimationFrame(guardFloatingContact);}

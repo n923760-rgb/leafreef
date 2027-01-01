@@ -67,3 +67,13 @@ test('the code is retained below the order minimum and checked on recovery',asyn
  assert.equal(node('basketDiscountRow').hidden,true);
  assert.equal(node('grandTotal').textContent,run('money(2100)'));
 });
+
+test('missing city explains the missing city when products are present',async()=>{
+ const {node,run,requests}=await fixture();
+ node('basketCity').value='';
+ node('couponInput').value='LEAF10';
+ await run('applyCoupon()');
+ assert.equal(requests.length,0);
+ assert.match(node('couponMessage').textContent,/مدينة التوصيل/);
+ assert.doesNotMatch(node('couponMessage').textContent,/أضف المنتجات المتاحة/);
+});

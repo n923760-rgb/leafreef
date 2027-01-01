@@ -28,8 +28,14 @@ function prepareCouponQuote(cart){
   resetCouponQuote();
   couponState.key=JSON.stringify(cart);
   let message='';
-  if(!app.catalog.shop_active||!count()||cartBlocked()||deliveryFee()===null){
-    message='أضف المنتجات المتاحة واختر مدينة التوصيل لتطبيق الكود.';
+  if(!app.catalog.shop_active){
+    message='المتجر غير مفعّل حالياً.';
+  }else if(!count()){
+    message='أضف منتجات إلى السلة أولاً.';
+  }else if(cartBlocked()){
+    message='راجع المنتجات غير المتاحة في السلة أولاً.';
+  }else if(deliveryFee()===null){
+    message='اختر مدينة التوصيل أولاً لتطبيق الكود.';
   }else if(subtotal()<(app.catalog.minimum_halalas||0)){
     message='سيُراجع الكود تلقائيًا عند بلوغ الحد الأدنى للطلب.';
   }
