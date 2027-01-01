@@ -16,6 +16,8 @@ import httpx
 from PIL import Image
 from playwright.sync_api import sync_playwright, expect
 
+AXE_PATH = Path(__file__).resolve().parent.parent / "tests" / "vendor" / "axe.min.js"
+
 ADMIN_A11Y_AUDIT = """() => {
   const issues = [];
   const visible = el => {
@@ -1947,10 +1949,14 @@ def main():
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'Admin {panel} overflow at {review_width}'
                             a11y_issues = page.evaluate(ADMIN_A11Y_AUDIT)
                             assert not a11y_issues, f'Admin accessibility {panel} at {review_width}: {a11y_issues[:8]}'
+                            if str(review_width) == '390':
+                                page.evaluate(AXE_PATH.read_text(encoding='utf-8'))
+                                axe_issues = page.evaluate("async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return r.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length}))}")
+                                assert not axe_issues, f'Admin axe {panel} at {review_width}: {axe_issues}'
                             if panel=='home':
                                 cards = page.locator('#operationSummary .metricCard')
                                 expect(cards).to_have_count(8)
-                                assert cards.evaluate_all('nodes=>nodes.every(node=>node.tagName==="BUTTON" && node.getAttribute("aria-label"))')
+                                assert cards.evaluate_all('nodes=>nodes.every(node=>node.tagName==="BUTTON" && node.innerText.trim().length>0)')
                                 if review_width <= 780:
                                     assert page.evaluate("parseFloat(getComputedStyle(document.body).paddingBottom)>=118"), f'Home bottom navigation clearance at {review_width}'
                             if panel=='settings':
@@ -1969,6 +1975,7 @@ def main():
                             page.screenshot(path=str(shots/f'admin-{panel}-{review_width}.png'))
                     print('PASS: admin_home_products_orders_settings_320_390_768_1440')
                     print('PASS: admin_accessibility_dom_audit_320_390_768_1440')
+                    print('PASS: admin_axe_wcag2aa_390')
                     assert not errors
                     api.put('/api/admin/config',json={**settings,'shop_active':False}).raise_for_status()
                     print('PASS: city_admin_checkout_options_total_location_and_whatsapp')

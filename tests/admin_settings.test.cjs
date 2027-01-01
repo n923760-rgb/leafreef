@@ -12,7 +12,7 @@ test('settings controller loads once before admin startup and owns its functions
  assert.equal(html.split(src).length-1,1);
  assert.ok(html.indexOf('/static/admin-helpers.js')<html.indexOf(src));
  assert.ok(html.indexOf(src)<html.indexOf('/static/admin.js'));
- assert.ok(html.includes('src="'+src+'?v=delivery-1" defer'));
+ assert.ok(html.includes('src="'+src+'?v=readiness-2" defer'));
  for(const name of ['drawConfig','previewStorefrontCopy','saveSettings']){
   const re=new RegExp('function '+name+'\\s*\\(');
   assert.match(read('admin-settings.js'),re);

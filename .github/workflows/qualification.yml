@@ -42,6 +42,7 @@ jobs:
       - name: Static syntax checks
         run: |
           python -m compileall -q app scripts deploy tests
+          python scripts/check_code_quality.py
           for file in app/static/*.js scripts/*.cjs tests/*.cjs; do node --check "$file"; done
       - name: Backend and embedded PostgreSQL regression
         env:

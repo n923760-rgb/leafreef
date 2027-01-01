@@ -130,7 +130,7 @@ $('operationSummary').addEventListener('click',e=>{
 });
 function recentOrdersMarkup(orders){
   const recent=[...orders].sort((a,b)=>(Date.parse(b.created)||0)-(Date.parse(a.created)||0)).slice(0,5);
-  return recent.length?recent.map(o=>`<button type="button" class="recentOrder" data-home-order="${esc(o.id)}" aria-label="فتح الطلب ${esc(o.id)}"><span><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}${o.district?' · '+esc(o.district):''}</small></span><span class="recentOrderMeta"><strong>${money(o.total)} ر.س</strong><small>${esc(STATES[o.fulfilment_status]||o.fulfilment_status)}</small></span></button>`).join(''):'<div class="homeEmpty"><span aria-hidden="true">☷</span><strong>لا توجد طلبات بعد</strong><p>تظهر الطلبات الجديدة هنا عند وصولها.</p></div>';
+  return recent.length?recent.map(o=>`<button type="button" class="recentOrder" data-home-order="${esc(o.id)}"><span><strong>#${esc(o.id)}</strong><small>${esc(o.customer)}${o.district?' · '+esc(o.district):''}</small></span><span class="recentOrderMeta"><strong>${money(o.total)} ر.س</strong><small>${esc(STATES[o.fulfilment_status]||o.fulfilment_status)}</small></span></button>`).join(''):'<div class="homeEmpty"><span aria-hidden="true">☷</span><strong>لا توجد طلبات بعد</strong><p>تظهر الطلبات الجديدة هنا عند وصولها.</p></div>';
 }
 function drawHome(){
   const summary=data.operations_summary;
@@ -152,12 +152,14 @@ function drawHome(){
     const value=summary?.[key];
     const action=shortcuts[key];
     const attrs=action?`data-operation-action="${action}"`:'data-go="orders"';
-    return `<button type="button" class="metricCard" data-metric="${key}" ${attrs} aria-label="عرض ${label}"><span>${label}</span><strong>${Number.isSafeInteger(value)&&value>=0?value:'—'}</strong></button>`;
+    const shown=Number.isSafeInteger(value)&&value>=0?value:'—';
+    return `<button type="button" class="metricCard" data-metric="${key}" ${attrs}><span>${label}</span><strong>${shown}</strong></button>`;
   }).join('')+`<p class="micro">المؤشرات تشمل جميع الطلبات؛ طلبات اليوم بتوقيت السعودية. التحصيل يعرض عدد الطلبات لا قيمة الإيرادات.</p>`+
   (summary?.invalid_created_count>0?'<p class="micro stockWarning">بعض تواريخ الطلبات غير صالحة؛ عدد طلبات اليوم قد يكون غير مكتمل.</p>':'');
   const claims=summary?.delivered_unpaid;
   if(claims&&Number.isSafeInteger(claims.count)){
-    $('operationSummary').insertAdjacentHTML('beforeend',`<button type="button" class="metricCard" data-metric="delivered_unpaid" data-operation-action="delivered-unpaid" aria-label="عرض المسلّم بانتظار التحصيل"><span>مسلّم بانتظار التحصيل</span><strong>${claims.count}</strong><small>${money(claims.total_halalas||0)} ر.س${claims.over_48h_count?` · ${claims.over_48h_count} أقدم من 48 ساعة`:''}</small></button>`);
+    const totalText=money(claims.total_halalas||0)+' ر.س'+(claims.over_48h_count?` · ${claims.over_48h_count} أقدم من 48 ساعة`:'');
+    $('operationSummary').insertAdjacentHTML('beforeend',`<button type="button" class="metricCard" data-metric="delivered_unpaid" data-operation-action="delivered-unpaid"><span>مسلّم بانتظار التحصيل</span><strong>${claims.count}</strong><small>${totalText}</small></button>`);
   }
   $('operationSummary').insertAdjacentHTML('beforeend','<div class="settingsCard quickActionsCard"><h3>إجراءات سريعة</h3><p class="micro">تشمل القائمة جميع الطلبات المفتوحة والمسلّمة غير المحصّلة وأحدث 250 طلبًا؛ كشف التجهيز للطلبات المفتوحة المختارة.</p><div class="adminGrid"><button type="button" class="button outline" data-operation-action="new">الطلبات الجديدة</button><button type="button" class="button outline" data-operation-action="pending">متابعة السداد</button><button type="button" class="button outline" data-operation-action="electronic-review">مراجعة الدفع الإلكتروني</button><button type="button" class="button outline" data-operation-action="preparation">كشف التجهيز</button><button type="button" class="button outline" data-operation-action="stock">المخزون المنخفض</button><button type="button" class="button outline" data-operation-action="subscriptions">باقات الاشتراكات</button></div></div>');
   $('recentOrders').innerHTML=recentOrdersMarkup(data.orders);

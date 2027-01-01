@@ -30,6 +30,7 @@ from . import banners
 from . import storefront_appearance, storefront_share, storefront_search, storefront_pages, launch_readiness
 from .security_headers import apply_security_headers
 from .http_limits import JsonBodyLimitMiddleware, MAX_JSON_BODY_BYTES
+from . import storefront_seo
 from . import subscriptions
 from .subscription_admin_api import make_subscription_admin_router
 from .subscription_enrollment_api import make_subscription_enrollment_router
@@ -733,11 +734,7 @@ def subscriptions_redirect():
 
 @app.get('/robots.txt')
 def robots():
-    url = storefront_url()
-    text = 'User-agent: *\nAllow: /\n'
-    if url and ALLOW_CHECKOUT:
-        text += f'Sitemap: {url}sitemap.xml\n'
-    return PlainTextResponse(text)
+    return PlainTextResponse(storefront_seo.robots_text(storefront_url(), ALLOW_CHECKOUT))
 
 
 @app.get('/sitemap.xml')
@@ -745,68 +742,24 @@ def sitemap():
     url = storefront_url()
     if not url or not ALLOW_CHECKOUT:
         raise HTTPException(404)
-    base_paths = ['', 'about', 'how-we-prepare', 'delivery', 'contact', 'policies', 'privacy', 'terms']
-    paths = list(base_paths)
+    paths = list(storefront_seo.BASE_PATHS)
     try:
         with db() as conn:
-            archived = archived_category_ids(conn)
-            rows = conn.execute(
-                "SELECT p.* FROM products p JOIN categories c ON c.id=p.cat "
-                "WHERE p.enabled=1 AND p.archived=0 AND c.enabled=1 ORDER BY p.sort").fetchall()
-            product_paths = []
-            visible_products = set()
-            visible_categories = []
-            for row in rows:
-                # Match /product/<id>: archived categories and products without
-                # a saleable package are not published pages and must stay out
-                # of the sitemap.
-                if row['cat'] in archived or not product_options.package_options(row):
-                    continue
-                product_paths.append(f"product/{row['id']}")
-                visible_products.add(row['id'])
-                if row['cat'] not in visible_categories:
-                    visible_categories.append(row['cat'])
-            if visible_categories:
-                places = ','.join('?' for _ in visible_categories)
-                rows = conn.execute(
-                    f"SELECT id FROM categories WHERE enabled=1 AND id IN ({places}) "
-                    "ORDER BY sort, id", visible_categories).fetchall()
-                for row in rows:
-                    if row['id'] not in archived:
-                        paths.append(f"category/{row['id']}")
-            paths.extend(product_paths)
-            cfg = config(conn)
-            plans = []
-            try:
-                offers_doc = subscriptions.read(conn)
-                doc_offers = offers_doc.get('offers') or {}
-                if doc_offers.get('enabled'):
-                    plans = [plan for plan in doc_offers.get('plans', []) if plan.get('enabled')]
-            except (ValueError, ValidationError, TypeError):
-                plans = []
-            try:
-                featured = json.loads(cfg.get('storefront_featured_ids', '[]') or '[]')
-            except (TypeError, ValueError):
-                featured = []
-            has_banners = bool(banners.public(conn))
-            has_promo = cfg.get('storefront_promo_enabled') == '1' and bool(cfg.get('storefront_promo_title', '').strip())
-            has_featured = any(pid in visible_products for pid in featured if isinstance(pid, str))
-            if plans:
-                paths.append('boxes')
-                for plan in plans:
-                    paths.append(f"boxes/{plan['id']}")
-            if plans or has_banners or has_promo or has_featured:
-                paths.append('offers')
+            paths = storefront_seo.sitemap_paths(
+                conn, archived=archived_category_ids(conn), cfg=config(conn))
     except (sqlite3.Error, RuntimeError):
-        paths = list(base_paths)
-    seen = list(dict.fromkeys(paths))
-    entries = ''.join(f'<url><loc>{escape(url + path, quote=True)}</loc></url>' for path in seen)
-    return Response(
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f'{entries}</urlset>',
-        media_type='application/xml',
-    )
+        pass
+    return Response(storefront_seo.sitemap_xml(url, paths), media_type='application/xml')
+
+
+@app.get('/llms.txt')
+def llms():
+    return PlainTextResponse(storefront_seo.llms_text(storefront_url()))
+
+
+@app.get('/favicon.ico')
+def favicon():
+    return FileResponse(ROOT / 'static/favicon.ico', media_type='image/x-icon')
 
 
 @app.get('/admin')

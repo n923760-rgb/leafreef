@@ -142,6 +142,9 @@ function productUI(){
     $('productsGrid').innerHTML=matches.map(product=>renderProductCard(product,
       catalogAction(product)
     )).join('');
+    const gridNode=$('productsGrid');
+    const firstCardImage=gridNode&&typeof gridNode.querySelector==='function'?gridNode.querySelector('.product .pImage img'):null;
+    if(firstCardImage)firstCardImage.setAttribute('fetchpriority','high');
     return;
   }
   const clear='<button class="button secondary" id="resetFilters">عرض جميع المنتجات</button>';

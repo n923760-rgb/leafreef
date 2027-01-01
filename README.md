@@ -38,6 +38,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8080
 python -m pytest -q -rs
 node --test tests/*.test.cjs
 python scripts/check_repository_hygiene.py
+python scripts/check_code_quality.py
 python -m compileall -q app scripts deploy tests
 for f in app/static/*.js scripts/*.cjs tests/*.cjs; do node --check "$f"; done
 ```
