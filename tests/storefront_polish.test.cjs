@@ -90,7 +90,7 @@ test('product quantity is labelled and static pages show a skeleton loader',()=>
   const html=read('page.html');
   assert.match(html,/pageSkeleton/);
   const css=read('storefront.css');
-  assert.match(css,/@keyframes lrSkeleton/);
+  assert.match(css,/@keyframes lrSkeleton\{0%,100%\{opacity:1\}50%\{opacity:\.55\}\}/);
   assert.match(css,/prefers-reduced-motion:reduce/);
 });
 test('bottom navigation has clear active state and accessible cart label',()=>{
