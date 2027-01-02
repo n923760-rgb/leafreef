@@ -1,12 +1,17 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=n=>fs.readFileSync(path.join(__dirname,'..','app','static',n),'utf8');
-test('final design: official logo, logo colors, slot card under hero',()=>{
+test('final design v2: official logo, prototype tokens/fonts, slot card under hero',()=>{
   const html=read('index.html'),css=read('storefront.css');
   assert.match(html,/leafreef-logo\.png/);assert.match(html,/leafreef-favicon\.png/);
   assert.ok(html.indexOf('landingHero')<html.indexOf('deliverySlotCard'));
   assert.ok(html.indexOf('deliverySlotCard')<html.indexOf('id="search"'));
-  assert.match(css,/--green:#3d6d45/);assert.match(css,/--orange:#f1852b/);
-  assert.match(css,/\.toast\{bottom:auto;top:/);
+  assert.match(css,/--green:#2e6b45/);assert.match(css,/--green-deep:#1d4a30/);assert.match(css,/--orange:#f07d1a/);
+  assert.match(css,/--bg-soft:#f6f9f4/);assert.match(css,/--ink:#12291b/);
+  assert.match(css,/ElMessiri-600-arabic\.woff2/);assert.match(css,/IBMPlexSansArabic-400-arabic\.woff2/);
+  assert.doesNotMatch(css,/fonts\.googleapis|fonts\.gstatic/);
+  assert.match(css,/\.cHeader,\.simpleHeader\{position:sticky;top:10px/);
+  assert.match(html,/brandLatin[^>]*>LEAF REEF</);assert.match(html,/heroGlassChip/);
+  assert.match(css,/\.toast\{position:fixed;top:calc\(98px/);
   assert.match(read('design-final.js'),/delivery-options/);
 });
 test('boxes: ready boxes first, one-time separated from subscription',()=>{

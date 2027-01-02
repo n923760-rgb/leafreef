@@ -113,29 +113,55 @@ tabs, warm surfaces, and no removal of existing controls. The visual layer must
 not become a second source of business content; prices, copy, sections, banners,
 delivery and product options stay owner-managed.
 
-## Final approved direction: White Clean + official logo (2027-01-02)
+## Final approved direction: White Clean v2, prototype-faithful (2027-01-02)
 
-Supersedes Calm Commerce colors/chrome where they conflict. Implemented on
-`design/final-storefront` for owner review; not merged or deployed.
+Supersedes the v1 final layer and Calm Commerce colors/chrome where they
+conflict. Implemented on `design/final-storefront` for owner review; not
+merged or deployed. The v1 CSS layer was replaced (not stacked) by the v2
+layer at the end of `app/static/storefront.css`; tokens in `:root` remain the
+single edit point for color/font/shadow.
 
-- Official logo (transparent PNG derived from the owner's master) in header,
-  footer on a white plate, favicon from the bowl mark. Logo green `#3D6D45`,
-  dark `#2C5233`, orange `#F1852B` as a small accent only (dates, offers,
-  cart count). Tokens live in `:root` in `app/static/storefront.css`.
-- White background, soft shadows, pill buttons, photo-tile categories,
-  headings/prices in El Messiri with Tajawal fallback (font file not bundled;
-  owner approval needed before adding it).
-- Home: short hero, delivery-slot card directly under the banner (next slot,
-  real cutoff/countdown/capacity from delivery settings, full-slot state),
-  search + categories in the first mobile screen, one unified product
-  section titled by the next slot day. Delivery details appear once, in the
-  slot card. The 21:00 prototype cutoff was NOT adopted: the card renders the
-  configured cutoff (default 20:00 previous day) from settings.
-- Boxes: ready boxes first with contents summary (item count + approx.
-  weight), then «ابنِ بوكسك» customization; one-time purchase and
-  subscription are separate labeled paths; sticky bar is the single mobile
-  CTA/total and floating bars hide on fixed-add-bar pages.
-- Toasts at the top; header shrinks on scroll; floating rounded bottom nav;
-  WhatsApp float rises above the cart bar and hides on fixed-bar pages.
-- Editability: colors/radius/shadow/font in storefront.css `:root`; content,
+- Fonts are bundled: El Messiri 600 (headings/prices, variable woff2) and
+  IBM Plex Sans Arabic 300–700 (body 16/1.6, descriptions weight 300), Arabic
+  + Latin subsets self-hosted in `app/static/fonts/` with OFL licenses
+  (`OFL-ElMessiri.txt`, `OFL-IBMPlexSansArabic.txt`). No runtime CDN (CSP);
+  Tajawal remains fallback only.
+- Prototype tokens: white, soft `#F6F9F4`, ink `#12291B`, secondary
+  `#43584A`, faint `#7E8F82`, line `#E7EEE3`, green `#2E6B45`, deep
+  `#1D4A30`, orange `#F07D1A` (small accent), soft green `#E9F3E7`, lime
+  `#C4E4BC`, amber `#B45309/#92400E`, sand `#FAF0DC/#EAD9B8`, red `#B42318`;
+  primary gradient 140deg `#1D4A30 → #2E6B45 58% → #3E8560`; card shadow
+  `0 2px 14px rgba(15,77,46,.05), 0 10px 30px rgba(15,77,46,.04)`.
+  Container 1200px, section titles 25/31px.
+- Floating glass header on every customer page (sticky top 10, radius 26,
+  blur 18 saturate 1.5, 68/76px, shrinks after 28px scroll), official logo
+  54/58px + «ليف ريف» El Messiri 22 + LEAF REEF 10.5px/.34em, desktop pill
+  nav from 1024px, circular white cart button 48px with orange count badge
+  (label kept for screen readers). Floating glass bottom nav on mobile
+  (radius 28, active soft-green + 18×3 bar), gradient pill cart bar,
+  WhatsApp circle 50px mobile / pill 54px desktop rising above the cart bar
+  and hiding on fixed-add-bar pages, dark pill toast at top 98/112px.
+- Home order: hero (radius 32, soft glow, two columns from 900px with the
+  photo filling its column + glass chip) → sand delivery-slot card (truck
+  icon, countdown pill, dashed capacity row showing the *booked* share with
+  honest remaining text, pink full state) → search pill → category photo
+  tiles (74/96px square, selected green outline, «جميع المنتجات» same tile)
+  → «جاهز لموعد…» horizontal product cards (132×122 image, circular 46px
+  add button; variant-choice products keep a small pill so the choice stays
+  explicit) → boxes bento → trust grid 1/2/4 → delivery info → dark-green
+  gradient footer with the logo on a white plate.
+- Catalog/category/search: vertical grid 2/3/4 columns, image ratio 1/.94
+  cover, price 19px. Product: radius-32 gallery 1/.92 (1/1.02 desktop),
+  title 31/37, price 34, option chips, soft-green quantity pill, glass
+  sticky add bar. Boxes: ready boxes first (grid 1/3, 4/3 image, summary
+  pill «N أصناف · نحو X كغ»), then builder steps on glass cards with a
+  sticky summary on desktop; one-time vs subscription paths stay separate.
+  Offers/subscription/cart/checkout/orders/tracking/policies share the same
+  tokens (radius 20–30 cards, 52px soft fields, dashed summary rows,
+  tracking hero + timeline dots).
+- Real data only: slot cutoff/capacity, prices, policies and trust copy come
+  from store settings/catalog; prototype sample values (21:00 cutoff,
+  capacity, trust texts) were NOT adopted. CSS budget raised to 112KB
+  (~21KB gzipped) for the prototype layer; `!important` count stays ≤5.
+- Editability: colors/fonts/shadow in storefront.css `:root`; content,
   prices, boxes, delivery, coupons and flags stay in existing data/settings.
