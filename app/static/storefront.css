@@ -1156,3 +1156,91 @@ body.storePage .catalogSkeletonGrid{grid-template-columns:1fr}
 .deliveryRow{border-top:1px dashed var(--line)}
 .subscriptionEstimate{background:var(--green-soft);border-radius:20px}
 .subscriptionDeliveryMenus details,.subscriptionSelection{border:1px solid var(--line-soft);border-radius:20px;background:#fff;box-shadow:var(--shadow)}
+
+/* ===== cart drawer, checkout, orders, tracking, policies ===== */
+.overlayShade{background:rgba(18,41,27,.5)}
+.cartPanel{background:#fff;border-radius:28px 0 0 28px;box-shadow:-18px 0 50px rgba(18,41,27,.18)}
+[dir="rtl"] .cartPanel{border-radius:0 28px 28px 0}
+.cartHeader h2{font-size:25px;color:var(--ink)}
+.checkoutSteps span{border-radius:999px;background:var(--bg-soft);color:var(--faint);font-weight:600;padding:10px 6px}
+.checkoutSteps span[aria-current="step"]{background:var(--grad);color:#fff}
+.cartItem{grid-template-columns:96px 1fr;gap:14px;background:#fff;border:1px solid var(--line-soft);border-radius:22px;box-shadow:var(--shadow);padding:14px}
+.cartItemThumb{width:96px;height:88px;border-radius:16px;background:var(--green-soft)}
+.cartItemDetails h3{font-size:16.5px}
+.cartItemMeta{color:var(--faint);font-size:13px}
+.cartPrice{color:var(--green-deep);font-size:18px}
+.removeLine{color:var(--danger);font-weight:600}
+.basketDeliveryChoice select{min-height:52px;border:1.5px solid var(--line);border-radius:16px;background:var(--bg-soft);padding:10px 14px}
+.couponBox{border:1.5px dashed var(--line);border-radius:20px;background:var(--bg-soft);padding:6px 16px}
+.couponBox summary{font-weight:600}
+.couponEntry input{min-height:52px;border:1.5px solid var(--line);border-radius:16px;background:#fff;padding:10px 14px}
+.basketTotal,.paySummary>div{border-bottom:1px dashed var(--line)}
+.basketTotal:last-of-type,.paySummary .grand{border-bottom:0;border-top:1px solid var(--line);font-size:18px}
+.basketTotal strong,.paySummary strong{color:var(--green-deep);font-size:18px}
+#minimumNote.minimumGap{color:var(--accent);font-weight:600}
+.checkoutSection h3{font-size:20px;color:var(--ink)}
+.checkoutSection label{font-weight:600}
+.checkoutSection input,.checkoutSection textarea{min-height:52px;border:1.5px solid var(--line);border-radius:16px;background:var(--bg-soft);padding:11px 14px}
+.checkoutSection input:focus,.checkoutSection textarea:focus{background:#fff;border-color:var(--green);outline:none;box-shadow:0 0 0 4px var(--green-soft)}
+.checkoutSection input[aria-invalid="true"]{border-color:var(--danger);background:var(--danger-bg)}
+.fieldError{color:var(--danger);font-weight:600}
+.deliverySummary{background:var(--green-soft);border-radius:20px;padding:8px 16px}
+.deliveryExtras{border:1px solid var(--line-soft);border-radius:20px;background:#fff;box-shadow:var(--shadow);padding:6px 16px}
+.paymentOpt{border:1.5px solid var(--line);border-radius:20px;background:#fff;padding:15px;box-shadow:var(--shadow)}
+.paymentOpt:has(input:checked){border-color:var(--green);background:#fbfdf9;box-shadow:0 0 0 3px var(--green-soft)}
+.paymentOpt input{accent-color:var(--green)}
+.paymentOptNote{color:var(--faint);font-weight:400}
+.paySummary{background:var(--bg-soft);border:1px solid var(--line-soft);border-radius:26px;padding:18px 20px}
+.textButton{color:var(--green);font-weight:600}
+
+/* my orders */
+.myOrderCard{border-radius:22px}
+.myOrderHead h2,.myOrderHead h3{color:var(--ink)}
+.statusPill{display:inline-flex;align-items:center;gap:7px;background:var(--green-soft);color:var(--green-deep);border-radius:999px;padding:5px 14px;font-weight:600;font-size:13px}
+.statusPill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green)}
+
+/* tracking */
+.trackingPage .simpleMain{max-width:780px}
+.resultCard{background:#fff;border:1px solid var(--line-soft);border-radius:30px;box-shadow:var(--shadow);padding:28px}
+.trackingHeading{background:linear-gradient(150deg,#14532d,#0f4022);color:#fff;border-radius:30px;padding:28px;margin:-6px -6px 22px}
+.trackingHeading h1{color:#fff;font-size:28px}
+.trackingHeading .number{color:var(--lime);font-weight:600}
+#statusError{background:var(--danger-bg);color:var(--danger);border-radius:18px;font-weight:600}
+.trackingOverview h2{font-size:19px}
+#fulfilment{color:var(--green-deep);font-family:var(--font-display);font-size:20px}
+.orderProgress li{color:var(--faint);font-weight:600;padding-top:22px}
+.orderProgress li::before{top:8px;height:4px;background:var(--line)}
+.orderProgress li::after{content:"";position:absolute;top:0;inset-inline-start:calc(50% - 9px);width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--line);z-index:1}
+.orderProgress li.done{color:var(--green-deep)}
+.orderProgress li.done::before{background:var(--green)}
+.orderProgress li.done::after{background:var(--green);border-color:var(--green)}
+.orderProgress li.current{color:var(--green-deep)}
+.orderProgress li.current::before{background:var(--lime)}
+.orderProgress li.current::after{border-color:var(--green);box-shadow:0 0 0 5px var(--green-soft)}
+.orderPriceSummary{background:var(--bg-soft);border:1px solid var(--line-soft);border-radius:26px;padding:18px 20px}
+.orderPriceSummary>div{border-bottom:1px dashed var(--line)}
+.orderGrand{border-bottom:0!important}
+.orderGrand strong{color:var(--green-deep);font-size:19px}
+#orderedItems{border:1px solid var(--line-soft);border-radius:20px;background:#fff;box-shadow:var(--shadow)}
+.adminHint{background:var(--sand);border:1px solid var(--sand-line);border-radius:18px;color:var(--amber-deep)}
+
+/* account-ish lists */
+.pageSection .pageActions .button,.pageSection .pageActions .btnPrimary{min-height:50px}
+@media(max-width:560px){
+  .simpleMain,.pageMain,.subsMain{padding-inline:18px}
+  .builder{padding:20px 14px}
+  .builderPlans,.builderChoices{padding:18px 14px}
+  .resultCard{padding:20px 16px}
+  .trackingHeading{padding:22px 18px}
+  .pageSection{padding:22px 18px}
+  .cartItem{grid-template-columns:80px 1fr}
+  .cartItemThumb{width:80px;height:76px}
+  .choiceList{grid-template-columns:1fr}
+  .productOptionGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .deliveryCities{grid-template-columns:1fr}
+  .cSteps ol{grid-template-columns:1fr}
+  .orderProgress li{font-size:11.5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .heroSlide,.slotBar i,.mobileBar,.floatingContact{transition:none}
+}
