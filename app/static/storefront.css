@@ -176,7 +176,7 @@ body:not(.hasBuilder) .subsInfo{display:none}
 .productSkeleton::before{content:"";order:2;height:14px;margin:8px 14px 0;border-radius:8px}
 .productSkeleton::after{content:"";order:3;height:22px;width:55%;margin:10px 14px 0;border-radius:8px}
 .productSkeleton b{order:4;height:48px;margin:10px 14px 20px;flex:none}
-@keyframes lrSkeleton{to{background-position:-200% 0}}
+@keyframes lrSkeleton{0%,100%{opacity:1}50%{opacity:.55}}
 .catalogLoad{text-align:center;padding:8px 0}
 
 /* ---------- home sections below the catalog ---------- */
