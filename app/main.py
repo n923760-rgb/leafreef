@@ -3894,58 +3894,10 @@ def whatsapp_notification_status(_: bool=Depends(auth)):
 
 
 
-STORE_PAGES = {
-    'about': ('من نحن | ليف ريف', 'تعرّف على ليف ريف: خضار تُختار وتُغسل وتُقطّع بعناية لتصل طازجة إلى مطبخك في أبها وخميس مشيط.'),
-    'how-we-prepare': ('كيف نجهّز طلبك | ليف ريف', 'اكتشف كيف نختار الخضار ونغسلها ونقطّعها ونجهّز الطلب بعناية قبل أن يصل إلى مطبخك.'),
-    'delivery': ('التوصيل والمدن | ليف ريف', 'مدن التوصيل ورسومه وسياسة التجهيز والتوصيل في ليف ريف.'),
-    'contact': ('التواصل والدعم | ليف ريف', 'تواصل مع ليف ريف عبر واتساب أو قنوات التواصل الاجتماعية للاستفسار عن الطلبات والبوكسات.'),
-    'policies': ('سياسات المتجر | ليف ريف', 'سياسات التجهيز والتوصيل والملاحظات على الطلب والاسترجاع والأسعار والدفع في ليف ريف.'),
-    'privacy': ('سياسة الخصوصية | ليف ريف', 'سياسة خصوصية ليف ريف كما يعتمدها صاحب المتجر.'),
-    'terms': ('الشروط والأحكام | ليف ريف', 'شروط وأحكام الشراء من ليف ريف كما يعتمدها صاحب المتجر.'),
-}
-
-
 def store_page_response(slug: str):
-    title, description = STORE_PAGES[slug]
-    url = storefront_url()
-    tags = []
-    if url:
-        canonical = f'{url}{slug}'
-        image = f'{url}static/assets/storefront-share.jpg'
-        tags = [
-            f'<link rel="canonical" href="{escape(canonical, quote=True)}">',
-            '<meta property="og:type" content="website">',
-            f'<meta property="og:title" content="{escape(title, quote=True)}">',
-            f'<meta property="og:description" content="{escape(description, quote=True)}">',
-            f'<meta property="og:url" content="{escape(canonical, quote=True)}">',
-            f'<meta property="og:image" content="{escape(image, quote=True)}">',
-            '<meta name="twitter:card" content="summary_large_image">',
-        ]
-    if not url or not ALLOW_CHECKOUT:
-        tags.append('<meta name="robots" content="noindex">')
-    html = (ROOT/'static/page.html').read_text(encoding='utf-8')
-    html = re.sub(r'<title>.*?</title>', lambda _: f'<title>{escape(title)}</title>', html, count=1, flags=re.S)
-    html = re.sub(r'<meta name="description" content="[^"]*">',
-                  lambda _: f'<meta name="description" content="{escape(description, quote=True)}">', html, count=1)
-    fallback = ''
-    try:
-        with db() as conn:
-            cfg = config(conn)
-            # City rows are the enabled zones without a district, matching /api/catalog.
-            rows = conn.execute('SELECT city,fee_halalas,district FROM zones WHERE enabled=1 ORDER BY city,district').fetchall()
-            cities = [{'city': row['city'], 'fee_halalas': row['fee_halalas']} for row in rows if not row['district']]
-            shipping_note = ('رسوم التوصيل حسب المدينة' if cfg.get('shipping_note') == 'رسوم التوصيل حسب الحي'
-                             else cfg.get('shipping_note', '')).strip()
-            fallback = storefront_pages.article_html(slug, cfg, cities,
-                                                     int(cfg.get('minimum_halalas') or 0), shipping_note)
-    except (sqlite3.Error, RuntimeError):
-        fallback = ''
-    if fallback:
-        html = html.replace('<!-- page-ssr -->', f'<noscript>{fallback}</noscript>', 1)
-    else:
-        html = html.replace('<!-- page-ssr -->', '', 1)
-    html = html.replace('<!-- storefront-public-metadata -->', '\n'.join(tags), 1)
-    return HTMLResponse(html)
+    return HTMLResponse(storefront_pages.page_html(
+        slug, url=storefront_url(), allow_checkout=ALLOW_CHECKOUT,
+        db=db, config=config, root=ROOT))
 
 
 @app.get('/about')
