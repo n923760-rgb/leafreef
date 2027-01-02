@@ -293,11 +293,12 @@ jobs:
           "$RUNNER_TEMP/leafreef-qa-venv/bin/python" -m pip --isolated check
           echo "$RUNNER_TEMP/leafreef-qa-venv/bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/leafreef-qa-venv/bin:$PATH"
+          timeout -k 15 600 python -m playwright install-deps chromium webkit
           ok=0
           for attempt in 1 2 3; do
-            if timeout 300 python -m playwright install --with-deps chromium webkit; then ok=1; break; fi
-            echo "Playwright dependency install attempt $attempt failed; retrying"
-            sleep 5
+            if timeout 240 python -m playwright install chromium webkit; then ok=1; break; fi
+            echo "Playwright browser download attempt $attempt failed; retrying"
+            sleep 10
           done
           test "$ok" = "1"
       - name: Verify mobile catalog, coupons and iPhone checkout in Chromium and WebKit
