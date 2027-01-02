@@ -44,7 +44,7 @@
     const mins = Math.floor(ms / 60000);
     const days = Math.floor(mins / 1440), hours = Math.floor(mins % 1440 / 60), m = mins % 60;
     const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-    set('slotCountdown', 'يتبقى على إغلاق الطلب: ' +
+    set('slotCountdown', 'إغلاق الطلب بعد ' +
       (days ? ar(days) + ' يوم و' : '') + ar(hours) + ' ساعة و' + ar(m) + ' دقيقة');
   }
   async function load() {
@@ -74,18 +74,19 @@
       if (title && title.textContent.trim() === 'جميع المنتجات') {
         title.textContent = 'جاهز لموعد ' + next.day.weekday_name;
       }
+      // Kicker already says «موعد التوصيل القادم»; title is the slot itself.
       set('slotTitle', (fullBefore && fullBefore.date < next.day.date
-        ? 'اكتمل موعد ' + fullBefore.weekday_name + ' — الموعد القادم: ' : 'الموعد القادم: ')
+        ? 'اكتمل موعد ' + fullBefore.weekday_name + ' — القادم: ' : '')
         + next.win.label);
-      set('slotMeta', 'التوصيل إلى ' + (options.city || city.city) +
-        ' · يُغلق الطلب الساعة ' + options.cutoff.time + ' مساء اليوم السابق');
+      set('slotMeta', (options.city || city.city) +
+        ' · إغلاق الطلب ' + options.cutoff.time + ' اليوم السابق');
       const remaining = next.win.remaining, capacity = next.win.capacity;
       if (Number.isFinite(remaining) && capacity > 0) {
         // Prototype shows the booked share; text stays honest about what remains.
         const booked = Math.max(0, Math.min(100, Math.round((capacity - remaining) / capacity * 100)));
         const arNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
         set('slotCapacityText', remaining > 0
-          ? 'حُجز ' + arNum(booked) + '٪ من مواعيد هذه النافذة · بقي ' + arNum(remaining) + ' موعدًا'
+          ? 'حُجز ' + arNum(booked) + '٪ · بقي ' + arNum(remaining) + ' موعدًا'
           : 'اكتملت مواعيد هذه النافذة');
         card.classList.toggle('is-full', remaining <= 0);
         const bar = document.getElementById('slotCapacityBar');
