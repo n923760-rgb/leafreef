@@ -165,3 +165,21 @@ single edit point for color/font/shadow.
   (~21KB gzipped) for the prototype layer; `!important` count stays ≤5.
 - Editability: colors/fonts/shadow in storefront.css `:root`; content,
   prices, boxes, delivery, coupons and flags stay in existing data/settings.
+
+### v3 polish round (2027-01-02, owner-approved, screenshot-driven)
+
+- Hero: catalog rotation now leads with a colourful prepared product
+  (tomato/pepper/carrot/chili from real catalog data) and packshots crop
+  closer via `--hero-img-scale` (1.5 mobile / 1.34 desktop) so the produce
+  fills the card instead of floating in white margins; owner-uploaded hero
+  variants stay exact and unscaled. Hero copy padding/line-height tightened,
+  visual height is `--hero-visual-h`.
+- Slot card: kicker carries «موعد التوصيل القادم», the title is the slot
+  label alone (full-state prefix kept), meta/countdown/capacity copy
+  shortened using the same real cutoff/capacity data, and on mobile the
+  countdown pill leaves a `--slot-wa-clear` lane so the floating WhatsApp
+  circle never covers it.
+- Boxes: intro is shorter (28/38px title, tighter padding), badges sit in
+  one horizontally scrollable row instead of wrapping, and the builder head
+  is compact so «البوكسات الجاهزة» and the first box start inside the first
+  390×844 screen; mobile plan photos crop to 16/10.

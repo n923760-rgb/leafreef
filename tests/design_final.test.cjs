@@ -14,6 +14,16 @@ test('final design v2: official logo, prototype tokens/fonts, slot card under he
   assert.match(css,/\.toast\{position:fixed;top:calc\(98px/);
   assert.match(read('design-final.js'),/delivery-options/);
 });
+test('v3 polish: colourful hero crop, slot countdown clear of WhatsApp, compact boxes intro',()=>{
+  const css=read('storefront.css'),landing=read('landing.js'),slot=read('design-final.js');
+  assert.match(css,/--hero-img-scale:1\.5/);
+  assert.match(css,/\.landingMedia img\.heroSlide\{transform:scale\(var\(--hero-img-scale\)\)\}/);
+  assert.match(landing,/heroRank/);assert.match(landing,/tomato/);
+  assert.match(css,/--slot-wa-clear:62px/);
+  assert.match(css,/\.slotCountdown\{[^}]*width:calc\(100% - var\(--slot-wa-clear\)\)/);
+  assert.doesNotMatch(slot,/الموعد القادم: '\)/);
+  assert.match(css,/\.subsIntroBadges\{flex-wrap:nowrap;overflow-x:auto/);
+});
 test('boxes: ready boxes first, one-time separated from subscription',()=>{
   const html=read('boxes.html');
   assert.ok(html.indexOf('البوكسات الجاهزة')<html.indexOf('ابنِ بوكسك'));
