@@ -720,3 +720,7 @@ body.searchPage .searchInputRow input{padding-inline-end:52px}
 .myOrderCard .pageActions{flex-wrap:wrap}
 /* CSP hardening: former inline style as a class. */
 .paymentOptNote{display:block;color:#829384;font-weight:500}
+
+/* Keep result headings hidden while the catalog loads so nothing visibly jumps when filters appear. */
+body:has(#productsGrid[aria-busy="true"]) .simpleResults{visibility:hidden}
+.catalogSkeletonGrid{margin-top:8px}

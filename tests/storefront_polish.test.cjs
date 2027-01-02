@@ -83,6 +83,16 @@ test('customer numbers use Arabic digits and decimal separator consistently',()=
   assert.match(css,/\.categoryStatus\{/);
   assert.match(css,/\.footerLinks\{/);
 });
+test('catalog skeletons live inside the loading panel and hide result heading while busy',()=>{
+  const html=read('index.html'),css=read('storefront.css');
+  const loadStart=html.indexOf('id="catalogLoad"');
+  const loadEnd=html.indexOf('</div>', html.indexOf('id="retryCatalog"'));
+  const loader=html.slice(loadStart, loadEnd+6);
+  assert.match(loader,/productSkeleton/);
+  const grid=html.slice(html.indexOf('id="productsGrid"'), html.indexOf('</div>', html.indexOf('id="productsGrid"')));
+  assert.doesNotMatch(grid,/productSkeleton/);
+  assert.match(css,/body:has\(#productsGrid\[aria-busy="true"\]\) \.simpleResults\{visibility:hidden\}/);
+});
 test('product quantity is labelled and static pages show a skeleton loader',()=>{
   const js=read('product.js');
   assert.match(js,/productQtyLabel', 'الكمية'/);
