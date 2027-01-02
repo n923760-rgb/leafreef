@@ -1,12 +1,12 @@
 'use strict';
-/* Final approved storefront design layer (2027-01-02).
+/* Final approved storefront design v2 (2027-01-02), prototype-faithful.
    Presentation only: header shrink, gentle reveal, delivery-slot card fed by
    the existing /api/catalog + /api/delivery-options data, and floating-button
    rules so bars never stack. No business logic lives here. */
 (() => {
   const header = document.querySelector('.cHeader,.simpleHeader');
   if (header) {
-    const onScroll = () => header.classList.toggle('is-shrunk', window.scrollY > 24);
+    const onScroll = () => header.classList.toggle('is-shrunk', window.scrollY > 28);
     addEventListener('scroll', onScroll, { passive: true });
     onScroll();
   }
@@ -81,13 +81,18 @@
         ' · يُغلق الطلب الساعة ' + options.cutoff.time + ' مساء اليوم السابق');
       const remaining = next.win.remaining, capacity = next.win.capacity;
       if (Number.isFinite(remaining) && capacity > 0) {
+        // Prototype shows the booked share; text stays honest about what remains.
+        const booked = Math.max(0, Math.min(100, Math.round((capacity - remaining) / capacity * 100)));
+        const arNum = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
         set('slotCapacityText', remaining > 0
-          ? 'بقي ' + String(remaining).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) + ' موعدًا لهذه النافذة' : 'اكتملت هذه النافذة');
+          ? 'حُجز ' + arNum(booked) + '٪ من مواعيد هذه النافذة · بقي ' + arNum(remaining) + ' موعدًا'
+          : 'اكتملت مواعيد هذه النافذة');
+        card.classList.toggle('is-full', remaining <= 0);
         const bar = document.getElementById('slotCapacityBar');
         if (bar) {
-          bar.style.width = Math.max(0, Math.min(100, remaining / capacity * 100)) + '%';
-          bar.parentElement.setAttribute('aria-valuenow', String(remaining));
-          bar.parentElement.setAttribute('aria-valuemax', String(capacity));
+          bar.style.width = booked + '%';
+          bar.parentElement.setAttribute('aria-valuenow', String(booked));
+          bar.parentElement.setAttribute('aria-valuemax', '100');
         }
       }
       const target = cutoffDate(next.day.date, options.cutoff.time);
