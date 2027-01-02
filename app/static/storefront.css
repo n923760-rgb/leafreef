@@ -915,7 +915,8 @@ body.has-fixed-bar .floatingContact,body.has-fixed-bar .mobileBar{display:none}
   .deliverySlotCard{grid-template-columns:46px 1fr}
   /* Leave the inline-end lane free so the floating WhatsApp circle can
      never cover the countdown pill at the top of the page. */
-  .slotCountdown{grid-column:1/-1;justify-self:start;width:calc(100% - var(--slot-wa-clear));text-align:center;white-space:normal}
+  .slotCountdown{grid-column:1/-1;justify-self:start;width:calc(100% - var(--slot-wa-clear));text-align:center;white-space:nowrap}
+  .slotCapacity{justify-self:start;width:calc(100% - var(--slot-wa-clear))}
 }
 
 /* search pill + category photo tiles */
@@ -1244,6 +1245,11 @@ body.storePage .catalogSkeletonGrid{grid-template-columns:1fr}
   .builder{padding:16px 12px}
   .builderPlans,.builderChoices{padding:14px 12px}
   .planThumb{aspect-ratio:16/10}
+  .subsIntroBadges{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}
+  .subsIntroBadges span{white-space:normal;text-align:center;display:flex;align-items:center;justify-content:center;line-height:1.35;padding:6px;font-size:12.5px;border-radius:16px}
+  .planBtnHead{flex-wrap:wrap}
+  .planBtnHead b{flex-basis:100%}
+  .planBtnHead strong{font-size:19px}
   .resultCard{padding:20px 16px}
   .trackingHeading{padding:22px 18px}
   .pageSection{padding:22px 18px}

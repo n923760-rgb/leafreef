@@ -180,6 +180,6 @@ single edit point for color/font/shadow.
   countdown pill leaves a `--slot-wa-clear` lane so the floating WhatsApp
   circle never covers it.
 - Boxes: intro is shorter (28/38px title, tighter padding), badges sit in
-  one horizontally scrollable row instead of wrapping, and the builder head
+  one row (tidy 3-column grid on mobile) instead of wrapping, and the builder head
   is compact so «البوكسات الجاهزة» and the first box start inside the first
   390×844 screen; mobile plan photos crop to 16/10.

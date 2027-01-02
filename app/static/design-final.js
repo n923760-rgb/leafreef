@@ -44,8 +44,10 @@
     const mins = Math.floor(ms / 60000);
     const days = Math.floor(mins / 1440), hours = Math.floor(mins % 1440 / 60), m = mins % 60;
     const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-    set('slotCountdown', 'إغلاق الطلب بعد ' +
-      (days ? ar(days) + ' يوم و' : '') + ar(hours) + ' ساعة و' + ar(m) + ' دقيقة');
+    // Two units are enough and keep the pill on one mobile line.
+    set('slotCountdown', 'إغلاق الطلب بعد ' + (days
+      ? ar(days) + ' يوم و' + ar(hours) + ' ساعة'
+      : hours ? ar(hours) + ' ساعة و' + ar(m) + ' دقيقة' : ar(m) + ' دقيقة'));
   }
   async function load() {
     try {
