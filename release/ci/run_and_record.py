@@ -143,6 +143,10 @@ def main(argv=None):
             # Emit only the already sanitized diagnostic tail, not raw subprocess output.
             for line in result[2][-MAX_OUTPUT_CHARS:].splitlines():
                 print("  | " + line)
+            # Surface the sanitized tail as a check annotation so failures are
+            # diagnosable from the checks UI without downloading job logs.
+            tail = result[2][-2000:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::error title={label} failed (exit {result[1]})::{tail}")
         if args.fail_fast and result[1] != 0:
             break
     failures = write_junit(Path(args.xml), args.suite, results)
