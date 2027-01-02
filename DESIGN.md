@@ -112,3 +112,30 @@ Admin direction is **Leaf Ops**: task-first attention queue, compact operational
 tabs, warm surfaces, and no removal of existing controls. The visual layer must
 not become a second source of business content; prices, copy, sections, banners,
 delivery and product options stay owner-managed.
+
+## Final approved direction: White Clean + official logo (2027-01-02)
+
+Supersedes Calm Commerce colors/chrome where they conflict. Implemented on
+`design/final-storefront` for owner review; not merged or deployed.
+
+- Official logo (transparent PNG derived from the owner's master) in header,
+  footer on a white plate, favicon from the bowl mark. Logo green `#3D6D45`,
+  dark `#2C5233`, orange `#F1852B` as a small accent only (dates, offers,
+  cart count). Tokens live in `:root` in `app/static/storefront.css`.
+- White background, soft shadows, pill buttons, photo-tile categories,
+  headings/prices in El Messiri with Tajawal fallback (font file not bundled;
+  owner approval needed before adding it).
+- Home: short hero, delivery-slot card directly under the banner (next slot,
+  real cutoff/countdown/capacity from delivery settings, full-slot state),
+  search + categories in the first mobile screen, one unified product
+  section titled by the next slot day. Delivery details appear once, in the
+  slot card. The 21:00 prototype cutoff was NOT adopted: the card renders the
+  configured cutoff (default 20:00 previous day) from settings.
+- Boxes: ready boxes first with contents summary (item count + approx.
+  weight), then «ابنِ بوكسك» customization; one-time purchase and
+  subscription are separate labeled paths; sticky bar is the single mobile
+  CTA/total and floating bars hide on fixed-add-bar pages.
+- Toasts at the top; header shrinks on scroll; floating rounded bottom nav;
+  WhatsApp float rises above the cart bar and hides on fixed-bar pages.
+- Editability: colors/radius/shadow/font in storefront.css `:root`; content,
+  prices, boxes, delivery, coupons and flags stay in existing data/settings.

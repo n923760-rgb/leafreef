@@ -43,8 +43,9 @@
     if (ms <= 0) { set('slotCountdown', 'أُغلق استقبال طلبات هذا الموعد'); return; }
     const mins = Math.floor(ms / 60000);
     const days = Math.floor(mins / 1440), hours = Math.floor(mins % 1440 / 60), m = mins % 60;
+    const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
     set('slotCountdown', 'يتبقى على إغلاق الطلب: ' +
-      (days ? days + ' يوم و' : '') + hours + ' ساعة و' + m + ' دقيقة');
+      (days ? ar(days) + ' يوم و' : '') + ar(hours) + ' ساعة و' + ar(m) + ' دقيقة');
   }
   async function load() {
     try {
@@ -81,7 +82,7 @@
       const remaining = next.win.remaining, capacity = next.win.capacity;
       if (Number.isFinite(remaining) && capacity > 0) {
         set('slotCapacityText', remaining > 0
-          ? 'بقي ' + remaining + ' موعدًا لهذه النافذة' : 'اكتملت هذه النافذة');
+          ? 'بقي ' + String(remaining).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) + ' موعدًا لهذه النافذة' : 'اكتملت هذه النافذة');
         const bar = document.getElementById('slotCapacityBar');
         if (bar) {
           bar.style.width = Math.max(0, Math.min(100, remaining / capacity * 100)) + '%';

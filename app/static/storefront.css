@@ -781,3 +781,5 @@ body.has-fixed-bar .floatingContact,body.has-fixed-bar .mobileBar{display:none}
 .planSummary{color:var(--green);font-weight:700}
 .pathTitle{margin:18px 0 4px;font-size:17px}
 .purchaseBox{margin-top:22px}
+.categoryChip,.categoryChipLink{width:92px;min-width:92px;text-align:center;font-size:13.5px;line-height:1.35;white-space:normal}
+.deliverySlotCard h2{unicode-bidi:plaintext}
