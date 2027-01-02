@@ -1187,6 +1187,34 @@ def check_subscription_offers(page, api, base):
     print('PASS: subscription_offer_admin_inquiry_and_hide')
 
 
+def check_storefront_axe(browser, base):
+    """Run axe-core WCAG 2.0/2.1 A+AA on public customer pages at mobile width."""
+    catalog = httpx.get(base + '/api/catalog', timeout=20).json()
+    paths = ['/', '/boxes', '/offers', '/search?q=%D8%B7%D9%85%D8%A7%D8%B7%D9%85',
+             '/about', '/how-we-prepare', '/delivery', '/contact', '/policies', '/privacy', '/terms']
+    if catalog.get('categories'):
+        paths.append('/category/' + catalog['categories'][0]['id'])
+    if catalog.get('products'):
+        paths.append('/product/' + catalog['products'][0]['id'])
+    context = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=1)
+    page = context.new_page()
+    axe_source = AXE_PATH.read_text(encoding='utf-8')
+    violations = []
+    for path in paths:
+        page.goto(base + path, wait_until='networkidle')
+        page.wait_for_timeout(150)
+        page.evaluate(axe_source)
+        issues = page.evaluate(
+            "async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});"
+            "return r.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length}))}"
+        )
+        if issues:
+            violations.append({'path': path, 'issues': issues})
+    context.close()
+    assert not violations, f'Storefront axe violations: {violations}'
+    print('PASS: storefront_axe_wcag21aa_390')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='leafreef-browser-') as tmp:
         with socket.socket() as probe:
@@ -1238,6 +1266,7 @@ def main():
                     record_catalog_preview(browser, base, api.get('/api/catalog').json())
                     check_catalog_retry(browser, base, api.get('/api/catalog').json())
                     check_catalog_refinements(browser, base, api.get('/api/catalog').json())
+                    check_storefront_axe(browser, base)
                     check_storefront_design_system(browser, base, api.get('/api/catalog').json())
                     check_mobile_catalog_affordance(browser, base, api.get('/api/catalog').json())
                     check_product_cards(browser, base, api.get('/api/catalog').json())
