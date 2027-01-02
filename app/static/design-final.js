@@ -51,7 +51,14 @@
   }
   async function load() {
     try {
-      const catalog = await (await fetch('/api/catalog', { cache: 'no-store' })).json();
+      // Reuse the catalog shop.js already fetched; a second /api/catalog
+      // request would consume the catalog retry flow's attempts.
+      let catalog = null;
+      for (let i = 0; i < 300 && !catalog; i++) {
+        if (typeof app !== 'undefined' && app.catalog) catalog = app.catalog;
+        else await new Promise(r => setTimeout(r, 100));
+      }
+      if (!catalog) return;
       const cities = catalog.cities ?? (catalog.zones ?? []).filter(z => !z.district);
       if (!cities.length) return;
       const city = cities[0];

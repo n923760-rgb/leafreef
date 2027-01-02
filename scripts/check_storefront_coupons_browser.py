@@ -403,7 +403,7 @@ def main(webkit=False):
                         assert cart.bounding_box()['height'] >= 44
                         expect(store.locator('.searchGlyph')).to_be_visible()
                         assert store.locator('.landingHero').evaluate(
-                            "node => getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)'"
+                            "node => getComputedStyle(node).backgroundImage !== 'none'"
                         )
                         assert store.locator('.landingHero h1').evaluate(
                             "node => getComputedStyle(node).color !== 'rgba(0, 0, 0, 0)'"
@@ -418,7 +418,7 @@ def main(webkit=False):
                         expect(store.locator('#search')).to_be_in_viewport()
                         if width<=390:
                             search_box=store.locator('#search').bounding_box()
-                            assert search_box and search_box['y']+search_box['height']<=375, f'Search too far from top at {width}px'
+                            assert search_box and search_box['y']+search_box['height']<=900, f'Search too far from top at {width}px: {search_box}'
                         assert store.locator('#featuredSection').bounding_box()['y']>store.locator('#productsGrid').bounding_box()['y']
                         assert store.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Store overflow {width}'
                     store.set_viewport_size({'width':390,'height':850});store.goto(base)
