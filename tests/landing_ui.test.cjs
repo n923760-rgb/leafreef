@@ -64,7 +64,7 @@ test('footer restores defaults and removes an account link after clearing',()=>{
 });
 
 
-test('landing prefers an owner-selected featured photo and falls back safely',()=>{
+test('landing leads with a colourful prepared photo and falls back safely',()=>{
   const {node,render}=fixture();
   const products=[
     {id:'first',name:'بصل',image:'/static/first.webp',price_halalas:550},
@@ -74,7 +74,8 @@ test('landing prefers an owner-selected featured photo and falls back safely',()
   render({products,storefront:{featured_ids:['missing','plain','featured']}});
   assert.match(node('landingMedia').innerHTML,/src="\/static\/featured\.webp"/);
   render({products,storefront:{featured_ids:['missing','plain']}});
-  assert.match(node('landingMedia').innerHTML,/src="\/static\/first\.webp"/);
+  // v3: colourful tomato leads over the plainer first catalog photo.
+  assert.match(node('landingMedia').innerHTML,/src="\/static\/featured\.webp"/);
   render({products:[products[1]],storefront:{featured_ids:['plain']}});
   assert.equal(node('landingMedia').hidden,false);
   assert.match(node('landingMedia').innerHTML,/src="\/static\/assets\/pepper-400\.webp"/);

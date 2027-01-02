@@ -18,13 +18,22 @@ function renderLanding(catalog){
     heroMarkup = `<picture>${mobileSource}<img class="landingPhoto" src="${esc(desktop || mobile)}" alt="خضار طازجة مقطعة" fetchpriority="high"></picture>`;
   } else if (copy.hero_photo_mode !== 'none') {
     const pool = [...selected, ...(catalog.products || [])].filter(item => item && typeof item.image === 'string' && item.image);
+    // Lead with a colourful prepared product (real catalog photo) so the hero
+    // fills with colour; the rest keep their order in the rotation.
+    const heroRank = item => {
+      const key = (item.image + ' ' + (item.name || '')).toLowerCase();
+      const rank = ['tomato', 'طماطم', 'pepper', 'فلفل رومي', 'carrot', 'جزر', 'chili', 'فلفل حار']
+        .findIndex(word => key.includes(word));
+      return rank < 0 ? 99 : rank;
+    };
+    pool.sort((a, b) => heroRank(a) - heroRank(b));
     const seenSrc = new Set();
     slides = [];
     for (const product of pool) {
       if (seenSrc.has(product.image)) continue;
       seenSrc.add(product.image);
       const heroSet = /^\/static\/assets\/[^/]+\.webp$/.test(product.image)
-        ? { srcset: product.image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + product.image + ' 720w', sizes: '(max-width:700px) 112px, 400px' } : {};
+        ? { srcset: product.image.replace(/\.webp$/, '-400.webp') + ' 400w, ' + product.image + ' 720w', sizes: '(max-width:899px) 100vw, 560px' } : {};
       slides.push({ src: product.image, alt: product.name || '', ...heroSet });
     }
     if (slides.length) {
@@ -33,7 +42,7 @@ function renderLanding(catalog){
       heroMarkup = `<img class="landingPhoto heroSlide is-active" src="${esc(first.src)}"${setAttrs} width="400" height="267" alt="${esc(first.alt)}" fetchpriority="high" decoding="async">`;
     } else {
       // Decorative fallback so a fresh storefront with no approved photos is not blank.
-      heroMarkup = '<img class="landingPhoto" src="/static/assets/pepper-400.webp" width="400" height="400" alt="فلفل أخضر مقطّع" fetchpriority="high" decoding="async">';
+      heroMarkup = '<img class="landingPhoto heroSlide is-active" src="/static/assets/pepper-400.webp" width="400" height="400" alt="فلفل أخضر مقطّع" fetchpriority="high" decoding="async">';
     }
   }
   // Choose the source before insertion so the browser never sees a discarded hero image.

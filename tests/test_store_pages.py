@@ -93,7 +93,7 @@ def test_design_prototypes_are_not_public(client):
 
 
 def test_versioned_static_assets_are_immutable_and_fonts_cached(client):
-    css = client.get('/static/storefront.css?v=redesign-9')
+    css = client.get('/static/storefront.css?v=final-1')
     assert css.headers['cache-control'] == 'public, max-age=31536000, immutable'
     font = client.get('/static/fonts/Tajawal-Regular.woff2')
     assert font.headers['cache-control'] == 'public, max-age=2592000'
