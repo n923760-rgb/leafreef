@@ -30,3 +30,10 @@ test('boxes: ready boxes first, one-time separated from subscription',()=>{
   assert.ok(html.indexOf('طلب مرة واحدة')<html.indexOf('اشتراك أسبوعي'));
   assert.match(read('boxes.js'),/planSummary/);
 });
+test('CI fixes: slot card reuses catalog, faint token passes contrast, labels include visible text',()=>{
+  const slot=read('design-final.js'),css=read('storefront.css'),html=read('index.html');
+  assert.doesNotMatch(slot,/fetch\('\/api\/catalog'/);
+  assert.match(css,/--faint:#5f7263/);
+  assert.match(html,/aria-label="ليف ريف LEAF REEF الرئيسية"/);
+  assert.doesNotMatch(html,/id="openCart"[^>]*aria-label/);
+});
