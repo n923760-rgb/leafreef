@@ -1,5 +1,5 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#294936"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/storefront.css?v=redesign-9"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف"><!-- storefront-public-metadata -->
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="icon" href="/static/assets/leafreef-favicon.png" type="image/png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2c5233"><title>ليف ريف | خضار مقطعة وجاهزة للطبخ في أبها وخميس مشيط</title><link rel="stylesheet" href="/static/storefront.css?v=final-1"><meta name="description" content="تسوّق الخضار المقطعة والمجهزة من ليف ريف. اختر المنتج والعبوة، وتعرّف على خيارات التوصيل في أبها وخميس مشيط."><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin><meta property="og:type" content="website"><meta property="og:locale" content="ar_SA"><meta property="og:site_name" content="ليف ريف"><!-- storefront-public-metadata -->
   <link rel="preload" as="image" href="/static/assets/tomato-400.webp" fetchpriority="high">
 </head>
 <body class="storePage modern4 kitchen cPage">
@@ -19,7 +19,7 @@
   </div>
 </aside>
 <header class="simpleHeader cHeader">
-  <a href="/" class="simpleBrand cBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="" width="180" height="108"><span class="brandWord">ليف ريف</span></a>
+  <a href="/" class="simpleBrand cBrand" aria-label="ليف ريف الرئيسية"><img src="/static/assets/leafreef-logo.png" alt="" width="180" height="108"><span class="brandWord">ليف ريف</span></a>
   <nav class="cNav" aria-label="التنقل الرئيسي"><a href="/#catalogStart">المنتجات</a><a href="/offers">العروض</a><a href="/boxes">بوكسات ليف ريف</a><a href="/how-we-prepare">كيف نجهّز</a><a href="/about">عن ليف ريف</a></nav>
   <span class="headerArea">أبها · خميس مشيط</span>
   <a class="headerContact" href="/contact">التواصل</a>
@@ -38,12 +38,20 @@
     </div>
     <div class="cHeroVisual"><div id="landingMedia" class="landingMedia cPlate" hidden></div></div>
   </section>
-  <div class="catalogAnchor" id="catalogStart" tabindex="-1"></div>
-  <div class="simpleTools"><div class="searchBox"><i class="controlIcon searchGlyph" aria-hidden="true"></i><input id="search" type="search" disabled autocomplete="off" placeholder="ابحث عن منتج" aria-label="بحث عن المنتجات"><button id="clearCatalogSearch" class="clearCatalogSearch" type="button" aria-label="مسح البحث" hidden>مسح</button></div><h2 class="catalogHeading">تصفّح الأقسام</h2><nav id="categories" class="topCategories" aria-label="أقسام المنتجات"></nav>
-<details class="catalogDelivery" id="catalogDelivery" hidden>
+  <section id="deliverySlotCard" class="deliverySlotCard" aria-labelledby="slotTitle" hidden>
+    <div class="slotMain"><span class="slotKicker">موعد التوصيل</span>
+    <h2 id="slotTitle">الموعد القادم</h2><p id="slotMeta" class="micro"></p>
+    <p id="slotCountdown" class="slotCountdown" role="status"></p></div>
+    <div class="slotCapacity"><span id="slotCapacityText"></span>
+    <div class="slotBar" role="progressbar" aria-label="المواعيد المتبقية" aria-valuemin="0"><i id="slotCapacityBar"></i></div>
+    <details class="catalogDelivery" id="catalogDelivery" hidden>
     <summary><span id="catalogDeliverySummary">رسوم التوصيل حسب المدينة</span><span id="catalogDeliveryMinimum"></span></summary>
     <dl id="catalogDeliveryCities"></dl>
   </details></div>
+  </section>
+  <div class="catalogAnchor" id="catalogStart" tabindex="-1"></div>
+  <div class="simpleTools"><div class="searchBox"><i class="controlIcon searchGlyph" aria-hidden="true"></i><input id="search" type="search" disabled autocomplete="off" placeholder="ابحث عن منتج" aria-label="بحث عن المنتجات"><button id="clearCatalogSearch" class="clearCatalogSearch" type="button" aria-label="مسح البحث" hidden>مسح</button></div><h2 class="catalogHeading">تصفّح الأقسام</h2><nav id="categories" class="topCategories" aria-label="أقسام المنتجات"></nav>
+</div>
   <a id="subscriptionBanner" class="subscriptionBanner" href="#subscriptionOffersTitle" hidden>
     <span id="subscriptionBannerLabel"></span><span aria-hidden="true">←</span>
   </a>
@@ -177,4 +185,4 @@
 </dialog>
 <div id="toast" class="toast hidden" role="status"></div>
 <script src="/static/shared-ui.js?v=3" defer></script><script src="/static/shop-catalog.js?v=asir-1" defer></script><script src="/static/shop-cart-model.js?v=stock-recovery-1" defer></script><script src="/static/banner-shop.js?v=asir-4" defer></script><script src="/static/landing.js?v=asir-2" defer></script>
-<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=5" defer></script><script src="/static/orders-history.js?v=1" defer></script><script src="/static/shop-checkout.js?v=6" defer></script><script src="/static/modern4.js?v=asir-1" defer></script><script src="/static/shop.js?v=delivery-redesign-9" defer></script><script src="/static/kitchen.js?v=1" defer></script></body></html>
+<script src="/static/section-layout.js?v=fixed-journey-2" defer></script><script src="/static/shop-coupons.js?v=5" defer></script><script src="/static/orders-history.js?v=1" defer></script><script src="/static/shop-checkout.js?v=6" defer></script><script src="/static/modern4.js?v=asir-1" defer></script><script src="/static/shop.js?v=delivery-redesign-9" defer></script><script src="/static/kitchen.js?v=1" defer></script><script src="/static/design-final.js?v=1" defer></script></body></html>
