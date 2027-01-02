@@ -34,6 +34,15 @@
       const deliveryCount = plan.deliveries === 1 ? 'توصيلة واحدة' : plan.deliveries === 2 ? 'توصيلتان' : `${arDigits(plan.deliveries)} توصيلات`;
       const purchase = plan.purchase_type === 'recurring' ? 'متكرر — استفسار عبر واتساب' : 'طلب لمرة واحدة';
       const details = [deliveryCount, purchase, plan.delivery_included ? 'شامل التوصيل' : null].filter(Boolean).join(' · ');
+      const contentItems = Array.isArray(plan.contents) ? plan.contents
+        : Array.isArray(plan.delivery_menus) ? plan.delivery_menus.flat() : [];
+      if (contentItems.length) {
+        const grams = contentItems.reduce((sum, item) =>
+          sum + (Number(item.weight) || 0) * (Number(item.quantity) || 1), 0);
+        const summary = arDigits(contentItems.length) + ' أصناف' +
+          (grams > 0 ? ' · نحو ' + arDigits((grams / 1000).toFixed(2).replace(/\.?0+$/, '')) + ' كغ' : '');
+        btn.append(text('small', summary, 'planSummary'));
+      }
       if (plan.badge) btn.append(text('span', plan.badge, 'planBadge'));
       if (plan.description) btn.append(head, text('span', plan.description, 'planDesc'), text('small', details));
       else btn.append(head, text('small', details));

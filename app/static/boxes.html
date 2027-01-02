@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#294936">
+<meta name="theme-color" content="#ffffff">
 <title>بوكسات ليف ريف | خضار مقطّعة وجاهزة للطبخ</title>
 <meta name="description" content="تعرّف على بوكسات ليف ريف المتاحة، اختر البوكس والمدينة، وأكمل الاستفسار عبر واتساب.">
-<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/storefront.css?v=redesign-9"><link rel="preload" href="/static/fonts/Tajawal-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/static/fonts/Tajawal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/static/assets/leafreef-favicon.png" type="image/png">
+<link rel="stylesheet" href="/static/storefront.css?v=final-3"><link rel="preload" href="/static/fonts/IBMPlexSansArabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/static/fonts/ElMessiri-600-arabic.woff2" as="font" type="font/woff2" crossorigin>
+
 <!-- storefront-public-metadata -->
 </head>
 <body class="subsPage">
 <noscript><p class="notice">هذا المتجر يحتاج تفعيل JavaScript لعرض المنتجات وإتمام الطلب.</p></noscript>
 <a class="skip" href="#builder">تخطَّ إلى باني البوكس</a>
 <header class="cHeader">
-  <a href="/" class="cBrand" aria-label="ليف ريف — الرئيسية"><img src="/static/assets/leafreef-logo.jpg" alt="" width="88" height="58"><span class="brandWord">ليف ريف</span></a>
+  <a href="/" class="cBrand" aria-label="ليف ريف — الرئيسية"><img src="/static/assets/leafreef-logo.png" alt="" width="88" height="58"><span class="brandText"><span class="brandWord">ليف ريف</span><span class="brandLatin" aria-hidden="true">LEAF REEF</span></span></a>
   <nav class="cNav" aria-label="التنقل الرئيسي">
     <a href="/">الرئيسية</a>
     <a href="/#catalogStart">المنتجات</a>
@@ -24,7 +24,7 @@
   </nav>
   <span class="headerArea">أبها · خميس مشيط</span>
   <a class="headerContact" href="/contact">التواصل</a>
-  <a class="cCartHeader" href="/#catalogStart" aria-label="العودة إلى المتجر">المتجر</a>
+  <a class="cCartHeader" href="/#catalogStart" aria-label="العودة إلى المتجر"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l-1.2 12.2a1.8 1.8 0 0 1-1.8 1.6H8a1.8 1.8 0 0 1-1.8-1.6L5 7Z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg><span class="srOnly">المتجر</span></a>
 </header>
 
 <main class="subsMain" id="boxMain">
@@ -43,12 +43,12 @@
 
   <div id="builder" class="builder" hidden>
     <div class="builderHead">
-      <h2 id="builderTitle">اختر بوكسك</h2>
-      <p>الخطوة الأولى: اختر البوكس، ثم حدد مدينة التوصيل.</p>
+      <h2 id="builderTitle">البوكسات الجاهزة</h2>
+      <p>اختر بوكسًا جاهزًا بمحتوياته، أو خصّص مكوناته في «ابنِ بوكسك» بالأسفل، ثم حدد مدينة التوصيل.</p>
     </div>
     <div class="builderGrid">
       <div class="builderPlans">
-        <h3>١ · اختر البوكس</h3>
+        <h3>١ · اختر البوكس الجاهز</h3>
         <div id="planList" class="planList" role="group" aria-label="اختيار البوكس"></div>
         <p class="planNote" id="planNote">التوصيل يُحسب حسب المدينة بعد اختيار البوكس.</p>
         <div class="contentsBox">
@@ -58,7 +58,7 @@
       </div>
       <div class="builderChoices">
         <div class="pickHead">
-          <h3 id="choicesTitle">٢ · اختر مكوناتك</h3>
+          <h3 id="choicesTitle">٢ · ابنِ بوكسك: اختر مكوناتك</h3>
           <span id="pickStatus" class="pickStatus" role="status" aria-live="polite"></span>
         </div>
         <p id="planChip" class="planChip"></p>
@@ -75,12 +75,12 @@
           </div>
         </div>
         <p class="builderNote" id="builderNote">هذا استفسار فقط، لا ينشئ اشتراكاً ملزماً ولا يتطلب دفعاً الآن؛ نؤكد التفاصيل والمواعيد معك عبر واتساب.</p>
-        <div class="builderActions">
+        <h3 class="pathTitle">طلب مرة واحدة</h3><div class="builderActions">
           <a id="inquiryLink" class="btnPrimary" aria-disabled="true">أكمل الاستفسار عبر واتساب</a>
           <span id="readyNote" class="builderNote">اختر المدينة أولاً.</span>
         </div>
         <section id="purchaseBox" class="purchaseBox" hidden aria-labelledby="purchaseTitle">
-          <h3 id="purchaseTitle">اشترك الآن</h3>
+          <h3 id="purchaseTitle">اشتراك أسبوعي / شهري</h3>
           <p class="builderNote">اختر دورة الاشتراك ومواعيد التوصيل، راجع السعر والشروط، ثم ادفع الدورة الأولى فقط. لا يوجد خصم متكرر تلقائي؛ يُفعّل الاشتراك بعد تأكيد سداد الدورة الأولى.</p>
           <div class="purchaseGrid">
             <div><label for="purchaseName">الاسم</label><input id="purchaseName" autocomplete="name" maxlength="100"></div>
@@ -134,11 +134,11 @@
 
 <footer class="siteFooter">
   <div class="footerInner">
-    <div class="footerBrand"><img src="/static/assets/leafreef-logo.jpg" alt="ليف ريف" width="78" height="52"><p>ليف ريف · خضار مجهّزة حسب اختيارك، جاهزة لمطبخك.</p></div>
+    <div class="footerBrand"><img src="/static/assets/leafreef-logo.png" alt="ليف ريف" width="78" height="52"><p>ليف ريف · خضار مجهّزة حسب اختيارك، جاهزة لمطبخك.</p></div>
     <nav class="footerLinks" aria-label="روابط سريعة"><a href="/">الرئيسية</a><a href="/#catalogStart">المنتجات</a><a href="/boxes" aria-current="page">بوكسات ليف ريف</a><a href="/offers">العروض</a><a href="/search">البحث</a><a href="/how-we-prepare">كيف نجهّز</a><a href="/about">من نحن</a><a href="/delivery">التوصيل</a><a href="/policies">السياسات</a><a href="/privacy">الخصوصية</a><a href="/terms">الشروط والأحكام</a><a href="/my-orders">طلباتي</a><a href="/contact">التواصل</a><a id="footerContact" target="_blank" rel="noopener noreferrer" hidden>واتساب</a></nav>
   </div>
   <div class="footerCopy">© ٢٠٢٦ ليف ريف · الصور توضيحية · الأسعار بالريال السعودي</div>
 </footer>
 <script src="/static/boxes.js?v=boxes-purchase-4" defer></script>
-</body>
+<script src="/static/design-final.js?v=3" defer></script></body>
 </html>
