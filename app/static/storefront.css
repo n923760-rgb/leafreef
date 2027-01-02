@@ -783,3 +783,4 @@ body.has-fixed-bar .floatingContact,body.has-fixed-bar .mobileBar{display:none}
 .purchaseBox{margin-top:22px}
 .categoryChip,.categoryChipLink{width:92px;min-width:92px;text-align:center;font-size:13.5px;line-height:1.35;white-space:normal}
 .deliverySlotCard h2{unicode-bidi:plaintext}
+.price,.productPrice,.planPrice,.cartPrice,.grandTotal{unicode-bidi:isolate}
